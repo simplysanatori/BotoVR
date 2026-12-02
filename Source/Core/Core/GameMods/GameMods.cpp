@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -198,7 +199,8 @@ std::optional<Entry> ParseEntry(List list, const picojson::value& value, std::st
   static const std::set<std::string> optional = {"revisions", "author_url", "updated", "verified",
                                                  "recommended", "version"};
   static const std::set<std::string> mod = {"kind",  "category",  "aspect",    "settings", "code_type",
-                                            "lines", "code_name", "source",    "xml"};
+                                            "lines", "code_name", "source",    "xml",
+                                            "riivolution_options", "size"};
   static const std::set<std::string> tex = {"source", "parts",  "size",   "sha256",
                                             "format", "layout", "textures", "downloads", "folder"};
   for (const auto& [key, _] : o)
@@ -324,6 +326,45 @@ std::optional<Entry> ParseEntry(List list, const picojson::value& value, std::st
   e.code_type = Str(o, "code_type");
   e.code_name = Str(o, "code_name");
   e.xml = Str(o, "xml");
+  if (o.contains("size"))
+  {
+    // Riivolution downloads only: it feeds the progress bar and the free-space check.
+    if (e.kind != "riivolution" || !ReadNumericFromJson<u64>(o, "size"))
+      *why = "size";
+    else
+      e.size = *ReadNumericFromJson<u64>(o, "size");
+  }
+  if (const auto it = o.find("riivolution_options"); it != o.end())
+  {
+    if (!it->second.is<picojson::array>() || o.find("kind") == o.end() || Str(o, "kind") != "riivolution")
+      *why = "riivolution_options";
+    else
+    {
+      for (const auto& v : it->second.get<picojson::array>())
+      {
+        RiivolutionOption opt;
+        bool ok = v.is<picojson::object>();
+        if (ok)
+        {
+          const auto& oo = v.get<picojson::object>();
+          opt.section = Str(oo, "section");
+          opt.option = Str(oo, "option");
+          const auto c = oo.find("choice");
+          ok = oo.size() == 3 && !opt.section.empty() && !opt.option.empty() && c != oo.end() &&
+               c->second.is<double>() && c->second.get<double>() >= 0 &&
+               c->second.get<double>() <= 255 && c->second.get<double>() == std::floor(c->second.get<double>());
+          if (ok)
+            opt.choice = static_cast<u32>(c->second.get<double>());
+        }
+        if (!ok)
+        {
+          *why = "riivolution_options";
+          break;
+        }
+        e.riivolution_options.push_back(std::move(opt));
+      }
+    }
+  }
   static const std::set<std::string> kinds = {"codes", "builtin", "settings", "riivolution"};
   static const std::set<std::string> categories = {"widescreen", "framerate", "fix",    "graphics",
                                                    "controls",   "gameplay",  "cheat",  "translation",
@@ -451,6 +492,7 @@ struct EntryRec
 {
   std::vector<CodeRec> codes;
   std::string xml;
+  std::vector<RiivolutionOption> options;  // Riivolution: what the entry asked for when enabled
 };
 
 struct SettingRec
@@ -493,6 +535,21 @@ GameState LoadState(const std::string& game_id)
       const auto& eo = v.get<picojson::object>();
       EntryRec rec;
       rec.xml = Str(eo, "xml");
+      if (const auto op = eo.find("options"); op != eo.end() && op->second.is<picojson::array>())
+      {
+        for (const auto& ov : op->second.get<picojson::array>())
+        {
+          if (!ov.is<picojson::object>())
+            continue;
+          const auto& oo = ov.get<picojson::object>();
+          const auto c = oo.find("choice");
+          if (Str(oo, "section").empty() || Str(oo, "option").empty() || c == oo.end() ||
+              !c->second.is<double>() || c->second.get<double>() < 0)
+            continue;
+          rec.options.push_back(
+              {Str(oo, "section"), Str(oo, "option"), static_cast<u32>(c->second.get<double>())});
+        }
+      }
       if (const auto c = eo.find("codes"); c != eo.end() && c->second.is<picojson::array>())
       {
         for (const auto& cv : c->second.get<picojson::array>())
@@ -549,6 +606,19 @@ bool SaveState(const std::string& game_id, const GameState& state)
     eo["codes"] = picojson::value(std::move(codes));
     if (!rec.xml.empty())
       eo["xml"] = picojson::value(rec.xml);
+    if (!rec.options.empty())
+    {
+      picojson::array options;
+      for (const auto& opt : rec.options)
+      {
+        picojson::object oo;
+        oo["section"] = picojson::value(opt.section);
+        oo["option"] = picojson::value(opt.option);
+        oo["choice"] = picojson::value(static_cast<double>(opt.choice));
+        options.emplace_back(std::move(oo));
+      }
+      eo["options"] = picojson::value(std::move(options));
+    }
     entries[id] = picojson::value(std::move(eo));
   }
   picojson::object settings;
@@ -1070,6 +1140,7 @@ Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, b
       if (xml.empty())
         return {false, "The mod is not downloaded yet."};
       state.entries[e.id].xml = xml;
+      state.entries[e.id].options = e.riivolution_options;
     }
     else
     {
@@ -1115,20 +1186,49 @@ Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, b
   return {true, {}};
 }
 
+std::vector<EnabledRiivolution> GetEnabledRiivolution(const std::string& game_id)
+{
+  std::vector<EnabledRiivolution> mods;
+  if (!GameIdOk(game_id))
+    return mods;
+  std::lock_guard lock{StateMutex()};
+  for (const auto& [id, rec] : LoadState(game_id).entries)
+  {
+    if (rec.xml.empty() || !SafeRelativePath(rec.xml))
+      continue;
+    const std::string path = RiivolutionDir(id) + "/" + rec.xml;
+    if (File::Exists(path))
+      mods.push_back({path, rec.options});
+  }
+  return mods;
+}
+
 std::vector<DiscIO::Riivolution::Patch> GetRiivolutionPatches(const std::string& game_id,
                                                               std::optional<u16> revision,
                                                               std::optional<u8> disc_number)
 {
   DiscIO::GameModDescriptorRiivolution descriptor;
-  for (const std::string& xml : GameMods::GetEnabledRiivolutionXmls(game_id))
+  for (const EnabledRiivolution& mod : GetEnabledRiivolution(game_id))
   {
     // The XML sits in <root>/riivolution/.
-    descriptor.patches.push_back({xml, fs::path(xml).parent_path().parent_path().string(), {}});
+    DiscIO::GameModDescriptorRiivolutionPatch patch{
+        mod.xml, fs::path(mod.xml).parent_path().parent_path().string(), {}};
+    for (const RiivolutionOption& opt : mod.options)
+      patch.options.push_back({opt.section, "", opt.option, opt.choice});
+    descriptor.patches.push_back(std::move(patch));
   }
   if (descriptor.patches.empty())
     return {};
-  return DiscIO::Riivolution::GenerateRiivolutionPatchesFromGameModDescriptor(descriptor, game_id,
-                                                                              revision, disc_number);
+  auto patches = DiscIO::Riivolution::GenerateRiivolutionPatchesFromGameModDescriptor(
+      descriptor, game_id, revision, disc_number);
+  for (const auto& p : patches)
+  {
+    NOTICE_LOG_FMT(BOOT,
+                   "Riivolution mod {}: {} memory, {} file, {} folder patch(es), {} savegame patch(es)",
+                   p.m_id, p.m_memory_patches.size(), p.m_file_patches.size(),
+                   p.m_folder_patches.size(), p.m_savegame_patches.size());
+  }
+  return patches;
 }
 }  // namespace GameMods::Internal
 
@@ -1328,17 +1428,8 @@ bool StartInstall(List list, const std::string& game_id, const std::string& id)
 std::vector<std::string> GetEnabledRiivolutionXmls(const std::string& game_id)
 {
   std::vector<std::string> xmls;
-  if (!GameIdOk(game_id))
-    return xmls;
-  std::lock_guard lock{StateMutex()};
-  for (const auto& [id, rec] : LoadState(game_id).entries)
-  {
-    if (rec.xml.empty() || !SafeRelativePath(rec.xml))
-      continue;
-    const std::string path = RiivolutionDir(id) + "/" + rec.xml;
-    if (File::Exists(path))
-      xmls.push_back(path);
-  }
+  for (const auto& mod : Internal::GetEnabledRiivolution(game_id))
+    xmls.push_back(mod.xml);
   return xmls;
 }
 

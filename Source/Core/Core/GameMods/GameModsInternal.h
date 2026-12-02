@@ -34,6 +34,16 @@ struct Setting
   std::string section, key, value;
 };
 
+// One Riivolution option a catalogue entry switches on: section and option as the XML names them,
+// choice 1-based (0 is off).
+struct RiivolutionOption
+{
+  std::string section, option;
+  u32 choice = 0;
+
+  bool operator==(const RiivolutionOption&) const = default;
+};
+
 struct Entry
 {
   List list = List::Mods;
@@ -46,6 +56,7 @@ struct Entry
   std::string kind, code_type, code_name, xml;
   std::vector<std::string> lines;
   std::vector<Setting> settings;
+  std::vector<RiivolutionOption> riivolution_options;
   // riivolution and textures
   std::vector<Source> parts;  // one for riivolution
   u64 size = 0;
@@ -91,6 +102,14 @@ std::mutex& StateMutex();
 
 // Called by the worker once the files are in place.
 Result SetEnabledLocked(List list, const std::string& game_id, const Entry& entry, bool enabled);
+
+// The enabled Riivolution mods of a game: XML path and the options it was switched on with.
+struct EnabledRiivolution
+{
+  std::string xml;
+  std::vector<RiivolutionOption> options;
+};
+std::vector<EnabledRiivolution> GetEnabledRiivolution(const std::string& game_id);
 
 // Riivolution patches of the enabled mods, for the boot.
 std::vector<DiscIO::Riivolution::Patch> GetRiivolutionPatches(const std::string& game_id,

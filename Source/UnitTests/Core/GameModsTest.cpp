@@ -20,6 +20,8 @@
 #include "Core/GameMods/GameModsInternal.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/PatchEngine.h"
+#include "DiscIO/GameModDescriptor.h"
+#include "DiscIO/RiivolutionParser.h"
 
 namespace fs = std::filesystem;
 namespace Internal = GameMods::Internal;
@@ -493,6 +495,131 @@ TEST(GameModsSys, ShippedCatalogueHasNoBadEntries)
     ASSERT_TRUE(parsed);
     EXPECT_EQ(parsed->size(), expected);
   }
+}
+
+namespace
+{
+constexpr const char* OPTION_XML = R"(<wiidisc version="1">
+  <id game="GFE"/>
+  <options>
+    <section name="Sec">
+      <option name="Pack">
+        <choice name="One"><patch id="p1"/></choice>
+        <choice name="Two"><patch id="p2"/></choice>
+      </option>
+      <option name="Other">
+        <choice name="On"><patch id="p3"/></choice>
+      </option>
+    </section>
+  </options>
+  <patch id="p1"><memory offset="0x80001000" value="01"/></patch>
+  <patch id="p2"><memory offset="0x80002000" value="02"/></patch>
+  <patch id="p3"><memory offset="0x80003000" value="03"/></patch>
+</wiidisc>)";
+
+std::vector<std::string> PatchIds(const std::vector<DiscIO::Riivolution::Patch>& patches)
+{
+  std::vector<std::string> ids;
+  for (const auto& p : patches)
+    ids.push_back(p.m_id);
+  return ids;
+}
+}  // namespace
+
+TEST_F(GameModsTest, RiivolutionOptionsParse)
+{
+  const std::string base = R"("kind":"riivolution","category":"mod","xml":"riivolution/a.xml",)"
+                           R"("source":{"type":"https","url":"https://example.com/a.zip"})";
+  const auto parse = [&](const std::string& extra) {
+    return Internal::ParseCatalog(GameMods::List::Mods, Catalog({Entry("riiv", base + extra)}));
+  };
+
+  EXPECT_TRUE(parse("")->at(0).riivolution_options.empty());
+  const auto good = parse(R"(,"riivolution_options":[{"section":"S","option":"Pack","choice":1},)"
+                          R"({"section":"S","option":"Off","choice":0}])");
+  ASSERT_TRUE(good);
+  ASSERT_EQ(good->size(), 1u);
+  const std::vector<Internal::RiivolutionOption> expected{{"S", "Pack", 1}, {"S", "Off", 0}};
+  EXPECT_EQ(good->at(0).riivolution_options, expected);
+
+  for (const char* bad : {R"(,"riivolution_options":"x")", R"(,"riivolution_options":[1])",
+                          R"(,"riivolution_options":[{"section":"","option":"P","choice":1}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"","choice":1}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"P"}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"P","choice":-1}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"P","choice":1.5}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"P","choice":"1"}])",
+                          R"(,"riivolution_options":[{"section":"S","option":"P","choice":1,"x":2}])"})
+  {
+    EXPECT_FALSE(parse(bad)->size()) << bad;
+  }
+  // size: Riivolution downloads only.
+  EXPECT_EQ(parse(R"(,"size":5635584227)")->at(0).size, 5635584227u);
+  EXPECT_TRUE(parse(R"(,"size":"big")")->empty());
+  const auto sized_code = Internal::ParseCatalog(
+      GameMods::List::Mods,
+      Catalog({Entry("c", R"("kind":"codes","category":"fix","code_type":"gecko","lines":["04000000 00000001"],)"
+                          R"("size":5)")}));
+  EXPECT_TRUE(sized_code->empty());
+  // Only Riivolution entries take the field.
+  const auto codes = Internal::ParseCatalog(
+      GameMods::List::Mods,
+      Catalog({Entry("c", R"("kind":"codes","category":"fix","code_type":"gecko","lines":["04000000 00000001"],)"
+                          R"("riivolution_options":[{"section":"S","option":"P","choice":1}])")}));
+  EXPECT_TRUE(codes->empty());
+}
+
+TEST_F(GameModsTest, RiivolutionOptionsSelectPatches)
+{
+  const std::string dir = m_dir + "/opt/riivolution";
+  ASSERT_TRUE(File::CreateFullPath(dir + "/x"));
+  ASSERT_TRUE(File::WriteStringToFile(dir + "/a.xml", OPTION_XML));
+  const auto run = [&](std::vector<DiscIO::GameModDescriptorRiivolutionPatchOption> options) {
+    DiscIO::GameModDescriptorRiivolution descriptor;
+    descriptor.patches.push_back({dir + "/a.xml", m_dir + "/opt", std::move(options)});
+    return PatchIds(DiscIO::Riivolution::GenerateRiivolutionPatchesFromGameModDescriptor(descriptor, GAME,
+                                                                                         0, 0));
+  };
+  EXPECT_TRUE(run({}).empty());
+  EXPECT_EQ(run({{"Sec", "", "Pack", 1}}), std::vector<std::string>{"p1"});
+  EXPECT_EQ(run({{"Sec", "", "Pack", 2}}), std::vector<std::string>{"p2"});
+  EXPECT_EQ(run({{"Sec", "", "Pack", 1}, {"Sec", "", "Other", 1}}), (std::vector<std::string>{"p1", "p3"}));
+  EXPECT_TRUE(run({{"Sec", "", "Pack", 0}}).empty());
+  EXPECT_TRUE(run({{"Nope", "", "Pack", 1}}).empty());  // wrong section
+}
+
+// The options travel from the catalogue entry through the state file to the boot.
+TEST_F(GameModsTest, RiivolutionOptionsReachTheBoot)
+{
+  const std::string base = R"("kind":"riivolution","category":"mod","xml":"riivolution/*.xml",)"
+                           R"("source":{"type":"https","url":"https://example.com/a.zip"})";
+  const std::string catalog =
+      Catalog({Entry("with", base + R"(,"riivolution_options":[{"section":"Sec","option":"Pack","choice":2}])"),
+               Entry("without", base)});
+  SetCatalog(GameMods::List::Mods, catalog);
+  const auto install = [&](const std::string& id) {
+    const std::string dir = Internal::RiivolutionDir(id) + "/riivolution";
+    ASSERT_TRUE(File::CreateFullPath(dir + "/x"));
+    ASSERT_TRUE(File::WriteStringToFile(dir + "/a.xml", OPTION_XML));
+  };
+  install("with");
+  install("without");
+
+  // No options: as before, nothing is switched on.
+  ASSERT_TRUE(GameMods::SetEnabled(GameMods::List::Mods, GAME, "without", true).ok);
+  EXPECT_TRUE(Internal::GetRiivolutionPatches(GAME, 0, 0).empty());
+  ASSERT_TRUE(GameMods::SetEnabled(GameMods::List::Mods, GAME, "without", false).ok);
+
+  ASSERT_TRUE(GameMods::SetEnabled(GameMods::List::Mods, GAME, "with", true).ok);
+  EXPECT_EQ(PatchIds(Internal::GetRiivolutionPatches(GAME, 0, 0)), std::vector<std::string>{"p2"});
+
+  // The catalogue changing or vanishing does not change what was switched on (state file).
+  SetCatalog(GameMods::List::Mods, Catalog({}));
+  EXPECT_EQ(PatchIds(Internal::GetRiivolutionPatches(GAME, 0, 0)), std::vector<std::string>{"p2"});
+
+  SetCatalog(GameMods::List::Mods, catalog);
+  ASSERT_TRUE(GameMods::SetEnabled(GameMods::List::Mods, GAME, "with", false).ok);
+  EXPECT_TRUE(Internal::GetRiivolutionPatches(GAME, 0, 0).empty());
 }
 
 // A patch that Sys has on by default, switched as the Mods tab does and read as a boot does.
