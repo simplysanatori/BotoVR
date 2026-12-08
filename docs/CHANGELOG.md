@@ -11,9 +11,17 @@ The first Boto VR release, with new art.
 - A VR menu with **Global** and **Per-Game** settings, save states with pictures, Autosave and **Show Stats**
 - Start another GameCube or Wii game without leaving VR: covers, banners, search, sorting and favourites
 - **Screen Curve**; move and resize the screen with the grips
+- Grab the VR menu with a grip; a grip on the screen behind it moves the screen
+- Grip and stick up or down in Immersive: **World Scale**
+- **Move Screens** for Touch, Focus 3 and Index controllers
+- **Fast Forward Speed**: 150%, 200%, 300% or 400%
+- **Menu Pauses Game**
+- **Background**: Black or Passthrough
+- **Report a Problem** in the Help menu and in the VR menu's settings, with **Controls Page** and **About Boto VR**
+- **Download Game Covers** and **Download Thumbnails** in the VR menu's settings
+- Azahar VR's names and order: **Reset Position**, the rail and the Main tab
 - **Edit Controls** for every GameCube and Wii controller, for every game or for one game
 - Mods, cheats, texture packs and **VR Patches** in the app; Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
 - **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on
-- **Report a Problem** in the Help menu and in the VR menu's settings
 - The installer moves version 0.9's program, saves and settings to `~/botovr`, `~/.local/share/botovr` and `~/.config/botovr`, and renames its Steam entry in place
 - Controls changed in SteamVR's own controller bindings have to be set again

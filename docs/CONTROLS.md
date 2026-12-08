@@ -16,6 +16,7 @@
 | Hold **R3** for 1 second | Reset the screen or view | |
 | Grip | Move the screen | **Lock Screen** turns it off |
 | Grip and stick | Screen distance and size | |
+| Grip, then that hand's stick up or down | **World Scale** | Immersive. Up makes the world bigger |
 | Grip and D-Pad left or right | Nudge the screen | |
 | Grip and D-Pad up or down | **Screen Curve**, a step at a time | Stereoscopic 3D |
 
@@ -37,23 +38,29 @@ In Flat, these work the same way: stopping the game, Quick Save, Quick Load and 
 
 Point at it with either controller. The trigger or **A** chooses, **B** goes back, **Menu** closes it. A stick scrolls a list. Point at a row for a moment and it says what it does, or why it is greyed.
 
+A grip on the menu holds it: it follows that hand, 0.6 to 3 m away, until you let go. It opens in front of you again next time. A grip on the screen behind the menu moves the screen as in a game, and the menu comes back when you let go.
+
 | Tab | What is on it |
 |---|---|
-| **Main** | **Continue**, **Quick Save**, **Quick Load**, **Save State**, **Load State**, **Screenshot**, **Restart**, **Fast Forward** (**Wii Home** in a Wii game), **Close Game**, **Switch to Flat** |
+| **Main** | **Continue**, **Quick Save**, **Quick Load**, **Screenshot**, **Save State**, **Load State**, **Restart**, **Fast Forward** (**Wii Home** in a Wii game), **Close Game**, **Switch to Flat** |
 | **Games** | The games of the window's list. A press starts one, after a question; the three dots have more |
-| **Position** | **Reset Screen** or **Reset View**, **Display**, **Distance**, **Size**, **Screen Curve**, **Aspect Ratio**, **Lock Screen**, **2D Parts on a Screen** |
-| **Stats** | **Show Stats**, **Stats Position** and the numbers of the last second |
+| **Position** | **Reset Position** or **Reset View**, **Move Screens** (Touch, Focus 3 and Index controllers), **Display**, **Distance**, **Size**, **Screen Curve**, **Aspect Ratio**, **Lock Screen**, **2D Parts on a Screen** |
 | **Controls** | The game's controller with what is on each control, **Edit Controls**, and **Shortcuts** with the table above |
 | **Mods** | **Mods and Cheats** and **Textures** for the game |
+| **Stats** | **Show Stats**, **Stats Position** and the numbers of the last second |
 | **Settings** | **General**, **Graphics** and **Immersive** |
 
-The game is paused behind the menu. On **Position**, and on **Graphics** and **Immersive** of **Settings**, it runs, so a change shows at once.
+The game is paused behind the menu. On **Position**, and on **Graphics** and **Immersive** of **Settings**, it runs, so a change shows at once. With **Menu Pauses Game** off (**Settings** > **General**) it always runs.
+
+### Move Screens
+
+Touch, Focus 3 and Index controllers have their grips as the bumpers in a game, so they can't hold the screen there. **Move Screens** on **Position** pauses the game and puts the menu away. A grip on the screen moves it as the Frame's grip does in a game, and the other hand's stick is the D-Pad. In Immersive, a grip and its stick up or down change **World Scale**. **B** or **Menu** brings the menu back.
 
 **Global** and **Per-Game** at the top right say whose settings the page shows and changes: every game's, or only this game's. A game's own value is in front of the global one. The three dots have **Use Global Values for All**, which removes this game's values on that page.
 
 ### Games
 
-The chips show all games, **GameCube** or **Wii**; **Search** finds games as you type, and **Sort** changes their order. **Add Folder** adds a folder of games to the list, as **Paths** in the window does. The right stick scrolls; the D-Pad or the left stick goes from game to game, and **A** chooses. Choosing a game asks before the running one closes; the running game's tile goes back to it. The three dots of a tile, or **X** with the D-Pad, have:
+The chips show all games, **GameCube** or **Wii**; **Search** finds games as you type, and **Sort** changes their order. **Add Folder** adds a folder of games to the list, as **Paths** in the window does. **Download Thumbnails** is in **Settings** > **General**. The right stick scrolls; the D-Pad or the left stick goes from game to game, and **A** chooses. Choosing a game asks before the running one closes; the running game's tile goes back to it. The three dots of a tile, or **X** with the D-Pad, have:
 
 | | |
 |---|---|
@@ -63,7 +70,6 @@ The chips show all games, **GameCube** or **Wii**; **Search** finds games as you
 | **No Cover** | Its banner, or else its initials |
 | **Use My Own Image** | A PNG or JPEG image of yours |
 | **Reset Cover** | The cover it has by itself |
-| **Download Thumbnails** | Covers and banners for all games that lack one |
 
 ### Stats
 

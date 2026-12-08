@@ -8,8 +8,9 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 |---|---|
 | **Continue** | Back to the game |
 | **Quick Save**, **Quick Load** | Saves and loads the quick slot |
+| **Screenshot** | |
 | **Save State**, **Load State** | Slots with pictures, and the autosaves |
-| **Screenshot**, **Restart** | |
+| **Restart** | |
 | **Fast Forward** | In a Wii game, **Wii Home** |
 | **Close Game** | Back to the window |
 | **Switch to Flat** | The running game goes on in a flat window |
@@ -22,19 +23,41 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | Search | Finds games as you type |
 | Sort | **Recently Played**, **Favourites First**, **Title** or **Play Time** |
 | **Add Folder** | Adds a folder of games to the list |
-| The three dots of a game | **Play** or **Continue**, **Favourite**, **Choose Another Cover**, **No Cover**, **Use My Own Image**, **Reset Cover**, **Download Thumbnails** |
+| The three dots of a game | **Play** or **Continue**, **Favourite**, **Choose Another Cover**, **No Cover**, **Use My Own Image**, **Reset Cover** |
 
 ## Position
 
 | Setting | What it does |
 |---|---|
-| **Reset Screen** or **Reset View** | Back in front of you |
+| **Reset Position** or **Reset View** | Back in front of you |
+| **Move Screens** | Touch, Focus 3 and Index controllers: pauses the game while the grips move the screen. **B** or **Menu** to finish |
 | **Display** | **Stereoscopic 3D** or **Immersive**. **Flat** is in the window's settings |
 | **Distance**, **Size** | Of the screen. In Immersive, of the one for 2D parts |
 | **Screen Curve** | Off to 90°, in steps of 15°. Greyed where the VR runtime cannot curve a screen |
 | **Aspect Ratio** | Auto, 16:9 or 4:3 |
 | **Lock Screen** | Keeps the grips from moving the screen |
 | **2D Parts on a Screen** | Immersive: menus, videos and the HUD on a screen in front of you |
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| **Game**, **Shortcuts** | The game's controller, or the emulator's own buttons |
+| **GameCube**, **Wii Remote**, **+ Nunchuk**, **Sideways**, **Classic** | The controller of a Wii game |
+| **Edit Controls** | Changes the mapping. **Profile** switches between **Default** and the saved profiles |
+| **Reset to Default** | The Steam Frame layout of this controller |
+
+More: [CONTROLS.md](CONTROLS.md#editing-the-controls).
+
+## Mods
+
+| Page | What is on it |
+|---|---|
+| **Mods and Cheats** | Mods, cheats, patches and game settings for the game |
+| **Textures** | Texture packs for the game |
+| **VR Patches** | dolphinXR's scripts for the game: VR controls and first-person views. All off by default |
+
+Changes are for the game's next start.
 
 ## Stats
 
@@ -59,35 +82,16 @@ The tab shows the last second the game ran, with **Show Stats** off too.
 
 The **Stats** tab of the VR menu shows the last second the game ran, with **Show Stats** off too.
 
-## Controls
-
-| Control | What it does |
-|---|---|
-| **Game**, **Shortcuts** | The game's controller, or the emulator's own buttons |
-| **GameCube**, **Wii Remote**, **+ Nunchuk**, **Sideways**, **Classic** | The controller of a Wii game |
-| **Edit Controls** | Changes the mapping. **Profile** switches between **Default** and the saved profiles |
-| **Reset to Default** | The Steam Frame layout of this controller |
-
-More: [CONTROLS.md](CONTROLS.md#editing-the-controls).
-
-## Mods
-
-| Page | What is on it |
-|---|---|
-| **Mods and Cheats** | Mods, cheats, patches and game settings for the game |
-| **Textures** | Texture packs for the game |
-| **VR Patches** | dolphinXR's scripts for the game: VR controls and first-person views. All off by default |
-
-Changes are for the game's next start.
-
 ## Settings
 
 ### General
 
 | Setting | What it does |
 |---|---|
+| **Background** | **Black** or **Passthrough**: your room around the screen, if the headset can |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
-| **Passthrough** | Your room around the game, if the headset can |
+| **Fast Forward Speed** | 150%, 200%, 300% or 400%: 200% by default. Also in Flat |
+| **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
 | **Frame Pacing** | **Every Refresh**: a picture at each refresh of the headset. **Match Game**: one for each frame of the game, and SteamVR smooths the motion |
@@ -95,7 +99,11 @@ Changes are for the game's next start.
 | **Autosave** | A state while you play and when you close the game. Off by default |
 | **Every** | Minutes of play between two autosaves: 5 by default |
 | **Keep** | How many: 3 by default |
-| **Report a Problem** | Saves a report in Downloads. Nothing is sent |
+| **Download Game Covers** | Under **Games**. The same as in the window, below |
+| **Download Thumbnails** | Covers and banners for all games that lack one |
+| **Report a Problem** | Under **Help**. Saves a report in Downloads. Nothing is sent |
+| **Controls Page** | Opens [CONTROLS.md](CONTROLS.md) on GitHub |
+| **About Boto VR** | The version, and the build when you press it |
 | **Support simplysanatori** | Opens ko-fi.com/sana748653 |
 
 ### Graphics
@@ -135,7 +143,7 @@ All are off by default. In the window they are under **Advanced**.
 | Setting | What it does |
 |---|---|
 | **Immersive Mode** | Immersive or Stereoscopic 3D. The same as **Display** on **Position** |
-| **World Scale** | Game units per meter. Higher makes the world smaller |
+| **World Scale** | Game units per meter. Higher makes the world smaller. In a game, hold a grip and push that hand's stick up or down |
 | **3D Strength** | How deep the world looks. 100% is natural |
 | **Lean Back**, **Camera Forward**, **Camera Height** | Where the camera is |
 | **Head Tracking** | **Turn and Move** (6DoF), **Turn Only** (3DoF) or **Off** |
