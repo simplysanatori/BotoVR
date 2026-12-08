@@ -104,6 +104,8 @@ Changes are for the game's next start.
 |---|---|
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings the world nearer |
+| **HUD Depth** | Stereoscopic 3D: moves the 2D HUD off the screen, below 0 nearer and above 0 farther. **Off** at 0 |
+| **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, as through a window. Off by default |
 | **Internal Resolution** | How sharp the game is drawn |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
@@ -114,6 +116,7 @@ Changes are for the game's next start.
 | **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Display** in the headset |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
 | **Gamma** | Darkens a picture that is too bright |
+| **Shader** | Dolphin's post-processing shaders, and your own from the `Shaders` folder of the user folder. Each one costs a pass over each eye's picture. **Off** by default |
 
 #### Performance
 
