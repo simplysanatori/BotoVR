@@ -1,11 +1,11 @@
-# Baiji VR Plus
+# Boto VR
 
 GameCube and Wii games in VR, running standalone on the Valve Steam Frame (PC VR to come).
 From the developer of Azahar VR. See also [Azahar VR](https://github.com/simplysanatori/AzaharVR) for 3DS, DS and GBA games.
 
-It is my unofficial fork of [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf, the Steam Frame version of iChris4's [dolphinXR](https://github.com/iChris4/dolphinXR/), which is based on [Dolphin](https://dolphin-emu.org/).
+It is my own project, started from [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf, the Steam Frame version of iChris4's [dolphinXR](https://github.com/iChris4/dolphinXR/), which is based on [Dolphin](https://dolphin-emu.org/). It has dolphinXR's features too.
 
-![Baiji VR Plus](docs/images/cover.jpg)
+![Boto VR](docs/images/cover.jpg)
 
 ## Features
 
@@ -19,7 +19,7 @@ It is my unofficial fork of [Baiji](https://github.com/thejerf/baijiSteamVR) by 
 
 ## Built on Baiji
 
-[Baiji](https://github.com/thejerf/baijiSteamVR) got all of this started. thejerf made dolphinXR a native Steam Frame app, with the 3D, the Frame's controllers and the smooth frames this is built on. Thank you! I plan to bring my fixes back to it.
+[Baiji](https://github.com/thejerf/baijiSteamVR) got all of this started. thejerf made dolphinXR a native Steam Frame app, with the 3D, the Frame's controllers and the smooth frames this is built on. Thank you! Fixes can still go both ways between the two.
 
 ## 3D modes
 
@@ -92,14 +92,14 @@ Off by default: **Dynamic Resolution**, **Pin Emulation Threads**, **Performance
 
 ## Install
 
-- [Frametanium](https://github.com/Cogential/frametanium): add `simplysanatori/BaijiVRPlus`.
-- [FrameDrop](https://framedropvr.com): [Install with FrameDrop](https://framedropvr.com/install?manifest=https%3A%2F%2Fgithub.com%2Fsimplysanatori%2FBaijiVR%2Freleases%2Flatest%2Fdownload%2Fbaijivr.framedrop.json).
-- By hand: download `baijivr-<version>-linux-arm64.tar.gz` from [Releases](https://github.com/simplysanatori/BaijiVRPlus/releases). In Konsole on the Frame:
+- [Frametanium](https://github.com/Cogential/frametanium): add `simplysanatori/BotoVR`.
+- [FrameDrop](https://framedropvr.com): [Install with FrameDrop](https://framedropvr.com/install?manifest=https%3A%2F%2Fgithub.com%2Fsimplysanatori%2FBotoVR%2Freleases%2Flatest%2Fdownload%2Fbotovr.framedrop.json).
+- By hand: download `botovr-<version>-linux-arm64.tar.gz` from [Releases](https://github.com/simplysanatori/BotoVR/releases). In Konsole on the Frame:
 
   ```sh
-  mkdir -p ~/Downloads/baijivr
-  tar -xzf ~/Downloads/baijivr-<version>-linux-arm64.tar.gz -C ~/Downloads/baijivr
-  bash ~/Downloads/baijivr/install.sh
+  mkdir -p ~/Downloads/botovr
+  tar -xzf ~/Downloads/botovr-<version>-linux-arm64.tar.gz -C ~/Downloads/botovr
+  bash ~/Downloads/botovr/install.sh
   ```
 
 Building it yourself: [user guide](docs/USER_GUIDE.md#build-and-install-from-a-pc).
@@ -130,12 +130,14 @@ The ones with **View** work in Flat, too. Full list: [docs/CONTROLS.md](docs/CON
 
 Quit the emulator, then install the new version the same way.
 
+Coming from Baiji VR: the installer moves the program to `~/botovr` and keeps your saves, settings and Steam entry.
+
 ## Uninstall
 
 In Konsole on the Frame. `--purge` also deletes your settings and saves. [More](docs/USER_GUIDE.md#uninstall).
 
 ```sh
-~/baiji/bin/baiji-uninstall
+~/botovr/bin/boto-vr-uninstall
 ```
 
 ## Troubleshooting
@@ -149,12 +151,12 @@ More: [docs/USER_GUIDE.md](docs/USER_GUIDE.md#troubleshooting).
 ## Reporting a problem
 
 - **Send Report**: choose **Help** > **Report a Problem** in the window, write what happened and press **Send Report**.
-- **Save Report**: in the window, or **Settings** > **General** > **Report a Problem** in the VR menu. A zip is saved in Downloads. Attach it to an [issue](https://github.com/simplysanatori/BaijiVRPlus/issues).
+- **Save Report**: in the window, or **Settings** > **General** > **Report a Problem** in the VR menu. A zip is saved in Downloads. Attach it to an [issue](https://github.com/simplysanatori/BotoVR/issues).
 - After a crash, the next start offers a report.
 
 **See What's Sent** shows everything in a report. Nothing is sent unless you press **Send Report**.
 
-For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on the Frame and play until the problem happens. Don't report this fork's problems to Dolphin or Baiji.
+For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on the Frame and play until the problem happens. Don't report Boto VR's problems to Dolphin or Baiji.
 
 ## Roadmap (planned)
 
@@ -176,7 +178,7 @@ If you want to support this app or my other VR emulator, [Azahar VR](https://git
 
 ## Credits
 
-- [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf: the native Steam Frame version this is built on
+- [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf: the native Steam Frame version Boto VR started from
 - [dolphinXR](https://github.com/iChris4/dolphinXR/) by iChris4: the VR modes, VR Patches, Wii Remote motion and some performance switches
 - [Dolphin](https://dolphin-emu.org/): the emulator
 - [Azahar VR](https://github.com/simplysanatori/AzaharVR), my Azahar fork: the VR menu, Dynamic Resolution, the window in Game Mode and downloads

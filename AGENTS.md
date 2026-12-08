@@ -109,30 +109,30 @@
   SteamOS WirePlumber creates a `spatialize_filter_chain` for output streams when the
   built-in speaker sink is default. `node.stream.enable-spatial-audio` is a global
   setting, and the current policy has no per-application opt-out. Do not change this
-  global setting for Baiji; leave the UI-position spatialization documented as a quirk
+  global setting for Boto VR; leave the UI-position spatialization documented as a quirk
   unless Frame exposes a supported per-stream opt-out.
-- Baiji is a Steam Frame-only Dolphin cut; changes may be intentionally more
-  aggressive than upstream Dolphin. This branch is temporary and can end once
-  upstream incorporates its features. Inspect Baiji data only under
-  `~/.config/baiji` and `~/.local/share/baiji`; ignore the separate Dolphin
-  installation/config. Legacy INI filenames may remain, but Dolphin installation
-  or user-data paths inside Baiji config are suspicious and must not be followed.
-- Never modify Frame/SteamOS/SteamVR system or runtime settings as part of Baiji
+- Boto VR is a Steam Frame-only Dolphin cut; changes may be intentionally more
+  aggressive than upstream Dolphin. It is a standalone project that started from
+  thejerf's Baiji; fixes may still be shared both ways. Inspect its data only under
+  `~/.config/baiji` and `~/.local/share/baiji` (Baiji VR's folder names, kept); ignore
+  the separate Dolphin installation/config. Legacy INI filenames may remain, but Dolphin
+  installation or user-data paths inside its config are suspicious and must not be followed.
+- Never modify Frame/SteamOS/SteamVR system or runtime settings as part of Boto VR
   development, testing, or deployment, even for temporary experiments. Treat
-  `~/.config/openvr/config/steamvr.vrsettings` and other non-Baiji settings as
-  read-only; keep testing changes within Baiji-owned code, binaries, and config.
+  `~/.config/openvr/config/steamvr.vrsettings` and other non-Boto VR settings as
+  read-only; keep testing changes within Boto VR's own code, binaries, and config.
 - Frame build: from the repository root run
-  `INSTALL_PREFIX=/home/steamos/baiji ./scripts/compile-cross-sdk.sh`, then
+  `INSTALL_PREFIX=/home/steamos/botovr ./scripts/compile-cross-sdk.sh`, then
   `./scripts/deploy-frame.sh frame`. The build uses Podman, installs the AArch64 KDE SDK
   into ignored `state/` via Flatpak when missing, rebuilds the image when
   `Containerfile.cross` changes, and stages to
   `state/stage-frame/`. Its persistent build/cache are
   `state/build-baiji/` and `state/ccache-cross-sdk/`. It configures
   `ENABLE_TESTS=OFF`; this is not a test build.
-- Snapshot release tarballs should use a fresh `STAGE_DIR` with the same Frame cross-SDK
-  build, then archive its `home/steamos/baiji` tree so the tarball root is `baiji/`. The
-  recipe and upgrade verification are in `docs/build-runbook.md`; do not upload or publish
-  without an explicit request.
+- Release files use a fresh `STAGE_DIR` with the same Frame cross-SDK build, packaged by
+  `scripts/release/make-release.sh` (`botovr-<version>-linux-arm64.tar.gz`, the FrameDrop zip and
+  `botovr.framedrop.json`) and checked by `scripts/release/test-release.sh`. The recipe is in
+  `docs/build-runbook.md`; do not upload or publish without an explicit request.
 - `scripts/compile.sh [native|aarch64] [target...]` is the general container build
   helper; it defaults to `native` and `dolphin-emu`. It uses cached local Podman
   images `baijisteamvr-build:amd64` and `baijisteamvr-build:arm64` and does not rebuild
@@ -144,22 +144,24 @@
   cause one full rebuild, but later builds should be incremental. Use
   `compile-cross-sdk.sh` for the maintained Steam Frame SDK/staging workflow above.
 - `scripts/compile.sh aarch64 dolphin-emu` builds an arm64 executable at
-  `state/build-aarch64/Binaries/baiji`, but this uses the Ubuntu 26.04 build image
+  `state/build-aarch64/Binaries/botovr`, but this uses the Ubuntu 26.04 build image
   (glibc 2.43). The Frame has glibc 2.39, so do not copy that raw executable there;
   use `compile-cross-sdk.sh` and its Frame-compatible SDK/staging output instead.
 - For binary-only Frame builds, atomically replace
-  `~/baiji/bin/baiji` with `state/stage-frame/home/steamos/baiji/bin/baiji`; this is
-  the emulator executable launched by `~/baiji/bin/baiji-vr` from the Big Picture /
-  Gamescope shortcut. Leave `baiji-vr` in place. Use `deploy-frame.sh` when staged
+  `~/botovr/bin/botovr` with `state/stage-frame/home/steamos/botovr/bin/botovr`; this is
+  the emulator executable launched by `~/botovr/bin/boto-vr` from the Big Picture /
+  Gamescope shortcut. Leave `boto-vr` in place. Use `deploy-frame.sh` when staged
   libraries/assets also changed.
   The user promoted the current Frame build to known-good on 2026-10-04 despite
   uncertainty about intermittent controller input and reported performance improvement.
-  Preserve `~/baiji/bin/baiji-known-good`; only replace it on explicit user promotion.
-  To restore the Big Picture shortcut to that build, copy it back to `~/baiji/bin/baiji`.
+  Preserve `~/botovr/bin/botovr-known-good` (the installer carries it over from Baiji VR's
+  `~/baiji/bin/baiji-known-good`); only replace it on explicit user promotion. A Baiji VR
+  build has `/home/steamos/baiji/share/baiji` built in as its data folder, which the upgrade
+  removes. To restore the Big Picture shortcut to that build, copy it back to `~/botovr/bin/botovr`.
   We cannot test headset controls directly from the development host: collaborate with
   the user on debug runs and retrieve logs over SSH.
 - On the Frame, creating `~/.config/baiji/debug-logging` makes the existing
-  `baiji-vr` shortcut enable verbose Video/OpenXR/Controller Interface (`CI`) logging.
+  `boto-vr` shortcut enable verbose Video/OpenXR/Controller Interface (`CI`) logging.
   Retrieve `~/.local/share/baiji/Logs/dolphin.log` and
   `~/.local/share/baiji/Logs/baiji-launcher.log` over SSH; remove the marker to
   return to normal logging. Collaborate with the user for headset input tests, then
@@ -169,9 +171,9 @@
 - Steam Frame debugging guidance, especially core-dump access and processing, is at
   <https://partner.steamgames.com/doc/steamhardware/steamframe/debugging>; consult it
   before retrieving or processing Frame crash dumps.
-- The deploy script copies Baiji-named files under `~/baiji` on the target. CLI
+- The deploy script copies Boto VR's files under `~/botovr` on the target. CLI
   smoke tests are documented in `docs/build-runbook.md`; the GUI launcher is
-  `baiji-vr`.
+  `boto-vr`.
 - For a host Linux VR build, configure with
   `cmake -S . -B Build -DENABLE_VR=ON -DENABLE_VULKAN=ON`, then build with
   `cmake --build Build --target dolphin-emu -j "$(nproc)"`.
@@ -186,7 +188,7 @@
   runbook marks it for reviewed use on a fresh checkout only.
 - Keep build/cache/staging outputs in ignored `state/` and `dist/`. Do not deploy
   or alter unrelated existing Frame binaries, user data, or Steam shortcuts;
-  follow the runbook's Baiji-only paths. Do not publish from this checkout unless
+  follow the runbook's Boto VR-only paths. Do not publish from this checkout unless
   explicitly requested.
 - This project is not particularly worried about linting. Don't worry
   about trying to run clang-format. Nor is there any practical way to
@@ -219,13 +221,19 @@
   SDK integration details, not as a substitute for checking extensions exposed by the
   Frame runtime.
 
-## Baiji VR fork
+## Boto VR
 
 Technical detail moved out of the README. The README is for players and stays short, in Azahar for Frame's layout; the
 rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `docs/CHANGELOG.md`. `README.upstream.md`
 is Baiji's README as it was at 75d194fd95 and is not edited.
 
-- The fork starts at Baiji's 75d194fd95 (`develop`). The plan is to bring its changes upstream.
+- Boto VR started from Baiji's 75d194fd95 (`develop`) and is now its own project; fixes may still be shared
+  with Baiji both ways.
+- Boto VR (2026-12-08): renamed from Baiji VR; program in ~/botovr, user data still ~/.config/baiji and ~/.local/share/baiji.
+  Kept on purpose: the `BaijiSteamVR` config system and Qt settings names, `baiji-launcher.log`, the Sentry
+  identifiers (`baijivr@<version>`, `sdk.name` and client `baijivr`), the OpenXR action set `baiji_input`, the
+  desktop/DBus id `org.baijisteamvr.BaijiSteamVR`, the `BAIJI_*` build and environment variables, Podman images
+  and `state/` paths.
 - Path of Radiance had three causes: a dual-core FIFO reset beside the GPU thread (`ProcessorInterface` waits for
   it), the game's own GPU-hang watchdog (patched off for `GFEE01` only, in `Data/Sys/GameSettings/GFEE01.ini`), and
   CTRL turning the reads off while the GPU thread was mid-command (`FlushGpu` in `CommandProcessor`). Stopping the

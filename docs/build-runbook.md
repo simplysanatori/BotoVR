@@ -1,15 +1,15 @@
-# BaijiSteamVR native Steam Frame build
+# Boto VR native Steam Frame build
 
 ## Repository layout
 
-The Git repository is the project root (`~/src/baijiSteamVR`). Build inputs live in
+The Git repository is the project root. Build inputs live in
 the repository; ignored local state and outputs are kept in `state/` and `dist/`.
 The old Flatpak application build and deployment scripts are archived in
 `legacy/flatpak/` and are not used for Steam Frame builds.
 
 - `scripts/compile-cross-sdk.sh` — cross-build, native install staging, and bundled
   dependency collection for AArch64.
-- `scripts/deploy-frame.sh` — transfer only the Baiji executable, library, and data
+- `scripts/deploy-frame.sh` — transfer only the Boto VR executable, library, and data
   paths to a Frame (`frame` by default); it never deletes or replaces old binaries.
 - `state/flatpak-home/.../org.kde.Sdk/aarch64/6.10/active/files` — AArch64 KDE SDK
   sysroot used for compilation and Qt plugin/library collection; `compile-cross-sdk.sh`
@@ -25,7 +25,7 @@ The old Flatpak application build and deployment scripts are archived in
 From the project root:
 
 ```bash
-INSTALL_PREFIX=/home/steamos/baiji ./scripts/compile-cross-sdk.sh
+INSTALL_PREFIX=/home/steamos/botovr ./scripts/compile-cross-sdk.sh
 ./scripts/deploy-frame.sh frame
 ```
 
@@ -33,68 +33,55 @@ Steam Frame StereoScreen submits both eye blits together. The submit worker wait
 GPU fence, then releases both swapchain images and publishes the quad layers; while the pair is
 pending, the video thread can advance and the XR pacing thread reprojects the last completed pair.
 
-The build installs locally under `state/stage-frame/home/steamos/baiji` before
-deployment. App executables use the `baiji` names. Private dynamic libraries are
-installed below `~/baiji/lib/baiji`; application data is in `~/baiji/share/baiji`.
-Localized catalogs, when available, are kept under `~/baiji/share/baiji/locale` so the
+The build installs locally under `state/stage-frame/home/steamos/botovr` before
+deployment. App executables are `botovr`, `botovr-nogui` and `botovr-tool`, with the
+launcher `boto-vr` and the uninstaller `boto-vr-uninstall`. Private dynamic libraries are
+installed below `~/botovr/lib/botovr`; application data is in `~/botovr/share/botovr`.
+Localized catalogs, when available, are kept under `~/botovr/share/botovr/locale` so the
 app never reads the existing install's shared locale directory.
 No Dolphin-named executable, last-good binary, or legacy user-data directory is used
-or modified.
+or modified. User data keeps Baiji VR's folders, `~/.config/baiji` and `~/.local/share/baiji`.
 The Frame's glibc is 2.39, so the dependency collector leaves glibc, `libmvec`, and
 `libgpg-error` to the Frame's compatible system copies instead of bundling newer SDK
 builds.
 
-## Build a snapshot release tarball
+## Build a release
 
-Build the normal Frame targets into a fresh staging directory, then archive the installed
-`baiji/` directory. A separate stage prevents files left by an older staged install from
+Build the normal Frame targets into a fresh staging directory, then package it with
+`scripts/release/make-release.sh`. A separate stage prevents files left by an older staged install from
 leaking into the release, while the normal CMake build and ccache remain incremental:
 
 ```bash
-VERSION=v0.2-alpha
+VERSION=0.10.0
 STAGE_DIR="$(mktemp -d "$PWD/state/stage-release-$VERSION.XXXXXX")"
-BAIJI_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/baiji STAGE_DIR="$STAGE_DIR" \
+BAIJI_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/botovr STAGE_DIR="$STAGE_DIR" \
   ./scripts/compile-cross-sdk.sh
-ARCHIVE="dist/baiji-$VERSION.tar.bz2"
-tar --sort=name -cjf "$ARCHIVE" -C "$STAGE_DIR/home/steamos" baiji
+scripts/release/make-release.sh "$VERSION" "$STAGE_DIR/home/steamos/botovr" "$HOME/release-out"
+scripts/release/test-release.sh "$STAGE_DIR/home/steamos/botovr"
 ```
 
-The archive's root entry is `baiji/`, matching the snapshot installation and upgrade
-commands in `README.upstream.md`. Check the archive contents and checksum before attaching it to a
-GitHub release; release upload/publication is a separate explicit step.
-
-To test an upgrade without touching a Frame install, extract the prior release and then the new
-archive into the same temporary home. Confirm the resulting install matches the new archive and
-that Baiji user data outside `baiji/` remains present:
-
-```bash
-UPGRADE_TEST="$(mktemp -d)"
-trap 'rm -rf "$UPGRADE_TEST"' EXIT
-mkdir -p "$UPGRADE_TEST/home/.config/baiji" "$UPGRADE_TEST/home/.local/share/baiji"
-touch "$UPGRADE_TEST/home/.config/baiji/upgrade-test" \
-  "$UPGRADE_TEST/home/.local/share/baiji/upgrade-test"
-tar -xjf baiji-v0.1-alpha.tar.bz2 -C "$UPGRADE_TEST/home"
-tar -xjf "$ARCHIVE" -C "$UPGRADE_TEST/home"
-tar -djf "$ARCHIVE" -C "$UPGRADE_TEST/home"
-test -f "$UPGRADE_TEST/home/.config/baiji/upgrade-test"
-test -f "$UPGRADE_TEST/home/.local/share/baiji/upgrade-test"
-```
+It writes `botovr-<version>-linux-arm64.tar.gz`, `botovr-<version>-framedrop-linux-arm64.zip`,
+`botovr.framedrop.json` and `SHA256SUMS`. `test-release.sh` installs the release in a scratch home
+and checks fresh installs, updates, the upgrade from Baiji VR's `~/baiji` (known-good kept, user data
+kept, the Steam entry renamed in place), FrameDrop's `run.sh` and the uninstaller. Check the archive
+contents and checksum before attaching it to a GitHub release; release upload/publication is a
+separate explicit step.
 
 Smoke-test the CLI on the Frame:
 
 ```bash
-ssh frame 'LD_LIBRARY_PATH="$HOME/baiji/lib/baiji" "$HOME/baiji/bin/baiji-tool" --help'
-ssh frame 'LD_LIBRARY_PATH="$HOME/baiji/lib/baiji" "$HOME/baiji/bin/baiji-nogui" --help'
+ssh frame 'LD_LIBRARY_PATH="$HOME/botovr/lib/botovr" "$HOME/botovr/bin/botovr-tool" --help'
+ssh frame 'LD_LIBRARY_PATH="$HOME/botovr/lib/botovr" "$HOME/botovr/bin/botovr-nogui" --help'
 ```
 
-To launch the Baiji GUI in the nested X11 desktop with the SteamVR runtime:
+To launch the Boto VR GUI in the nested X11 desktop with the SteamVR runtime:
 
 ```bash
-ssh frame 'BAIJI_DISPLAY=:0 "$HOME/baiji/bin/baiji-vr"'
+ssh frame 'BAIJI_DISPLAY=:0 "$HOME/botovr/bin/boto-vr"'
 ```
 
 The launcher preserves the Steam-provided `DISPLAY` (defaulting to `:2` for a direct
-nested-desktop launch), uses Qt's XCB platform plugin from Baiji's private library
+nested-desktop launch), uses Qt's XCB platform plugin from Boto VR's private library
 directory, selects `/opt/steamvr/steamxr_linuxarm64.json`, and writes launcher logs
 under `~/.local/share/baiji/Logs/`.
 
@@ -121,7 +108,7 @@ performance overlays, and core-dump debugging:
 - The SDK overlay is mounted as one sysroot view; avoid adding nested binds beneath the
   read-only SDK mount, which Podman/runc cannot create on some systems.
 - Debug symbols are off by default. Prefix the build command with `DEBUG_SYMBOLS=1` to
-  include them in both Baiji and the bundled libevdev build.
+  include them in both Boto VR and the bundled libevdev build.
 - `scripts/fix-submodules.sh` is for a fresh checkout only. Review its actions before
   running it, especially when any submodule worktree is modified.
 - Preserve local changes in OpenXR, Qt, and fmt submodules; do not reset them.

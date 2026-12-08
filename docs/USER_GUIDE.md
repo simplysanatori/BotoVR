@@ -1,15 +1,15 @@
-# Baiji VR: user guide
+# Boto VR: user guide
 
-The short version is in the [README](../Readme.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md). Baiji's FAQ and the command line options of `baiji` and `baiji-tool` are in [Baiji's own README](../README.upstream.md).
+The short version is in the [README](../Readme.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md). Baiji's FAQ and the command line options (of `botovr` and `botovr-tool` here) are in [Baiji's own README](../README.upstream.md).
 
 ## Status and known issues
 
-0.9.2 is a beta. The changes are listed in [CHANGELOG.md](CHANGELOG.md).
+0.10.0 is a beta. The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Known issues:
 
 - Fire Emblem: Path of Radiance: the watchdog patch is for the US version only.
-- SteamOS places the sound at Baiji's window while it is visible. There is no per-app switch.
+- SteamOS places the sound at Boto VR's window while it is visible. There is no per-app switch.
 
 ## Requirements
 
@@ -20,11 +20,13 @@ Developer Mode is not needed.
 
 ## Install, update and uninstall
 
-The README has the download, Frametanium and FrameDrop. The program is in `~/baiji` on the Frame. `install.sh --dry-run` shows what would happen without changing anything.
+The README has the download, Frametanium and FrameDrop. The program is in `~/botovr` on the Frame. `install.sh --dry-run` shows what would happen without changing anything.
+
+Baiji VR 0.9.x was in `~/baiji`. `install.sh` moves it: once `~/botovr` is complete it removes `~/baiji`, keeps `bin/baiji-known-good` as `bin/botovr-known-good` and renames the Steam entry to **Boto VR** (same entry, same play time). Saves and settings stay where they were. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
 
 ### Build and install from a PC
 
-You need a Linux PC (x86-64) with Git and Podman, and Flatpak for the first build. The steps below copy it to the Frame over SSH, which Developer Mode turns on. Without SSH, copy `state/stage-frame/home/steamos/baiji` to `~/baiji` on the Frame yourself, then run `steamos-add-to-steam ~/baiji/bin/baiji-vr` in Konsole.
+You need a Linux PC (x86-64) with Git and Podman, and Flatpak for the first build. The steps below copy it to the Frame over SSH, which Developer Mode turns on. Without SSH, copy `state/stage-frame/home/steamos/botovr` to `~/botovr` on the Frame yourself, then run `steamos-add-to-steam ~/botovr/bin/boto-vr` in Konsole.
 
 #### Connect to the Frame
 
@@ -41,16 +43,16 @@ Check it with `ssh frame`. With another name, give that name to `deploy-frame.sh
 #### Build
 
 ```sh
-git clone --recurse-submodules https://github.com/simplysanatori/BaijiVR.git
-cd BaijiVR
+git clone --recurse-submodules https://github.com/simplysanatori/BotoVR.git
+cd BotoVR
 ./scripts/compile-cross-sdk.sh
 ./scripts/deploy-frame.sh frame
-ssh frame "steamos-add-to-steam ./baiji/bin/baiji-vr"
+ssh frame "steamos-add-to-steam ./botovr/bin/boto-vr"
 ```
 
-The finished files are in `state/stage-frame/home/steamos/baiji` on your PC, and in `~/baiji` on the Frame. Add debug symbols with `DEBUG_SYMBOLS=1 ./scripts/compile-cross-sdk.sh`. Build notes, a release tarball and smoke tests are in [build-runbook.md](build-runbook.md).
+The finished files are in `state/stage-frame/home/steamos/botovr` on your PC, and in `~/botovr` on the Frame. Add debug symbols with `DEBUG_SYMBOLS=1 ./scripts/compile-cross-sdk.sh`. Build notes, a release tarball and smoke tests are in [build-runbook.md](build-runbook.md).
 
-To update, quit the emulator, then run this in the `BaijiVR` folder on your PC:
+To update, quit the emulator, then run this in the `BotoVR` folder on your PC:
 
 ```sh
 git pull
@@ -61,14 +63,14 @@ git submodule update --init --recursive
 
 ### Uninstall
 
-Quit the emulator, then run `~/baiji/bin/baiji-uninstall` in a Desktop terminal. It removes the program folder and keeps your saves and settings.
+Quit the emulator, then run `~/botovr/bin/boto-vr-uninstall` in a Desktop terminal. It removes the program folder (and Baiji VR's `~/baiji`, if it is still there) and keeps your saves and settings.
 
 - `--migrate` copies your GameCube memory cards and Wii saves into Dolphin's user folder: the Flatpak Dolphin's if it has been run once, otherwise `~/.local/share/dolphin-emu`, or a folder you name after it. Files already there are never overwritten. Save states are not copied; they rarely load in another Dolphin build.
-- `--purge` also deletes Baiji's saves, settings and cache.
+- `--purge` also deletes the saves, settings and cache.
 - `--dry-run` shows what would happen without changing anything.
 - `--yes` does not ask for confirmation.
 
-Remove the `baiji-vr` shortcut from your Steam library by hand.
+Remove the **Boto VR** entry from your Steam library by hand.
 
 ## First run
 
@@ -169,10 +171,12 @@ Copy [perf-test.example.txt](perf-test.example.txt) to `~/.config/baiji/perf-tes
 
 | What | Where on the Frame |
 |---|---|
-| Program | `~/baiji` |
+| Program | `~/botovr` |
 | Settings | `~/.config/baiji` |
 | Saves, save states and logs | `~/.local/share/baiji` |
 | Cache | `~/.cache/baiji` |
+
+The settings, saves and cache keep Baiji VR's folder names, so an update from Baiji VR keeps them.
 
 ## Troubleshooting
 
@@ -191,11 +195,11 @@ Copy [perf-test.example.txt](perf-test.example.txt) to `~/.config/baiji/perf-tes
 - In the VR menu: **Settings** > **General** > **Report a Problem** saves the zip at once.
 - After a crash, the next start of the window offers the same once. Nothing is sent unless you press **Send Report**.
 
-Attach the zip to an [issue](https://github.com/simplysanatori/BaijiVR/issues). It holds your words, the version, the system, the game, the settings, the mods and the last lines of the logs. The zip says `~` for your home folder and `<user>` for your name.
+Attach the zip to an [issue](https://github.com/simplysanatori/BotoVR/issues). It holds your words, the version, the system, the game, the settings, the mods and the last lines of the logs. The zip says `~` for your home folder and `<user>` for your name.
 
 For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on the Frame, play until the problem happens, then delete that file. The logs of the last runs are in `~/.local/share/baiji/Logs`.
 
-Please don't report problems of this fork to Dolphin or Baiji.
+Please don't report Boto VR's problems to Dolphin or Baiji.
 
 ## Support upstream
 
