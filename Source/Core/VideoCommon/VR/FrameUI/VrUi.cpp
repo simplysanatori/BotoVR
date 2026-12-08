@@ -1476,11 +1476,7 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
   const bool usable = hovered && !hovered->disabled && !beside;
   const int option = usable ? VrMenu::OptionAt(*hovered, x) : -1;
   if (hover != m_menu.hover || index != m_menu.hover_index)
-  {
-    if (usable && !scrolling)
-      m_manager->PulseHaptics(hand);
     m_rest_since_ns = frame.time_ns;
-  }
   m_menu.hover = hover;
   m_menu.hover_index = index;
   m_menu.hover_option = option;
