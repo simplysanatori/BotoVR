@@ -18,3 +18,4 @@ The first Boto VR release, with new art.
 - The installer moves version 0.9's program, saves and settings to `~/botovr`, `~/.local/share/botovr` and `~/.config/botovr`, and renames its Steam entry in place
 - Controls changed in SteamVR's own controller bindings have to be set again
 - **Fast Forward Audio**: Sped Up, Normal Pitch or Muted
+- **Aspect Ratio**: 21:9, 16:10 and 3:2 too

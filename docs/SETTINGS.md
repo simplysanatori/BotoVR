@@ -32,7 +32,7 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | **Display** | **Stereoscopic 3D** or **Immersive**. **Flat** is in the window's settings |
 | **Distance**, **Size** | Of the screen. In Immersive, of the one for 2D parts |
 | **Screen Curve** | Off to 90°, in steps of 15°. Greyed where the VR runtime cannot curve a screen |
-| **Aspect Ratio** | Auto, 16:9 or 4:3 |
+| **Aspect Ratio** | Auto, 16:9, 4:3, 21:9, 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
 | **Lock Screen** | Keeps the grips from moving the screen |
 | **2D Parts on a Screen** | Immersive: menus, videos and the HUD on a screen in front of you |
 

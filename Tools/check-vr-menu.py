@@ -24,7 +24,7 @@ NOTES = {
     "MAIN_AUTOSAVE_MINUTES": "a slider with the same five stops; Qt has a list",
     "GFX_VR_PRESENTATION_MODE": "Flat is Switch to Flat on the menu's Main tab",
     "GFX_EFB_SCALE": "Auto and 1x to 4x of Dolphin's list; a higher one shows as it is",
-    "GFX_ASPECT_RATIO": "Auto, 16:9 and 4:3 of Dolphin's list",
+    "GFX_ASPECT_RATIO": "Auto, 16:9 and 4:3 of Dolphin's list, and its Custom (Stretch) at 21:9, 16:10 or 3:2",
     "GFX_MSAA": "the MSAA modes of Dolphin's list that the GPU has; no SSAA",
 }
 # Config keys of Dolphin's own pages: where they are in Qt.

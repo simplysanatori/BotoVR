@@ -1804,3 +1804,32 @@ TEST(VRFrameUI, FlatShortcuts)
   EXPECT_EQ(took(), 0);
   FlatShortcuts::SetGameRunning(false);
 }
+
+TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::AspectRatio);
+  const std::vector<SettingOption>& options = GetSettingRow(SettingId::AspectRatio).options;
+  ASSERT_EQ(options.size(), 6u);
+  EXPECT_EQ(options[3].label, "21:9");
+
+  WriteSetting(SettingId::AspectRatio, options[3].value, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::CustomStretch);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH), 21);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT), 9);
+  EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
+
+  WriteSetting(SettingId::AspectRatio, options[4].value, PER_GAME, true);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH), 16);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT), 10);
+  EXPECT_EQ(ReadSettings().game[ROW], options[4].value);
+  EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
+
+  WriteSetting(SettingId::AspectRatio, options[1].value, PER_GAME, true);
+  EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::ForceWide);
+
+  // A shape from Dolphin's own page that is not one of these.
+  EXPECT_EQ(AspectRatioValue(AspectMode::CustomStretch, 5, 4),
+            static_cast<float>(AspectMode::CustomStretch));
+  EXPECT_FALSE(AspectRatioShape(static_cast<float>(AspectMode::ForceStandard)));
+  EXPECT_EQ(AspectRatioShape(options[5].value), std::make_pair(3, 2));
+}

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -168,6 +169,30 @@ SettingRow With(SettingRow row, SettingStore store, RowDisplay display = RowDisp
 
 constexpr std::array SCREEN_CURVES{0, 15, 30, 45, 60, 75, 90};
 
+// Aspect Ratio: Dolphin's Auto, 16:9 and 4:3, then shapes for games and codes that draw wider or
+// narrower (Custom (Stretch) with this width and height).
+struct ScreenShape
+{
+  int width;
+  int height;
+};
+constexpr std::array<ScreenShape, 3> SCREEN_SHAPES{{{21, 9}, {16, 10}, {3, 2}}};
+// The row's value of SCREEN_SHAPES[0]; the others follow it.
+constexpr float FIRST_SHAPE = 10.0f;
+
+std::vector<SettingOption> AspectRatioOptions()
+{
+  std::vector<SettingOption> options{{"Auto", ToNumber(AspectMode::Auto)},
+                                     {"16:9", ToNumber(AspectMode::ForceWide)},
+                                     {"4:3", ToNumber(AspectMode::ForceStandard)}};
+  for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
+  {
+    options.push_back({fmt::format("{}:{}", SCREEN_SHAPES[i].width, SCREEN_SHAPES[i].height),
+                       FIRST_SHAPE + ToNumber(i)});
+  }
+  return options;
+}
+
 std::vector<SettingRow> MakeScreenRows()
 {
   using enum SettingId;
@@ -194,11 +219,8 @@ std::vector<SettingRow> MakeScreenRows()
                       FormatMeters),
            SettingStore::VRFile),
       With(std::move(curve), SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeChoice(AspectRatio, SECTION, RowKind::Segmented, "Aspect Ratio",
-                      "The shape of the picture.",
-                      {{"Auto", ToNumber(AspectMode::Auto)},
-                       {"16:9", ToNumber(AspectMode::ForceWide)},
-                       {"4:3", ToNumber(AspectMode::ForceStandard)}}),
+      With(MakeChoice(AspectRatio, SECTION, RowKind::Dropdown, "Aspect Ratio",
+                      "The shape of the picture.", AspectRatioOptions()),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeRow(LockScreen, SECTION, RowKind::Switch, "Lock Screen",
                    "Keeps the grips from moving the screen."),
@@ -567,6 +589,42 @@ Binding BindImmersiveMode()
   return binding;
 }
 
+// Aspect Ratio's shapes are Custom (Stretch) with their width and height.
+Binding BindAspectRatio()
+{
+  const Binding mode = Bind(SettingId::AspectRatio, Config::GFX_ASPECT_RATIO);
+  // The row's key is the mode's (Tools/check-vr-menu.py).
+  constexpr SettingId SHAPE = SettingId::AspectRatio;
+  const Binding width = Bind(SHAPE, Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH);
+  const Binding height = Bind(SHAPE, Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT);
+  const auto value = [](float aspect, float w, float h) {
+    return AspectRatioValue(static_cast<AspectMode>(std::lround(aspect)),
+                            static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h)));
+  };
+  Binding binding = mode;
+  binding.read = [=] { return value(mode.read(), width.read(), height.read()); };
+  binding.read_base = [=] {
+    return value(mode.read_base(), width.read_base(), height.read_base());
+  };
+  binding.write = [=](float number, SettingScope scope, bool save) {
+    const std::optional<std::pair<int, int>> shape = AspectRatioShape(number);
+    if (!shape)
+    {
+      mode.write(number, scope, save);
+      return;
+    }
+    width.write(ToNumber(shape->first), scope, save);
+    height.write(ToNumber(shape->second), scope, save);
+    mode.write(ToNumber(AspectMode::CustomStretch), scope, save);
+  };
+  binding.use_global = [=] {
+    mode.use_global();
+    width.use_global();
+    height.use_global();
+  };
+  return binding;
+}
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -574,7 +632,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::Distance, Config::GFX_VR_SCREEN_DISTANCE),
       Bind(SettingId::Size, Config::GFX_VR_SCREEN_SIZE),
       Bind(SettingId::ScreenCurve, Config::GFX_VR_SCREEN_CURVE),
-      Bind(SettingId::AspectRatio, Config::GFX_ASPECT_RATIO),
+      BindAspectRatio(),
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
@@ -821,6 +879,28 @@ std::string FormatValue(const SettingRow& row, float value)
     return row.options[static_cast<std::size_t>(option)].label;
   // From the settings page or a config file.
   return row.id == SettingId::InternalResolution ? fmt::format("{:.0f}x", value) : "Other";
+}
+
+float AspectRatioValue(AspectMode mode, int width, int height)
+{
+  if (mode == AspectMode::CustomStretch)
+  {
+    for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
+    {
+      if (SCREEN_SHAPES[i].width == width && SCREEN_SHAPES[i].height == height)
+        return FIRST_SHAPE + ToNumber(i);
+    }
+  }
+  return ToNumber(mode);
+}
+
+std::optional<std::pair<int, int>> AspectRatioShape(float value)
+{
+  const long i = std::lround(value - FIRST_SHAPE);
+  if (i < 0 || i >= static_cast<long>(SCREEN_SHAPES.size()))
+    return std::nullopt;
+  const ScreenShape& shape = SCREEN_SHAPES[static_cast<std::size_t>(i)];
+  return std::pair{shape.width, shape.height};
 }
 
 const Config::Location& GetSettingLocation(SettingId id)
