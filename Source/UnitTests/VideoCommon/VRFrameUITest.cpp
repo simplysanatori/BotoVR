@@ -520,6 +520,36 @@ TEST(VRFrameUI, NaturalShiftIsTheEyesApartAtInfinity)
     EXPECT_NEAR(DISTANCE / (1.0f - apart(w) / EYES), DISTANCE * w / CONVERGENCE, 1e-2f);
 }
 
+TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
+{
+  constexpr float WIDTH = 2.67f, EYES = 0.063f, DISTANCE = 2.0f;
+  const float natural = NaturalShift(EYES, WIDTH);
+  // Where the HUD is seen: the eyes' pictures apart by `shift` each, on a screen DISTANCE away.
+  const auto seen = [&](float hud_depth) {
+    const float apart = 2.0f * HudDepthShift(hud_depth, natural) * WIDTH * 0.5f;
+    return DISTANCE / (1.0f - apart / EYES);
+  };
+  EXPECT_EQ(HudDepthShift(0.0f, natural), 0.0f);
+  EXPECT_NEAR(seen(0.0f), DISTANCE, 1e-5f);
+  EXPECT_NEAR(seen(50.0f), 2.0f * DISTANCE, 1e-3f);
+  EXPECT_NEAR(seen(-50.0f), DISTANCE * 2.0f / 3.0f, 1e-3f);
+  EXPECT_GT(seen(10.0f), DISTANCE);
+  EXPECT_LT(seen(-10.0f), DISTANCE);
+  // Never past infinity, however it is set; nothing without a screen.
+  EXPECT_LT(HudDepthShift(1000.0f, natural), natural);
+  EXPECT_GT(HudDepthShift(-1000.0f, natural), -natural);
+  EXPECT_EQ(HudDepthShift(1000.0f, natural), HudDepthShift(50.0f, natural));
+  EXPECT_EQ(HudDepthShift(30.0f, 0.0f), 0.0f);
+  // The row: Off at 0, a sign otherwise, Stereoscopic 3D only.
+  const SettingRow& row = GetSettingRow(SettingId::ScreenHudDepth);
+  EXPECT_EQ(row.label, "HUD Depth");
+  EXPECT_EQ(FormatValue(row, 0.0f), "Off");
+  EXPECT_EQ(FormatValue(row, 15.0f), "+15");
+  EXPECT_EQ(FormatValue(row, -15.0f), "-15");
+  EXPECT_EQ(row.display, RowDisplay::Screen);
+  EXPECT_EQ(Config::GFX_VR_SCREEN_HUD_DEPTH.GetDefaultValue(), 0.0f);
+}
+
 TEST(VRFrameUI, Rail)
 {
   MenuState s;

@@ -221,6 +221,9 @@ extern const Info<int> GFX_VR_SCREEN_CURVE;
 // Stereoscopic 3D, percent of natural 3D: at 100 the farthest things are as far apart on the screen
 // as the eyes, and depth is true to the screen's distance.
 extern const Info<float> GFX_VR_SCREEN_DEPTH;
+// Stereoscopic 3D: the 2D HUD nearer (below 0) or farther (above 0) than the screen, in percent of
+// natural 3D's shift at infinity. 0 is off.
+extern const Info<float> GFX_VR_SCREEN_HUD_DEPTH;
 extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
 extern const Info<bool> GFX_VR_SHOW_STATS;
@@ -317,6 +320,9 @@ static constexpr float GFX_VR_RESOLUTION_SCALE_STEP = 0.05f;
 static constexpr int GFX_VR_FOVEATION_LEVEL_OFF = 0;
 static constexpr int GFX_VR_FOVEATION_LEVEL_MAX = 3;
 
+static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MIN = -50.0f;
+static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MAX = 50.0f;
+static constexpr float GFX_VR_SCREEN_HUD_DEPTH_STEP = 5.0f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_MIN = 0.5f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_MAX = 10.0f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_STEP = 0.1f;

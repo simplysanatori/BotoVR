@@ -122,6 +122,9 @@ public:
   // Detect Skybox's verdict for the next draw (IsSkyboxDraw), set by VertexManagerBase before
   // every draw.
   bool vr_skybox_draw = false;
+  // HUD Depth (Stereoscopic 3D): the next orthographic draw is part of the 2D HUD and moves with
+  // it. Set by VertexManagerBase for one draw, consumed in SetConstants.
+  bool vr_screen_hud_draw = false;
 
   // Apply the original perspective viewport as a pane-to-frame NDC remap for one explicit
   // Screen Pane draw. The matching full-frame GPU viewport is installed by VertexManagerBase.

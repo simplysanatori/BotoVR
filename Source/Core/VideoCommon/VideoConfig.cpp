@@ -285,6 +285,9 @@ void VideoConfig::Refresh()
   vr_lock_screen = Config::Get(Config::GFX_VR_LOCK_SCREEN);
   vr_screen_curve = Config::Get(Config::GFX_VR_SCREEN_CURVE);
   vr_screen_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_DEPTH), 0.0f, 100.0f);
+  vr_screen_hud_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_HUD_DEPTH),
+                                   Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
+                                   Config::GFX_VR_SCREEN_HUD_DEPTH_MAX);
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);
   vr_toasts = Config::Get(Config::GFX_VR_TOASTS);
   vr_show_stats = Config::Get(Config::GFX_VR_SHOW_STATS);

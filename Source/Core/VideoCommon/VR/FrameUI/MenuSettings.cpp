@@ -89,6 +89,13 @@ std::string FormatHudDepth(float value)
   return value <= 0.001f ? "Off" : fmt::format("{:.2f} m", value);
 }
 
+std::string FormatHudShift(float value)
+{
+  if (std::abs(value) < 0.5f)
+    return "Off";
+  return fmt::format("{:+.0f}", value);
+}
+
 std::string FormatGamma(float value)
 {
   return value <= 1.01f ? "Off" : fmt::format("{:.1f}", value);
@@ -268,6 +275,12 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "The game distance that sits at the screen. Higher brings the world nearer.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
+      With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
+                      "Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.",
+                      {Config::GFX_VR_SCREEN_HUD_DEPTH_MIN, Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
+                       Config::GFX_VR_SCREEN_HUD_DEPTH_STEP},
+                      FormatHudShift),
+           SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -581,6 +594,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
+      Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),
