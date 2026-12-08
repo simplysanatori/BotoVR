@@ -103,7 +103,7 @@ Changes are for the game's next start.
 | Setting | What it does |
 |---|---|
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
-| **World Scale** | Stereoscopic 3D: higher makes the world smaller |
+| **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings the world nearer |
 | **Internal Resolution** | How sharp the game is drawn |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
@@ -136,10 +136,10 @@ All are off by default. In the window they are under **Advanced**.
 |---|---|
 | **Immersive Mode** | Immersive or Stereoscopic 3D. The same as **Display** on **Position** |
 | **World Scale** | Game units per meter. Higher makes the world smaller |
-| **3D Strength** | How deep the world looks. 100% is natural |
+| **3D Depth** | How deep the world looks. 100% is natural |
 | **Lean Back**, **Camera Forward**, **Camera Height** | Where the camera is |
 | **Head Tracking** | **Turn and Move** (6DoF), **Turn Only** (3DoF) or **Off** |
-| **HUD Depth** | Spreads the layers of the HUD apart in depth |
+| **HUD Layer Separation** | Spreads the layers of the HUD apart in depth |
 | **Remove Cinematic Bars** | The black bars at the top and bottom |
 | **dolphinXR Rendering Fixes** | For games drawn upside down, with far depth, a moved scene or picture copies. On for Red Steel 2 |
 | **Head-Cone CPU Culling** | Leaves out what is outside your headset's view. Faster; objects at the edges can go missing |

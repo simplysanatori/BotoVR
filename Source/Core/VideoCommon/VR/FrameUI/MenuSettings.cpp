@@ -264,9 +264,8 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "How deep the picture is. Lower is easier on the eyes.",
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeSlider(ScreenWorldScale, SECTION, "World Scale",
-                      "Higher makes the world smaller, lower makes it bigger, as Immersive's "
-                      "World Scale.",
+      With(MakeSlider(Convergence, SECTION, "Convergence",
+                      "The game distance that sits at the screen. Higher brings the world nearer.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
@@ -397,7 +396,7 @@ std::vector<SettingRow> MakeImmersiveRows()
   world.exponential = true;
   rows.push_back(std::move(world));
   rows.push_back(
-      With(MakeSlider(Strength3D, SECTION, "3D Strength",
+      With(MakeSlider(Strength3D, SECTION, "3D Depth",
                       "How deep the world looks. 100% is natural. Lower is easier on the eyes.",
                       {Config::GFX_VR_STEREO_SEPARATION_MIN, Config::GFX_VR_STEREO_SEPARATION_MAX,
                        Config::GFX_VR_STEREO_SEPARATION_STEP},
@@ -435,7 +434,7 @@ std::vector<SettingRow> MakeImmersiveRows()
                                   {"Off", ToNumber(OpenXRTrackingMode::None)}}),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(
-      MakeSlider(HudDepth, SECTION, "HUD Depth",
+      MakeSlider(HudLayerSeparation, SECTION, "HUD Layer Separation",
                  "Spreads the layers of the HUD apart in depth. Flat menus and videos stay flat.",
                  {Config::GFX_VR_HUD_THICKNESS_MIN, Config::GFX_VR_HUD_THICKNESS_MAX,
                   Config::GFX_VR_HUD_THICKNESS_STEP},
@@ -581,7 +580,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
-      Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
+      Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),
@@ -613,7 +612,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::CameraHeightOn, Config::GFX_VR_ENABLE_CAMERA_HEIGHT),
       Bind(SettingId::CameraHeight, Config::GFX_VR_CAMERA_HEIGHT),
       Bind(SettingId::HeadTracking, Config::GFX_VR_TRACKING_MODE),
-      Bind(SettingId::HudDepth, Config::GFX_VR_HUD_THICKNESS),
+      Bind(SettingId::HudLayerSeparation, Config::GFX_VR_HUD_THICKNESS),
       Bind(SettingId::RemoveBars, Config::GFX_VR_REMOVE_BARS),
       Bind(SettingId::DolphinXRRenderFixes, Config::GFX_VR_DOLPHINXR_RENDER_FIXES),
       Bind(SettingId::HeadCPUCull, Config::GFX_VR_HEAD_CPU_CULL),

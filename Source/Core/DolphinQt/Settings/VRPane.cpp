@@ -74,16 +74,15 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Distance"), tr("How far away the screen is.")}},
       {Config::GFX_VR_SCREEN_SIZE.GetLocation(), {tr("Size"), tr("How tall the screen is.")}},
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
-       {tr("HUD Depth"), tr("Spreads the layers of the HUD apart in depth. Flat menus and videos "
-                            "stay flat.")}},
+       {tr("HUD Layer Separation"), tr("Spreads the layers of the HUD apart in depth. Flat menus "
+                                       "and videos stay flat.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
        {tr("3D Depth"),
         tr("How deep the picture is. Natural follows the distance between your eyes and the "
            "screen's size. Lower is easier on the eyes.")}},
       {Config::GFX_STEREO_CONVERGENCE.GetLocation(),
-       {tr("World Scale"),
-        tr("Higher makes the world smaller, lower makes it bigger, as Immersive's "
-           "World Scale.")}},
+       {tr("Convergence"),
+        tr("The game distance that sits at the screen. Higher brings the world nearer.")}},
       {Config::GFX_VR_SCREEN_CURVE.GetLocation(),
        {tr("Screen Curve"), tr("Bends the screen around you.")}},
       {Config::GFX_VR_LOCK_SCREEN.GetLocation(),
@@ -93,8 +92,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_UNITS_PER_METER.GetLocation(),
        {tr("World Scale"), tr("Game units per meter. Higher makes the world smaller, lower makes it bigger.")}},
       {Config::GFX_VR_STEREO_SEPARATION.GetLocation(),
-       {tr("3D Strength"), tr("How deep the world looks. 100% is natural. Lower is easier on the "
-                              "eyes.")}},
+       {tr("3D Depth"), tr("How deep the world looks. 100% is natural. Lower is easier on the "
+                           "eyes.")}},
       {Config::GFX_VR_ENABLE_LEAN_BACK_ANGLE.GetLocation(),
        {tr("Lean Back"), tr("Tilts the camera, for games with a tilted view.")}},
       {Config::GFX_VR_LEAN_BACK_ANGLE.GetLocation(),

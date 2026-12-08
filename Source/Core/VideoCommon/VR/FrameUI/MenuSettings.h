@@ -49,7 +49,7 @@ enum class SettingId : int
 
   // Graphics
   ScreenDepth,
-  ScreenWorldScale,
+  Convergence,
   InternalResolution,
   DynamicResolution,
   TextureFiltering,
@@ -83,7 +83,7 @@ enum class SettingId : int
   CameraHeightOn,
   CameraHeight,
   HeadTracking,
-  HudDepth,
+  HudLayerSeparation,
   RemoveBars,
   DolphinXRRenderFixes,
   HeadCPUCull,

@@ -1705,18 +1705,27 @@ TEST(VRFrameUI, GrabHintIsInItsRow)
   EXPECT_TRUE(std::any_of(row, canvas.px.end(), is_drawn));
 }
 
-TEST(VRFrameUI, OneWorldScaleForEachDisplay)
+TEST(VRFrameUI, OneDepthForEachDisplay)
 {
   SettingState s;
-  const SettingRow& screen = GetSettingRow(SettingId::ScreenWorldScale);
-  const SettingRow& immersive = GetSettingRow(SettingId::WorldScale);
+  const SettingRow& screen = GetSettingRow(SettingId::ScreenDepth);
+  const SettingRow& immersive = GetSettingRow(SettingId::Strength3D);
+  EXPECT_EQ(screen.label, "3D Depth");
   EXPECT_EQ(screen.label, immersive.label);
   EXPECT_NE(screen.section, immersive.section);
+  // Convergence is Stereoscopic 3D's; World Scale is Immersive's.
+  const SettingRow& convergence = GetSettingRow(SettingId::Convergence);
+  const SettingRow& world = GetSettingRow(SettingId::WorldScale);
+  EXPECT_EQ(convergence.label, "Convergence");
+  EXPECT_EQ(world.label, "World Scale");
+  EXPECT_EQ(GetSettingRow(SettingId::HudLayerSeparation).label, "HUD Layer Separation");
   for (const bool in : {false, true})
   {
     s.immersive = in;
     EXPECT_EQ(GetLock(screen, s) == Lock::None, !in);
     EXPECT_EQ(GetLock(immersive, s) == Lock::None, in);
+    EXPECT_EQ(GetLock(convergence, s) == Lock::None, !in);
+    EXPECT_EQ(GetLock(world, s) == Lock::None, in);
   }
 }
 
