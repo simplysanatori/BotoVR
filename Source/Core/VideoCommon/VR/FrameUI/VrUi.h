@@ -82,6 +82,13 @@ public:
   // Something is moving or can be pointed at: every refresh counts, whatever the game's pacing.
   bool IsActive() const;
   bool IsMenuOpen() const { return m_menu_open; }
+  // Controllers without View: its combinations on Menu (PadFilter::SetMenuChords), and no VR / Flat
+  // chord (PadFilter::SetVrFlatChord).
+  void SetMenuChords(bool on)
+  {
+    m_filter.SetMenuChords(on);
+    m_filter.SetVrFlatChord(!on);
+  }
 
   // Any thread: a message in the headset for `ms`. A newer one replaces it.
   static void PostToast(std::string text, u32 ms);
