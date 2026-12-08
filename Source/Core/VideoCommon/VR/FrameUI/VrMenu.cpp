@@ -129,9 +129,9 @@ void AddRail(Builder* builder, const MenuState& state)
       // Its icon is drawn (DrawGamesIcon).
       {MenuTab::Games, MenuItem::TabGames, 0, "Games"},
       {MenuTab::Position, MenuItem::TabPosition, Icon::kOpenWith, "Position"},
-      {MenuTab::Stats, MenuItem::TabStats, Icon::kMonitoring, "Stats"},
       {MenuTab::Controls, MenuItem::TabControls, Icon::kStadiaController, "Controls"},
       {MenuTab::Mods, MenuItem::TabMods, Icon::kExtension, "Mods"},
+      {MenuTab::Stats, MenuItem::TabStats, Icon::kMonitoring, "Stats"},
       {MenuTab::Settings, MenuItem::TabSettings, Icon::kSettings, "Settings"},
   };
   float y = (VrMenu::HEIGHT - RAIL_ITEM_H * std::size(ITEMS)) * 0.5f;
@@ -179,9 +179,9 @@ void AddMain(Builder* builder, const MenuState& state)
   const std::array<TileItem, 8> tiles{{
       {MenuItem::QuickSave, Icon::kSave, "Quick Save"},
       {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false, !state.saves.has_quick_save},
+      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::SaveState, Icon::kSaveAs, "Save State"},
       {MenuItem::LoadState, Icon::kFolderOpen, "Load State"},
-      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
       state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} :
                   TileItem{MenuItem::FastForward, Icon::kSpeed, "Fast Forward", state.fast_forward},
@@ -536,7 +536,7 @@ void AddScreen(Builder* builder, const MenuState& state)
   MenuWidget& reset = builder->Add(Kind::Button, MenuItem::ResetScreen);
   reset.rect = {LEFT, TOP, LEFT + 200.0f, TOP + CONTROL_H};
   reset.icon = Icon::kRecenter;
-  reset.label = state.settings.immersive ? "Reset View" : "Reset Screen";
+  reset.label = state.settings.immersive ? "Reset View" : "Reset Position";
   if (state.other_controllers)
   {
     // Their grips are the bumpers in a game (Azahar VR's).
@@ -744,7 +744,7 @@ void AddControls(Builder* builder, const MenuState& state)
   builder->Text("Quick Save", "View, then Right Bumper");
   builder->Text("Quick Load", "View, then Hold Left Bumper");
   builder->Text("Fast Forward", "View, then Right Trigger");
-  builder->Text("Reset Screen or View", "Hold R3 for 1 Second");
+  builder->Text("Reset Position or View", "Hold R3 for 1 Second");
   builder->Text("Stereoscopic 3D or Immersive", "Hold L3 for 1 Second");
   builder->Gap(12.0f);
   builder->Text("Move Screen", "Grip");

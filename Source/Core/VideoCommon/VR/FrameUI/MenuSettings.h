@@ -37,8 +37,8 @@ enum class SettingId : int
   VirtualScreen,
 
   // General
+  Background,
   WindowScale,
-  Passthrough,
   FastForwardSpeed,
   MenuPausesGame,
   PointerBeams,

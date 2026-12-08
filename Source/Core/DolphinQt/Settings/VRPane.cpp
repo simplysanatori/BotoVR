@@ -135,7 +135,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("Every Refresh shows a picture at each refresh of the headset. Match Game shows one "
            "for each frame of the game, and lets SteamVR smooth the motion.")}},
       {Config::GFX_VR_PASSTHROUGH.GetLocation(),
-       {tr("Passthrough"), tr("Shows your room around the game, if the headset can.")}},
+       {tr("Background"), tr("What shows behind the screen.")}},
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
@@ -597,9 +597,11 @@ void VRSettingsPage::AddHeadset()
   // On Linux, Immersive's picture is always opaque (VulkanOpenXR turns coverage off there), so
   // only the room around a screen can be seen.
 #if defined(_WIN32)
-  AddBool(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH);
+  AddChoice<bool>(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH,
+                  {{tr("Black"), false}, {tr("Passthrough"), true}});
 #else
-  AddBool(layout, Screen3D, Config::GFX_VR_PASSTHROUGH);
+  AddChoice<bool>(layout, Screen3D, Config::GFX_VR_PASSTHROUGH,
+                  {{tr("Black"), false}, {tr("Passthrough"), true}});
 #endif
 }
 
@@ -791,7 +793,7 @@ void VRPane::AddScreenRows(QGridLayout* layout)
 
   constexpr unsigned screen = VRSettingsPage::Screen3D | VRSettingsPage::Screen2D;
   m_page->AddBool(layout, screen, Config::GFX_VR_LOCK_SCREEN);
-  auto* const reset_screen = new QPushButton(tr("Reset Screen"));
+  auto* const reset_screen = new QPushButton(tr("Reset Position"));
   reset_screen->setToolTip(tr("Puts the screen back in front of you, at its usual distance and size."));
   connect(reset_screen, &QPushButton::clicked, this, &VRPane::ResetScreen);
   m_page->AddRow(layout, screen, nullptr, reset_screen);
@@ -957,7 +959,7 @@ void VRPane::OnEmulationStateChanged(Core::State state)
   m_page->m_multiview->setEnabled(!running);
 }
 
-// Reset Screen of the VR menu.
+// Reset Position of the VR menu.
 void VRPane::ResetScreen()
 {
   {

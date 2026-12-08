@@ -757,7 +757,7 @@ void VrUi::HandleEvents(const PadEvents& events)
     m_manager->ResetScreenPlacement();
     SaveScreenPlacement();
     m_manager->RequestFlatScreenReanchor();
-    ShowBriefToast("Screen Reset");
+    ShowBriefToast("Position Reset");
   }
   if (events.stop)
   {
