@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 simplysanatori
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Draws the artwork of Baiji VR: the SVGs beside this file, and from them the Steam library art
+"""Draws the artwork of Boto VR: the SVGs beside this file, and from them the Steam library art
 (scripts/release/art), the README's cover and the app's own pictures.
 
 Needs rsvg-convert, and Pillow for the cover (a JPEG)."""
@@ -18,27 +18,31 @@ REPO = ART.parents[2]
 
 INK = "#0d2530"
 WHITE = "#fdffff"
+PINK = "#f59bb6"
+PINK_DARK = "#d9668d"
 
-# The dolphin, in a box of 512: body with beak and flukes, back fin, flipper, mouth.
+# The boto (Amazon river dolphin), in a box of 512: body with its long beak, round melon and flukes, the low ridge
+# on its back, its big flipper, the mouth.
 BODY = (
-    "M126 228C134 286 166 326 210 324C262 318 284 264 300 214C312 168 336 120 388 109"
-    "C408 105 420 98 429 86C436 77 441 72 448 61C458 47 481 55 477 75C474 100 470 127 463 154"
-    "C458 174 456 194 450 214C424 290 372 372 296 408C208 446 106 380 86 252"
-    "C82 222 64 208 44 196C28 186 34 168 52 166C78 164 98 170 112 182C118 162 136 146 160 140"
-    "C178 136 188 150 180 166C166 190 124 202 126 228Z"
+    "M486 52C490 64 482 80 470 92C456 108 444 124 436 144C426 170 422 200 410 228"
+    "C386 282 336 330 278 356C230 378 190 388 156 392C134 396 116 406 102 420"
+    "C94 436 80 452 60 458C44 462 38 448 48 436C60 422 70 410 74 400"
+    "C62 398 44 392 30 378C18 366 24 350 40 354C60 358 78 366 94 370"
+    "C116 356 138 336 162 312C196 276 228 240 262 212C292 188 322 166 348 148"
+    "C352 116 378 86 414 82C434 80 446 84 456 78C466 70 476 58 486 52Z"
 )
-FIN = "M322 180C298 212 268 228 240 236C229 240 227 248 231 256C241 272 246 290 264 308L310 300Z"
-FLIPPER = "M440 236C464 268 474 304 469 344C466 362 450 364 438 354C420 336 408 320 370 310Z"
-MOUTH = "M464 80C452 114 434 138 404 149"
+FIN = "M228 250C242 228 262 214 286 206C302 214 306 230 300 244Z"
+FLIPPER = "M354 272C384 290 404 322 404 358C404 378 386 382 372 370C350 350 334 322 318 302Z"
+MOUTH = "M478 64C464 94 448 116 428 132"
+EYE = (414, 126)
 # Its extent, with the rounding stroke.
-X0, Y0, X1, Y1 = 34, 51, 480, 420
+X0, Y0, X1, Y1 = 18, 50, 492, 464
 
 # The letters: one stroke each, on a baseline at 0 with capitals of 100.
 GLYPHS = {
     "B": (54, "M0 0V-100H27A24 24 0 0 1 27 -52H0M27 -52A26 26 0 0 1 27 0H0"),
-    "a": (58, "M58 -60V0M58 -30A29 30 0 1 0 0 -30A29 30 0 1 0 58 -30"),
-    "i": (8, "M4 -60V0"),
-    "j": (8, "M4 -60V8Q4 29 -15 29"),
+    "o": (60, "M30 -60A30 30 0 1 0 30 0A30 30 0 1 0 30 -60"),
+    "t": (36, "M14 -88V-14Q14 0 28 0H36M0 -60H32"),
     "V": (76, "M0 -100L38 0L76 -100"),
     "R": (56, "M0 0V-100H29A26 26 0 0 1 29 -48H0M29 -48L56 0"),
 }
@@ -47,15 +51,16 @@ GAP = 36
 SPACE = 58
 
 
-def dolphin(cx, cy, width, fill=WHITE, details=True, opacity=1):
+def dolphin(cx, cy, width, fill=PINK, details=True, opacity=1):
     k = width / (X1 - X0)
     x, y = cx - k * (X0 + X1) / 2, cy - k * (Y0 + Y1) / 2
     s = "".join(f'<path d="{d}"/>' for d in (FIN, FLIPPER, BODY))
     s = f'<g fill="{fill}" stroke="{fill}" stroke-width="4" stroke-linejoin="round">{s}</g>'
     if details:
         s += (
-            f'<path d="{MOUTH}" fill="none" stroke="#1b8fb2" stroke-width="9" stroke-linecap="round"/>'
-            f'<circle cx="372" cy="172" r="14" fill="{INK}"/><circle cx="376.6" cy="167" r="4.6" fill="#fff"/>'
+            f'<path d="{MOUTH}" fill="none" stroke="{PINK_DARK}" stroke-width="8" stroke-linecap="round"/>'
+            f'<circle cx="{EYE[0]}" cy="{EYE[1]}" r="11" fill="{INK}"/>'
+            f'<circle cx="{EYE[0] + 3.6}" cy="{EYE[1] - 4}" r="3.6" fill="#fff"/>'
         )
     return f'<g transform="translate({x:.2f} {y:.2f}) scale({k:.4f})" opacity="{opacity}">{s}</g>'
 
@@ -63,7 +68,7 @@ def dolphin(cx, cy, width, fill=WHITE, details=True, opacity=1):
 def lettering(x, baseline, width):
     """The name, from x to x + width."""
     pen, glyphs = 0, []
-    for c in "Baiji VR":
+    for c in "Boto VR":
         if c == " ":
             pen += SPACE - GAP
             continue
@@ -76,8 +81,6 @@ def lettering(x, baseline, width):
     s = ""
     for c, at, d in glyphs:
         s += f'<path transform="translate({at})" d="{d}"/>'
-        if c in "ij":
-            s += f'<circle cx="{at + 4}" cy="-95" r="12" fill="{WHITE}" stroke="none"/>'
     return (
         f'<g transform="translate({x + k * STROKE / 2:.2f} {baseline:.2f}) scale({k:.4f})" fill="none" stroke="{WHITE}" '
         f'stroke-width="{STROKE}" stroke-linecap="round" stroke-linejoin="round">{s}</g>'
@@ -86,7 +89,7 @@ def lettering(x, baseline, width):
 
 def rings(cx, cy, r):
     return "".join(
-        f'<circle cx="{cx}" cy="{cy}" r="{r * q:.1f}" fill="#fff" opacity=".07"/>' for q in (1, 0.74, 0.45)
+        f'<circle cx="{cx}" cy="{cy}" r="{r * q:.1f}" fill="#fff" opacity=".06"/>' for q in (1, 0.74, 0.45)
     )
 
 
@@ -97,8 +100,8 @@ def svg(w, h, body, background=True, radius=0):
     )
     if background:
         s += (
-            '<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#55cbe1"/>'
-            '<stop offset=".5" stop-color="#23a0c4"/><stop offset="1" stop-color="#1184ad"/></linearGradient>'
+            '<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#2f9c8f"/>'
+            '<stop offset=".55" stop-color="#16706f"/><stop offset="1" stop-color="#0b4d55"/></linearGradient>'
             f'<clipPath id="c"><rect width="{w}" height="{h}" rx="{radius}"/></clipPath></defs>'
             f'<g clip-path="url(#c)"><rect width="{w}" height="{h}" fill="url(#bg)"/>{body}</g>'
         )
@@ -111,7 +114,7 @@ def lockup(x, cy, width):
     """The dolphin and the name beside it, from x to x + width."""
     d = 0.355 * width
     text = 0.575 * width
-    cap = 100 * text / 486
+    cap = 100 * text / 562  # the name's width in glyph units (B o t o V R, gaps, stroke)
     return dolphin(x + d / 2, cy, d) + lettering(x + width - text, cy + cap * 0.53, text)
 
 
@@ -120,7 +123,7 @@ def pieces():
         "portrait": svg(
             600, 900,
             rings(60, 110, 170) + rings(585, 520, 210) + rings(70, 880, 230)
-            + dolphin(300, 342, 496) + lettering(70, 738, 460),
+            + dolphin(300, 352, 500) + lettering(75, 738, 450),
         ),
         "wide": svg(
             920, 430,
