@@ -25,7 +25,7 @@ OUT=${3:-${BOTOVR_OUT:-$HOME/Games/BotoVR-release-out}}
 OUT=$(readlink -m "$OUT")
 case "$OUT/" in "$REPO"/*) echo "the output folder $OUT is inside the repository; name one outside it" >&2; exit 1 ;; esac
 
-for f in bin/botovr bin/botovr-nogui bin/botovr-tool bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/sys share/botovr/licenses; do
+for f in bin/botovr bin/botovr-nogui bin/botovr-tool bin/boto-vr bin/boto-vr-uninstall bin/boto-vr-move-data lib/botovr share/botovr/sys share/botovr/licenses; do
   [ -e "$STAGE_IN/$f" ] || { echo "the stage $STAGE_IN is not complete: $f is missing (run scripts/compile-cross-sdk.sh)" >&2; exit 1; }
 done
 ART=${BOTOVR_VR_ART:-$HERE/art}

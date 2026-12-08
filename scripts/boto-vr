@@ -19,23 +19,12 @@ for auth in /run/user/1000/nested_plasma/xauth_*; do
   fi
 done
 
-# Settings, saves and cache of 0.9.x move to the new folders once, before anything creates those.
-# A folder that is already there is never replaced; then the old one stays as it is.
+# Settings, saves and cache of 0.9.x move to the new folders once, before anything creates those
+# (boto-vr-move-data, as install.sh does). Nothing here may keep the program from starting.
 NOTES=""
-move_folder() {
-  local old="$1/baiji" new="$1/botovr"
-  [[ -d "$old" && ! -L "$old" ]] || return 0
-  if [[ -e "$new" ]]; then
-    NOTES+="boto-vr: $old was left as it is: $new is already there."$'\n'
-  elif mkdir -p "$1" 2>/dev/null && mv -T "$old" "$new" 2>/dev/null; then
-    NOTES+="boto-vr: moved $old to $new"$'\n'
-  else
-    NOTES+="boto-vr: could not move $old to $new"$'\n'
-  fi
-}
-move_folder "${XDG_CONFIG_HOME:-$HOME/.config}"
-move_folder "${XDG_DATA_HOME:-$HOME/.local/share}"
-move_folder "${XDG_CACHE_HOME:-$HOME/.cache}"
+if [[ -f "$BOTOVR_ROOT/bin/boto-vr-move-data" ]]; then
+  NOTES=$(bash "$BOTOVR_ROOT/bin/boto-vr-move-data" 2>&1 | sed 's/^/boto-vr: /') || true
+fi
 
 # The logs of the last runs are kept for a problem report: .old is the one before this, .old2 the one
 # before that, up to .old8. Nothing here may keep the program from starting.
@@ -57,7 +46,7 @@ turn_over() {
 turn_over boto-vr-launcher.log
 turn_over dolphin.log
 if [[ -n "$NOTES" ]]; then
-  printf '%s' "$NOTES" >>"$LOG_DIR/boto-vr-launcher.log" 2>/dev/null || true
+  printf '%s\n' "$NOTES" >>"$LOG_DIR/boto-vr-launcher.log" 2>/dev/null || true
 fi
 
 if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/botovr/debug-logging" ]]; then

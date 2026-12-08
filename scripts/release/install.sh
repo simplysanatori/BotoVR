@@ -10,8 +10,9 @@
 # Version 0.9.x was installed in ~/baiji, with its settings, saves and cache in ~/.config/baiji,
 # ~/.local/share/baiji and ~/.cache/baiji.  Once ~/botovr is complete (its files there and its VERSION
 # the release's), each of those three folders is moved to its botovr name when that does not exist yet
-# (else it is left as it is, and said so), and ~/baiji is removed; its bin/baiji-known-good is kept as
-# bin/botovr-known-good.  When the Steam entry still starts ~/baiji/bin/baiji-vr and could not be
+# (else it is left as it is, and said so; bin/boto-vr-move-data, which the launcher runs too, also gives
+# the INI files there the new names and paths), and ~/baiji is removed.  Its bin/baiji-known-good is not
+# kept: a known-good is only made from a Boto VR build.  When the Steam entry still starts ~/baiji/bin/baiji-vr and could not be
 # changed, only that file stays, and it starts Boto VR.
 # The Steam entry "Boto VR" and its art (art/ of the release, installed in ~/botovr/art) are set through
 # Steam's local DevTools port by steam-entry.py: an entry for ~/botovr/bin/boto-vr or ~/baiji/bin/baiji-vr
@@ -61,7 +62,7 @@ if [ -n "$1" ]; then
 else
   echo "installing the unpacked release in $SRC"
 fi
-for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr art/portrait.png steam-entry.py VERSION; do
+for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall bin/boto-vr-move-data lib/botovr share/botovr art/portrait.png steam-entry.py VERSION; do
   [ -e "$SRC/$f" ] || { echo "not a Boto VR release: $SRC/$f is missing" >&2; exit 1; }
 done
 if [ "$(readlink -f "$SRC")" = "$(readlink -f "$DEST")" ]; then
@@ -95,15 +96,15 @@ for n in $ENTRIES; do
   cp -a "$SRC/$n" "$DEST/$n.new"
 done
 if [ -n "$DRY" ]; then
-  [ -z "$MIGRATE" ] || echo "[dry run] 0.9.x is in $OLD: would keep its bin/baiji-known-good as bin/botovr-known-good, then remove $OLD once $DEST is complete"
+  [ -z "$MIGRATE" ] || echo "[dry run] 0.9.x is in $OLD: would remove it once $DEST is complete (not its bin/baiji-known-good either)"
 else
   chmod +x "$DEST/bin.new/"* 2> /dev/null || true
   if [ -f "$DEST/bin/botovr-known-good" ]; then
     cp -a "$DEST/bin/botovr-known-good" "$DEST/bin.new/botovr-known-good"
     echo "kept $DEST/bin/botovr-known-good"
-  elif [ -n "$MIGRATE" ] && [ -f "$OLD/bin/baiji-known-good" ]; then
-    cp -a "$OLD/bin/baiji-known-good" "$DEST/bin.new/botovr-known-good"
-    echo "kept $OLD/bin/baiji-known-good as $DEST/bin/botovr-known-good"
+  fi
+  if [ -n "$MIGRATE" ] && [ -f "$OLD/bin/baiji-known-good" ]; then
+    echo "$OLD/bin/baiji-known-good is not kept: a known-good is only made from a Boto VR build."
   fi
 fi
 for n in $ENTRIES; do
@@ -115,7 +116,7 @@ for n in $ENTRIES; do
 done
 # The new install must be whole before anything of 0.9.x is moved or goes.
 if [ -z "$DRY" ]; then
-  for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr VERSION; do
+  for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall bin/boto-vr-move-data lib/botovr share/botovr VERSION; do
     [ -e "$DEST/$f" ] || { echo "the install in $DEST is not complete ($f is missing); $OLD was left as it is" >&2; exit 1; }
   done
   [ "$(head -n 1 "$DEST/VERSION")" = "$VERSION" ] || { echo "$DEST/VERSION is not $VERSION; $OLD was left as it is" >&2; exit 1; }
@@ -123,24 +124,13 @@ fi
 
 # Settings, saves and cache of 0.9.x move to the new folders, never over one that is there.
 DATA_NOTE=
-move_folder() {
-  old=$1/baiji new=$1/botovr
-  [ -d "$old" ] && [ ! -L "$old" ] || return 0
-  if [ -e "$new" ]; then
-    DATA_NOTE="$DATA_NOTE$old was left as it is: $new is already there.
+if [ -n "$DRY" ]; then
+  bash "$SRC/bin/boto-vr-move-data" --dry-run
+else
+  DATA_NOTE=$(bash "$DEST/bin/boto-vr-move-data") || { printf '%s\n' "$DATA_NOTE" >&2; echo "$OLD was left as it is" >&2; exit 1; }
+  [ -z "$DATA_NOTE" ] || DATA_NOTE="$DATA_NOTE
 "
-  elif [ -n "$DRY" ]; then
-    echo "[dry run] would move $old to $new"
-  else
-    mkdir -p "$1"
-    mv -T "$old" "$new"
-    DATA_NOTE="${DATA_NOTE}Moved $old to $new.
-"
-  fi
-}
-move_folder "${XDG_CONFIG_HOME:-$HOME/.config}"
-move_folder "${XDG_DATA_HOME:-$HOME/.local/share}"
-move_folder "${XDG_CACHE_HOME:-$HOME/.cache}"
+fi
 
 # The Steam library entry: steam-entry.py through Steam's DevTools port (name, program, art), else the old ways.
 STEAM_NOTE=

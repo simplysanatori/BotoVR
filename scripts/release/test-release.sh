@@ -260,15 +260,27 @@ bash "$U/install.sh" > "$T/m1.log" 2>&1; rc=$?
 check "upgrade from ~/baiji exits 0" test "$rc" = 0
 check "upgrade installs ~/botovr with the release's VERSION" test -x "$APP/bin/botovr" -a -x "$APP/bin/boto-vr" -a "$(cat "$APP/VERSION")" = 0.0.0-test
 check "upgrade removes ~/baiji" test ! -e "$OLD"
-check "upgrade keeps baiji-known-good as botovr-known-good" test "$(cat "$APP/bin/botovr-known-good" 2> /dev/null)" = known-old
+check "upgrade does not keep 0.9's known-good, and says so" test ! -e "$APP/bin/botovr-known-good" -a -n "$(grep "baiji-known-good is not kept" "$T/m1.log")"
 check "upgrade moves settings, saves and cache to the botovr folders, same files" moved
 check "upgrade: one Steam entry, same appid, no steamos-add-to-steam" test "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = 2147500100 -a "$(steamcalls)" = 0
 check "upgrade: the entry is Boto VR with the new program, start folder and icon" test "$(sj 'd["shortcuts"]["2147500100"]["name"]')" = "Boto VR" -a "$(sj 'd["shortcuts"]["2147500100"]["exe"]')" = "\"$APP/bin/boto-vr\"" -a "$(sj 'd["shortcuts"]["2147500100"]["start"]')" = "\"$APP/bin\"" -a "$(sj 'd["shortcuts"]["2147500100"]["icon"]')" = "$APP/art/icon.png"
 # b: the same again changes nothing more
 bash "$U/install.sh" > "$T/m2.log" 2>&1; rc=$?
 check "second run: exit 0, one entry, same appid, still Boto VR" test "$rc" = 0 -a "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = 2147500100 -a "$(sj 'd["shortcuts"]["2147500100"]["name"]')" = "Boto VR"
-cond "second run: no ~/baiji, known-good kept, the moved folders as they were" 'test ! -e "$OLD" -a "$(cat "$APP/bin/botovr-known-good")" = known-old && moved'
-cond "second run: nothing left to move" '! grep -q "Moved\|left as it is" "$T/m2.log" && moved'
+cond "second run: no ~/baiji, no known-good, the moved folders as they were" 'test ! -e "$OLD" -a ! -e "$APP/bin/botovr-known-good" && moved'
+cond "second run: nothing left to move" '! grep -q "moved \|left as it is\|updated " "$T/m2.log" && moved'
+# b2: the INI files of the moved folders get the new section names and paths; nothing else changes
+make_old
+mkdir -p "$OD/GameSettings"
+printf '[General]\nISOPath0 = %s/Games\nDumpPath = %s/Dump/\nNear = %sX\nSD = %s/bin/x\n; %s\n[Core]\nMemcardAPath = %s\n' \
+  "$H" "$OD" "$OD" "$OLD" "$OC" "$OC" > "$OC/Dolphin.ini"
+printf '[BaijiSteamVR.VR]\nScreenDepth = 50\nCurve = 1\n[Gecko]\n$x\n[BotoVR.VR]\nScreenDepth = 80\n[BaijiSteamVR.Graphics]\nA = 1\n' > "$OD/GameSettings/GM8E01.ini"
+echo "$OLDENTRY" > "$T/st.json"
+bash "$U/install.sh" > "$T/m7.log" 2>&1; rc=$?
+check "INI paths: exact prefixes of the old folders now point into the new ones" test "$rc" = 0 -a "$(cat "$NC/Dolphin.ini")" = "$(printf '[General]\nISOPath0 = %s/Games\nDumpPath = %s/Dump/\nNear = %sX\nSD = %s/bin/x\n; %s\n[Core]\nMemcardAPath = %s' "$H" "$ND" "$OD" "$APP" "$OC" "$NC")"
+check "game INI: old sections renamed, merged without overwriting" test "$(cat "$ND/GameSettings/GM8E01.ini")" = "$(printf '[Gecko]\n$x\n[BotoVR.VR]\nScreenDepth = 80\nCurve = 1\n[BotoVR.Graphics]\nA = 1')"
+bash "$U/install.sh" > "$T/m8.log" 2>&1
+check "INI files: a second run changes nothing" test -z "$(grep 'updated ' "$T/m8.log")"
 # c: new folders already there are never replaced; the old ones stay as they are, and it is said
 make_old; mkdir -p "$NC" "$ND/GC"; echo newcfg > "$NC/Dolphin.ini"; echo newsave > "$ND/GC/card.raw"
 bash "$U/install.sh" > "$T/m5.log" 2>&1; rc=$?
@@ -299,7 +311,7 @@ out=$(bash "$U/install.sh" 2>&1); rc=$?
 check "Steam unreachable, old entry: exit 0, no steamos-add-to-steam, a note" bash -c "[ '$rc' = 0 ] && [ \"\$(wc -l < '$T/steam.log')\" = 0 ] && grep -q 'left as it is' <<< \"\$1\"" _ "$out"
 check "Steam unreachable, old entry: ~/baiji holds only bin/baiji-vr" test "$(cd "$OLD" && find . -mindepth 1 | sort | tr '\n' ' ')" = "./bin ./bin/baiji-vr " -a -x "$OLD/bin/baiji-vr"
 cond "the kept bin/baiji-vr runs ~/botovr/bin/boto-vr" 'grep -q "exec \"\$HOME/botovr/bin/boto-vr\"" "$OLD/bin/baiji-vr" && sh -n "$OLD/bin/baiji-vr"'
-check "Steam unreachable, old entry: known-good carried, folders moved" test "$(cat "$APP/bin/botovr-known-good")" = known-old -a -n "$(moved && echo y)"
+check "Steam unreachable, old entry: no known-good carried, folders moved" test ! -e "$APP/bin/botovr-known-good" -a -n "$(moved && echo y)"
 start_mock
 echo "$OLDENTRY" > "$T/st.json"
 bash "$U/install.sh" > "$T/m3.log" 2>&1; rc=$?
@@ -340,7 +352,7 @@ check "uninstall.sh --purge removes the botovr folders and old ones still there"
 make_old; : > "$T/steam.log"; rm -rf "$H/.local/state"
 mkdir -p "$H/.local/state/framedrop-baijivr"; echo 0.9.2 > "$H/.local/state/framedrop-baijivr/installed-version"
 out=$(FRAMEDROP_RUN_DRY=1 sh "$T/fd/run.sh" 2>&1); rc=$?
-check "run.sh over ~/baiji: installed, ~/baiji gone, known-good kept, no Steam call" test "$rc" = 0 -a -x "$APP/bin/boto-vr" -a ! -e "$OLD" -a "$(cat "$APP/bin/botovr-known-good")" = known-old -a "$(steamcalls)" = 0
+check "run.sh over ~/baiji: installed, ~/baiji gone, no known-good, no Steam call" test "$rc" = 0 -a -x "$APP/bin/boto-vr" -a ! -e "$OLD" -a ! -e "$APP/bin/botovr-known-good" -a "$(steamcalls)" = 0
 check "run.sh over ~/baiji: 0.9.x's state folder removed, its own written" test ! -e "$H/.local/state/framedrop-baijivr" -a -s "$H/.local/state/framedrop-botovr/installed-version"
 check "run.sh over ~/baiji: settings, saves and cache moved" moved
 

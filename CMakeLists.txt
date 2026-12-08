@@ -951,6 +951,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
           DESTINATION ${CMAKE_INSTALL_MANDIR}/man6)
   install(PROGRAMS scripts/boto-vr DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(PROGRAMS scripts/boto-vr-uninstall DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(PROGRAMS scripts/boto-vr-move-data DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
 # packaging information
