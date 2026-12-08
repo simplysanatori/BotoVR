@@ -27,6 +27,7 @@
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
 #include "VideoCommon/VR/FrameUI/beam.h"
 #include "VideoCommon/VR/FrameUI/geometry.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/FrameUI/grid_focus.h"
 #include "VideoCommon/VR/FrameUI/layer_slots.h"
 #include "VideoCommon/VR/FrameUI/list_scroll.h"
@@ -127,6 +128,8 @@ private:
   void UpdateGrips(const Controllers& controllers);
   void UpdateStats(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateGrab(const Frame& frame, const Controllers& controllers, float dt);
+  // Immersive: a grip held anywhere, then that hand's stick up or down, is World Scale.
+  void UpdateWorldScale(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateMenu(const Frame& frame, const Controllers& controllers, float dt);
   // A grip on the menu holds it; on a screen behind it, the menu steps aside while it is held.
   void UpdateMenuGrab(const Frame& frame, const Controllers& controllers);
@@ -235,6 +238,13 @@ private:
   float m_curve = 0.0f;
   s64 m_nudge_at_ns = 0;
   ScreenGrab m_grab;
+  GrabRules::ToastGate<int> m_size_toast;
+  // World Scale in Immersive: the hand, its value, and when the config last had it.
+  int m_scale_hand = -1;
+  float m_world_scale = 1.0f;
+  bool m_world_changed = false;
+  s64 m_world_written_ns = 0;
+  GrabRules::ToastGate<std::string> m_world_toast;
 
   // The stats.
   enum class StatsPicture

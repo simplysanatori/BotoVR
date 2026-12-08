@@ -181,7 +181,7 @@ void PadFilter::Swallow(Controllers* controllers, const Controllers& raw)
 }
 
 PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, int grab_hand,
-                            int stats_hand)
+                            int stats_hand, int scale_hand)
 {
   PadEvents events;
   State& left = (*controllers)[LEFT];
@@ -414,9 +414,11 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     ClearStick(&(*controllers)[hand]);
   }
 
-  if (stats_hand >= 0)
+  for (const int holding : {stats_hand, scale_hand})
   {
-    const auto hand = static_cast<std::size_t>(stats_hand);
+    if (holding < 0)
+      continue;
+    const auto hand = static_cast<std::size_t>(holding);
     m_swallowed[hand][GRIP] = true;
     m_stick_swallowed[hand] = true;
     (*controllers)[hand].screen_hit = {};

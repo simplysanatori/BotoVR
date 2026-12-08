@@ -37,6 +37,48 @@ inline FrameXr::Input::Posef HeldMenuPose(const FrameXr::Input::Posef& aim,
 // How far a stick goes before it counts (Azahar VR's).
 constexpr float STICK_THRESHOLD = 0.5f;
 
+// World Scale (game units per metre) with a grip held and that hand's stick: up makes the world
+// bigger, so fewer units to a metre. Azahar VR's rate.
+constexpr float WORLD_SCALE_RATE = 1.0f;
+
+inline float WorldScaleAfterStick(float units_per_metre, float stick_y, float dt, float minimum,
+                                  float maximum)
+{
+  if (std::abs(stick_y) <= STICK_THRESHOLD)
+    return units_per_metre;
+  dt = std::clamp(dt, 0.0f, 0.1f);
+  const float value = units_per_metre * std::exp(-stick_y * WORLD_SCALE_RATE * dt);
+  return std::clamp(value, minimum, maximum);
+}
+
+// "Screen Size: 137%": the screen's height over the default one.
+inline int ScreenSizePercent(float height, float default_height)
+{
+  return default_height > 0.0f ? static_cast<int>(std::lround(height / default_height * 100.0f)) :
+                                 100;
+}
+
+// How often a toast that follows a held control may change: every change redraws the toast and
+// uploads it (Azahar VR's WorldScaleToastGate). The config is written as often.
+constexpr s64 TOAST_INTERVAL_NS = 80'000'000;
+
+template <typename T>
+struct ToastGate
+{
+  std::optional<T> shown;
+  s64 last_ns = 0;
+
+  bool Due(const T& value, s64 now_ns)
+  {
+    if (shown == value || (shown && now_ns - last_ns < TOAST_INTERVAL_NS))
+      return false;
+    shown = value;
+    last_ns = now_ns;
+    return true;
+  }
+  void Reset() { *this = {}; }
+};
+
 // Controllers without a D-Pad, while a grip moves the screen: the other hand's stick is the D-Pad,
 // four ways (Azahar VR's Move Screens).
 struct StickDpad

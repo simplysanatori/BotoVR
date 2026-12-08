@@ -1846,3 +1846,58 @@ TEST(VRFrameUI, MoveScreensStickIsADpad)
   EXPECT_FALSE(DpadOfStick(-0.8f, 0.6f).up);
   EXPECT_TRUE(DpadOfStick(0.9f, -0.2f).right);
 }
+
+TEST(VRFrameUI, WorldScaleWithTheStick)
+{
+  using GrabRules::WorldScaleAfterStick;
+  constexpr float MIN = Config::GFX_VR_UNITS_PER_METER_MIN;
+  constexpr float MAX = Config::GFX_VR_UNITS_PER_METER_MAX;
+  // A little push does nothing.
+  EXPECT_EQ(WorldScaleAfterStick(25.0f, 0.4f, 0.1f, MIN, MAX), 25.0f);
+  // Up makes the world bigger: fewer units to a metre. Down the other way.
+  EXPECT_LT(WorldScaleAfterStick(25.0f, 1.0f, 0.1f, MIN, MAX), 25.0f);
+  EXPECT_GT(WorldScaleAfterStick(25.0f, -1.0f, 0.1f, MIN, MAX), 25.0f);
+  // Up then down for as long comes back.
+  const float up = WorldScaleAfterStick(25.0f, 1.0f, 0.05f, MIN, MAX);
+  EXPECT_NEAR(WorldScaleAfterStick(up, -1.0f, 0.05f, MIN, MAX), 25.0f, 1e-3f);
+  // A long frame counts as a tenth of a second; the ends hold.
+  EXPECT_EQ(WorldScaleAfterStick(25.0f, 1.0f, 5.0f, MIN, MAX),
+            WorldScaleAfterStick(25.0f, 1.0f, 0.1f, MIN, MAX));
+  EXPECT_EQ(WorldScaleAfterStick(MIN, 1.0f, 0.1f, MIN, MAX), MIN);
+  EXPECT_EQ(WorldScaleAfterStick(MAX, -1.0f, 0.1f, MIN, MAX), MAX);
+}
+
+TEST(VRFrameUI, ScreenSizeToast)
+{
+  EXPECT_EQ(GrabRules::ScreenSizePercent(ScreenPlacement{}.height, ScreenPlacement{}.height), 100);
+  EXPECT_EQ(GrabRules::ScreenSizePercent(2.055f, 1.5f), 137);
+
+  // A new value at most every 80 ms, and only a new one.
+  GrabRules::ToastGate<int> gate;
+  EXPECT_TRUE(gate.Due(100, 0));
+  EXPECT_FALSE(gate.Due(100, 200 * MS));
+  EXPECT_FALSE(gate.Due(101, 50 * MS));
+  EXPECT_TRUE(gate.Due(101, 300 * MS));
+  EXPECT_FALSE(gate.Due(102, 300 * MS + 79 * MS));
+  EXPECT_TRUE(gate.Due(102, 300 * MS + 80 * MS));
+  gate.Reset();
+  EXPECT_TRUE(gate.Due(102, 0));
+}
+
+TEST(VRFrameUI, WorldScaleHandKeepsItsGripAndStick)
+{
+  PadFilter filter;
+  Controllers raw{};
+  raw[1].squeeze_button = true;
+  raw[1].squeeze_value = 1.0f;
+  raw[1].thumbstick_y = 0.9f;
+  raw[0].thumbstick_y = 0.9f;
+  raw[1].primary_button = true;
+  Controllers seen = raw;
+  filter.Update(&seen, 1'000 * MS, false, -1, -1, 1);
+  EXPECT_FALSE(seen[1].squeeze_button);
+  EXPECT_EQ(seen[1].thumbstick_y, 0.0f);
+  // The rest is the game's.
+  EXPECT_EQ(seen[0].thumbstick_y, 0.9f);
+  EXPECT_TRUE(seen[1].primary_button);
+}

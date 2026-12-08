@@ -534,19 +534,16 @@ void AddScreen(Builder* builder, const MenuState& state)
     move.rect = {LEFT + 208.0f, TOP, LEFT + 392.0f, TOP + CONTROL_H};
     move.icon = Icon::kOpenWith;
     move.label = "Move Screens";
-    if (state.settings.immersive)
-    {
-      move.disabled = true;
-      move.tooltip = "Only in Stereoscopic 3D.";
-    }
-    else if (state.lock_screen)
+    if (state.lock_screen && !state.settings.immersive)
     {
       move.disabled = true;
       move.tooltip = "Turn off Lock Screen to move the screen.";
     }
     else
     {
-      move.tooltip = "Pauses the game while the grips move the screen.";
+      move.tooltip = state.settings.immersive ?
+                         "Pauses the game while a grip and its stick change World Scale." :
+                         "Pauses the game while the grips move the screen.";
     }
   }
   AddScope(builder, state, MenuSection::Screen);

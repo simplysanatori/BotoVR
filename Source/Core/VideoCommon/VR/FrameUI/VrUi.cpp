@@ -629,7 +629,7 @@ void VrUi::PostEmulatorMessage(std::string_view message, u32 ms)
 
 bool VrUi::IsActive() const
 {
-  return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
+  return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_scale_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
          m_beams[0].visible || m_beams[1].visible;
 }
 
@@ -648,10 +648,11 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
   UpdateGrab(frame, raw, dt);
+  UpdateWorldScale(frame, raw, dt);
 
   // With the menu on its Position tab the game runs, but it does not get the controllers.
-  const PadEvents events =
-      m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand, m_stats_hand);
+  const PadEvents events = m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand,
+                                           m_stats_hand, m_scale_hand);
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
@@ -679,6 +680,17 @@ void VrUi::OnFocusLost()
   m_grip_down = {};
   m_menu_grab_hand = -1;
   m_menu_grips_free = false;
+  if (m_scale_hand >= 0)
+  {
+    m_scale_hand = -1;
+    if (std::exchange(m_world_changed, false))
+    {
+      QueueConfig([value = m_world_scale] {
+        GameSettingScope::SetWhereItIs(Config::GFX_VR_UNITS_PER_METER, value,
+                                       GameSettingScope::Store::VRFile);
+      });
+    }
+  }
   m_stats_hand = -1;
   m_stats_wrist = false;
   EndDrag();
@@ -861,6 +873,7 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
       if (screen.visible && IntersectQuad(ray, screen).in_bounds)
       {
         m_grab_hand = hand;
+        m_size_toast.Reset();
         m_nudge = 0;
         m_curve_step = 0;
         m_curve = static_cast<float>(g_ActiveConfig.vr_screen_curve);
@@ -875,7 +888,14 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
 
   const auto& c = controllers[static_cast<std::size_t>(m_grab_hand)];
   ScreenPlacement placement = m_manager->GetScreenPlacement();
+  const float height = placement.height;
   placement = MoveWithStick(placement, c.thumbstick_x, c.thumbstick_y, dt);
+  if (placement.height != height)
+  {
+    const int percent = GrabRules::ScreenSizePercent(placement.height, ScreenPlacement{}.height);
+    if (m_size_toast.Due(percent, frame.time_ns))
+      ShowToast(fmt::format("Screen Size: {}%", percent), ToastFit::kShortNs);
+  }
   placement = m_grab.Update(m_manager->GetScreenAnchor(), placement,
                             RayFromPose(ToPose(c.aim_pose)));
 
@@ -925,6 +945,73 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
       });
     }
   }
+}
+
+void VrUi::UpdateWorldScale(const Frame& frame, const Controllers& controllers, float dt)
+{
+  // As a screen's grab: in a game, or in Move Screens.
+  const bool can = !frame.has_screen && frame.head_valid &&
+                   (!m_menu_open || m_aside == Aside::ByRow);
+  const auto write = [this](bool save) {
+    QueueConfig(
+        [value = m_world_scale, save] {
+          if (save)
+          {
+            GameSettingScope::SetWhereItIs(Config::GFX_VR_UNITS_PER_METER, value,
+                                           GameSettingScope::Store::VRFile);
+          }
+          else
+          {
+            Config::SetCurrent(Config::GFX_VR_UNITS_PER_METER, value);
+          }
+        },
+        save);
+    m_world_written_ns = m_frame.time_ns;
+  };
+  if (m_scale_hand >= 0 && (!m_grip_down[static_cast<std::size_t>(m_scale_hand)] || !can))
+  {
+    m_scale_hand = -1;
+    if (std::exchange(m_world_changed, false))
+    {
+      write(true);
+      QueueReadSettings(++m_settings_serial);
+    }
+  }
+  if (m_scale_hand < 0)
+  {
+    if (!can || m_grab_hand >= 0)
+      return;
+    for (int hand = 0; hand < 2; ++hand)
+    {
+      const auto i = static_cast<std::size_t>(hand);
+      if (m_grip_pressed[i] && m_stats_hand != hand && controllers[i].connected)
+      {
+        m_scale_hand = hand;
+        m_world_scale = g_ActiveConfig.vr_units_per_meter;
+        m_world_changed = false;
+        m_world_toast.Reset();
+        break;
+      }
+    }
+    if (m_scale_hand < 0)
+      return;
+  }
+
+  const auto& c = controllers[static_cast<std::size_t>(m_scale_hand)];
+  const float value = GrabRules::WorldScaleAfterStick(
+      m_world_scale, c.thumbstick_y, dt, Config::GFX_VR_UNITS_PER_METER_MIN,
+      Config::GFX_VR_UNITS_PER_METER_MAX);
+  if (value == m_world_scale)
+    return;
+  m_world_scale = value;
+  m_world_changed = true;
+  if (frame.time_ns - m_world_written_ns >= GrabRules::TOAST_INTERVAL_NS)
+    write(false);
+  // The menu's words for it.
+  const SettingRow& row = GetSettingRow(SettingId::WorldScale);
+  const std::string text = fmt::format("{}: {}", row.label, FormatValue(row, value));
+  if (m_world_toast.Due(text, frame.time_ns))
+    ShowToast(text, ToastFit::kShortNs);
 }
 
 // ---- The stats ----------------------------------------------------------------------------------
@@ -1227,7 +1314,9 @@ void VrUi::StartMoveScreens()
   m_press_item = MenuItem::None;
   m_menu.hover = MenuItem::None;
   m_menu.show_tooltip = false;
-  ShowToast("Grip a Screen to Move It \u00b7 B to Finish", ToastFit::kLongNs);
+  ShowToast(m_frame.has_screen ? "Grip a Screen to Move It \u00b7 B to Finish" :
+                                "Grip, Then Stick Up or Down for World Scale \u00b7 B to Finish",
+            ToastFit::kLongNs);
   UpdatePause();
 }
 
