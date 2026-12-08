@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Puts Baiji VR in the Steam library through Steam's local DevTools port (127.0.0.1:8080), with its art.
+"""Puts Boto VR in the Steam library through Steam's local DevTools port (127.0.0.1:8080), with its art.
 
-  steam-entry.py --exe ~/baiji/bin/baiji-vr --art DIR [--icon FILE] [--name "Baiji VR"] [--dry-run]
+  steam-entry.py --exe ~/botovr/bin/boto-vr [--old-exe ~/baiji/bin/baiji-vr ...] --art DIR [--icon FILE]
+                 [--name "Boto VR"] [--dry-run]
 
-Finds the entry whose program is --exe, or whose name is "Baiji VR" or "Baiji", and updates its name, program, start
-folder, icon and art (so its appid and play time stay); adds one when there is none; with more than one it leaves
-them all and says so.  Every string goes into the JavaScript JSON-encoded.  --dry-run prints the calls and does
+Finds the entry whose program is --exe or an --old-exe, or whose name is --name or one of Baiji VR's ("Baiji VR",
+"Baiji"), and updates its name, program, start folder, icon and art (so its appid and play time stay); adds one
+when there is none; with more than one it leaves them all and says so.  Every string goes into the JavaScript JSON-encoded.  --dry-run prints the calls and does
 not connect.  The port is BAIJI_VR_CEF_PORT (default 8080).  Standard library only.
 Exit status: 0 done (or a dry run), 10 Steam could not be reached or refused (nothing is wrong with the files), 11 more
 than one entry matched (none was changed), 2 a bad call (no program, no art).
@@ -128,11 +129,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--exe", required=True)
     ap.add_argument("--art", required=True)
+    ap.add_argument("--old-exe", action="append", default=[], help="an older program of the entry (Baiji VR's)")
     ap.add_argument("--icon", default="")
-    ap.add_argument("--name", default="Baiji VR")
+    ap.add_argument("--name", default="Boto VR")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    names = {a.name, "Baiji"}
+    # Baiji VR's names: its entry is renamed in place.
+    names = {a.name, "Baiji VR", "Baiji"}
+    exes = {a.exe} | set(a.old_exe)
     start = os.path.dirname(a.exe)
     art = []
     for f, kind in ART:
@@ -144,7 +148,8 @@ def main():
             art.append((f, kind, base64.b64encode(fh.read()).decode()))
     if a.dry_run:
         print("[dry run] Steam is not contacted; its DevTools port is assumed reachable")
-        print("[dry run] would look for an entry whose program is %s or named %s:" % (a.exe, " / ".join(sorted(names))))
+        print("[dry run] would look for an entry whose program is %s or named %s:"
+              % (" or ".join(sorted(exes)), " / ".join(sorted(names))))
         print("[dry run]   " + " ".join(LIST_JS.split()))
         print("[dry run] none: " + add_js(a.name, a.exe))
         print("[dry run] then, on the found or new appid (shown as 0):")
@@ -155,9 +160,9 @@ def main():
     try:
         st = Steam(int(os.environ.get("BAIJI_VR_CEF_PORT", "8080")))
         rows = st.js(LIST_JS) or []
-        mine = [r for r in rows if r[1] in names or (r[2] or "").strip('"') == a.exe]
+        mine = [r for r in rows if r[1] in names or (r[2] or "").strip('"') in exes]
         if len(mine) > 1:
-            print("steam-entry: Steam has %d Baiji entries (%s); none was changed. Remove the extras and run install.sh again."
+            print("steam-entry: Steam has %d Boto VR or Baiji VR entries (%s); none was changed. Remove the extras and run install.sh again."
                   % (len(mine), ", ".join("%s (%s)" % (r[1], r[0]) for r in mine)))
             return 11
         if mine:

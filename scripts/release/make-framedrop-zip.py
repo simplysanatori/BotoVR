@@ -6,8 +6,8 @@
         [--name "Display name"] [--zip-name NAME.zip]
 
 The zip holds the same files as the archive (a single top-level folder is dropped, as Frametanium does), plus
-run.sh at the top (framedrop-run.sh by default).  Writes DIR/baijivr-X.Y.Z-framedrop-linux-arm64.zip and
-DIR/baijivr.framedrop.json, a framedrop.install/v1 manifest whose url is the release's download url for that
+run.sh at the top (framedrop-run.sh by default).  Writes DIR/botovr-X.Y.Z-framedrop-linux-arm64.zip and
+DIR/botovr.framedrop.json, a framedrop.install/v1 manifest whose url is the release's download url for that
 tag and whose sha256 is the zip's, and prints the sha256.  Nothing is downloaded or uploaded here.
 (Adapted from AwakeningFrame's and GalaxyFrame's make-framedrop-zip.py.)
 """
@@ -17,11 +17,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser()
 ap.add_argument("archive"); ap.add_argument("--version", required=True); ap.add_argument("--out", default=".")
 ap.add_argument("--run-sh", default=os.path.join(here, "framedrop-run.sh"))
-ap.add_argument("--repo", default="BaijiVR"); ap.add_argument("--tag"); ap.add_argument("--name", default="Baiji VR")
+ap.add_argument("--repo", default="BotoVR"); ap.add_argument("--tag"); ap.add_argument("--name", default="Boto VR")
 ap.add_argument("--zip-name")
 a = ap.parse_args()
 tag = a.tag or "v" + a.version
-zip_name = a.zip_name or "baijivr-%s-framedrop-linux-arm64.zip" % a.version
+zip_name = a.zip_name or "botovr-%s-framedrop-linux-arm64.zip" % a.version
 out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
 work = tempfile.mkdtemp(prefix="framedrop-", dir=out)
 try:

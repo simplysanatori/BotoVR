@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Removes Baiji VR (what Frametanium runs): baiji-uninstall --yes, from the folder this script is in,
-# so it works when ~/baiji is already gone.  Your saves and settings stay; extra arguments such as
-# --purge or --migrate go to baiji-uninstall.
+# Removes Boto VR (what Frametanium runs): boto-vr-uninstall --yes, from the folder this script is in,
+# so it works when ~/botovr is already gone.  A Baiji VR ~/baiji goes too.  Your saves and settings stay;
+# extra arguments such as --purge or --migrate go to boto-vr-uninstall.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
-exec bash "$HERE/bin/baiji-uninstall" --yes "$@"
+exec bash "$HERE/bin/boto-vr-uninstall" --yes "$@"
