@@ -22,7 +22,7 @@ Developer Mode is not needed.
 
 The README has the download, Frametanium and FrameDrop. The program is in `~/botovr` on the Frame. `install.sh --dry-run` shows what would happen without changing anything.
 
-Version 0.9 was in `~/baiji`, with its settings in `~/.config/baiji`, its saves in `~/.local/share/baiji` and its cache in `~/.cache/baiji`. `install.sh` moves it: once `~/botovr` is complete it moves those folders to `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`, removes `~/baiji`, keeps `bin/baiji-known-good` as `bin/botovr-known-good` and renames the Steam entry to **Boto VR** (same entry, same play time). A new folder that is already there is never replaced; then the old one stays as it is, and the installer says so. The launcher does the same moves if the installer did not. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
+Version 0.9 was in `~/baiji`, with its settings in `~/.config/baiji`, its saves in `~/.local/share/baiji` and its cache in `~/.cache/baiji`. `install.sh` moves it: once `~/botovr` is complete it moves those folders to `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`, gives the settings files the new folder paths, removes `~/baiji` (its `bin/baiji-known-good` too) and renames the Steam entry to **Boto VR** (same entry, same play time). A new folder that is already there is never replaced; then the old one stays as it is, and the installer says so. The launcher does the same moves if the installer did not. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
 
 ### Build and install from a PC
 

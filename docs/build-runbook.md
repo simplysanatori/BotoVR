@@ -64,8 +64,8 @@ scripts/release/test-release.sh "$STAGE_DIR/home/steamos/botovr"
 
 It writes `botovr-<version>-linux-arm64.tar.gz`, `botovr-<version>-framedrop-linux-arm64.zip`,
 `botovr.framedrop.json` and `SHA256SUMS`. `test-release.sh` installs the release in a scratch home
-and checks fresh installs, updates, the upgrade from version 0.9's `~/baiji` (known-good kept, user data
-moved to the new folders and never over existing ones, the Steam entry renamed in place), FrameDrop's `run.sh` and the uninstaller. Check the archive
+and checks fresh installs, updates, the upgrade from version 0.9's `~/baiji` (no known-good carried, user data and its INI
+names and paths moved to the new folders and never over existing ones, the Steam entry renamed in place), FrameDrop's `run.sh` and the uninstaller. Check the archive
 contents and checksum before attaching it to a GitHub release; release upload/publication is a
 separate explicit step.
 

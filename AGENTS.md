@@ -153,10 +153,9 @@
   libraries/assets also changed.
   The user promoted the current Frame build to known-good on 2026-10-04 despite
   uncertainty about intermittent controller input and reported performance improvement.
-  Preserve `~/botovr/bin/botovr-known-good` (the installer carries it over from version 0.9's
-  `~/baiji/bin/baiji-known-good`); only replace it on explicit user promotion. A 0.9
-  build has `/home/steamos/baiji/share/baiji` built in as its data folder, which the upgrade
-  removes. To restore the Big Picture shortcut to that build, copy it back to `~/botovr/bin/botovr`.
+  Preserve `~/botovr/bin/botovr-known-good`; only replace it on explicit user promotion. A
+  known-good is only ever made from a Boto VR build: the upgrade from 0.9 drops its
+  `~/baiji/bin/baiji-known-good` (it would recreate the old folders) and says so. To restore the Big Picture shortcut to that build, copy it back to `~/botovr/bin/botovr`.
   We cannot test headset controls directly from the development host: collaborate with
   the user on debug runs and retrieve logs over SSH.
 - On the Frame, creating `~/.config/botovr/debug-logging` makes the existing
@@ -230,9 +229,11 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 - Boto VR (2026-12-08): renamed; program in ~/botovr (binaries `botovr`, `botovr-nogui`, `botovr-tool`, launcher
   `boto-vr`, uninstaller `boto-vr-uninstall`), user data in ~/.config/botovr, ~/.local/share/botovr and
   ~/.cache/botovr. Version 0.9's ~/baiji, ~/.config/baiji, ~/.local/share/baiji and ~/.cache/baiji are moved once by
-  `scripts/release/install.sh` and `scripts/boto-vr`, never over a folder that is there (then the old one stays
-  and it is logged); `test-release.sh` covers it. The main config system is `BotoVR`; `GetSystemFromName` still
-  reads the old name in game INI files and `-C`. Build and environment variables are `BOTOVR_*`, Podman images
+  `scripts/boto-vr-move-data`, which `scripts/release/install.sh` and `scripts/boto-vr` both run, never over a
+  folder that is there (then the old one stays and it is logged). After a move it renames the old main-settings
+  sections of the INI files to `[BotoVR.*]` (merging, never over a value) and rewrites path values with an exact
+  old-folder prefix; `test-release.sh` covers it. The program itself (Source/ and the built binaries) never names
+  the old project; only the migration scripts know the old names. Build and environment variables are `BOTOVR_*`, Podman images
   `botovr-build`/`botovr-cross` (the scripts tag an image under its old name), the Sentry release `botovr@<version>`,
   the developer's DSN `~/.config/botovr-dev/sentry-dsn`.
 - Path of Radiance had three causes: a dual-core FIFO reset beside the GPU thread (`ProcessorInterface` waits for
