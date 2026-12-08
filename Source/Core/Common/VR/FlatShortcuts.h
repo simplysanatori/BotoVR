@@ -18,6 +18,9 @@ namespace Common::VR
 class FlatShortcuts final
 {
 public:
+  // The VR / Flat chord is VRModeSwitch's in Flat.
+  FlatShortcuts() { m_filter.SetVrFlatChord(false); }
+
   struct Pressed
   {
     bool quick_save = false;

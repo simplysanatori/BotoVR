@@ -240,6 +240,11 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
   it), the game's own GPU-hang watchdog (patched off for `GFEE01` only, in `Data/Sys/GameSettings/GFEE01.ini`), and
   CTRL turning the reads off while the GPU thread was mid-command (`FlushGpu` in `CommandProcessor`). Stopping the
   race costs a wait at those two places; it was timed in Path of Radiance only.
+- VR / Flat chord (both bumpers, View, Menu; Azahar VR's): `PadFilter` in VR (`vr_flat`, the menu's Switch to Flat),
+  `VRModeSwitch::Poll` in Flat (Game Mode), both through `Common/VR/ChordLatch.h` (once per press; after a switch the
+  four stay away until all are up, a second into the new mode). Frame controllers only: `PadFilter::SetVrFlatChord(false)`
+  for controllers made into the Frame's. 3D/Immersive is L3 held 1 s and the menu. The VR menu does not vibrate on
+  hover (as Azahar VR); grabbing the screen or stats and Edit Controls still pulse.
 - The two screen options of Immersive are defaults, not locks, and bundled game profiles do not replace them.
 - Report a Problem is `UICommon/ProblemReport*` (no Qt; the report, the scrubbing, the zip, the sending),
   `Common/CrashRecord` (run marker and fatal signals, in `CrashReports/` of the user folder; installed at program
@@ -250,7 +255,7 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 - Licences: Dolphin's files are GPL-2.0-or-later. Files that follow Azahar for Frame's say GPL-3.0-or-later in their
   first lines (`DynamicResolutionController.h`, `WindowFit.h`, `GameModeWindows.*`, `GameMods/Install.cpp`, `VrMenu.*`, `VrUi.cpp`,
   `games_snapshot.*`, `games_tab.*`, `grid_focus.h`, `cover_art.*`, `PadEdit.*`, `GrabHint.h`, `list_scroll.*`, `ipd_smoother.h`, `cylinder_layer.h`, `ListNav.h`, `GamepadNavigation.*`,
-  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
+  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
 - Testing: unit tests (`VRFrameUITest`, `GameModsTest`, `DynamicResolutionTest`), and games on a desktop with a
   simulated headset. Headset results are the owner's to confirm.
 

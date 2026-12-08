@@ -702,6 +702,9 @@ void VrUi::HandleEvents(const PadEvents& events)
     SetFastForward(!m_fast_forward);
   if (events.switch_mode)
     SwitchMode();
+  // As the menu's Switch to Flat.
+  if (events.vr_flat)
+    Core::QueueHostJob([](Core::System&) { RequestSwitchToFlat(); });
   m_stats_to_place |= events.reset_screen;
   if (events.reset_screen && !m_frame.has_screen)
   {

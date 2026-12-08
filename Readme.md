@@ -116,6 +116,7 @@ Building it yourself: [user guide](docs/USER_GUIDE.md#build-and-install-from-a-p
 | **View**, then right or left bumper | Quick Save or Quick Load (hold the left bumper) |
 | **View**, then right trigger | Fast Forward on or off |
 | Hold **L3** for 1 second | Stereoscopic 3D or Immersive |
+| Both bumpers, then **View** and **Menu** | VR or Flat |
 | Hold **R3** for 1 second | Reset the screen or view |
 | Grip | Move the screen |
 | Grip and D-Pad up or down | **Screen Curve** |

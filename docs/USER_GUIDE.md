@@ -147,7 +147,7 @@ Every window fits the panel. **Window Scale** in the VR settings sets the text s
 
 ## VR and Flat
 
-**Switch to Flat** on the **Main** page of the VR menu shows the game in the window. The **VR** button in the menu bar goes back, and so does holding **Menu** for 3 seconds (**A** is Yes, **B** is No). The next start uses the mode you switched to last.
+**Switch to Flat** on the **Main** page of the VR menu shows the game in the window, and so do both bumpers, then **View** and **Menu**. The **VR** button in the menu bar goes back, and so do the same four buttons, and holding **Menu** for 3 seconds (**A** is Yes, **B** is No). The next start uses the mode you switched to last.
 
 The game starts again in the other mode and goes on where it was, which takes a few seconds. Memory cards and Wii saves stay as they are.
 

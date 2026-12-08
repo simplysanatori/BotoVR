@@ -82,7 +82,9 @@ static_assert(BUTTONS.size() == 15);
 
 void PadFilter::Reset()
 {
+  const bool vr_flat_chord = m_vr_flat_chord;
   *this = PadFilter{};
+  m_vr_flat_chord = vr_flat_chord;
 }
 
 void PadFilter::SwallowHeld(const Controllers& controllers)
@@ -161,19 +163,30 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
   const Controllers raw = *controllers;
   Swallow(controllers, raw);
 
-  // ---- Both bumpers, View and Menu ----
-  const bool all = raw[LEFT].bumper_button && raw[RIGHT].bumper_button &&
-                   (raw[LEFT].view_button || raw[RIGHT].view_button) &&
-                   (raw[LEFT].menu_button || raw[RIGHT].menu_button);
-  if (all && !m_switch_down)
+  // ---- Both bumpers, View and Menu: VR or Flat ----
+  if (m_vr_flat_chord)
   {
-    events.switch_mode = true;
-    SwallowHeld(raw);
-    Swallow(controllers, raw);
-    m_menu = MenuState::Idle;
-    m_view_used = true;
+    const bool view = raw[LEFT].view_button || raw[RIGHT].view_button;
+    const bool menu = raw[LEFT].menu_button || raw[RIGHT].menu_button;
+    const bool all = raw[LEFT].bumper_button && raw[RIGHT].bumper_button && view && menu;
+    const bool any = raw[LEFT].bumper_button || raw[RIGHT].bumper_button || view || menu;
+    if (m_chord.Update(all, any, now_ns))
+    {
+      events.vr_flat = true;
+      m_menu = MenuState::Idle;
+      m_view_used = true;
+    }
+    // Latched: the four stay away from everything until let go.
+    if (m_chord.Latched(any, now_ns))
+    {
+      for (const std::size_t hand : {LEFT, RIGHT})
+      {
+        for (const std::size_t button : {BUMPER, VIEW, MENU})
+          m_swallowed[hand][button] |= IsDown(raw[hand], button);
+      }
+      Swallow(controllers, raw);
+    }
   }
-  m_switch_down = all;
 
   // ---- Menu ----
   const bool menu = right.menu_button || left.menu_button;

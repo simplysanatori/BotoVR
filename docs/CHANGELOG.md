@@ -7,6 +7,7 @@
 The first Boto VR release, with new art.
 
 - Stereoscopic 3D and Immersive 3D, with natural 3D matched to your IPD; hold **L3** for 1 second to switch
+- Both bumpers, then **View** and **Menu**: VR or Flat
 - A VR menu with **Global** and **Per-Game** settings, save states with pictures, Autosave and **Show Stats**
 - Start another GameCube or Wii game without leaving VR: covers, banners, search, sorting and favourites
 - **Screen Curve**; move and resize the screen with the grips
@@ -15,3 +16,4 @@ The first Boto VR release, with new art.
 - **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on
 - **Report a Problem** in the Help menu and in the VR menu's settings
 - The installer moves version 0.9's program, saves and settings to `~/botovr`, `~/.local/share/botovr` and `~/.config/botovr`, and renames its Steam entry in place
+- Controls changed in SteamVR's own controller bindings have to be set again
