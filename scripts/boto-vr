@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BAIJI_ROOT="${BAIJI_ROOT:-$HOME/botovr}"
-export DISPLAY="${BAIJI_DISPLAY:-${DISPLAY:-:2}}"
+BOTOVR_ROOT="${BOTOVR_ROOT:-$HOME/botovr}"
+export DISPLAY="${BOTOVR_DISPLAY:-${DISPLAY:-:2}}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/opt/steamvr/steamxr_linuxarm64.json}"
-export LD_LIBRARY_PATH="$BAIJI_ROOT/lib/botovr"
-export QT_PLUGIN_PATH="$BAIJI_ROOT/lib/botovr/plugins"
-export QT_QPA_PLATFORM_PLUGIN_PATH="$BAIJI_ROOT/lib/botovr/plugins/platforms"
+export LD_LIBRARY_PATH="$BOTOVR_ROOT/lib/botovr"
+export QT_PLUGIN_PATH="$BOTOVR_ROOT/lib/botovr/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$BOTOVR_ROOT/lib/botovr/plugins/platforms"
 export QT_QPA_PLATFORM=xcb
 # Window Scale (VR settings) sizes the Qt windows in Game Mode. A QT_SCALE_FACTOR set here (for example
 # export QT_SCALE_FACTOR=1.25) is used instead of it.
@@ -19,9 +19,27 @@ for auth in /run/user/1000/nested_plasma/xauth_*; do
   fi
 done
 
+# Settings, saves and cache of 0.9.x move to the new folders once, before anything creates those.
+# A folder that is already there is never replaced; then the old one stays as it is.
+NOTES=""
+move_folder() {
+  local old="$1/baiji" new="$1/botovr"
+  [[ -d "$old" && ! -L "$old" ]] || return 0
+  if [[ -e "$new" ]]; then
+    NOTES+="boto-vr: $old was left as it is: $new is already there."$'\n'
+  elif mkdir -p "$1" 2>/dev/null && mv -T "$old" "$new" 2>/dev/null; then
+    NOTES+="boto-vr: moved $old to $new"$'\n'
+  else
+    NOTES+="boto-vr: could not move $old to $new"$'\n'
+  fi
+}
+move_folder "${XDG_CONFIG_HOME:-$HOME/.config}"
+move_folder "${XDG_DATA_HOME:-$HOME/.local/share}"
+move_folder "${XDG_CACHE_HOME:-$HOME/.cache}"
+
 # The logs of the last runs are kept for a problem report: .old is the one before this, .old2 the one
 # before that, up to .old8. Nothing here may keep the program from starting.
-LOG_DIR="$HOME/.local/share/baiji/Logs"
+LOG_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/botovr/Logs"
 mkdir -p "$LOG_DIR"
 turn_over() {
   local log="$LOG_DIR/$1" i
@@ -36,25 +54,28 @@ turn_over() {
   fi
   mv -f "$log" "$log.old" 2>/dev/null || true
 }
-turn_over baiji-launcher.log
+turn_over boto-vr-launcher.log
 turn_over dolphin.log
+if [[ -n "$NOTES" ]]; then
+  printf '%s' "$NOTES" >>"$LOG_DIR/boto-vr-launcher.log" 2>/dev/null || true
+fi
 
-if [[ -f "$HOME/.config/baiji/debug-logging" ]]; then
-  exec "$BAIJI_ROOT/bin/botovr" \
+if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/botovr/debug-logging" ]]; then
+  exec "$BOTOVR_ROOT/bin/botovr" \
     -C Logger.Options.WriteToFile=True \
     -C Logger.Options.Verbosity=5 \
     -C Logger.Logs.Video=True \
     -C Logger.Logs.OpenXR=True \
     -C Logger.Logs.CI=True \
-    "$@" >>"$LOG_DIR/baiji-launcher.log" 2>&1
+    "$@" >>"$LOG_DIR/boto-vr-launcher.log" 2>&1
 fi
 
 # Errors and warnings of the last run are always kept, so a game that fails leaves a trace.
-exec "$BAIJI_ROOT/bin/botovr" \
+exec "$BOTOVR_ROOT/bin/botovr" \
   -C Logger.Options.WriteToConsole=True \
   -C Logger.Options.Verbosity=3 \
   -C Logger.Logs.Video=True \
   -C Logger.Logs.OpenXR=True \
   -C Logger.Logs.CORE=True \
   -C Logger.Logs.BOOT=True \
-  "$@" >"$LOG_DIR/baiji-launcher.log" 2>&1
+  "$@" >>"$LOG_DIR/boto-vr-launcher.log" 2>&1

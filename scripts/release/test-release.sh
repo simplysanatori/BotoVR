@@ -1,19 +1,19 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Packages a stage with make-release.sh and checks the result the way Frametanium and FrameDrop use it, in a
-# private HOME with BAIJI_VR_TEST=1 and a stand-in steamos-add-to-steam that records its calls.  It never starts
+# private HOME with BOTOVR_VR_TEST=1 and a stand-in steamos-add-to-steam that records its calls.  It never starts
 # the emulator and touches nothing outside its scratch folder.
 #   scripts/release/test-release.sh [stage]
-# The stage defaults to <repo>/state/stage-games/home/steamos/botovr.  BAIJI_TEST_DIR=DIR keeps the scratch
+# The stage defaults to <repo>/state/stage-games/home/steamos/botovr.  BOTOVR_TEST_DIR=DIR keeps the scratch
 # folder there (the release is in DIR/out); otherwise it is removed.  Prints PASS / FAIL lines; exit 1 on any FAIL.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 STAGE=${1:-$REPO/state/stage-games/home/steamos/botovr}
 case "${1:-}" in -h | --help) sed -n '3,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;; esac
-if [ -n "${BAIJI_TEST_DIR:-}" ]; then T=$BAIJI_TEST_DIR; rm -rf "$T"; mkdir -p "$T"; else T=$(mktemp -d "${TMPDIR:-/tmp}/botovr-release-test.XXXXXX"); fi
+if [ -n "${BOTOVR_TEST_DIR:-}" ]; then T=$BOTOVR_TEST_DIR; rm -rf "$T"; mkdir -p "$T"; else T=$(mktemp -d "${TMPDIR:-/tmp}/botovr-release-test.XXXXXX"); fi
 T=$(readlink -f "$T")
-trap '[ -n "${BAIJI_TEST_DIR:-}" ] || rm -rf "$T"; kill $SLEEPER 2> /dev/null' EXIT
+trap '[ -n "${BOTOVR_TEST_DIR:-}" ] || rm -rf "$T"; kill $SLEEPER 2> /dev/null' EXIT
 SLEEPER=
 fails=0
 ok() { echo "PASS $1"; }
@@ -22,11 +22,11 @@ check() { local what=$1; shift; if "$@"; then ok "$what"; else bad "$what"; fi; 
 no() { ! "$@"; }
 cond() { local what=$1; shift; if eval "$*"; then ok "$what"; else bad "$what"; fi; }
 
-# The art: the release's own (BAIJI_TEST_ART names another folder).
-ART_IN=${BAIJI_TEST_ART:-$HERE/art}
+# The art: the release's own (BOTOVR_TEST_ART names another folder).
+ART_IN=${BOTOVR_TEST_ART:-$HERE/art}
 mkdir -p "$T/art"
 for f in portrait wide hero logo icon icon-64 icon-128 icon-256; do cp "$ART_IN/$f.png" "$T/art/$f.png"; done
-export BAIJI_VR_ART=$T/art
+export BOTOVR_VR_ART=$T/art
 
 OUT=$T/out
 bash "$HERE/make-release.sh" 0.0.0-test "$STAGE" "$OUT" > "$T/make.log" 2>&1 || { cat "$T/make.log"; echo "FAIL make-release.sh"; exit 1; }
@@ -59,8 +59,8 @@ mkdir -p "$H" "$T/bin"
 printf '#!/bin/bash\necho "$@" >> "%s/steam.log"\n[ -z "$FAKE_STEAM_FAIL" ]\n' "$T" > "$T/bin/steamos-add-to-steam"
 chmod +x "$T/bin/steamos-add-to-steam"
 REALPATH=$PATH
-export HOME=$H BAIJI_VR_TEST=1 PATH=$T/bin:$REALPATH BAIJI_VR_CEF_PORT=1   # port 1: Steam is not reachable
-unset BAIJI_VR_SKIP_STEAM XDG_STATE_HOME XDG_DATA_HOME XDG_CONFIG_HOME FAKE_STEAM_FAIL FRAMEDROP_RUN_DRY
+export HOME=$H BOTOVR_VR_TEST=1 PATH=$T/bin:$REALPATH BOTOVR_VR_CEF_PORT=1   # port 1: Steam is not reachable
+unset BOTOVR_VR_SKIP_STEAM XDG_STATE_HOME XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME FAKE_STEAM_FAIL FRAMEDROP_RUN_DRY
 APP=$H/botovr
 steamcalls() { cat "$T/steam.log" 2> /dev/null | wc -l; }
 mkdir -p "$T/unpacked"
@@ -68,12 +68,12 @@ tar -xzf "$TAR" -C "$T/unpacked"
 U=$T/unpacked
 
 # 1. not the Frame's HOME
-out=$(HOME=$H BAIJI_VR_TEST= bash "$U/install.sh" 2>&1); rc=$?
-check "refuses a HOME other than /home/steamos without BAIJI_VR_TEST" test "$rc" = 1 -a ! -e "$APP"
+out=$(HOME=$H BOTOVR_VR_TEST= bash "$U/install.sh" 2>&1); rc=$?
+check "refuses a HOME other than /home/steamos without BOTOVR_VR_TEST" test "$rc" = 1 -a ! -e "$APP"
 
 # 2. fresh install (as Frametanium: the unpacked folder)
-mkdir -p "$H/.config/baiji" "$H/.local/share/baiji/GC"
-echo cfg > "$H/.config/baiji/Dolphin.ini"; echo save > "$H/.local/share/baiji/GC/card.raw"
+mkdir -p "$H/.config/botovr" "$H/.local/share/botovr/GC"
+echo cfg > "$H/.config/botovr/Dolphin.ini"; echo save > "$H/.local/share/botovr/GC/card.raw"
 bash "$U/install.sh" > "$T/i1.log" 2>&1; rc=$?
 check "fresh install exits 0" test "$rc" = 0
 for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/sys art/icon.png VERSION COPYING; do check "installed $f" test -e "$APP/$f"; done
@@ -81,19 +81,19 @@ check "bin/botovr is executable" test -x "$APP/bin/botovr"
 check "one steamos-add-to-steam call, for boto-vr" test "$(cat "$T/steam.log")" = "$APP/bin/boto-vr"
 check "no install.sh left in ~/botovr" test ! -e "$APP/install.sh"
 check "no .new or .old left" test -z "$(ls -d "$APP"/*.new "$APP"/*.old 2> /dev/null)"
-check "config untouched" test "$(cat "$H/.config/baiji/Dolphin.ini")" = cfg
-check "saves untouched" test "$(cat "$H/.local/share/baiji/GC/card.raw")" = save
+check "config untouched" test "$(cat "$H/.config/botovr/Dolphin.ini")" = cfg
+check "saves untouched" test "$(cat "$H/.local/share/botovr/GC/card.raw")" = save
 
 # 3. update over an install with an extra old library and a known-good
 : > "$APP/lib/botovr/libold-extra.so.1"; : > "$APP/share/botovr/old-extra"
 echo known > "$APP/bin/botovr-known-good"; chmod +x "$APP/bin/botovr-known-good"
-: > "$H/.local/share/baiji/GC/other.raw"
+: > "$H/.local/share/botovr/GC/other.raw"
 bash "$U/install.sh" > "$T/i2.log" 2>&1; rc=$?
 check "update exits 0" test "$rc" = 0
 check "the old library is gone" test ! -e "$APP/lib/botovr/libold-extra.so.1"
 check "old share file is gone" test ! -e "$APP/share/botovr/old-extra"
 check "botovr-known-good kept" test "$(cat "$APP/bin/botovr-known-good")" = known
-check "update keeps config and saves" test -f "$H/.config/baiji/Dolphin.ini" -a -f "$H/.local/share/baiji/GC/card.raw" -a -f "$H/.local/share/baiji/GC/other.raw"
+check "update keeps config and saves" test -f "$H/.config/botovr/Dolphin.ini" -a -f "$H/.local/share/botovr/GC/card.raw" -a -f "$H/.local/share/botovr/GC/other.raw"
 check "the library is the stage's" cmp -s "$STAGE/lib/botovr/$(ls "$STAGE/lib/botovr" | head -1)" "$APP/lib/botovr/$(ls "$STAGE/lib/botovr" | head -1)"
 
 # 4. refuse while running: a copy of sleep as the installed botovr
@@ -115,7 +115,7 @@ bash "$U/install.sh" > "$T/i4.log" 2>&1
 check "an existing entry is left alone" test "$(steamcalls)" = 0
 printf '\x00shortcuts\x00\x00Exe\x00"/home/steamos/baiji/bin/baiji-vr"\x00' > "$H/.local/share/Steam/userdata/1234/config/shortcuts.vdf"
 bash "$U/install.sh" > "$T/i4b.log" 2>&1
-check "an existing Baiji VR entry is not duplicated" test "$(steamcalls)" = 0
+check "an existing entry of 0.9.x is not duplicated" test "$(steamcalls)" = 0
 rm -rf "$H/.local/share/Steam"
 
 # 6. tool missing, and failing
@@ -126,8 +126,8 @@ if PATH=$REALPATH command -v steamos-add-to-steam > /dev/null; then echo "skip: 
 fi
 out=$(FAKE_STEAM_FAIL=1 bash "$U/install.sh" 2>&1); rc=$?
 cond "tool failing: exit 0 and a note" 'test "$rc" = 0 && echo "$out" | grep -q '\''not added'\'''
-out=$(BAIJI_VR_SKIP_STEAM=1 bash "$U/install.sh" 2>&1)
-check "BAIJI_VR_SKIP_STEAM skips the call" test "$(steamcalls)" = 1
+out=$(BOTOVR_VR_SKIP_STEAM=1 bash "$U/install.sh" 2>&1)
+check "BOTOVR_VR_SKIP_STEAM skips the call" test "$(steamcalls)" = 1
 
 # 7. dry run changes nothing
 rm -rf "$APP"; : > "$T/steam.log"
@@ -172,16 +172,16 @@ mkdir -p "$F" && tar -xzf "$TAR" -C "$F"
 bash "$F/install.sh" > /dev/null 2>&1
 check "Frametanium install.sh from the unpacked folder" test -x "$APP/bin/boto-vr"
 bash "$F/uninstall.sh" > "$T/u1.log" 2>&1; rc=$?
-check "uninstall.sh removes the program and keeps saves and settings" test "$rc" = 0 -a ! -e "$APP" -a -f "$H/.local/share/baiji/GC/card.raw" -a -f "$H/.config/baiji/Dolphin.ini"
+check "uninstall.sh removes the program and keeps saves and settings" test "$rc" = 0 -a ! -e "$APP" -a -f "$H/.local/share/botovr/GC/card.raw" -a -f "$H/.config/botovr/Dolphin.ini"
 bash "$F/uninstall.sh" > "$T/u2.log" 2>&1; rc=$?
 check "uninstall.sh works when ~/botovr is already gone" test "$rc" = 0
-check "uninstall.sh --purge passes its arguments on" bash -c "bash '$F/install.sh' > /dev/null 2>&1 && bash '$F/uninstall.sh' --purge > /dev/null 2>&1 && [ ! -e '$H/.local/share/baiji' ] && [ ! -e '$H/.config/baiji' ]"
+check "uninstall.sh --purge passes its arguments on" bash -c "bash '$F/install.sh' > /dev/null 2>&1 && bash '$F/uninstall.sh' --purge > /dev/null 2>&1 && [ ! -e '$H/.local/share/botovr' ] && [ ! -e '$H/.config/botovr' ]"
 
 # 11. Steam's DevTools port (a stand-in): add, update by program, update by old name, two entries, odd HOME, art bytes
 python3 -I "$HERE/mock-steam-cef.py" 0 "$T/st.json" "$T/mock.log" &
 MOCK=$!
 for _ in $(seq 50); do [ -s "$T/st.json.port" ] && break; sleep 0.1; done
-export BAIJI_VR_CEF_PORT=$(cat "$T/st.json.port")
+export BOTOVR_VR_CEF_PORT=$(cat "$T/st.json.port")
 sj() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$T/st.json" "$1"; }
 rm -rf "$APP"; : > "$T/steam.log"; : > "$T/mock.log"
 bash "$U/install.sh" > "$T/s1.log" 2>&1
@@ -199,7 +199,7 @@ check "art is installed in ~/botovr/art" cmp -s "$T/art/portrait.png" "$APP/art/
 ID=$(sj 'list(d["shortcuts"])[0]')
 bash "$U/install.sh" > "$T/s2.log" 2>&1
 check "update by program: same appid, still one entry" test "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = "$ID"
-# an old entry named Baiji with another program is renamed and pointed here
+# an old entry with the name of 0.9.x's and another program is renamed and pointed here
 printf '{"shortcuts": {"2147500000": {"name": "Baiji", "exe": "\\"/elsewhere/baiji-vr\\"", "start": "", "icon": "", "art": {}}}}' > "$T/st.json"
 bash "$U/install.sh" > "$T/s3.log" 2>&1
 check "update by old name: appid kept, renamed, program set" test "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = 2147500000 -a "$(sj 'list(d["shortcuts"].values())[0]["name"]')" = "Boto VR" -a "$(sj 'list(d["shortcuts"].values())[0]["exe"]')" = "\"$APP/bin/boto-vr\""
@@ -207,7 +207,7 @@ check "update by old name: appid kept, renamed, program set" test "$(sj 'len(d["
 printf '{"shortcuts": {"2147500001": {"name": "Baiji", "exe": "\\"/a/x\\"", "start": "", "icon": "", "art": {}}, "2147500002": {"name": "Baiji VR", "exe": "\\"/b/y\\"", "start": "", "icon": "", "art": {}}}}' > "$T/st.json"
 : > "$T/steam.log"
 out=$(bash "$U/install.sh" 2>&1)
-cond "two entries: none changed, said so, no fallback call" 'test "$(sj "len(d[\"shortcuts\"])")" = 2 -a "$(sj "d[\"shortcuts\"][\"2147500001\"][\"exe\"]")" = "\"/a/x\"" -a "$(steamcalls)" = 0 && echo "$out" | grep -q "more than one Boto VR or Baiji VR entry"'
+cond "two entries: none changed, said so, no fallback call" 'test "$(sj "len(d[\"shortcuts\"])")" = 2 -a "$(sj "d[\"shortcuts\"][\"2147500001\"][\"exe\"]")" = "\"/a/x\"" -a "$(steamcalls)" = 0 && echo "$out" | grep -q "more than one entry for it"'
 # an odd HOME: every string is JSON-encoded into the JavaScript
 rm -f "$T/st.json"
 OH="$T/ho\"me 'x\\ \$y é"
@@ -220,91 +220,129 @@ out=$(bash "$U/install.sh" --dry-run 2>&1)
 cond "dry run lists the Steam calls and sends none" 'test ! -s "$T/mock.log" && echo "$out" | grep -q "AddShortcut(" && echo "$out" | grep -q "SetCustomArtworkForApp("'
 kill $MOCK 2> /dev/null
 # unreachable (port closed): the old way, with a note to run again
-export BAIJI_VR_CEF_PORT=1
+export BOTOVR_VR_CEF_PORT=1
 rm -rf "$APP"; : > "$T/steam.log"
 out=$(bash "$U/install.sh" 2>&1); rc=$?
 cond "Steam unreachable: exit 0, steamos-add-to-steam, a note to run again" 'test "$rc" = 0 -a "$(steamcalls)" = 1 && echo "$out" | grep -q "again with Steam open"'
 
-# 12. upgrade from Baiji VR 0.9.x: a fake ~/baiji, its Steam entry, its saves and settings
+# 12. upgrade from 0.9.x: a fake ~/baiji, its Steam entry, its settings, saves and cache in their old folders
 OLD=$H/baiji
+NC=$H/.config/botovr ND=$H/.local/share/botovr NK=$H/.cache/botovr
+OC=$H/.config/baiji OD=$H/.local/share/baiji OK=$H/.cache/baiji
 make_old() {
-  rm -rf "$OLD" "$APP"
+  rm -rf "$OLD" "$APP" "$NC" "$ND" "$NK" "$OC" "$OD" "$OK"
   mkdir -p "$OLD/bin" "$OLD/lib/baiji" "$OLD/share/baiji/sys" "$OLD/art"
   printf '#!/bin/sh\necho old\n' > "$OLD/bin/baiji-vr"; printf '#!/bin/sh\n' > "$OLD/bin/baiji-uninstall"
   cp "$(type -P true)" "$OLD/bin/baiji"; echo known-old > "$OLD/bin/baiji-known-good"
   chmod +x "$OLD/bin/"*; : > "$OLD/lib/baiji/libold.so.1"; echo 0.9.2 > "$OLD/VERSION"
+  mkdir -p "$OC/Config" "$OD/GC" "$OD/Logs" "$OK/GameCovers"
+  echo cfg > "$OC/Dolphin.ini"; echo pad > "$OC/Config/GCPadNew.ini"; echo save > "$OD/GC/card.raw"
+  echo log > "$OD/Logs/perf.csv"; echo cover > "$OK/GameCovers/GM8E01.png"
 }
-mkdir -p "$H/.config/baiji" "$H/.local/share/baiji/GC" "$H/.cache/baiji"
-echo cfg > "$H/.config/baiji/Dolphin.ini"; echo save > "$H/.local/share/baiji/GC/card.raw"
-datakept() { test "$(cat "$H/.config/baiji/Dolphin.ini")" = cfg -a "$(cat "$H/.local/share/baiji/GC/card.raw")" = save; }
+# The old folders' files are in the new ones, and the old folders are gone.
+moved() {
+  test "$(cat "$NC/Dolphin.ini")" = cfg -a "$(cat "$NC/Config/GCPadNew.ini")" = pad -a "$(cat "$ND/GC/card.raw")" = save \
+    -a "$(cat "$ND/Logs/perf.csv")" = log -a "$(cat "$NK/GameCovers/GM8E01.png")" = cover -a ! -e "$OC" -a ! -e "$OD" -a ! -e "$OK"
+}
+datakept() { test "$(cat "$NC/Dolphin.ini")" = cfg -a "$(cat "$ND/GC/card.raw")" = save; }
 OLDENTRY='{"shortcuts": {"2147500100": {"name": "Baiji VR", "exe": "\"'$OLD'/bin/baiji-vr\"", "start": "\"'$OLD'/bin\"", "icon": "'$OLD'/art/icon.png", "art": {}}}}'
-python3 -I "$HERE/mock-steam-cef.py" 0 "$T/st.json" "$T/mock.log" &
-MOCK=$!
-rm -f "$T/st.json.port"
-for _ in $(seq 50); do [ -s "$T/st.json.port" ] && break; sleep 0.1; done
-export BAIJI_VR_CEF_PORT=$(cat "$T/st.json.port")
-# a: Steam up, the old entry is renamed in place
+start_mock() {
+  python3 -I "$HERE/mock-steam-cef.py" 0 "$T/st.json" "$T/mock.log" &
+  MOCK=$!
+  rm -f "$T/st.json.port"
+  for _ in $(seq 50); do [ -s "$T/st.json.port" ] && break; sleep 0.1; done
+  export BOTOVR_VR_CEF_PORT=$(cat "$T/st.json.port")
+}
+start_mock
+# a: Steam up, the old entry is renamed in place, the user folders move
 make_old; echo "$OLDENTRY" > "$T/st.json"; : > "$T/steam.log"
 bash "$U/install.sh" > "$T/m1.log" 2>&1; rc=$?
 check "upgrade from ~/baiji exits 0" test "$rc" = 0
 check "upgrade installs ~/botovr with the release's VERSION" test -x "$APP/bin/botovr" -a -x "$APP/bin/boto-vr" -a "$(cat "$APP/VERSION")" = 0.0.0-test
 check "upgrade removes ~/baiji" test ! -e "$OLD"
 check "upgrade keeps baiji-known-good as botovr-known-good" test "$(cat "$APP/bin/botovr-known-good" 2> /dev/null)" = known-old
-check "upgrade keeps config and saves" datakept
+check "upgrade moves settings, saves and cache to the botovr folders, same files" moved
 check "upgrade: one Steam entry, same appid, no steamos-add-to-steam" test "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = 2147500100 -a "$(steamcalls)" = 0
 check "upgrade: the entry is Boto VR with the new program, start folder and icon" test "$(sj 'd["shortcuts"]["2147500100"]["name"]')" = "Boto VR" -a "$(sj 'd["shortcuts"]["2147500100"]["exe"]')" = "\"$APP/bin/boto-vr\"" -a "$(sj 'd["shortcuts"]["2147500100"]["start"]')" = "\"$APP/bin\"" -a "$(sj 'd["shortcuts"]["2147500100"]["icon"]')" = "$APP/art/icon.png"
 # b: the same again changes nothing more
 bash "$U/install.sh" > "$T/m2.log" 2>&1; rc=$?
 check "second run: exit 0, one entry, same appid, still Boto VR" test "$rc" = 0 -a "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'list(d["shortcuts"])[0]')" = 2147500100 -a "$(sj 'd["shortcuts"]["2147500100"]["name"]')" = "Boto VR"
-check "second run: no ~/baiji, known-good and saves kept" bash -c "[ ! -e '$OLD' ] && [ \"\$(cat '$APP/bin/botovr-known-good')\" = known-old ] && [ -f '$H/.local/share/baiji/GC/card.raw' ]"
-# c: a release that is not whole, and Baiji VR running: ~/baiji stays as it is
+cond "second run: no ~/baiji, known-good kept, the moved folders as they were" 'test ! -e "$OLD" -a "$(cat "$APP/bin/botovr-known-good")" = known-old && moved'
+cond "second run: nothing left to move" '! grep -q "Moved\|left as it is" "$T/m2.log" && moved'
+# c: new folders already there are never replaced; the old ones stay as they are, and it is said
+make_old; mkdir -p "$NC" "$ND/GC"; echo newcfg > "$NC/Dolphin.ini"; echo newsave > "$ND/GC/card.raw"
+bash "$U/install.sh" > "$T/m5.log" 2>&1; rc=$?
+check "existing botovr folders: exit 0, not replaced" test "$rc" = 0 -a "$(cat "$NC/Dolphin.ini")" = newcfg -a "$(cat "$ND/GC/card.raw")" = newsave -a ! -e "$NC/Config/GCPadNew.ini"
+check "existing botovr folders: the old ones untouched" test "$(cat "$OC/Dolphin.ini")" = cfg -a "$(cat "$OD/GC/card.raw")" = save
+check "existing botovr folders: said so" grep -q "$OC was left as it is" "$T/m5.log"
+check "existing botovr folders: a folder that was not there is moved" test "$(cat "$NK/GameCovers/GM8E01.png")" = cover -a ! -e "$OK"
+# d: a release that is not whole, and 0.9.x running: nothing of 0.9.x is moved or removed
 make_old; rm -rf "$T/broken"; cp -a "$U" "$T/broken"; rm -rf "$T/broken/lib/botovr"
 out=$(bash "$T/broken/install.sh" 2>&1); rc=$?
-check "an incomplete release leaves ~/baiji whole" test "$rc" = 1 -a "$(cat "$OLD/bin/baiji-known-good")" = known-old -a -e "$OLD/lib/baiji/libold.so.1" -a ! -e "$APP"
+check "an incomplete release leaves ~/baiji and its folders whole" test "$rc" = 1 -a "$(cat "$OLD/bin/baiji-known-good")" = known-old -a -e "$OLD/lib/baiji/libold.so.1" -a ! -e "$APP" -a -f "$OC/Dolphin.ini" -a ! -e "$NC"
 cp "$(type -P sleep)" "$OLD/bin/baiji.run" && mv "$OLD/bin/baiji.run" "$OLD/bin/baiji"
 "$OLD/bin/baiji" 120 & SLEEPER=$!
 sleep 0.3
 out=$(bash "$U/install.sh" 2>&1); rc=$?
-check "refuses while Baiji VR's ~/baiji/bin/baiji runs" test "$rc" = 1 -a -e "$OLD/lib/baiji/libold.so.1" -a ! -e "$APP"
+check "refuses while 0.9.x's ~/baiji/bin/baiji runs" test "$rc" = 1 -a -e "$OLD/lib/baiji/libold.so.1" -a ! -e "$APP" -a -f "$OD/GC/card.raw"
 kill $SLEEPER; wait $SLEEPER 2> /dev/null; SLEEPER=
+# e: a dry run over 0.9.x changes nothing and says what it would move
+out=$(bash "$U/install.sh" --dry-run 2>&1); rc=$?
+cond "dry run over ~/baiji: nothing moved or removed, the moves listed" 'test "$rc" = 0 -a -e "$OLD/bin/baiji-known-good" -a -f "$OC/Dolphin.ini" -a ! -e "$NC" -a ! -e "$APP" && echo "$out" | grep -q "would move $OC to $NC"'
 kill $MOCK 2> /dev/null
-# d: Steam not reachable and its shortcuts.vdf names ~/baiji/bin/baiji-vr: no second entry, that file starts Boto VR
-export BAIJI_VR_CEF_PORT=1
+# f: Steam not reachable and its shortcuts.vdf names ~/baiji/bin/baiji-vr: no second entry, that file starts Boto VR
+export BOTOVR_VR_CEF_PORT=1
 make_old; : > "$T/steam.log"
 mkdir -p "$H/.local/share/Steam/userdata/1234/config"
 printf '\x00shortcuts\x00\x00Exe\x00"%s/bin/baiji-vr"\x00' "$OLD" > "$H/.local/share/Steam/userdata/1234/config/shortcuts.vdf"
 out=$(bash "$U/install.sh" 2>&1); rc=$?
 check "Steam unreachable, old entry: exit 0, no steamos-add-to-steam, a note" bash -c "[ '$rc' = 0 ] && [ \"\$(wc -l < '$T/steam.log')\" = 0 ] && grep -q 'left as it is' <<< \"\$1\"" _ "$out"
-check "Steam unreachable, old entry: ~/baiji holds only bin/baiji-vr, which starts Boto VR" test "$(cd "$OLD" && find . -mindepth 1 | sort | tr '\n' ' ')" = "./bin ./bin/baiji-vr " -a -x "$OLD/bin/baiji-vr"
+check "Steam unreachable, old entry: ~/baiji holds only bin/baiji-vr" test "$(cd "$OLD" && find . -mindepth 1 | sort | tr '\n' ' ')" = "./bin ./bin/baiji-vr " -a -x "$OLD/bin/baiji-vr"
 cond "the kept bin/baiji-vr runs ~/botovr/bin/boto-vr" 'grep -q "exec \"\$HOME/botovr/bin/boto-vr\"" "$OLD/bin/baiji-vr" && sh -n "$OLD/bin/baiji-vr"'
-check "Steam unreachable, old entry: known-good carried, saves kept" test "$(cat "$APP/bin/botovr-known-good")" = known-old -a -f "$H/.local/share/baiji/GC/card.raw"
-python3 -I "$HERE/mock-steam-cef.py" 0 "$T/st.json" "$T/mock.log" &
-MOCK=$!
-rm -f "$T/st.json.port"
-for _ in $(seq 50); do [ -s "$T/st.json.port" ] && break; sleep 0.1; done
-export BAIJI_VR_CEF_PORT=$(cat "$T/st.json.port")
+check "Steam unreachable, old entry: known-good carried, folders moved" test "$(cat "$APP/bin/botovr-known-good")" = known-old -a -n "$(moved && echo y)"
+start_mock
 echo "$OLDENTRY" > "$T/st.json"
 bash "$U/install.sh" > "$T/m3.log" 2>&1; rc=$?
 check "then with Steam up: the entry is renamed in place and the old file goes" test "$rc" = 0 -a "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'd["shortcuts"]["2147500100"]["exe"]')" = "\"$APP/bin/boto-vr\"" -a ! -e "$OLD"
+# an entry steamos-add-to-steam made for 0.9.x is named after its launcher
+make_old; printf '{"shortcuts": {"2147500200": {"name": "baiji-vr", "exe": "\\"/home/steamos/baiji/bin/baiji-vr\\"", "start": "", "icon": "", "art": {}}}}' > "$T/st.json"
+bash "$U/install.sh" > "$T/m6.log" 2>&1; rc=$?
+check "an entry named baiji-vr is renamed in place" test "$rc" = 0 -a "$(sj 'len(d["shortcuts"])')" = 1 -a "$(sj 'd["shortcuts"]["2147500200"]["name"]')" = "Boto VR"
 kill $MOCK 2> /dev/null
-export BAIJI_VR_CEF_PORT=1
+export BOTOVR_VR_CEF_PORT=1
 rm -rf "$H/.local/share/Steam"
-# e: Steam not reachable and no old entry: ~/baiji goes, one entry is added the old way
+# g: Steam not reachable and no old entry: ~/baiji goes, one entry is added the old way
 make_old; : > "$T/steam.log"
 bash "$U/install.sh" > "$T/m4.log" 2>&1; rc=$?
 check "Steam unreachable, no old entry: ~/baiji removed, one steamos-add-to-steam call" test "$rc" = 0 -a ! -e "$OLD" -a "$(cat "$T/steam.log")" = "$APP/bin/boto-vr"
-# f: the uninstaller takes a leftover ~/baiji too, and keeps saves and settings
+# h: the launcher moves the folders too (a new program over old data), never over a folder that is there
+make_old; bash "$U/install.sh" > /dev/null 2>&1
+rm -rf "$NC" "$ND" "$NK"; mkdir -p "$OC/Config" "$OD/GC" "$OK/GameCovers" "$OD/Logs"
+echo cfg > "$OC/Dolphin.ini"; echo pad > "$OC/Config/GCPadNew.ini"
+echo save > "$OD/GC/card.raw"; echo log > "$OD/Logs/perf.csv"; echo cover > "$OK/GameCovers/GM8E01.png"
+cp "$APP/bin/botovr" "$T/botovr.real"; printf '#!/bin/sh\necho started\n' > "$APP/bin/botovr"; chmod +x "$APP/bin/botovr"
+bash "$APP/bin/boto-vr" > /dev/null 2>&1; rc=$?
+check "launcher: started, folders moved with the same files" test "$rc" = 0 -a -n "$(moved && echo y)"
+cond "launcher: says what it moved in its log" 'grep -q "moved $OC to $NC" "$ND/Logs/boto-vr-launcher.log" && grep -q "^started" "$ND/Logs/boto-vr-launcher.log"'
+mkdir -p "$OC"; echo stray > "$OC/Dolphin.ini"
+bash "$APP/bin/boto-vr" > /dev/null 2>&1
+cond "launcher: an old folder beside a new one stays, and it is said" 'test "$(cat "$OC/Dolphin.ini")" = stray -a "$(cat "$NC/Dolphin.ini")" = cfg && grep -q "$OC was left as it is" "$ND/Logs/boto-vr-launcher.log"'
+mv "$T/botovr.real" "$APP/bin/botovr"; rm -rf "$OC"
+# i: the uninstaller takes a leftover ~/baiji too, and keeps saves and settings; --purge takes old folders too
 make_old; bash "$U/install.sh" > /dev/null 2>&1
 mkdir -p "$OLD/bin"; printf '#!/bin/sh\n' > "$OLD/bin/baiji-vr"
 bash "$U/uninstall.sh" > "$T/u3.log" 2>&1; rc=$?
 cond "uninstall.sh removes ~/botovr and a leftover ~/baiji, keeps saves and settings" 'test "$rc" = 0 -a ! -e "$APP" -a ! -e "$OLD" && datakept'
-# g: FrameDrop's run.sh moves an old install too, and drops Baiji VR's run.sh state
+bash "$U/install.sh" > /dev/null 2>&1; mkdir -p "$OC" "$OD"; : > "$OC/x"
+bash "$U/uninstall.sh" --purge > "$T/u4.log" 2>&1; rc=$?
+check "uninstall.sh --purge removes the botovr folders and old ones still there" test "$rc" = 0 -a ! -e "$NC" -a ! -e "$ND" -a ! -e "$NK" -a ! -e "$OC" -a ! -e "$OD"
+# j: FrameDrop's run.sh moves an old install too, and drops 0.9.x's run.sh state
 make_old; : > "$T/steam.log"; rm -rf "$H/.local/state"
 mkdir -p "$H/.local/state/framedrop-baijivr"; echo 0.9.2 > "$H/.local/state/framedrop-baijivr/installed-version"
 out=$(FRAMEDROP_RUN_DRY=1 sh "$T/fd/run.sh" 2>&1); rc=$?
 check "run.sh over ~/baiji: installed, ~/baiji gone, known-good kept, no Steam call" test "$rc" = 0 -a -x "$APP/bin/boto-vr" -a ! -e "$OLD" -a "$(cat "$APP/bin/botovr-known-good")" = known-old -a "$(steamcalls)" = 0
-check "run.sh over ~/baiji: Baiji VR's state folder removed, its own written" test ! -e "$H/.local/state/framedrop-baijivr" -a -s "$H/.local/state/framedrop-botovr/installed-version"
-check "run.sh over ~/baiji: saves and settings kept" datakept
+check "run.sh over ~/baiji: 0.9.x's state folder removed, its own written" test ! -e "$H/.local/state/framedrop-baijivr" -a -s "$H/.local/state/framedrop-botovr/installed-version"
+check "run.sh over ~/baiji: settings, saves and cache moved" moved
 
 # 13. the packaged program, only with qemu
 if command -v qemu-aarch64 > /dev/null; then

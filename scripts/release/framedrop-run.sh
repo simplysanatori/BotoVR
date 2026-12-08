@@ -4,11 +4,11 @@
 #
 # FrameDrop unpacks the zip onto the Frame and adds its own library entry for this run.sh.  The first time it
 # runs, and again whenever the VERSION file in this folder differs from the version it installed last, it runs
-# ./install.sh without a terminal and with the Steam library step turned off (BAIJI_VR_SKIP_STEAM=1), so there
+# ./install.sh without a terminal and with the Steam library step turned off (BOTOVR_VR_SKIP_STEAM=1), so there
 # is no second library entry.  Then it starts ~/botovr/bin/boto-vr.  Everything the installer prints goes to the
-# log file named below.  Your saves and settings stay in ~/.local/share/baiji and ~/.config/baiji across updates.
-# install.sh also moves a Baiji VR 0.9.x install out of ~/baiji; the state folder of Baiji VR's run.sh
-# (framedrop-baijivr) goes once this one has installed.
+# log file named below.  Your saves and settings stay in ~/.local/share/botovr and ~/.config/botovr across updates.
+# install.sh also moves a 0.9.x install (~/baiji and its settings, saves and cache) to the new folders; the
+# state folder of 0.9.x's run.sh goes once this one has installed.
 #
 # Environment (all optional):
 #   FRAMEDROP_RUN_DRY=1   install if needed, print the launcher it would start, and stop
@@ -44,7 +44,7 @@ if [ ! -x "$LAUNCHER" ] || [ "$(cat "$STATE/installed-version" 2> /dev/null)" !=
     echo "Boto VR $VERSION: installing (log: $LOG)"
     {
         echo "== $(date '+%Y-%m-%d %H:%M:%S') run.sh: install.sh from $HERE"
-        BAIJI_VR_SKIP_STEAM=1 bash ./install.sh < /dev/null
+        BOTOVR_VR_SKIP_STEAM=1 bash ./install.sh < /dev/null
     } >> "$LOG" 2>&1
     rc=$?
     if [ "$rc" = 0 ]; then
