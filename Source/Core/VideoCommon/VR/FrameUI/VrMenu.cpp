@@ -401,9 +401,9 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
 }
 
 // What is after General's settings: a heading, and rows that do something.
-constexpr int HELP_ROWS = 3;
+constexpr int HELP_ROWS = 5;
 
-void AddHelp(Builder* builder, float y)
+void AddHelp(Builder* builder, const MenuState& state, float y)
 {
   const auto add = [&](Kind kind, MenuItem item, int row, const char* label) -> MenuWidget* {
     const float y0 = y + ROW_H * static_cast<float>(row);
@@ -421,7 +421,17 @@ void AddHelp(Builder* builder, float y)
     w->value = "Save Report";
     w->tooltip = "Saves a report to your Downloads folder. Nothing is sent.";
   }
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, 2, "Support simplysanatori"))
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::ControlsLink, 2, "Controls Page"))
+  {
+    w->value = "Open Page";
+    w->tooltip = "Opens the list of controls on GitHub.";
+  }
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::About, 3, "About Boto VR"))
+  {
+    w->value = state.version.empty() ? "Boto VR" : state.version;
+    w->tooltip = "Shows the version and the build.";
+  }
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, 4, "Support simplysanatori"))
   {
     w->value = "ko-fi.com/sana748653";
     w->tooltip = "Opens the page.";
@@ -463,7 +473,7 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     y += ROW_H;
   }
   if (section == MenuSection::General)
-    AddHelp(builder, y);
+    AddHelp(builder, state, y);
   builder->Clip(first, LIST);
 
   const std::optional<MenuList> list = VrMenu::GetList(state);

@@ -101,6 +101,8 @@ enum class MenuItem
   FileAdd,
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
   ReportProblem,  // in Settings, General
+  ControlsLink,
+  About,
   Support,
   Scrollbar,
   Popup,
@@ -238,6 +240,7 @@ struct MenuState
   std::vector<StatsGroup> stats;
 
   std::string title;
+  std::string version;  // of Boto VR
   bool wii = false;
   bool fast_forward = false;
   // Not the Frame's controllers: Position has Move Screens.

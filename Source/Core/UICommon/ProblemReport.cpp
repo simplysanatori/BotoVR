@@ -1202,6 +1202,7 @@ void StartRun(bool can_show)
   CrashRecord::Start(dir, DescribeProgram());
 #ifdef ENABLE_VR
   VR::UI::SetReportSaver(&SaveForVRMenu);
+  VR::UI::SetAppVersion(BOTOVR_VERSION, GetVersionText());
 #endif
   s_state_hook = Core::AddOnStateChangedCallback([](Core::State state) {
     if (state == Core::State::Paused || state == Core::State::Stopping)

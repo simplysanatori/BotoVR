@@ -13,6 +13,8 @@ namespace
 {
 GamesHost s_host;
 std::function<std::string()> s_save_report;
+std::mutex s_version_mutex;
+std::pair<std::string, std::string> s_version;
 
 std::mutex s_mutex;
 PublishedGames s_published;
@@ -37,6 +39,18 @@ void SetReportSaver(std::function<std::string()> save)
 std::string SaveReport()
 {
   return s_save_report ? s_save_report() : std::string();
+}
+
+void SetAppVersion(std::string version, std::string full)
+{
+  std::lock_guard lock(s_version_mutex);
+  s_version = {std::move(version), std::move(full)};
+}
+
+std::pair<std::string, std::string> GetAppVersion()
+{
+  std::lock_guard lock(s_version_mutex);
+  return s_version;
 }
 
 void PublishGames(FrameXr::Menu::GamesList list, std::string running)

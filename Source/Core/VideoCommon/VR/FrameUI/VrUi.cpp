@@ -443,17 +443,20 @@ void QueueFastForward(bool on)
 {
   Core::QueueHostJob([on](Core::System&) {
     const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
-    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
+    const float fast = static_cast<float>(Config::Get(Config::MAIN_FAST_FORWARD_SPEED)) / 100.0f;
+    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? fast : normal);
   });
 }
 
 // What the pacing thread needs of the config, read where the config may be read. Host thread.
 std::atomic<bool> s_autosave_on{false};
 std::atomic<bool> s_can_switch_mode{true};
+std::atomic<bool> s_menu_pauses{true};
 
 void ReadFlags()
 {
   s_autosave_on = Config::Get(Config::MAIN_AUTOSAVE_ENABLED);
+  s_menu_pauses = Config::Get(Config::GFX_VR_MENU_PAUSES_GAME);
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   s_can_switch_mode =
       mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
@@ -539,6 +542,29 @@ void QueueSupportPage()
       break;
     case Common::OpenPage::Opener::Nothing:
       VrUi::PostAnswer("ko-fi.com/sana748653");
+      break;
+    }
+  });
+}
+void QueueControlsPage()
+{
+  Core::QueueHostJob([](Core::System&) {
+    static std::chrono::steady_clock::time_point s_last;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s_last < PRESS_AGAIN)
+      return;
+    s_last = now;
+    constexpr const char* PAGE = "https://github.com/simplysanatori/BotoVR/blob/main/docs/CONTROLS.md";
+    switch (Common::OpenPage::Open(PAGE))
+    {
+    case Common::OpenPage::Opener::Steam:
+      VrUi::PostAnswer("Opening the Controls Page in Steam");
+      break;
+    case Common::OpenPage::Opener::Xdg:
+      VrUi::PostAnswer("Opening the Controls Page");
+      break;
+    case Common::OpenPage::Opener::Nothing:
+      VrUi::PostAnswer("github.com/simplysanatori/BotoVR, docs/CONTROLS.md");
       break;
     }
   });
@@ -1348,7 +1374,8 @@ void VrUi::CloseMenu()
 void VrUi::UpdatePause()
 {
   const bool wanted = m_menu_open &&
-                      (m_aside == Aside::ByRow || !ShowsGame(m_menu.tab, m_menu.section)) &&
+                      (m_aside == Aside::ByRow ||
+                       (s_menu_pauses && !ShowsGame(m_menu.tab, m_menu.section))) &&
                       m_frame.time_ns >= m_pause_after_ns;
   if (wanted == m_pause_wanted)
     return;
@@ -1375,6 +1402,7 @@ void VrUi::RefreshMenuState()
   if (m_menu.title.empty())
     m_menu.title = game_id;
   m_menu.wii = Core::System::GetInstance().IsWii();
+  m_menu.version = GetAppVersion().first;
   m_menu.fast_forward = m_fast_forward;
   m_menu.other_controllers = m_other_controllers;
   m_menu.lock_screen = g_ActiveConfig.vr_lock_screen;
@@ -1421,6 +1449,9 @@ void VrUi::ChangeSetting(SettingId id, float value, bool save)
   QueueConfig(
       [id, value, save, scope = m_menu.settings.scope] { WriteSetting(id, value, scope, save); },
       save);
+  // Fast Forward goes on at the new speed.
+  if (id == SettingId::FastForwardSpeed && m_fast_forward)
+    QueueFastForward(true);
   QueueReadSettings(++m_settings_serial);
 }
 
@@ -2620,6 +2651,15 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::Support:
     QueueSupportPage();
     break;
+  case MenuItem::ControlsLink:
+    QueueControlsPage();
+    break;
+  case MenuItem::About:
+  {
+    const std::string full = GetAppVersion().second;
+    ShowToast(full.empty() ? "Boto VR" : fmt::format("Boto VR {}", full), ToastFit::kLongNs);
+    break;
+  }
   case MenuItem::Section:
     if (option >= 0)
       m_menu.section = static_cast<MenuSection>(static_cast<int>(MenuSection::General) + option);

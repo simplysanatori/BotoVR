@@ -39,6 +39,8 @@ enum class SettingId : int
   // General
   WindowScale,
   Passthrough,
+  FastForwardSpeed,
+  MenuPausesGame,
   PointerBeams,
   Messages,
   FramePacing,

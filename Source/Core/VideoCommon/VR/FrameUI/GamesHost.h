@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 #include "Common/CommonTypes.h"
 #include "VideoCommon/VR/FrameUI/games_snapshot.h"
@@ -49,6 +50,11 @@ const GamesHost* GetGamesHost();
 void SetReportSaver(std::function<std::string()> save);
 // Empty: there is no saver.
 std::string SaveReport();
+
+// Host thread, at start: the version About shows ("0.1.0"), and all of it for its toast.
+void SetAppVersion(std::string version, std::string full);
+// Any thread.
+std::pair<std::string, std::string> GetAppVersion();
 
 struct PublishedGames
 {
