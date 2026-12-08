@@ -13,12 +13,17 @@
 
 #include <fmt/format.h>
 
+#include "Common/CommonPaths.h"
 #include "Common/Config/Config.h"
 #include "Common/Contains.h"
+#include "Common/FileSearch.h"
+#include "Common/FileUtil.h"
+#include "Common/StringUtil.h"
 
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
 
+#include "VideoCommon/PostProcessing.h"
 #include "VideoCommon/VideoConfig.h"
 
 namespace VR::UI
@@ -350,6 +355,11 @@ std::vector<SettingRow> MakeGraphicsRows()
                        Config::GFX_VR_GAMMA_STEP},
                       FormatGamma),
            SettingStore::VRFile),
+      With(MakeChoice(Shader, SECTION, RowKind::Dropdown, "Shader",
+                      "Post-processing over the picture: Dolphin's, or your own from the Shaders "
+                      "folder.",
+                      {{"Off", 0.0f}}),
+           SettingStore::LocalGame),
       MakeHeader(SECTION, "Performance"),
       With(MakeRow(NonBlockingEFBCopies, SECTION, RowKind::Switch, "Non-Blocking EFB Copies",
                    "Does not wait for the GPU when the game copies the picture to memory."),
@@ -573,6 +583,68 @@ Binding BindImmersiveMode()
   return binding;
 }
 
+// Dolphin's shaders that suit a headset, in the menu's order: no HDR, lens or window-size ones.
+constexpr std::array BUNDLED_SHADERS{"FXAA", "32bit", "16bit", "grayscale", "sepia"};
+
+// The shader names (no extension) of a folder.
+std::vector<std::string> ShaderNames(const std::string& folder)
+{
+  std::vector<std::string> names;
+  for (const std::string& path : Common::DoFileSearch(folder, ".glsl"))
+  {
+    std::string name;
+    SplitPath(path, nullptr, &name, nullptr);
+    names.push_back(std::move(name));
+  }
+  return names;
+}
+
+// What the Shader row offers now. Host thread: reads the folders.
+std::vector<std::string> ListShaders()
+{
+  const std::vector<std::string> user = ShaderNames(File::GetUserPath(D_SHADERS_IDX));
+  std::vector<std::string> own;
+  std::vector<std::string> bundled;
+  for (const std::string& name : VideoCommon::PostProcessing::GetShaderList())
+    (Common::Contains(user, name) ? own : bundled).push_back(name);
+  return PickShaders(own, bundled,
+                     {Config::Get(Config::GFX_ENHANCE_POST_SHADER),
+                      Config::GetBase(Config::GFX_ENHANCE_POST_SHADER)});
+}
+
+float ShaderNumber(const std::vector<std::string>& shaders, const std::string& name)
+{
+  if (name.empty())
+    return 0.0f;
+  const auto it = std::ranges::find(shaders, name);
+  return it != shaders.end() ? ToNumber(it - shaders.begin() + 1) : -1.0f;
+}
+
+// The post-processing shader: a name in the config, its place in ListShaders in the menu.
+// ReadSettings gives it its numbers.
+Binding BindShader()
+{
+  const Config::Info<std::string>& info = Config::GFX_ENHANCE_POST_SHADER;
+  const SettingStore store = GetSettingRow(SettingId::Shader).store;
+  return {SettingId::Shader,
+          &info.GetLocation(),
+          store,
+          [] { return 0.0f; },
+          [] { return 0.0f; },
+          [&info, store](float number, SettingScope scope, bool save) {
+            const std::vector<std::string> shaders = ListShaders();
+            const auto at = static_cast<std::size_t>(std::lround(number));
+            if (number < 0.0f || at > shaders.size())
+              return;
+            const std::string name = at == 0 ? std::string() : shaders[at - 1];
+            if (store == SettingStore::Global || scope == SettingScope::Global)
+              GameSettingScope::SetGlobal(info, name, store);
+            else
+              GameSettingScope::SetForGame(info, name, store, save);
+          },
+          [&info, store] { GameSettingScope::UseGlobal(info, store); }};
+}
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -609,6 +681,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
       Bind(SettingId::Gamma, Config::GFX_VR_GAMMA),
+      BindShader(),
       Bind(SettingId::NonBlockingEFBCopies, Config::GFX_VR_ASYNC_EFB_COPIES),
       Bind(SettingId::NonBlockingPerfQueries, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES),
       Bind(SettingId::SkipOverwrittenClears, Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS),
@@ -761,8 +834,58 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
   return {};
 }
 
+std::vector<std::string> PickShaders(std::vector<std::string> own,
+                                     const std::vector<std::string>& bundled,
+                                     const std::vector<std::string>& in_use)
+{
+  std::ranges::sort(own);
+  std::vector<std::string> shaders;
+  const auto add = [&shaders](const std::string& name) {
+    if (!name.empty() && !Common::Contains(shaders, name))
+      shaders.push_back(name);
+  };
+  for (const std::string& name : own)
+    add(name);
+  for (const char* name : BUNDLED_SHADERS)
+  {
+    if (Common::Contains(bundled, name))
+      add(name);
+  }
+  // The ones in use stay in the list, in place of the last ones if it is full.
+  std::vector<std::string> keep;
+  for (const std::string& name : in_use)
+  {
+    if (!name.empty() && !Common::Contains(keep, name))
+      keep.push_back(name);
+  }
+  const std::size_t room = MAX_SHADERS - std::min(keep.size(), MAX_SHADERS);
+  std::vector<std::string> picked;
+  std::size_t others = 0;
+  for (const std::string& name : shaders)
+  {
+    if (Common::Contains(keep, name))
+      picked.push_back(name);
+    else if (others++ < room)
+      picked.push_back(name);
+  }
+  for (const std::string& name : keep)
+  {
+    if (!Common::Contains(picked, name))
+      picked.push_back(name);
+  }
+  shaders = std::move(picked);
+  return shaders;
+}
+
 std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState& state)
 {
+  if (row.id == SettingId::Shader)
+  {
+    std::vector<SettingOption> options = row.options;
+    for (std::size_t i = 0; i < state.values.shaders.size(); ++i)
+      options.push_back({state.values.shaders[i], ToNumber(i + 1)});
+    return options;
+  }
   if (row.id != SettingId::AntiAliasing)
     return row.options;
   std::vector<SettingOption> options;
@@ -829,6 +952,18 @@ std::string FormatValue(const SettingRow& row, float value)
   return row.id == SettingId::InternalResolution ? fmt::format("{:.0f}x", value) : "Other";
 }
 
+std::string FormatValue(const SettingRow& row, float value, const SettingState& state)
+{
+  if (!row.format)
+  {
+    const std::vector<SettingOption> options = GetOptions(row, state);
+    const int option = FindOption(options, value);
+    if (option >= 0)
+      return options[static_cast<std::size_t>(option)].label;
+  }
+  return FormatValue(row, value);
+}
+
 const Config::Location& GetSettingLocation(SettingId id)
 {
   return *std::ranges::find(GetBindings(), id, &Binding::id)->location;
@@ -847,6 +982,11 @@ SettingValues ReadSettings()
         GameSettingScope::HasOwnValue(*binding.location, binding.store);
   }
   values.aa_modes = g_backend_info.AAModes;
+  values.shaders = ListShaders();
+  const std::size_t shader = Index(SettingId::Shader);
+  values.game[shader] = ShaderNumber(values.shaders, Config::Get(Config::GFX_ENHANCE_POST_SHADER));
+  values.global[shader] =
+      ShaderNumber(values.shaders, Config::GetBase(Config::GFX_ENHANCE_POST_SHADER));
   return values;
 }
 

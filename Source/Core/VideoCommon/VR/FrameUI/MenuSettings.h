@@ -65,6 +65,7 @@ enum class SettingId : int
   FoveateEFB,
   SmartFoveatedEFB,
   Gamma,
+  Shader,
   NonBlockingEFBCopies,
   NonBlockingPerfQueries,
   SkipOverwrittenClears,
@@ -188,6 +189,9 @@ struct SettingValues
   std::bitset<NUM_SETTINGS> own_value;
   // Anti-aliasing the GPU can do.
   std::vector<u32> aa_modes;
+  // The post-processing shaders the Shader row offers (PickShaders): option i + 1 is shaders[i],
+  // 0 is Off.
+  std::vector<std::string> shaders;
 
   bool operator==(const SettingValues&) const = default;
 };
@@ -238,6 +242,14 @@ float StepScreenCurve(float degrees, int steps);
 
 // The options there are to choose from.
 std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState& state);
+
+// The shaders the Shader row offers, as many as its menu holds: the player's own (`own`, from the
+// Shaders folder of the user folder) first, then the few of Dolphin's (`bundled`) that suit a
+// headset, and the ones in use (`in_use`, empty for none) always.
+constexpr std::size_t MAX_SHADERS = 9;
+std::vector<std::string> PickShaders(std::vector<std::string> own,
+                                     const std::vector<std::string>& bundled,
+                                     const std::vector<std::string>& in_use);
 // The option for a value, or -1.
 int FindOption(const std::vector<SettingOption>& options, float value);
 
@@ -245,6 +257,8 @@ int FindOption(const std::vector<SettingOption>& options, float value);
 float SliderFraction(const SettingRow& row, float value);
 float SliderValue(const SettingRow& row, float t);
 std::string FormatValue(const SettingRow& row, float value);
+// The same, with the options that depend on the state (GetOptions).
+std::string FormatValue(const SettingRow& row, float value, const SettingState& state);
 
 // The config key of a row: the one its control on the Qt settings pages has
 // (Tools/check-vr-menu.py compares the two).

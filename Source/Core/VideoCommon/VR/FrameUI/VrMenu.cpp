@@ -375,7 +375,7 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
   }
   case RowKind::Dropdown:
     w.control = {RIGHT - DROPDOWN_W, y0, RIGHT, y0 + CONTROL_H};
-    w.value = FormatValue(row, value);
+    w.value = FormatValue(row, value, settings);
     w.active = state.open_setting == row.id;
     break;
   case RowKind::Slider:

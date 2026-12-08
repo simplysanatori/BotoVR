@@ -550,6 +550,38 @@ TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
   EXPECT_EQ(Config::GFX_VR_SCREEN_HUD_DEPTH.GetDefaultValue(), 0.0f);
 }
 
+TEST(VRFrameUI, ShaderRowFitsItsMenu)
+{
+  const std::vector<std::string> bundled{"FXAA",     "32bit",           "16bit",
+                                         "grayscale", "sepia",          "bad_shader",
+                                         "auto_hdr", "invert",          "lens_distortion",
+                                         "integer_scaling"};
+  // Dolphin's that suit a headset, in order.
+  EXPECT_EQ(PickShaders({}, bundled, {}),
+            (std::vector<std::string>{"FXAA", "32bit", "16bit", "grayscale", "sepia"}));
+  // The player's own first, sorted.
+  EXPECT_EQ(PickShaders({"zz", "crt"}, {"FXAA", "sepia"}, {""}),
+            (std::vector<std::string>{"crt", "zz", "FXAA", "sepia"}));
+  // The one in use always, even when the list is full.
+  std::vector<std::string> own;
+  for (int i = 0; i < 12; ++i)
+    own.push_back(fmt::format("own{:02}", i));
+  const std::vector<std::string> full = PickShaders(own, bundled, {"invert", "own00"});
+  EXPECT_EQ(full.size(), MAX_SHADERS);
+  EXPECT_EQ(full.front(), "own00");
+  EXPECT_EQ(full.back(), "invert");
+  EXPECT_EQ(std::ranges::count(full, "own00"), 1);
+  // The row: Off, then the list, by name.
+  const SettingRow& row = GetSettingRow(SettingId::Shader);
+  SettingState state;
+  state.values.shaders = {"crt", "FXAA"};
+  const std::vector<SettingOption> options = GetOptions(row, state);
+  ASSERT_EQ(options.size(), 3u);
+  EXPECT_EQ(options[0].label, "Off");
+  EXPECT_EQ(FormatValue(row, 0.0f, state), "Off");
+  EXPECT_EQ(FormatValue(row, 2.0f, state), "FXAA");
+}
+
 TEST(VRFrameUI, Rail)
 {
   MenuState s;
@@ -799,7 +831,9 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
       continue;
     EXPECT_FALSE(row.tooltip.empty()) << row.label;
     EXPECT_TRUE(seen.insert(row.id).second) << row.label;
-    if (row.kind == RowKind::Segmented || row.kind == RowKind::Dropdown)
+    // (The Shader row's options are the shaders found: GetOptions.)
+    if ((row.kind == RowKind::Segmented || row.kind == RowKind::Dropdown) &&
+        row.id != SettingId::Shader)
     {
       EXPECT_GE(row.options.size(), 2u) << row.label;
     }
@@ -1083,6 +1117,9 @@ protected:
     m_folder = File::CreateTempDir();
     UICommon::SetUserDirectory(m_folder);
     UICommon::CreateDirectories();
+    // A shader of the player's own for the Shader row (there is no Sys folder here).
+    File::CreateFullPath(File::GetUserPath(D_SHADERS_IDX));
+    File::WriteStringToFile(File::GetUserPath(D_SHADERS_IDX) + "mine.glsl", "void main() {}\n");
     Config::Init();
     Config::AddLayer(ConfigLoaders::GenerateBaseConfigLoader());
     SConfig::Init();
@@ -1140,8 +1177,14 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
         value = SliderValue(row, 0.25f) != before.game[i] ? SliderValue(row, 0.25f) :
                                                             SliderValue(row, 0.75f);
       else if (!row.options.empty())
-        value = row.options[0].value != before.game[i] ? row.options[0].value :
-                                                         row.options[1].value;
+      {
+        SettingState state;
+        state.values = before;
+        const std::vector<SettingOption> options =
+            row.id == SettingId::Shader ? GetOptions(row, state) : row.options;
+        ASSERT_GE(options.size(), 2u) << row.label;
+        value = options[0].value != before.game[i] ? options[0].value : options[1].value;
+      }
       WriteSetting(row.id, value, scope, true);
       const SettingValues after = ReadSettings();
       EXPECT_NEAR(after.game[i], value, 1e-3f) << row.label;
