@@ -107,6 +107,7 @@ Changes are for the game's next start.
 |---|---|
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
 | **World Scale** | Stereoscopic 3D: higher makes the world smaller |
+| **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
 | **Internal Resolution** | How sharp the game is drawn |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |

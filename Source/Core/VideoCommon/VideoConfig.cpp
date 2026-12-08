@@ -308,6 +308,7 @@ void VideoConfig::Refresh()
   vr_use_openxr_play_space_center = Config::Get(Config::GFX_VR_USE_OPENXR_PLAY_SPACE_CENTER);
   vr_use_xr_pacing_thread = Config::Get(Config::GFX_VR_USE_XR_PACING_THREAD);
   vr_eager_heartbeat = Config::Get(Config::GFX_VR_EAGER_HEARTBEAT);
+  vr_motion_clarity = Config::Get(Config::GFX_VR_MOTION_CLARITY);
   vr_dynamic_resolution = Config::Get(Config::GFX_VR_DYNAMIC_RESOLUTION);
   vr_performance_hint = Config::Get(Config::GFX_VR_PERFORMANCE_HINT);
   vr_async_efb_copies = Config::Get(Config::GFX_VR_ASYNC_EFB_COPIES);

@@ -2768,6 +2768,26 @@ XrCompositionLayerBaseHeader* VrUi::BuildBackdrop(XrSpace view_space)
   return reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_backdrop_layer);
 }
 
+XrSwapchain VrUi::PrepareBlack()
+{
+  if (m_black_failed)
+    return XR_NULL_HANDLE;
+  if (!m_black)
+  {
+    m_black = m_create_overlay(BLACK_SIZE, BLACK_SIZE);
+    m_black_failed = !m_black;
+    if (!m_black)
+      return XR_NULL_HANDLE;
+    // Opaque black: alpha 1, premultiplied.
+    std::vector<u8> pixels(BLACK_SIZE * BLACK_SIZE * 4, 0);
+    for (std::size_t i = 3; i < pixels.size(); i += 4)
+      pixels[i] = 255;
+    m_black->Upload(pixels.data());
+  }
+  m_black->Poll();
+  return m_black->HasImage() ? m_black->GetSwapchain() : XR_NULL_HANDLE;
+}
+
 void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
                        std::vector<XrCompositionLayerBaseHeader*>* layers)
 {

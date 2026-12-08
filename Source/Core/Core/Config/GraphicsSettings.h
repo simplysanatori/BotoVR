@@ -264,6 +264,9 @@ extern const Info<bool> GFX_VR_PIN_EMULATION_CORES;
 // smoothing (Quest standalone). Lazy (default on PC): pace to the game's cadence so the
 // runtime's SSW/ASW motion smoothing engages; heartbeat only as a keep-alive.
 extern const Info<bool> GFX_VR_EAGER_HEARTBEAT;
+// Black Frame Insertion (Azahar VR's Motion Clarity): Stereoscopic 3D's screen is black on the
+// refreshes after a picture's first (FrameUI/motion_clarity.h). Off by default.
+extern const Info<bool> GFX_VR_MOTION_CLARITY;
 // Performance: all off by default, and with all of them off nothing is different.
 extern const Info<bool> GFX_VR_DYNAMIC_RESOLUTION;
 extern const Info<bool> GFX_VR_PERFORMANCE_HINT;

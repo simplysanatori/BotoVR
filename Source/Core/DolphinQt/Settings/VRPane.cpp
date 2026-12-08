@@ -77,6 +77,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
        {tr("HUD Depth"), tr("Spreads the layers of the HUD apart in depth. Flat menus and videos "
                             "stay flat.")}},
+      {Config::GFX_VR_MOTION_CLARITY.GetLocation(),
+       {tr("Black Frame Insertion"), tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
        {tr("3D Depth"),
         tr("How deep the picture is. Natural follows the distance between your eyes and the "
@@ -539,6 +541,7 @@ QGridLayout* VRSettingsPage::AddScreen()
       return tr("Off");
     return value > 99.5f ? tr("Natural") : QString::asprintf("%.0f%%", value);
   });
+  AddBool(layout, Screen3D, Config::GFX_VR_MOTION_CLARITY);
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);

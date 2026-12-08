@@ -348,6 +348,7 @@ if(ENABLE_VR)
     VR/FrameUI/list_scroll.cpp
     VR/FrameUI/list_scroll.h
     VR/FrameUI/md3.cpp
+    VR/FrameUI/motion_clarity.h
     VR/FrameUI/stats_place.cpp
     VR/FrameUI/stats_place.h
     VR/FrameUI/toast_corner.cpp

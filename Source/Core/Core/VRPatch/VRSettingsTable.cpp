@@ -97,6 +97,7 @@ const std::vector<VRSetting>& GetVRSettings()
       Entry(Config::GFX_VR_FOVEATION_LEVEL, "0-3; read at session start"),
       Entry(Config::GFX_VR_FOVEATION_DYNAMIC, "read at session start"),
       Entry(Config::GFX_VR_EFB_FOVEATION),
+      Entry(Config::GFX_VR_MOTION_CLARITY, "Black Frame Insertion: Stereoscopic 3D at 120 Hz"),
       Entry(Config::GFX_VR_PASSTHROUGH),
       Entry(Config::GFX_VR_BACKGROUND, "0 black, 1 passthrough, 2 chroma key; -1 Passthrough says"),
       Entry(Config::GFX_VR_CHROMA_KEY_COLOR, "0 green, 1 blue, 2 magenta"),

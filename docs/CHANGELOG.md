@@ -21,3 +21,4 @@ The first Boto VR release, with new art.
 - **Aspect Ratio**: 21:9, 16:10 and 3:2 too
 - **Menu Sounds**, on by default
 - **Background**: Black, Passthrough or Chroma Key, with **Key Color**
+- **Black Frame Insertion** for Stereoscopic 3D at 120 Hz, off by default

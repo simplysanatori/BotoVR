@@ -260,6 +260,7 @@ constexpr bool DEFAULT_VR_PIN_EMULATION_CORES = false;
 const Info<bool> GFX_VR_PIN_EMULATION_CORES{{System::GFX, "VR", "PinEmulationCores"},
                                             DEFAULT_VR_PIN_EMULATION_CORES};
 const Info<bool> GFX_VR_EAGER_HEARTBEAT{{System::GFX, "VR", "EagerHeartbeat"}, true};
+const Info<bool> GFX_VR_MOTION_CLARITY{{System::GFX, "VR", "MotionClarity"}, false};
 const Info<bool> GFX_VR_DYNAMIC_RESOLUTION{{System::GFX, "VR", "DynamicResolution"}, false};
 const Info<bool> GFX_VR_PERFORMANCE_HINT{{System::GFX, "VR", "PerformanceHint"}, false};
 const Info<bool> GFX_VR_ASYNC_EFB_COPIES{{System::GFX, "VR", "AsyncEFBCopies"}, false};

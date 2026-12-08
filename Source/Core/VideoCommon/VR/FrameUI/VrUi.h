@@ -49,6 +49,9 @@ void RequestSwitchToFlat();
 // has the buttons). It lives on the XR pacing thread and keeps going when the game is paused or has drawn
 // nothing yet. It never waits for another thread: what the rest of the emulator has to do is
 // queued as host jobs.
+// Black Frame Insertion's image: a square of this many pixels.
+constexpr u32 BLACK_SIZE = 8;
+
 class VrUi
 {
 public:
@@ -82,6 +85,9 @@ public:
   // other layer (`view_space` is the head's), or nothing. Before BuildLayers, which counts it with
   // the game's layers. Not under the video handoff lock; good until the next call.
   XrCompositionLayerBaseHeader* BuildBackdrop(XrSpace view_space);
+  // Black Frame Insertion: an opaque black image for the screen's place, or XR_NULL_HANDLE until it
+  // is ready. Not under the video handoff lock.
+  XrSwapchain PrepareBlack();
 
   // Something is moving or can be pointed at: every refresh counts, whatever the game's pacing.
   bool IsActive() const;
@@ -213,6 +219,8 @@ private:
   std::unique_ptr<Overlay> m_backdrop;
   bool m_backdrop_failed = false;
   int m_backdrop_color = -1;
+  std::unique_ptr<Overlay> m_black;
+  bool m_black_failed = false;
   XrCompositionLayerQuad m_backdrop_layer{XR_TYPE_COMPOSITION_LAYER_QUAD};
 
   Frame m_frame;

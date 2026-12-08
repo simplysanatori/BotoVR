@@ -40,9 +40,9 @@ enum class SettingId : int
   VirtualScreen,
 
   // General
-  WindowScale,
   Background,
   KeyColor,
+  WindowScale,
   PointerBeams,
   Messages,
   FramePacing,
@@ -56,6 +56,7 @@ enum class SettingId : int
   // Graphics
   ScreenDepth,
   ScreenWorldScale,
+  MotionClarity,
   InternalResolution,
   DynamicResolution,
   TextureFiltering,

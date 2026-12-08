@@ -67,6 +67,7 @@
 #include "VideoCommon/VR/CameraPitch.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
 #include "VideoCommon/VR/FrameUI/VrUi.h"
+#include "VideoCommon/VR/FrameUI/motion_clarity.h"
 #include "VideoCommon/VR/FrameUI/cylinder_layer.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
@@ -1464,6 +1465,9 @@ void OpenXRManager::FrameThreadLoop()
   PublishedXRFrame last_frame;
   bool have_frame = false;
   uint64_t consumed_serial = 0;
+  // Black Frame Insertion: which refreshes show the picture (FrameUI/motion_clarity.h).
+  FrameXr::MotionClarity::Scheduler clarity;
+  FrameXr::MotionClarity::RateGate clarity_gate;
 
   // A running game that shows nothing new: its state goes to the log.
   constexpr u64 STALL_LOG_US = 5'000'000;
@@ -1499,8 +1503,10 @@ void OpenXRManager::FrameThreadLoop()
   while (!m_frame_thread_should_exit.load(std::memory_order_acquire))
   {
     // The VR UI follows the head and the hands, so it needs every refresh.
+    // Black Frame Insertion: Stereoscopic 3D's screen, on every refresh.
+    const bool clarity_asked = g_ActiveConfig.vr_motion_clarity && g_ActiveConfig.vr_stereo_screen;
     const bool eager_heartbeat =
-        g_ActiveConfig.vr_eager_heartbeat || (m_ui && m_ui->IsActive());
+        g_ActiveConfig.vr_eager_heartbeat || (m_ui && m_ui->IsActive()) || clarity_asked;
     const u64 cycle_start_us = Common::Timer::NowUs();
     if (!PollEvents())
       break;
@@ -1596,6 +1602,9 @@ void OpenXRManager::FrameThreadLoop()
     // nothing (or hangs) still has the menu and a way out.
     std::vector<XrCompositionLayerBaseHeader*> ui_layers;
     XrCompositionLayerBaseHeader* backdrop = nullptr;
+    XrSwapchain black = XR_NULL_HANDLE;
+    if (m_ui && should_render && clarity_asked)
+      black = m_ui->PrepareBlack();
     if (m_ui && should_render)
     {
       // Background: Chroma Key, under the screen (never under Immersive's picture).
@@ -1644,6 +1653,31 @@ void OpenXRManager::FrameThreadLoop()
     std::array<XrCompositionLayerCylinderKHR, 2> cylinder_layers{};
     std::vector<XrCompositionLayerBaseHeader*> layers;
     const bool submit_content = should_render && have_frame;
+    // Black Frame Insertion: this refresh shows black in the screen's place (a copy of the
+    // frame's quads with the black image, so the next refresh has the picture again).
+    PublishedXRFrame dark_frame;
+    bool dark = false;
+    if (clarity_asked && should_render)
+    {
+      const FrameXr::MotionClarity::RateGate::Out gate = clarity_gate.Next(true, period_ns);
+      if (gate.say == FrameXr::MotionClarity::RateGate::Say::Held)
+      {
+        INFO_LOG_FMT(OPENXR, "Black Frame Insertion: not at {} Hz, it needs 120 Hz",
+                     FrameXr::MotionClarity::UnevenHz(period_ns));
+      }
+      else if (gate.say == FrameXr::MotionClarity::RateGate::Say::Again)
+      {
+        INFO_LOG_FMT(OPENXR, "Black Frame Insertion: on again");
+      }
+      const bool on_screen = submit_content && (last_frame.is_quad || last_frame.is_stereo_quad);
+      const bool steady = !(m_ui && m_ui->IsMenuOpen()) &&
+                          Core::GetState(Core::System::GetInstance()) == Core::State::Running;
+      const FrameXr::MotionClarity::Decision decision =
+          clarity.Next({gate.on, steady, on_screen ? consumed_serial + 1 : 0,
+                        static_cast<int64_t>(m_frame_state.predictedDisplayTime), period_ns});
+      dark = on_screen && !decision.show && black != XR_NULL_HANDLE &&
+             FrameXr::MotionClarity::EvenGameRate(clarity.Mean());
+    }
     if (backdrop && (!submit_content || last_frame.is_quad || last_frame.is_stereo_quad))
       layers.push_back(backdrop);
     if (submit_content)
@@ -1654,7 +1688,19 @@ void OpenXRManager::FrameThreadLoop()
         const FrameXr::Input::PanelQuad screen = GetScreenQuad();
         for (XrCompositionLayerQuad& quad : last_frame.ScreenQuads())
           PlaceScreenLayer(screen, &quad);
-        AddScreenLayers(last_frame.ScreenQuads(), screen.curve_radius, &cylinder_layers, &layers);
+        if (dark)
+        {
+          dark_frame = last_frame;
+          for (XrCompositionLayerQuad& quad : dark_frame.ScreenQuads())
+          {
+            quad.subImage.swapchain = black;
+            quad.subImage.imageRect = {{0, 0}, {static_cast<s32>(UI::BLACK_SIZE),
+                                                static_cast<s32>(UI::BLACK_SIZE)}};
+            quad.subImage.imageArrayIndex = 0;
+          }
+        }
+        AddScreenLayers((dark ? dark_frame : last_frame).ScreenQuads(), screen.curve_radius,
+                        &cylinder_layers, &layers);
       }
       else
       {
