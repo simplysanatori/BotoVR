@@ -10,7 +10,8 @@ plugins {
 @Suppress("UnstableApiUsage")
 android {
     compileSdkVersion = "android-36"
-    ndkVersion = "29.0.14206865"
+    // r28c: fmt 11.0.2 (Externals) does not compile with r29's clang 21.
+    ndkVersion = "28.2.13676358"
 
     buildFeatures {
         viewBinding = true
@@ -139,7 +140,7 @@ android {
             }
             externalNativeBuild {
                 cmake {
-                    arguments += "-DENABLE_VR=ON"
+                    arguments += listOf("-DENABLE_VR=ON", "-DENABLE_TESTS=OFF")
                 }
             }
         }
@@ -162,6 +163,15 @@ android {
                     "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
                     // , "-DENABLE_GENERIC=ON"
                 )
+                // -PnativeJobs=4: at most that many compiles at once (a shared machine).
+                if (project.hasProperty("nativeJobs")) {
+                    val jobs = project.property("nativeJobs").toString()
+                    arguments(
+                        "-DCMAKE_JOB_POOLS=compile=$jobs;link=1",
+                        "-DCMAKE_JOB_POOL_COMPILE=compile",
+                        "-DCMAKE_JOB_POOL_LINK=link"
+                    )
+                }
 
                 // Uncomment the line below if you don't want to build the C++ unit tests
                 //targets("main", "hook_impl", "main_hook", "gsl_alloc_hook", "file_redirect_hook")

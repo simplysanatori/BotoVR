@@ -41,3 +41,4 @@ build/
 *.iml
 build.properties
 baseline-prof.txt
+.kotlin/

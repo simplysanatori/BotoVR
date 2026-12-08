@@ -17,7 +17,7 @@
 #include <set>
 #include <thread>
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(ANDROID)
 #include <csignal>
 #include <fcntl.h>
 #include <spawn.h>
@@ -691,7 +691,7 @@ void Run(Entry entry, std::string game_id)
 
 // --- Archives -------------------------------------------------------------------------------
 
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(ANDROID)
 std::string RunBsdtar(const std::string& archive, const std::string& dir, const std::atomic_bool& cancel)
 {
   std::vector<std::string> args = {"bsdtar", "-x", "-f", archive, "-C", dir, "--no-same-owner", "--no-same-permissions"};
@@ -883,7 +883,7 @@ std::string ExtractArchive(const std::string& archive, const std::string& dir, c
   static constexpr char SEVEN_ZIP[] = {'7', 'z', '\xBC', '\xAF', '\x27', '\x1C'};
   if (std::memcmp(magic.data(), SEVEN_ZIP, 6) != 0 && std::memcmp(magic.data(), "Rar!", 4) != 0)
     return "The download is not a zip, 7z or rar file.";
-#ifdef _WIN32
+#if defined(_WIN32) || defined(ANDROID)
   return "7z and rar files are not supported here.";
 #else
   std::error_code ec;

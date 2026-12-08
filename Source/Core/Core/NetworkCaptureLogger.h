@@ -18,6 +18,7 @@ using socklen_t = int;
 #endif
 
 #include "Common/CommonTypes.h"
+#include "Common/PcapFile.h"
 
 namespace Common
 {
