@@ -20,7 +20,7 @@ scp "$STAGE/bin/botovr" "$STAGE/bin/botovr-nogui" "$STAGE/bin/botovr-tool" \
 tar -C "$STAGE" -cf - \
   lib/botovr \
   share/botovr \
-  share/applications/org.baijisteamvr.BaijiSteamVR.desktop \
+  share/applications/io.github.simplysanatori.BotoVR.desktop \
   share/icons/hicolor/256x256/apps/botovr.png \
   share/man/man6/botovr.6 \
   share/man/man6/botovr-nogui.6 |

@@ -2,7 +2,7 @@ FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# BaijiSteamVR's Linux build dependencies, plus ccache and ninja-build.
+# Boto VR's Linux build dependencies, plus ccache and ninja-build.
 RUN apt-get update \
   && apt-get install -y \
     build-essential \
