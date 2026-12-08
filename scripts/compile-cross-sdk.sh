@@ -25,7 +25,7 @@ case "$DEBUG_SYMBOLS" in
     exit 2
     ;;
 esac
-INSTALL_PREFIX="${INSTALL_PREFIX:-/home/steamos/baiji}"
+INSTALL_PREFIX="${INSTALL_PREFIX:-/home/steamos/botovr}"
 BUILD_DIR="$PWD/state/build-baiji"
 STAGE_DIR="${STAGE_DIR:-$PWD/state/stage-frame}"
 SDK="$PWD/state/flatpak-home/.local/share/flatpak/runtime/org.kde.Sdk/aarch64/6.10/active/files"
@@ -256,8 +256,8 @@ fi
       -DUSE_SYSTEM_LIBMGBA=OFF \
       -DUSE_SYSTEM_GLSLANG=OFF \
       -DUSE_SYSTEM_CURL=OFF \
-      -DDISTRIBUTOR=BaijiSteamVR \
-      -Ddatadir=\"$INSTALL_PREFIX/share/baiji\" \
+      -DDISTRIBUTOR=BotoVR \
+      -Ddatadir=\"$INSTALL_PREFIX/share/botovr\" \
       -DCMAKE_INSTALL_PREFIX=\"$INSTALL_PREFIX\" \
       -DCMAKE_EXE_LINKER_FLAGS='-L/sysroot/lib/aarch64-linux-gnu -L/sysroot/lib/aarch64-linux-gnu/pulseaudio -L/sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu/pulseaudio -Wl,-rpath-link,/sysroot/usr/lib/aarch64-linux-gnu' \
       -DCMAKE_SHARED_LINKER_FLAGS='-L/sysroot/lib/aarch64-linux-gnu -L/sysroot/lib/aarch64-linux-gnu/pulseaudio -L/sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu/pulseaudio -Wl,-rpath-link,/sysroot/usr/lib/aarch64-linux-gnu' \
@@ -265,9 +265,9 @@ fi
     rm -f /run/baiji-report/dsn
     cmake --build /work/build --target dolphin-emu dolphin-nogui dolphin-tool -j12
     DESTDIR=/work/stage cmake --install /work/build
-    install -D -m 644 /work/build/_deps/libevdev/src/libevdev-libevdev-1.13.4/COPYING /work/stage\$INSTALL_PREFIX/share/baiji/licenses/libevdev-COPYING
+    install -D -m 644 /work/build/_deps/libevdev/src/libevdev-libevdev-1.13.4/COPYING /work/stage\$INSTALL_PREFIX/share/botovr/licenses/libevdev-COPYING
 
-    PLUGIN_ROOT=\"/work/stage\$INSTALL_PREFIX/lib/baiji/plugins\"
+    PLUGIN_ROOT=\"/work/stage\$INSTALL_PREFIX/lib/botovr/plugins\"
     for plugin in \
       /sysroot/lib/plugins/platforms/libqxcb.so \
       /sysroot/lib/plugins/xcbglintegrations/libqxcb-egl-integration.so \
@@ -282,10 +282,10 @@ fi
     test -f \"\$PLUGIN_ROOT/platforms/libqxcb.so\"
 
     DEPLOY_ROOT=\"/work/stage\$INSTALL_PREFIX\"
-    DEST=\"\$DEPLOY_ROOT/lib/baiji\" /work/project/scripts/collect-deps.sh \
-      \"\$DEPLOY_ROOT/bin/baiji\" \
-      \"\$DEPLOY_ROOT/bin/baiji-nogui\" \
-      \"\$DEPLOY_ROOT/bin/baiji-tool\" \
+    DEST=\"\$DEPLOY_ROOT/lib/botovr\" /work/project/scripts/collect-deps.sh \
+      \"\$DEPLOY_ROOT/bin/botovr\" \
+      \"\$DEPLOY_ROOT/bin/botovr-nogui\" \
+      \"\$DEPLOY_ROOT/bin/botovr-tool\" \
       \"\$PLUGIN_ROOT/platforms/libqxcb.so\" \
       \"\$PLUGIN_ROOT/xcbglintegrations/libqxcb-egl-integration.so\" \
       \"\$PLUGIN_ROOT/xcbglintegrations/libqxcb-glx-integration.so\" \

@@ -19,7 +19,7 @@ if (WIN32)
     OUTPUT_NAME      DolphinTool
   )
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set_target_properties(dolphin-tool PROPERTIES OUTPUT_NAME baiji-tool)
+  set_target_properties(dolphin-tool PROPERTIES OUTPUT_NAME botovr-tool)
 endif()
 
 target_link_libraries(dolphin-tool

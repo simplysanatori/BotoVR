@@ -476,7 +476,7 @@ add_executable(dolphin-emu
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set_target_properties(dolphin-emu PROPERTIES OUTPUT_NAME baiji)
+  set_target_properties(dolphin-emu PROPERTIES OUTPUT_NAME botovr)
 endif()
 
 if (WIN32)
@@ -657,7 +657,7 @@ if(GETTEXT_MSGFMT_EXECUTABLE)
       set(mo ${mo_dir}/${lang}.mo)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       set(mo_dir ${CMAKE_CURRENT_BINARY_DIR}/${lang})
-      set(mo ${mo_dir}/baiji.mo)
+      set(mo ${mo_dir}/botovr.mo)
     else()
       set(mo_dir ${CMAKE_CURRENT_BINARY_DIR}/${lang})
       set(mo ${mo_dir}/dolphin-emu.mo)

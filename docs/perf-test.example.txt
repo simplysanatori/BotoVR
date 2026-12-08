@@ -1,4 +1,4 @@
-# Baiji performance test. Copy to perf-test.txt in the config folder
+# Boto VR performance test. Copy to perf-test.txt in the config folder
 # (~/.config/baiji/perf-test.txt on the Frame), then start a game.
 # It begins 15 running seconds into the game, goes through the steps in turns
 # (A B C, then C B A, then A B C) and puts every setting back at the end. The numbers

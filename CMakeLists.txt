@@ -65,10 +65,10 @@ endif()
 # Name of the Dolphin distributor. If you redistribute Dolphin builds (forks,
 # unofficial builds) please consider identifying your distribution with a
 # unique name here.
-set(DISTRIBUTOR "BaijiSteamVR" CACHE STRING "Name of the distributor.")
+set(DISTRIBUTOR "BotoVR" CACHE STRING "Name of the distributor.")
 
-# Of Baiji VR itself, as in docs/CHANGELOG.md.
-set(BAIJI_VERSION "0.9.2")
+# Of Boto VR itself, as in docs/CHANGELOG.md.
+set(BAIJI_VERSION "0.10.0")
 option(BAIJI_RELEASE_BUILD "A build to publish: its problem reports are \"production\"" OFF)
 
 set(DOLPHIN_DEFAULT_UPDATE_TRACK "" CACHE STRING "Name of the default update track. If empty, disables auto-update.")
@@ -179,7 +179,7 @@ include(RemoveCompileFlag)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Set up paths
-set(datadir ${CMAKE_INSTALL_FULL_DATADIR}/baiji CACHE PATH "datadir")
+set(datadir ${CMAKE_INSTALL_FULL_DATADIR}/botovr CACHE PATH "datadir")
 add_definitions(-DDATA_DIR="${datadir}/")
 
 if(CMAKE_SYSROOT)
@@ -693,7 +693,7 @@ if(ENABLE_VR)
   set(BUILD_SDK_TESTS OFF CACHE BOOL "" FORCE)
   set(DYNAMIC_LOADER OFF CACHE BOOL "" FORCE)
 
-  # Keep the Khronos SDK submodule pinned upstream and apply Baiji's narrow
+  # Keep the Khronos SDK submodule pinned upstream and apply Boto VR's narrow
   # no-exceptions loader compatibility patch to a binary-tree copy. This also
   # works when the checked-out source tree is read-only.
   set(OPENXR_PATCHED_SOURCE_DIR "${CMAKE_BINARY_DIR}/OpenXR-patched-source")
@@ -940,24 +940,24 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD|Darwin")
 endif()
 if(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
   # Install the application icon and menu item
-  install(FILES Data/baiji.png
+  install(FILES Data/botovr.png
           DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
   install(FILES Data/org.baijisteamvr.BaijiSteamVR.desktop
           DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   # Install manpages
-  install(FILES Data/baiji.6
+  install(FILES Data/botovr.6
           DESTINATION ${CMAKE_INSTALL_MANDIR}/man6)
-  install(FILES Data/baiji-nogui.6
+  install(FILES Data/botovr-nogui.6
           DESTINATION ${CMAKE_INSTALL_MANDIR}/man6)
-  install(PROGRAMS scripts/baiji-vr DESTINATION ${CMAKE_INSTALL_BINDIR})
-  install(PROGRAMS scripts/baiji-uninstall DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(PROGRAMS scripts/boto-vr DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(PROGRAMS scripts/boto-vr-uninstall DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
 # packaging information
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set(CPACK_PACKAGE_NAME "baijisteamvr")
-  set(CPACK_PACKAGE_VENDOR "BaijiSteamVR")
-  set(CPACK_PACKAGE_CONTACT "https://github.com/thejerf/baijiSteamVR")
+  set(CPACK_PACKAGE_NAME "botovr")
+  set(CPACK_PACKAGE_VENDOR "Boto VR")
+  set(CPACK_PACKAGE_CONTACT "https://github.com/simplysanatori/BotoVR")
 else()
   set(CPACK_PACKAGE_NAME "dolphin-emu")
   set(CPACK_PACKAGE_VENDOR "Dolphin Team")

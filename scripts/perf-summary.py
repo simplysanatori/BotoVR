@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarise Baiji's Logs/perf.csv: median and 5th/95th percentile per step.
+"""Summarise Boto VR's Logs/perf.csv: median and 5th/95th percentile per step.
 
 usage: perf-summary.py [perf.csv ...]   (default: ~/.local/share/baiji/Logs/perf.csv)
 

@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Uninstall Baiji from a Steam Frame (or any Linux install made by deploy-frame.sh or the
+# Uninstall Boto VR from a Steam Frame (or any Linux install made by deploy-frame.sh or the
 # release tarball), optionally copying the GameCube and Wii saves into a Dolphin install first.
+# A program folder ~/baiji left by Baiji VR 0.9.x goes too. The saves and settings keep their
+# Baiji VR folders (~/.local/share/baiji, ~/.config/baiji, ~/.cache/baiji).
 #
-#   baiji-uninstall                 remove the program (~/baiji); keep saves and settings
-#   baiji-uninstall --migrate [DIR] copy saves into Dolphin's user folder first (never overwrites)
-#   baiji-uninstall --purge         also delete Baiji's saves, settings and cache
-#   --dry-run                       show what would happen, change nothing
-#   --yes                           do not ask for confirmation
+#   boto-vr-uninstall                 remove the program (~/botovr); keep saves and settings
+#   boto-vr-uninstall --migrate [DIR] copy saves into Dolphin's user folder first (never overwrites)
+#   boto-vr-uninstall --purge         also delete Boto VR's saves, settings and cache
+#   --dry-run                         show what would happen, change nothing
+#   --yes                             do not ask for confirmation
 set -euo pipefail
 
 main() {
-  local baiji_root="${BAIJI_ROOT:-$HOME/baiji}"
+  local baiji_root="${BAIJI_ROOT:-$HOME/botovr}"
+  # Baiji VR 0.9.x was installed here; only a folder with its programs in it is removed.
+  local old_root="$HOME/baiji"
+  if [[ ! -e "$old_root/bin/baiji-vr" && ! -e "$old_root/bin/baiji" ]] || [[ -L "$old_root" ]] ||
+     [[ "$(readlink -f "$old_root")" == "$(readlink -f "$baiji_root")" ]]; then
+    old_root=""
+  fi
   local data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/baiji"
   local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/baiji"
   local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/baiji"
@@ -29,7 +37,7 @@ main() {
       --dry-run) dry_run=1 ;;
       --yes | -y) assume_yes=1 ;;
       --help | -h)
-        sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
         return 0
         ;;
       *)
@@ -40,8 +48,9 @@ main() {
     shift
   done
 
-  if pgrep -x baiji >/dev/null 2>&1 || pgrep -x baiji-nogui >/dev/null 2>&1; then
-    echo "Baiji is running. Close it first." >&2
+  if pgrep -x botovr >/dev/null 2>&1 || pgrep -x botovr-nogui >/dev/null 2>&1 ||
+     pgrep -x baiji >/dev/null 2>&1 || pgrep -x baiji-nogui >/dev/null 2>&1; then
+    echo "Boto VR is running. Close it first." >&2
     return 1
   fi
 
@@ -56,6 +65,7 @@ main() {
   fi
 
   echo "Program:  $baiji_root"
+  [[ -z "$old_root" ]] || echo "Old program (Baiji VR): $old_root"
   echo "Saves:    $data_dir"
   echo "Settings: $config_dir"
   echo "Cache:    $cache_dir"
@@ -102,6 +112,9 @@ main() {
   else
     echo "No program folder at $baiji_root."
   fi
+  if [[ -n "$old_root" ]]; then
+    run rm -rf -- "$old_root"
+  fi
 
   if [[ $purge -eq 1 ]]; then
     local dir
@@ -111,7 +124,7 @@ main() {
   fi
 
   echo
-  echo "Done. If you added Baiji to Steam, remove the \"baiji-vr\" shortcut from your library"
+  echo "Done. If you added Boto VR to Steam, remove its \"Boto VR\" entry from your library"
   echo "(right-click it, Manage, Remove non-Steam game from your library)."
 }
 

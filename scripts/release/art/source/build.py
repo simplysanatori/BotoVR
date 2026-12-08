@@ -161,8 +161,8 @@ def main():
         render("icon", n).convert("RGB").save(ART / f"icon-{n}.png", optimize=True)
     render("cover", 1280).convert("RGB").save(REPO / "docs/images/cover.jpg", quality=92, optimize=True)
     for suffix, n in (("", 200), ("@2x", 400), ("@4x", 800)):
-        render("app", n).save(REPO / f"Data/Sys/Resources/baiji_logo{suffix}.png", optimize=True)
-    render("app", 256).save(REPO / "Data/baiji.png", optimize=True)
+        render("app", n).save(REPO / f"Data/Sys/Resources/botovr_logo{suffix}.png", optimize=True)
+    render("app", 256).save(REPO / "Data/botovr.png", optimize=True)
 
 
 if __name__ == "__main__":

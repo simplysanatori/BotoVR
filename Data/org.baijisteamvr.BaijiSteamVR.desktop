@@ -1,12 +1,12 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Baiji VR
+Name=Boto VR
 GenericName=VR GameCube/Wii Emulator
 Comment=GameCube and Wii emulator for Steam Frame
-Icon=baiji
-Exec=/home/steamos/baiji/bin/baiji-vr
-TryExec=/home/steamos/baiji/bin/baiji-vr
+Icon=botovr
+Exec=/home/steamos/botovr/bin/boto-vr
+TryExec=/home/steamos/botovr/bin/boto-vr
 Terminal=false
 Categories=Game;Emulator;
 StartupWMClass=BaijiSteamVR

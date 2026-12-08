@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BAIJI_ROOT="${BAIJI_ROOT:-$HOME/baiji}"
+BAIJI_ROOT="${BAIJI_ROOT:-$HOME/botovr}"
 export DISPLAY="${BAIJI_DISPLAY:-${DISPLAY:-:2}}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export XR_RUNTIME_JSON="${XR_RUNTIME_JSON:-/opt/steamvr/steamxr_linuxarm64.json}"
-export LD_LIBRARY_PATH="$BAIJI_ROOT/lib/baiji"
-export QT_PLUGIN_PATH="$BAIJI_ROOT/lib/baiji/plugins"
-export QT_QPA_PLATFORM_PLUGIN_PATH="$BAIJI_ROOT/lib/baiji/plugins/platforms"
+export LD_LIBRARY_PATH="$BAIJI_ROOT/lib/botovr"
+export QT_PLUGIN_PATH="$BAIJI_ROOT/lib/botovr/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$BAIJI_ROOT/lib/botovr/plugins/platforms"
 export QT_QPA_PLATFORM=xcb
 # Window Scale (VR settings) sizes the Qt windows in Game Mode. A QT_SCALE_FACTOR set here (for example
 # export QT_SCALE_FACTOR=1.25) is used instead of it.
@@ -40,7 +40,7 @@ turn_over baiji-launcher.log
 turn_over dolphin.log
 
 if [[ -f "$HOME/.config/baiji/debug-logging" ]]; then
-  exec "$BAIJI_ROOT/bin/baiji" \
+  exec "$BAIJI_ROOT/bin/botovr" \
     -C Logger.Options.WriteToFile=True \
     -C Logger.Options.Verbosity=5 \
     -C Logger.Logs.Video=True \
@@ -50,7 +50,7 @@ if [[ -f "$HOME/.config/baiji/debug-logging" ]]; then
 fi
 
 # Errors and warnings of the last run are always kept, so a game that fails leaves a trace.
-exec "$BAIJI_ROOT/bin/baiji" \
+exec "$BAIJI_ROOT/bin/botovr" \
   -C Logger.Options.WriteToConsole=True \
   -C Logger.Options.Verbosity=3 \
   -C Logger.Logs.Video=True \

@@ -31,7 +31,7 @@ if (WIN32)
     OUTPUT_NAME      DolphinNoGUI
   )
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set_target_properties(dolphin-nogui PROPERTIES OUTPUT_NAME baiji-nogui)
+  set_target_properties(dolphin-nogui PROPERTIES OUTPUT_NAME botovr-nogui)
 else()
   set_target_properties(dolphin-nogui PROPERTIES OUTPUT_NAME dolphin-emu-nogui)
 endif()
