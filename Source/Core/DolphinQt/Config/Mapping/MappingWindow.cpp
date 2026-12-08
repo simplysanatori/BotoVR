@@ -501,7 +501,11 @@ void MappingWindow::UpdateDeviceList()
   if (IsFrameControllerMapping())
   {
     const auto fixed_device = QString::fromLatin1(OPENXR_CONTROLLER_DEVICE);
+#ifdef BOTOVR_PC
+    m_devices_combo->addItem(tr("VR Controllers"), fixed_device);
+#else
     m_devices_combo->addItem(tr("Steam Frame Controller"), fixed_device);
+#endif
     m_devices_combo->setCurrentIndex(0);
     m_devices_combo->setEnabled(false);
     m_device_options->hide();

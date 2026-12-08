@@ -1543,7 +1543,9 @@ void OpenXRManager::FrameThreadLoop()
 
     const bool runtime_should_render =
         m_should_render_snapshot.load(std::memory_order_acquire);
-#ifdef BAIJI_STEAMVR
+    // On the Frame, the app window's focus; on a PC the headset shows the game whatever window
+    // the desktop has focused, so the session's focus decides, as upstream.
+#if defined(BAIJI_STEAMVR) && !defined(BOTOVR_PC)
     const bool should_render = runtime_should_render && Host_RendererHasFocus();
 #else
     const bool should_render = runtime_should_render &&
@@ -3464,7 +3466,7 @@ bool OpenXRManager::EndFrameDetached(XrTime display_time,
                                      bool lock_graphics_queue)
 {
   const bool session_focused = m_session_focused.load(std::memory_order_acquire);
-#ifdef BAIJI_STEAMVR
+#if defined(BAIJI_STEAMVR) && !defined(BOTOVR_PC)  // as above
   const bool application_focused = Host_RendererHasFocus();
   const bool can_submit_layers = should_render && application_focused;
 #else
