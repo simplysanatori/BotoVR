@@ -1032,6 +1032,10 @@ bool OpenXRManager::InitializeSystem()
   else
   {
     m_max_layer_count = props.graphicsProperties.maxLayerCount;
+#if defined(ANDROID)
+    // Meta's runtime reports 32 but drops frames with more than 16 (Azahar VR, Quest 2).
+    m_max_layer_count = std::min<uint32_t>(m_max_layer_count, 16);
+#endif
   }
   INFO_LOG_FMT(OPENXR, "OpenXR: Runtime composition layer limit {}.", m_max_layer_count);
   m_system_name = props.systemName;
@@ -2788,7 +2792,8 @@ void OpenXRManager::UpdateInputActions()
                                                                                   m_hand_schemes[0];
   m_active_scheme = scheme;
   if (scheme != ControllerScheme::Frame)
-    m_scheme_adapter.Apply(scheme, &controllers, input_time, m_ui && m_ui->IsMenuOpen());
+    m_scheme_adapter.Apply(scheme, &controllers, input_time,
+                           m_menu_always_open || (m_ui && m_ui->IsMenuOpen()));
 
   // Throttled periodic diagnostic log (~every 5 seconds at 60fps).
   static uint64_t s_sync_log_counter = 0;

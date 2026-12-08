@@ -54,6 +54,10 @@ int CountGames(const fs::path& folder)
 
 std::string GetHome()
 {
+#ifdef ANDROID
+  // The headset's shared storage.
+  return "/storage/emulated/0";
+#endif
   const char* const home = std::getenv("HOME");
   return home && *home ? home : "/";
 }
@@ -69,6 +73,11 @@ void AddDrives(std::vector<std::pair<std::string, std::string>>* places, const f
     if (!it->is_directory(type_error))
       continue;
     const std::string name = PathToString(it->path().filename());
+#ifdef ANDROID
+    // /storage: the shared storage is Home; the rest are cards and drives.
+    if (name == "emulated" || name == "self")
+      continue;
+#endif
     const char* const user = std::getenv("USER");
     if (users && user && name == user)
       AddDrives(places, it->path(), false);
@@ -101,7 +110,11 @@ FileListing ReadFileList(const std::string& path, FilePurpose purpose)
   if (folder.has_parent_path() && folder.parent_path() != folder)
     listing.parent = PathToString(folder.parent_path());
   listing.places.emplace_back("Home", GetHome());
+#ifdef ANDROID
+  AddDrives(&listing.places, "/storage", false);
+#else
   AddDrives(&listing.places, "/run/media", true);
+#endif
 
   std::error_code error;
   fs::directory_iterator it(folder, error);

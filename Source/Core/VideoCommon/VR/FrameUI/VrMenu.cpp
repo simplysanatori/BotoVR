@@ -134,9 +134,12 @@ void AddRail(Builder* builder, const MenuState& state)
       {MenuTab::Mods, MenuItem::TabMods, Icon::kExtension, "Mods"},
       {MenuTab::Settings, MenuItem::TabSettings, Icon::kSettings, "Settings"},
   };
-  float y = (VrMenu::HEIGHT - RAIL_ITEM_H * std::size(ITEMS)) * 0.5f;
+  const std::size_t count = state.home ? 1 : std::size(ITEMS);
+  float y = (VrMenu::HEIGHT - RAIL_ITEM_H * count) * 0.5f;
   for (const RailItem& item : ITEMS)
   {
+    if (state.home && item.tab != MenuTab::Games)
+      continue;
     MenuWidget& w = builder->Add(Kind::Rail, item.item);
     w.rect = {0.0f, y, RAIL_W, y + RAIL_ITEM_H};
     w.icon = item.icon;

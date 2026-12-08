@@ -107,6 +107,14 @@ constexpr s64 NUDGE_FIRST_NS = 400'000'000;
 constexpr s64 NUDGE_REPEAT_NS = 100'000'000;
 
 
+// The VR home: no game, the menu on the Games tab (SetHome). Its jobs run without a game.
+std::atomic<bool> s_home{false};
+
+void QueueJob(std::function<void(Core::System&)> job)
+{
+  Core::QueueHostJob(std::move(job), s_home.load(std::memory_order_relaxed));
+}
+
 std::atomic<bool> s_paused_by_menu{false};
 std::mutex s_toast_mutex;
 struct PostedToast
@@ -222,7 +230,7 @@ std::vector<u8> MakeArt()
 // `save`: with what it changed of every game's settings on the disk, too.
 void QueueConfig(std::function<void()> change, bool save = true)
 {
-  Core::QueueHostJob([change = std::move(change), save](Core::System&) {
+  QueueJob([change = std::move(change), save](Core::System&) {
     {
       Config::ConfigChangeCallbackGuard guard;
       change();
@@ -245,7 +253,7 @@ void ShowSaveStateNotice()
 
 void QueueSave(std::string path)
 {
-  Core::QueueHostJob([path = std::move(path)](Core::System& system) {
+  QueueJob([path = std::move(path)](Core::System& system) {
     // Says it is saved (PostEmulatorMessage) once it is.
     File::CreateFullPath(path);
     ShowSaveStateNotice();
@@ -440,7 +448,7 @@ private:
 
 void QueueFastForward(bool on)
 {
-  Core::QueueHostJob([on](Core::System&) {
+  QueueJob([on](Core::System&) {
     const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
     Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
   });
@@ -461,7 +469,7 @@ void ReadFlags()
 // Reads the settings after all that was queued before.
 void QueueReadSettings(u32 serial)
 {
-  Core::QueueHostJob([serial](Core::System&) {
+  QueueJob([serial](Core::System&) {
     ReadFlags();
     SettingValues values = ReadSettings();
     std::lock_guard lock(s_settings_mutex);
@@ -478,7 +486,7 @@ void ResumeFromMenu(Core::System& system)
 // `keep`: it is the display from now on, too, for every game or for this one.
 void QueueSwitchMode(bool to_immersive, std::optional<SettingScope> keep = std::nullopt)
 {
-  Core::QueueHostJob([to_immersive, keep](Core::System&) {
+  QueueJob([to_immersive, keep](Core::System&) {
     if (!g_openxr || !g_openxr->GetSwapchain())
       return;
     const OpenXRPresentationMode mode = to_immersive ? OpenXRPresentationMode::Immersive :
@@ -509,7 +517,7 @@ constexpr auto PRESS_AGAIN = std::chrono::seconds(3);
 
 void QueueReport()
 {
-  Core::QueueHostJob([](Core::System&) {
+  QueueJob([](Core::System&) {
     static std::chrono::steady_clock::time_point s_last;
     const auto now = std::chrono::steady_clock::now();
     if (now - s_last < PRESS_AGAIN)
@@ -522,7 +530,7 @@ void QueueReport()
 
 void QueueSupportPage()
 {
-  Core::QueueHostJob([](Core::System&) {
+  QueueJob([](Core::System&) {
     static std::chrono::steady_clock::time_point s_last;
     const auto now = std::chrono::steady_clock::now();
     if (now - s_last < PRESS_AGAIN)
@@ -559,7 +567,7 @@ VrUi::VrUi(OpenXRManager* manager, CreateOverlay create_overlay, u32 max_layers)
   Perf::ForgetLastSecond();
   s_game_starts = false;
   m_draw_thread = std::thread(&VrUi::DrawThread, this);
-  Core::QueueHostJob([](Core::System& system) {
+  QueueJob([](Core::System& system) {
     ReadFlags();
     VRWiiController::OnSessionStarted(system);
   });
@@ -575,12 +583,12 @@ VrUi::~VrUi()
   m_draw_thread.join();
 
   // The game must not be left paused, or fast, without a menu to change that.
-  Core::QueueHostJob(ResumeFromMenu);
+  QueueJob(ResumeFromMenu);
   if (m_fast_forward)
     QueueFastForward(false);
   // What the stats measure is for the headset only.
   if (Perf::IsMeasuring())
-    Core::QueueHostJob([](Core::System&) { Perf::SetMeasuring(false); });
+    QueueJob([](Core::System&) { Perf::SetMeasuring(false); });
 }
 
 void VrUi::PostToast(std::string text, u32 ms)
@@ -641,6 +649,12 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   m_last_time_ns = frame.time_ns;
   m_frame = frame;
 
+  if (m_home && !m_menu_open && frame.head_valid)
+  {
+    OpenMenu(frame);
+    OpenGames();
+  }
+
   const Controllers raw = *controllers;
   WatchInstall();
   UpdateMenu(frame, raw, dt);
@@ -659,11 +673,18 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   {
     // The controller the game has been given is told where it is seen.
     m_notice_asked = true;
-    Core::QueueHostJob([](Core::System&) {
+    QueueJob([](Core::System&) {
       if (std::string notice = VRWiiController::TakeNotice(); !notice.empty())
         PostNextToast(std::move(notice), 6000);
     });
   }
+}
+
+void VrUi::SetHome(bool home)
+{
+  m_home = home;
+  m_menu.home = home;
+  s_home = home;
 }
 
 void VrUi::OnFocusLost()
@@ -718,7 +739,7 @@ void VrUi::HandleEvents(const PadEvents& events)
   if (events.stop)
   {
     ShowToast("Stopping...", ToastFit::kLongNs);
-    Core::QueueHostJob([](Core::System& system) { Core::Stop(system); });
+    QueueJob([](Core::System& system) { Core::Stop(system); });
   }
 
   if (m_grab_hand >= 0)
@@ -749,7 +770,7 @@ void VrUi::LoadState(std::string path, std::string undo_label, s64 time)
 {
   m_menu.undo_load = fmt::format("{} Loaded: {}", undo_label,
                                  Autosave::LocalTime(time ? time : std::time(nullptr)));
-  Core::QueueHostJob([path = std::move(path)](Core::System& system) {
+  QueueJob([path = std::move(path)](Core::System& system) {
     if (!File::Exists(path))
     {
       s_load_failed = true;
@@ -1046,7 +1067,7 @@ void VrUi::OpenMenu(const Frame& frame)
 
   // The autosave is of the moment it opened.
   m_pause_after_ns = s_autosave_on ? frame.time_ns + AUTOSAVE_PICTURE_NS : 0;
-  Core::QueueHostJob([](Core::System& system) {
+  QueueJob([](Core::System& system) {
     if (Config::Get(Config::MAIN_AUTOSAVE_ENABLED))
       Autosave::Request(system, Autosave::Reason::MenuOpen);
   });
@@ -1058,7 +1079,7 @@ void VrUi::OpenMenu(const Frame& frame)
 
 void VrUi::RequestBindings()
 {
-  Core::QueueHostJob([](Core::System& system) {
+  QueueJob([](Core::System& system) {
     Bindings bindings;
     std::tie(bindings.kind, bindings.labels) = GetPadBindings(system.IsWii());
     bindings.edit_lock = GetPadEditLock(bindings.kind);
@@ -1086,7 +1107,7 @@ void VrUi::ChooseController(int controller)
   // The drawing at once; what is on its controls follows.
   m_menu.pad = GetControllerPad(controller);
   m_menu.pad_labels = {};
-  Core::QueueHostJob([choice = static_cast<VRWiiController::Choice>(controller)](
+  QueueJob([choice = static_cast<VRWiiController::Choice>(controller)](
                          Core::System& system) { VRWiiController::Choose(system, choice); });
   RequestBindings();
 }
@@ -1107,7 +1128,7 @@ void VrUi::UpdateListening(const Controllers& controllers, float dt, bool on_can
     const PadTable& table = m_edit.GetView().table;
     for (const PadTarget target : m_edit.TakeChanges())
       bindings.emplace_back(target, table[static_cast<std::size_t>(target)]);
-    Core::QueueHostJob([kind = m_edit.GetKind(), bindings = std::move(bindings)](Core::System&) {
+    QueueJob([kind = m_edit.GetKind(), bindings = std::move(bindings)](Core::System&) {
       SetPadBindings(kind, bindings);
     });
     RequestBindings();
@@ -1131,7 +1152,8 @@ void VrUi::StopScrolling()
 
 void VrUi::CloseMenu()
 {
-  if (!m_menu_open)
+  // At home there is nothing behind it.
+  if (!m_menu_open || m_home)
     return;
   m_edit.Cancel();
   m_menu_open = false;
@@ -1149,7 +1171,7 @@ void VrUi::UpdatePause()
   m_pause_wanted = wanted;
   if (wanted)
   {
-    Core::QueueHostJob([](Core::System& system) {
+    QueueJob([](Core::System& system) {
       if (Core::GetState(system) != Core::State::Running || NetPlay::IsNetPlayRunning())
         return;
       s_paused_by_menu = true;
@@ -1158,7 +1180,7 @@ void VrUi::UpdatePause()
   }
   else
   {
-    Core::QueueHostJob(ResumeFromMenu);
+    QueueJob(ResumeFromMenu);
   }
 }
 
@@ -1232,7 +1254,7 @@ void VrUi::UseGlobalValues()
   QueueConfig([section] { UI::UseGlobalValues(section); });
   if (section == MenuSection::Screen)
   {
-    Core::QueueHostJob([](Core::System&) {
+    QueueJob([](Core::System&) {
       const OpenXRPresentationMode mode = Config::GetBase(Config::GFX_VR_PRESENTATION_MODE);
       if (mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen)
         QueueSwitchMode(mode == OpenXRPresentationMode::Immersive);
@@ -1274,7 +1296,7 @@ void VrUi::ChoosePadProfile(int option)
     return;
   m_menu.pad_profile = name;
   // It may be of another controller: the drawing follows what comes back.
-  Core::QueueHostJob([kind = m_menu.pad, name = std::move(name)](Core::System&) {
+  QueueJob([kind = m_menu.pad, name = std::move(name)](Core::System&) {
     SetPadProfile(kind, name);
   });
   RequestBindings();
@@ -1285,7 +1307,7 @@ void VrUi::SetPadScope(SettingScope scope)
   if (scope == m_menu.pad_scope || !m_menu.pad_scope_lock.empty())
     return;
   m_menu.pad_scope = scope;
-  Core::QueueHostJob([kind = m_menu.pad, scope](Core::System&) {
+  QueueJob([kind = m_menu.pad, scope](Core::System&) {
     UI::SetPadScope(kind, scope == SettingScope::PerGame ? PadScope::Game : PadScope::Global);
   });
   RequestBindings();
@@ -1676,7 +1698,7 @@ void VrUi::ChangeMod(const MenuWidget& widget)
   {
     const bool on = item.state != GameMods::State::On;
     item.state = on ? GameMods::State::On : GameMods::State::Off;
-    Core::QueueHostJob([game, id = item.id, name = item.name, on](Core::System& system) {
+    QueueJob([game, id = item.id, name = item.name, on](Core::System& system) {
       if (VRPatch::SetPatchEnabled(game, id, on))
         VRPatch::ApplyPendingNow(system);
       else
@@ -1690,7 +1712,7 @@ void VrUi::ChangeMod(const MenuWidget& widget)
   if (widget.item == MenuItem::ModGet)
   {
     // It looks the mod up in the catalogue's files.
-    Core::QueueHostJob([list, game, id = item.id](Core::System&) {
+    QueueJob([list, game, id = item.id](Core::System&) {
       if (GameMods::StartInstall(list, game, id))
         s_install_started = true;
     });
@@ -1703,7 +1725,7 @@ void VrUi::ChangeMod(const MenuWidget& widget)
                         GameMods::State::Off;
   m_menu.mods_changed = true;
   // What was asked for is what the list shows, then what there is.
-  Core::QueueHostJob([list, game, id = item.id, remove, on](Core::System&) {
+  QueueJob([list, game, id = item.id, remove, on](Core::System&) {
     const GameMods::Result result =
         remove ? GameMods::Remove(list, game, id) : GameMods::SetEnabled(list, game, id, on);
     if (!result.ok)
@@ -1744,7 +1766,7 @@ void VrUi::OpenGames()
   m_menu.games.scroll = 0.0f;
   m_game_pointed.clear();
   ReadGames();
-  Core::QueueHostJob([](Core::System&) {
+  QueueJob([](Core::System&) {
     if (const GamesHost* const host = GetGamesHost())
       host->publish();
   });
@@ -2008,7 +2030,7 @@ void VrUi::OpenFiles(FilePurpose purpose, std::string game)
   m_menu.files.game = std::move(game);
   m_menu.files.wanted = " ";
   StopScrolling();
-  Core::QueueHostJob([purpose](Core::System&) {
+  QueueJob([purpose](Core::System&) {
     std::vector<std::string> wanted;
     if (purpose == FilePurpose::Folder)
     {
@@ -2045,6 +2067,12 @@ void VrUi::PressGame(const std::string& path)
     return;
   }
   games.game = path;
+  // Nothing runs that would close.
+  if (m_home)
+  {
+    StartGame();
+    return;
+  }
   games.loses_progress = !s_autosave_on;
   games.popup = MenuGames::Popup::Question;
 }
@@ -2054,7 +2082,7 @@ void VrUi::StartGame()
   const FrameXr::Menu::GameEntry* const game = m_menu.games.FindGame(m_menu.games.game);
   if (!game)
     return;
-  Core::QueueHostJob([path = game->path, title = game->title](Core::System&) {
+  QueueJob([path = game->path, title = game->title](Core::System&) {
     const GamesHost* const host = GetGamesHost();
     const std::string refusal = host ? host->play(path) : "Games Start in Boto VR's Window";
     if (!refusal.empty())
@@ -2071,7 +2099,7 @@ void VrUi::StartGame()
 
 static void QueueCover(const std::string& path, CoverChoice choice, const std::string& image = {})
 {
-  Core::QueueHostJob([path, choice, image](Core::System&) {
+  QueueJob([path, choice, image](Core::System&) {
     if (const GamesHost* const host = GetGamesHost())
       host->choose_cover(path, choice, image);
   });
@@ -2096,7 +2124,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     }
     else if (option == MenuGames::Favourite)
     {
-      Core::QueueHostJob([path = games.game](Core::System&) {
+      QueueJob([path = games.game](Core::System&) {
         if (const GamesHost* const host = GetGamesHost())
           host->toggle_favourite(path);
       });
@@ -2119,7 +2147,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     }
     else if (option == MenuGames::Download)
     {
-      Core::QueueHostJob([](Core::System&) {
+      QueueJob([](Core::System&) {
         if (const GamesHost* const host = GetGamesHost())
           host->download_thumbnails();
       });
@@ -2201,7 +2229,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     }
     break;
   case MenuItem::FileAdd:
-    Core::QueueHostJob([path = m_menu.files.listing.path](Core::System&) {
+    QueueJob([path = m_menu.files.listing.path](Core::System&) {
       if (const GamesHost* const host = GetGamesHost())
         host->add_folder(path);
     });
@@ -2240,7 +2268,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::TabMods:
     m_menu.tab = MenuTab::Mods;
     m_menu.page = MenuPage::Main;
-    Core::QueueHostJob([](Core::System&) { GameMods::RefreshCatalogAsync(); });
+    QueueJob([](Core::System&) { GameMods::RefreshCatalogAsync(); });
     RequestMods();
     break;
   case MenuItem::TabSettings:
@@ -2277,7 +2305,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::Home:
     CloseMenu();
     // After the game runs again.
-    Core::QueueHostJob([](Core::System&) { Common::VR::OpenXRInputState::PressHome(); });
+    QueueJob([](Core::System&) { Common::VR::OpenXRInputState::PressHome(); });
     break;
   case MenuItem::ResetScreen:
     events.reset_screen = true;
@@ -2334,7 +2362,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::UndoLoad:
     m_menu.undo_load.clear();
-    Core::QueueHostJob([](Core::System& system) {
+    QueueJob([](Core::System& system) {
       State::UndoLoadState(system);
       VrUi::PostBriefToast("Load Undone");
     });
@@ -2342,12 +2370,12 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::Restart:
     CloseMenu();
-    Core::QueueHostJob(
+    QueueJob(
         [](Core::System& system) { system.GetProcessorInterface().ResetButton_Tap(); });
     break;
   case MenuItem::Screenshot:
     CloseMenu();
-    Core::QueueHostJob([](Core::System&) { Core::SaveScreenShot(); });
+    QueueJob([](Core::System&) { Core::SaveScreenShot(); });
     break;
   case MenuItem::ControlsPage:
     if (option >= 0)
@@ -2378,7 +2406,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     m_menu.edit = m_edit.GetView();
     break;
   case MenuItem::EditReset:
-    Core::QueueHostJob([kind = m_edit.GetKind()](Core::System&) { ResetPadBindings(kind); });
+    QueueJob([kind = m_edit.GetKind()](Core::System&) { ResetPadBindings(kind); });
     RequestBindings();
     break;
   case MenuItem::EditDone:
@@ -2393,7 +2421,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::SwitchToFlat:
     CloseMenu();
-    Core::QueueHostJob([](Core::System&) { RequestSwitchToFlat(); });
+    QueueJob([](Core::System&) { RequestSwitchToFlat(); });
     break;
   case MenuItem::ReportProblem:
     QueueReport();
