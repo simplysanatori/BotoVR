@@ -66,6 +66,11 @@ public:
   // The session lost focus: nothing held counts any more.
   void Reset();
 
+  // Controllers without View (ControllerScheme.h): the View combinations are on Menu as well,
+  // Quick Save, Quick Load and Fast Forward with the grips (as the bumpers) and the right trigger.
+  // A Menu that did one of these is neither Start nor the VR menu. Off: as above. Kept by Reset.
+  void SetMenuChords(bool on) { m_menu_chords = on; }
+
 private:
   static constexpr std::size_t NUM_BUTTONS = 15;
 
@@ -79,6 +84,7 @@ private:
 
   void Swallow(Controllers* controllers, const Controllers& raw);
   void SwallowHeld(const Controllers& controllers);
+  void UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events);
 
   MenuState m_menu = MenuState::Idle;
   s64 m_menu_since = 0;
@@ -109,6 +115,23 @@ private:
   std::array<StickHold, 2> m_stick_holds{};
 
   bool m_blocked = false;
+
+  // Menu with the bumpers or the right trigger (SetMenuChords).
+  struct MenuChords
+  {
+    bool down = false;
+    bool used = false;
+    bool right_bumper_down = false;
+    bool left_bumper_down = false;
+    bool left_bumper_done = false;
+    bool right_trigger_down = false;
+    bool right_bumper_ignored = false;
+    bool left_bumper_ignored = false;
+    bool right_trigger_ignored = false;
+    s64 left_bumper_since = 0;
+  };
+  bool m_menu_chords = false;
+  MenuChords m_chords;
 
   // Away from the game until let go.
   std::array<std::array<bool, NUM_BUTTONS>, 2> m_swallowed{};
