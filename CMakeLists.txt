@@ -705,13 +705,10 @@ if(ENABLE_VR)
   if(NOT OPENXR_PATCH_GIT_EXECUTABLE)
     message(FATAL_ERROR "Git is required to prepare the OpenXR SDK.")
   endif()
-  # A build directory inside this repository (Android's app/.cxx) would make git apply the patch
-  # to the repository instead, which skips every file: the ceiling keeps git in the copy. Only
-  # for Android: the other builds have always been made without the patch (state/ is in the tree).
-  set(OPENXR_PATCH_ENV "")
-  if(ANDROID)
-    set(OPENXR_PATCH_ENV "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}")
-  endif()
+  # A build directory inside this repository (Android's app/.cxx, a desktop build in state/)
+  # would make git apply the patch to the repository instead, which skips every file: the
+  # ceiling keeps git in the copy. The Frame's container build is outside the tree anyway.
+  set(OPENXR_PATCH_ENV "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}")
   set(OPENXR_COMPATIBILITY_PATCH
       "${CMAKE_CURRENT_SOURCE_DIR}/CMake/OpenXR-Loader-Exceptions.patch")
   execute_process(
