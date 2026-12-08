@@ -251,6 +251,8 @@ std::vector<SettingRow> MakeGeneralRows()
               "Shows where the controllers point during a game. The menu always shows them."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
               "Shows short messages, for example Quick Saved."),
+      MakeRow(MenuSounds, SECTION, RowKind::Switch, "Menu Sounds",
+              "Plays a sound when you point at, switch or toggle a menu control."),
       With(MakeChoice(FramePacing, SECTION, RowKind::Segmented, "Frame Pacing",
                       "Every Refresh shows a picture at each refresh of the headset. Match Game "
                       "shows one for each frame of the game.",
@@ -645,6 +647,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::FastForwardAudio, Config::MAIN_FAST_FORWARD_AUDIO),
+      Bind(SettingId::MenuSounds, Config::GFX_VR_MENU_SOUNDS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),

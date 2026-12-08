@@ -130,6 +130,8 @@ private:
   // What the game shows now, whatever the config has.
   void SetLiveSettings();
   void ChangeSetting(SettingId id, float value, bool save = true);
+  // Menu Sounds: the press's.
+  void PlayPressSound(const MenuWidget& widget);
   // The slider is let go: what it is at is kept.
   void EndDrag();
   bool HasPopup() const;
@@ -273,6 +275,7 @@ private:
   u32 m_mappings_seen = 0;
   bool m_notice_asked = false;
   s64 m_rest_since_ns = 0;
+  s64 m_hover_sound_ns = 0;
   // Counts the menu's changes of settings.
   u32 m_settings_serial = 0;
   FrameXr::Menu::Scrolling::StickScroll m_stick_scroll;

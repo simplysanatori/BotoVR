@@ -354,6 +354,8 @@ if(ENABLE_VR)
     VR/FrameUI/toast_corner.h
     VR/FrameUI/stb_truetype.cpp
     VR/FrameUI/ui_canvas.cpp
+    VR/FrameUI/ui_sound.cpp
+    VR/FrameUI/ui_sound.h
     VR/FrameUI/ui_ttf.cpp
     VR/CameraAnchorMath.cpp
     VR/CameraAnchorMath.h

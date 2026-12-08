@@ -19,3 +19,4 @@ The first Boto VR release, with new art.
 - Controls changed in SteamVR's own controller bindings have to be set again
 - **Fast Forward Audio**: Sped Up, Normal Pitch or Muted
 - **Aspect Ratio**: 21:9, 16:10 and 3:2 too
+- **Menu Sounds**, on by default

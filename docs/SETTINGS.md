@@ -90,6 +90,7 @@ Changes are for the game's next start.
 | **Passthrough** | Your room around the game, if the headset can |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
+| **Menu Sounds** | A tick when the beam points at a control, a click when you press one. Steam's own click when Steam is installed. On by default |
 | **Frame Pacing** | **Every Refresh**: a picture at each refresh of the headset. **Match Game**: one for each frame of the game, and SteamVR smooths the motion |
 | **Refresh Rate** | A multiple of the game's frame rate is smoothest, for example 120 Hz for 60 FPS |
 | **Fast Forward Audio** | **Sped Up**, **Normal Pitch** or **Muted**. Per game too |

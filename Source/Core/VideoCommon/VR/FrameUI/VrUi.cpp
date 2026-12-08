@@ -53,6 +53,7 @@
 #include "VideoCommon/VR/FrameUI/PadBindings.h"
 #include "VideoCommon/VR/FrameUI/cover_art.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
+#include "VideoCommon/VR/FrameUI/ui_sound.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
@@ -100,6 +101,8 @@ constexpr s32 STATS_TEX_WRIST_HEIGHT = static_cast<s32>(STATS_WRIST_HEIGHT * MEN
 constexpr SettingScope DEFAULT_SCOPE = SettingScope::PerGame;
 // How long the pointer rests before it says what it is on.
 constexpr s64 TOOLTIP_NS = 600'000'000;
+// Menu Sounds: the shortest time between two ticks of the beam (Azahar VR's).
+constexpr s64 HOVER_SOUND_NS = 65'000'000;
 // The autosave's picture is of the running game.
 constexpr s64 AUTOSAVE_PICTURE_NS = 250'000'000;
 
@@ -451,6 +454,7 @@ std::atomic<bool> s_can_switch_mode{true};
 void ReadFlags()
 {
   s_autosave_on = Config::Get(Config::MAIN_AUTOSAVE_ENABLED);
+  FrameXr::UiSound::SetEnabled(Config::Get(Config::GFX_VR_MENU_SOUNDS));
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   s_can_switch_mode =
       mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
@@ -571,6 +575,7 @@ VrUi::~VrUi()
   }
   m_draw_cv.notify_one();
   m_draw_thread.join();
+  FrameXr::UiSound::Shutdown();
 
   // The game must not be left paused, or fast, without a menu to change that.
   Core::QueueHostJob(ResumeFromMenu);
@@ -1028,6 +1033,7 @@ void VrUi::OpenMenu(const Frame& frame)
   m_menu_pose = PlaceAhead(distance, MENU_DROP * m_menu_scale);
   m_menu_open = true;
   m_menu_armed = false;
+  FrameXr::UiSound::Prepare();
   m_press_down = false;
   m_press_item = MenuItem::None;
   EndDrag();
@@ -1208,8 +1214,44 @@ void VrUi::SetLiveSettings()
   values.game[static_cast<std::size_t>(SettingId::ImmersiveMode)] = m_frame.has_screen ? 0.0f : 1.0f;
 }
 
+void VrUi::PlayPressSound(const MenuWidget& widget)
+{
+  using FrameXr::UiSound::Cue;
+  switch (widget.item)
+  {
+  case MenuItem::TabMain:
+  case MenuItem::TabGames:
+  case MenuItem::TabPosition:
+  case MenuItem::TabStats:
+  case MenuItem::TabControls:
+  case MenuItem::TabMods:
+  case MenuItem::TabSettings:
+  case MenuItem::Section:
+  case MenuItem::ControlsPage:
+    FrameXr::UiSound::Play(Cue::Tab);
+    break;
+  case MenuItem::Resume:
+  case MenuItem::Back:
+    FrameXr::UiSound::Play(Cue::Back);
+    break;
+  case MenuItem::Setting:
+    // Its own sound when it is turned on (ChangeSetting).
+    if (static_cast<SettingId>(widget.index) != SettingId::MenuSounds)
+      FrameXr::UiSound::Play(Cue::Click);
+    break;
+  default:
+    FrameXr::UiSound::Play(Cue::Click);
+    break;
+  }
+}
+
 void VrUi::ChangeSetting(SettingId id, float value, bool save)
 {
+  if (id == SettingId::MenuSounds)
+  {
+    FrameXr::UiSound::SetEnabled(value != 0.0f);
+    FrameXr::UiSound::Play(FrameXr::UiSound::Cue::ToggleOn);
+  }
   m_menu.settings.Set(id, value);
   QueueConfig(
       [id, value, save, scope = m_menu.settings.scope] { WriteSetting(id, value, scope, save); },
@@ -1477,7 +1519,16 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
   const bool usable = hovered && !hovered->disabled && !beside;
   const int option = usable ? VrMenu::OptionAt(*hovered, x) : -1;
   if (hover != m_menu.hover || index != m_menu.hover_index)
+  {
     m_rest_since_ns = frame.time_ns;
+    // Menu Sounds: a tick on a new control, not more often than a fast sweep of the beam needs.
+    if (usable && !m_drag && hover != MenuItem::Scrollbar &&
+        frame.time_ns - m_hover_sound_ns >= HOVER_SOUND_NS)
+    {
+      m_hover_sound_ns = frame.time_ns;
+      FrameXr::UiSound::Play(FrameXr::UiSound::Cue::Hover);
+    }
+  }
   m_menu.hover = hover;
   m_menu.hover_index = index;
   m_menu.hover_option = option;
@@ -2136,6 +2187,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
 
 void VrUi::Activate(const MenuWidget& widget, int option)
 {
+  PlayPressSound(widget);
   PadEvents events;
   switch (widget.item)
   {

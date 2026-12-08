@@ -223,6 +223,8 @@ extern const Info<int> GFX_VR_SCREEN_CURVE;
 extern const Info<float> GFX_VR_SCREEN_DEPTH;
 extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
+// The VR menu's sounds (FrameUI/ui_sound.h).
+extern const Info<bool> GFX_VR_MENU_SOUNDS;
 extern const Info<bool> GFX_VR_SHOW_STATS;
 // 0: in front of you, 1: on the left wrist.
 extern const Info<int> GFX_VR_STATS_POSITION;
