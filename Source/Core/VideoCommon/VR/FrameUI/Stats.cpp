@@ -51,6 +51,8 @@ std::string FormatAgo(double seconds)
 
 std::string FormatInUse(const Perf::Stats& stats)
 {
+  if (stats.resolution.on)
+    return fmt::format("{} (Dynamic)", FormatScale(stats.second.efb_scale));
   if (stats.second.efb_scale == stats.setting)
     return FormatScale(stats.second.efb_scale);
   return fmt::format("{} (setting {})", FormatScale(stats.second.efb_scale),
@@ -93,16 +95,6 @@ std::optional<int> GetLate(const Perf::Stats& stats)
   return std::max(0, static_cast<int>(std::lround(expected)) - static_cast<int>(second.refreshes));
 }
 
-std::string FormatGpu(const Perf::Stats& stats)
-{
-  std::string text;
-  if (stats.gpu)
-    text = fmt::format("{:.0f}%", *stats.gpu);
-  if (stats.gpu_mhz)
-    text += fmt::format("{}{} MHz", text.empty() ? "" : ", ", *stats.gpu_mhz);
-  return text;
-}
-
 // The largest size up to `size` that the text fits at.
 float FitSize(const Kit& kit, float size, bool medium, const std::string& text, float room)
 {
@@ -128,6 +120,13 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
     game.rows.push_back({"Slow Frames", fmt::format("{}", stats.frames->slow)});
   }
 
+  StatsGroup display{"Display", {}};
+  display.rows.push_back({"Display", fmt::format("{:.0f} Hz", GetHz(second))});
+  if (const auto late = GetLate(stats))
+    display.rows.push_back({"Late Frames", fmt::format("{}", *late)});
+  if (second.gpu_frames > 0)
+    display.rows.push_back({"GPU Time", FormatMs(second.gpu_ms)});
+
   StatsGroup resolution{"Resolution", {}};
   if (second.efb_scale > 0)
   {
@@ -144,18 +143,22 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
          changed});
   }
 
-  StatsGroup system{"Headset", {}};
-  system.rows.push_back({"Headset Frame Rate", fmt::format("{:.0f} Hz", GetHz(second))});
-  if (const auto late = GetLate(stats))
-    system.rows.push_back({"Late Frames", fmt::format("{}", *late)});
-  if (second.gpu_frames > 0)
-    system.rows.push_back({"GPU Time", FormatMs(second.gpu_ms)});
-  if (const std::string gpu = FormatGpu(stats); !gpu.empty())
-    system.rows.push_back({"GPU", gpu});
+  // Azahar VR's order. Upscaling goes in Resolution and Frame Gen after it, when they come.
+  StatsGroup system{"System", {}};
   if (stats.cpu)
     system.rows.push_back({"CPU", fmt::format("{:.0f}%", *stats.cpu)});
+  if (stats.gpu)
+    system.rows.push_back({"GPU", fmt::format("{:.0f}%", *stats.gpu)});
+  if (stats.gpu_mhz)
+    system.rows.push_back({"GPU Clock", fmt::format("{} MHz", *stats.gpu_mhz)});
 
-  return {std::move(game), std::move(resolution), std::move(system)};
+  std::vector<StatsGroup> groups;
+  for (StatsGroup* const group : {&game, &display, &resolution, &system})
+  {
+    if (!group->rows.empty())
+      groups.push_back(std::move(*group));
+  }
+  return groups;
 }
 
 std::vector<StatsRow> GetWristStats(const Perf::Stats& stats)

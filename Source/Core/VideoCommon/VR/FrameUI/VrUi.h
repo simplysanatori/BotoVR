@@ -127,6 +127,8 @@ private:
   // ---- Update ----
   void UpdateGrips(const Controllers& controllers);
   void UpdateStats(const Frame& frame, const Controllers& controllers, float dt);
+  // Where the In Front window is now: in the room, or beside the menu.
+  FrameXr::Input::PanelQuad GetStatsQuad() const;
   void UpdateGrab(const Frame& frame, const Controllers& controllers, float dt);
   // Immersive: a grip held anywhere, then that hand's stick up or down, is World Scale.
   void UpdateWorldScale(const Frame& frame, const Controllers& controllers, float dt);
@@ -257,6 +259,7 @@ private:
   bool m_stats_on_wrist = false;
   bool m_stats_to_place = true;
   bool m_stats_front = false;  // In Front, to be shown now
+  bool m_stats_beside = false;  // In Front, beside the menu while it is open
   bool m_stats_wrist = false;  // the wrist is turned to the face
   bool m_stats_shown = false;  // In Front, as drawn last
   int m_stats_hand = -1;

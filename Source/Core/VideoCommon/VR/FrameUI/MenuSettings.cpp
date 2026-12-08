@@ -234,8 +234,7 @@ std::vector<SettingRow> MakeGeneralRows()
                  "How fast Fast Forward runs the game.",
                  {{"150%", 150.0f}, {"200%", 200.0f}, {"300%", 300.0f}, {"400%", 400.0f}}),
       MakeRow(MenuPausesGame, SECTION, RowKind::Switch, "Menu Pauses Game",
-              "Off: the game keeps running while the menu is open, so you see changes as you "
-              "make them."),
+              "Stops the game while the menu is open."),
       MakeRow(PointerBeams, SECTION, RowKind::Switch, "Pointer Beams",
               "Shows where the controllers point during a game. The menu always shows them."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
@@ -268,7 +267,7 @@ std::vector<SettingRow> MakeGeneralRows()
   {
     rows.push_back(MakeHeader(SECTION, "Games"));
     rows.push_back(MakeRow(DownloadGameCovers, SECTION, RowKind::Switch, "Download Game Covers",
-                           "Downloads a cover from libretro-thumbnails for each new game."));
+                           "Downloads box art for new games."));
   }
   return rows;
 }

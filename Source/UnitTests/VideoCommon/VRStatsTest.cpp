@@ -211,21 +211,29 @@ TEST(VRStats, Text)
   EXPECT_EQ(Find(groups, "Frame Time"), "16.7 ms");
   EXPECT_EQ(Find(groups, "Peak Frame Time"), "21.3 ms");
   EXPECT_EQ(Find(groups, "Slow Frames"), "2");
-  EXPECT_EQ(Find(groups, "Headset Frame Rate"), "118 Hz");
+  EXPECT_EQ(Find(groups, "Display"), "118 Hz");
   EXPECT_EQ(Find(groups, "Late Frames"), "2");
   EXPECT_EQ(Find(groups, "GPU Time"), "6.2 ms");
   EXPECT_EQ(Find(groups, "CPU"), "43%");
-  EXPECT_EQ(Find(groups, "GPU"), "87%, 1050 MHz");
-  EXPECT_EQ(Find(groups, "Internal Resolution"), "3x (setting 2x)");
+  EXPECT_EQ(Find(groups, "GPU"), "87%");
+  EXPECT_EQ(Find(groups, "GPU Clock"), "1050 MHz");
+  EXPECT_EQ(Find(groups, "Internal Resolution"), "3x (Dynamic)");
   EXPECT_EQ(Find(groups, "Picture"), "1920 x 1584");
   EXPECT_EQ(Find(groups, "Dynamic Resolution"), "On, 2x to 4x");
   EXPECT_EQ(Find(groups, "Last Change"), "4x to 3x, 5 s ago");
 
+  // In Azahar VR's order.
+  std::vector<std::string> titles;
+  for (const StatsGroup& group : groups)
+    titles.push_back(group.title);
+  EXPECT_EQ(titles, (std::vector<std::string>{"Game", "Display", "Resolution", "System"}));
+
+  stats.resolution.on = false;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting 2x)");
   stats.setting = 3;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x");
   stats.setting = 0;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting Auto)");
-  stats.resolution.on = false;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Dynamic Resolution"), "Off");
   stats.resolution.on = true;
   stats.resolution.top = 2;
@@ -250,8 +258,8 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   stats.every_refresh = false;
   const auto groups = GetStatsGroups(stats);
   for (const char* const label :
-       {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Time", "Late Frames",
-        "Internal Resolution", "Picture", "Last Change"})
+       {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Clock", "GPU Time",
+        "Late Frames", "Internal Resolution", "Picture", "Last Change"})
   {
     EXPECT_EQ(Find(groups, label), "(none)") << label;
   }
@@ -262,7 +270,8 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   EXPECT_EQ(tiles[7].value, "-");
 
   stats.gpu_mhz = 900;
-  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU"), "900 MHz");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU Clock"), "900 MHz");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU"), "(none)");
 }
 
 TEST(VRStats, AChangeShowsForAFewSeconds)

@@ -536,8 +536,8 @@ TEST(VRFrameUI, Rail)
     EXPECT_GE(w.rect.y0, 0.0f);
     EXPECT_LE(w.rect.y1, VrMenu::HEIGHT);
   }
-  EXPECT_EQ(labels, (std::vector<std::string>{"Main", "Games", "Position", "Stats", "Controls",
-                                              "Mods", "Settings"}));
+  EXPECT_EQ(labels, (std::vector<std::string>{"Main", "Games", "Position", "Controls", "Mods",
+                                              "Stats", "Settings"}));
 }
 
 TEST(VRFrameUI, TheGameGoesOnWhereItsSettingsShow)
@@ -834,6 +834,19 @@ TEST(VRFrameUI, WorldScaleSlider)
   EXPECT_NEAR(SliderValue(row, SliderFraction(row, 100.0f)), 100.0f, 0.1f);
   EXPECT_EQ(FormatValue(row, 120.0f), "120");
   EXPECT_EQ(FormatValue(row, 1.3f), "1.3");
+}
+
+// One setting under it: Black is off, Passthrough on. A third choice is a third value.
+TEST(VRFrameUI, BackgroundIsAChoice)
+{
+  const SettingRow& row = GetSettingRow(SettingId::Background);
+  EXPECT_EQ(row.label, "Background");
+  EXPECT_EQ(row.kind, RowKind::Segmented);
+  ASSERT_EQ(row.options.size(), 2u);
+  EXPECT_EQ(row.options[0].label, "Black");
+  EXPECT_EQ(row.options[0].value, 0.0f);
+  EXPECT_EQ(row.options[1].label, "Passthrough");
+  EXPECT_EQ(row.options[1].value, 1.0f);
 }
 
 TEST(VRFrameUI, SliderWithStops)

@@ -907,11 +907,11 @@ void AddStats(Builder* builder, const MenuState& state)
     none.label = "No Stats Yet";
     return;
   }
-  // The first group is alone on the left.
+  // The game and the display on the left, the rest on the right.
   std::array<float, 2> y{top, top};
   for (std::size_t i = 0; i < state.stats.size(); ++i)
   {
-    const std::size_t column = i == 0 ? 0 : 1;
+    const std::size_t column = i < 2 ? 0 : 1;
     const float x = LEFT + (COLUMN_W + COLUMN_GAP) * static_cast<float>(column);
     MenuWidget& title = builder->Add(Kind::StatsTitle, MenuItem::None);
     title.rect = {x, y[column], x + COLUMN_W, y[column] + TITLE_H};

@@ -1059,7 +1059,9 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
 
   const bool live = on && frame.head_valid && !m_menu_open;
   const auto& left = controllers[0];
-  m_stats_front = live && !on_wrist;
+  // With the menu open, In Front is beside it, as in Azahar VR. Its place in the room stays.
+  m_stats_beside = on && !on_wrist && frame.head_valid && MenuShown();
+  m_stats_front = (live && !on_wrist) || m_stats_beside;
   if (live && on_wrist && left.connected && left.aim_pose.valid)
   {
     m_wrist_pose = Vis::WristStatsPose(ToPose(left.aim_pose));
@@ -1070,7 +1072,7 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
   {
     m_stats_wrist = false;
   }
-  if (!m_stats_front)
+  if (!m_stats_front || m_stats_beside)
   {
     m_stats_hand = -1;
     return;
@@ -1110,6 +1112,25 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
   const auto& c = controllers[static_cast<std::size_t>(m_stats_hand)];
   m_stats_window.Move(eye, RayFromPose(ToPose(c.aim_pose)), c.thumbstick_x, c.thumbstick_y, dt,
                       screens);
+}
+
+PanelQuad VrUi::GetStatsQuad() const
+{
+  if (!m_stats_beside)
+    return m_stats_window.GetQuad();
+  // To the right of the menu, its top at the menu's top, at the menu's scale.
+  const PanelQuad menu = GetMenuQuad();
+  const float metres = VrMenu::METRES_PER_DP * m_menu_scale;
+  PanelQuad quad;
+  quad.width_m = STATS_WIDTH * metres;
+  quad.height_m = STATS_HEIGHT * metres;
+  quad.pose = menu.pose;
+  quad.pose.position =
+      menu.pose.position + Rotate(menu.pose.orientation,
+                                  {menu.width_m * 0.5f + 24.0f * metres + quad.width_m * 0.5f,
+                                   (menu.height_m - quad.height_m) * 0.5f, 0.0f});
+  quad.visible = true;
+  return quad;
 }
 
 // ---- The menu -----------------------------------------------------------------------------------
@@ -2993,7 +3014,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   m_stats_shown = m_stats_front && m_stats_image == StatsPicture::Front;
   if (m_stats_shown)
   {
-    const PanelQuad quad = m_stats_window.GetQuad();
+    const PanelQuad quad = GetStatsQuad();
     AddQuad(Group::Ui, *m_stats_overlay, quad.pose, quad.width_m, quad.height_m,
             {{0, 0}, {static_cast<s32>(STATS_TEX_WIDTH), static_cast<s32>(STATS_TEX_HEIGHT)}});
   }

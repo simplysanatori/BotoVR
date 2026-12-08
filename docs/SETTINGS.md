@@ -66,19 +66,19 @@ Changes are for the game's next start.
 | **Show Stats** | Shows the numbers while you play. Off by default |
 | **Stats Position** | **In Front**, a window in the room that a grip moves, or **On Wrist**, on the left controller |
 
-The tab shows the last second the game ran, with **Show Stats** off too.
+In Front is beside the VR menu while it is open. The tab shows the last second the game ran, with **Show Stats** off too.
 
 | Number | What it is |
 |---|---|
 | **Frame Rate**, **Speed** | The game's frames a second, and its speed against full speed |
 | **Frame Time**, **Peak Frame Time**, **Slow Frames** | Between two frames of the game: the average, the longest, and how many took half as long again as usual. Only with **Show Stats** on |
-| **Internal Resolution** | The one in use, and the setting when that is another |
+| **Display**, **Late Frames** | Pictures shown a second, and refreshes that got none in time (**Every Refresh** only) |
+| **GPU Time** | What a frame takes on the GPU |
+| **Internal Resolution** | The one in use: **(Dynamic)** with **Dynamic Resolution** on, or else the setting when that is another |
 | **Picture** | The size the game is drawn at |
 | **Dynamic Resolution** | Off, or On with the range it moves in |
 | **Last Change** | From what to what the resolution in use changed, and how long ago |
-| **Headset Frame Rate**, **Late Frames** | Pictures shown a second, and refreshes that got none in time (**Every Refresh** only) |
-| **GPU Time** | What a frame takes on the GPU |
-| **GPU**, **CPU** | Their load, where the system says it. Only with **Show Stats** on |
+| **CPU**, **GPU**, **GPU Clock** | Their load and the GPU's speed, where the system says it. Only with **Show Stats** on |
 
 The **Stats** tab of the VR menu shows the last second the game ran, with **Show Stats** off too.
 

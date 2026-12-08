@@ -46,7 +46,8 @@ std::vector<StatsRow> GetWristStats(const Perf::Stats& stats);
 
 // dp, of both pictures. They are in the top left corner of the texture.
 constexpr float STATS_WIDTH = 340.0f;
-constexpr float STATS_HEIGHT = 372.0f;
+// Room for Upscaling and Frame Gen, too.
+constexpr float STATS_HEIGHT = 420.0f;
 constexpr float STATS_WRIST_HEIGHT = 212.0f;
 
 void DrawStats(FrameXr::Menu::Kit* kit, FrameXr::Menu::Canvas* canvas, const Perf::Stats& stats);

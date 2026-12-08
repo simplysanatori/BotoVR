@@ -156,8 +156,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::MAIN_FAST_FORWARD_SPEED.GetLocation(),
        {tr("Fast Forward Speed"), tr("How fast Fast Forward runs the game.")}},
       {Config::GFX_VR_MENU_PAUSES_GAME.GetLocation(),
-       {tr("Menu Pauses Game"), tr("Off: the game keeps running while the menu is open, so you "
-                                   "see changes as you make them.")}},
+       {tr("Menu Pauses Game"), tr("Stops the game while the menu is open.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
