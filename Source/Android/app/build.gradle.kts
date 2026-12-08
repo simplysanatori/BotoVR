@@ -131,7 +131,7 @@ android {
 
         create("quest") {
             dimension = "device"
-            applicationIdSuffix = ".quest"
+            applicationId = "io.github.simplysanatori.botovr"
             versionNameSuffix = "-quest"
             buildConfigField("boolean", "IS_QUEST", "true")
             manifestPlaceholders["questSupportedDevices"] = "quest2|quest3|quest3s|questpro"
