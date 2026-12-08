@@ -22,9 +22,6 @@ fi
 LAUNCHER=()
 command -v ccache > /dev/null && LAUNCHER=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
 
-# A CMake re-run on a used cache can pick up system libraries that sub-projects found on the
-# first run (PkgConfig::ZSTD and friends), so each configure starts from a fresh cache.
-rm -f "$BUILD/CMakeCache.txt"
 "${RUN[@]}" cmake -S "$ROOT" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE="${BUILD_TYPE:-RelWithDebInfo}" \
   "${LAUNCHER[@]}" \
