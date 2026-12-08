@@ -1,10 +1,10 @@
 # Boto VR: user guide
 
-The short version is in the [README](../Readme.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md). Baiji's FAQ and the command line options (of `botovr` and `botovr-tool` here) are in [Baiji's own README](../README.upstream.md).
+The short version is in the [README](../Readme.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md).
 
 ## Status and known issues
 
-0.10.0 is a beta. The changes are listed in [CHANGELOG.md](CHANGELOG.md).
+0.1.0 is a beta. The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Known issues:
 
@@ -22,7 +22,7 @@ Developer Mode is not needed.
 
 The README has the download, Frametanium and FrameDrop. The program is in `~/botovr` on the Frame. `install.sh --dry-run` shows what would happen without changing anything.
 
-Baiji VR 0.9.x was in `~/baiji`. `install.sh` moves it: once `~/botovr` is complete it removes `~/baiji`, keeps `bin/baiji-known-good` as `bin/botovr-known-good` and renames the Steam entry to **Boto VR** (same entry, same play time). Saves and settings stay where they were. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
+Version 0.9 was in `~/baiji`, with its settings in `~/.config/baiji`, its saves in `~/.local/share/baiji` and its cache in `~/.cache/baiji`. `install.sh` moves it: once `~/botovr` is complete it moves those folders to `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`, removes `~/baiji`, keeps `bin/baiji-known-good` as `bin/botovr-known-good` and renames the Steam entry to **Boto VR** (same entry, same play time). A new folder that is already there is never replaced; then the old one stays as it is, and the installer says so. The launcher does the same moves if the installer did not. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
 
 ### Build and install from a PC
 
@@ -63,7 +63,7 @@ git submodule update --init --recursive
 
 ### Uninstall
 
-Quit the emulator, then run `~/botovr/bin/boto-vr-uninstall` in a Desktop terminal. It removes the program folder (and Baiji VR's `~/baiji`, if it is still there) and keeps your saves and settings.
+Quit the emulator, then run `~/botovr/bin/boto-vr-uninstall` in a Desktop terminal. It removes the program folder (and version 0.9's `~/baiji`, if it is still there) and keeps your saves and settings.
 
 - `--migrate` copies your GameCube memory cards and Wii saves into Dolphin's user folder: the Flatpak Dolphin's if it has been run once, otherwise `~/.local/share/dolphin-emu`, or a folder you name after it. Files already there are never overwritten. Save states are not copied; they rarely load in another Dolphin build.
 - `--purge` also deletes the saves, settings and cache.
@@ -165,18 +165,18 @@ All of the performance switches are off by default, and experimental: see [SETTI
 
 ### Performance test
 
-Copy [perf-test.example.txt](perf-test.example.txt) to `~/.config/baiji/perf-test.txt` on the Frame and start a game. It goes through the settings in turns and puts them back. The results are in `~/.local/share/baiji/Logs/perf-test-<date-time>.txt`.
+Copy [perf-test.example.txt](perf-test.example.txt) to `~/.config/botovr/perf-test.txt` on the Frame and start a game. It goes through the settings in turns and puts them back. The results are in `~/.local/share/botovr/Logs/perf-test-<date-time>.txt`.
 
 ## Files
 
 | What | Where on the Frame |
 |---|---|
 | Program | `~/botovr` |
-| Settings | `~/.config/baiji` |
-| Saves, save states and logs | `~/.local/share/baiji` |
-| Cache | `~/.cache/baiji` |
+| Settings | `~/.config/botovr` |
+| Saves, save states and logs | `~/.local/share/botovr` |
+| Cache | `~/.cache/botovr` |
 
-The settings, saves and cache keep Baiji VR's folder names, so an update from Baiji VR keeps them.
+Version 0.9's folders (`~/.config/baiji`, `~/.local/share/baiji`, `~/.cache/baiji`) are moved to these once, by the installer or the launcher.
 
 ## Troubleshooting
 
@@ -197,9 +197,9 @@ The settings, saves and cache keep Baiji VR's folder names, so an update from Ba
 
 Attach the zip to an [issue](https://github.com/simplysanatori/BotoVR/issues). It holds your words, the version, the system, the game, the settings, the mods and the last lines of the logs. The zip says `~` for your home folder and `<user>` for your name.
 
-For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on the Frame, play until the problem happens, then delete that file. The logs of the last runs are in `~/.local/share/baiji/Logs`.
+For a more detailed log, run `touch ~/.config/botovr/debug-logging` in Konsole on the Frame, play until the problem happens, then delete that file. The logs of the last runs are in `~/.local/share/botovr/Logs`.
 
-Please don't report Boto VR's problems to Dolphin or Baiji.
+Please don't report Boto VR's problems to Dolphin.
 
 ## Support upstream
 

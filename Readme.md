@@ -3,7 +3,7 @@
 GameCube and Wii games in VR, running standalone on the Valve Steam Frame (PC VR to come).
 From the developer of Azahar VR. See also [Azahar VR](https://github.com/simplysanatori/AzaharVR) for 3DS, DS and GBA games.
 
-It is my own project, started from [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf, the Steam Frame version of iChris4's [dolphinXR](https://github.com/iChris4/dolphinXR/), which is based on [Dolphin](https://dolphin-emu.org/). It has dolphinXR's features too.
+It is my own project, with the VR of iChris4's [dolphinXR](https://github.com/iChris4/dolphinXR/), which is based on [Dolphin](https://dolphin-emu.org/). It has dolphinXR's features too.
 
 ![Boto VR](docs/images/cover.jpg)
 
@@ -16,10 +16,6 @@ It is my own project, started from [Baiji](https://github.com/thejerf/baijiSteam
 - Custom controls for every GameCube and Wii controller
 - In-app mods, cheats and texture packs
 - Game-specific fixes
-
-## Built on Baiji
-
-[Baiji](https://github.com/thejerf/baijiSteamVR) got all of this started. thejerf made dolphinXR a native Steam Frame app, with the 3D, the Frame's controllers and the smooth frames this is built on. Thank you! Fixes can still go both ways between the two.
 
 ## 3D modes
 
@@ -130,7 +126,7 @@ The ones with **View** work in Flat, too. Full list: [docs/CONTROLS.md](docs/CON
 
 Quit the emulator, then install the new version the same way.
 
-Coming from Baiji VR: the installer moves the program to `~/botovr` and keeps your saves, settings and Steam entry.
+Coming from version 0.9: the installer moves the program to `~/botovr`, your saves and settings to `~/.local/share/botovr` and `~/.config/botovr`, and keeps your Steam entry.
 
 ## Uninstall
 
@@ -156,7 +152,7 @@ More: [docs/USER_GUIDE.md](docs/USER_GUIDE.md#troubleshooting).
 
 **See What's Sent** shows everything in a report. Nothing is sent unless you press **Send Report**.
 
-For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on the Frame and play until the problem happens. Don't report Boto VR's problems to Dolphin or Baiji.
+For a more detailed log, run `touch ~/.config/botovr/debug-logging` in Konsole on the Frame and play until the problem happens. Don't report Boto VR's problems to Dolphin.
 
 ## Roadmap (planned)
 
@@ -170,7 +166,6 @@ For a more detailed log, run `touch ~/.config/baiji/debug-logging` in Konsole on
 - [AGENTS.md](AGENTS.md): for developers and AI agents
 - [Building from source](docs/build-runbook.md)
 - [Changelog](docs/CHANGELOG.md)
-- [Baiji's README](README.upstream.md)
 
 ## Support
 
@@ -178,7 +173,8 @@ If you want to support this app or my other VR emulator, [Azahar VR](https://git
 
 ## Credits
 
-- [Baiji](https://github.com/thejerf/baijiSteamVR) by thejerf: the native Steam Frame version Boto VR started from
+What inspired me to start this was thejerf's [Baiji](https://github.com/thejerf/baijiSteamVR). I wanted one that stays maintained and gets new features, some of them also in my other project, [Azahar VR](https://github.com/simplysanatori/AzaharVR).
+
 - [dolphinXR](https://github.com/iChris4/dolphinXR/) by iChris4: the VR modes, VR Patches, Wii Remote motion and some performance switches
 - [Dolphin](https://dolphin-emu.org/): the emulator
 - [Azahar VR](https://github.com/simplysanatori/AzaharVR), my Azahar fork: the VR menu, Dynamic Resolution, the window in Game Mode and downloads

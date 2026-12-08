@@ -16,7 +16,7 @@ The old Flatpak application build and deployment scripts are archived in
   installs it via Flatpak if it is missing.
 - `state/sdk-overlay/` — generated read-only sysroot view combining SDK paths expected
   under `/usr` without changing the installed SDK.
-- `state/build-baiji/`, `state/ccache-cross-sdk/`, and `state/stage-frame/` — local
+- `state/build-botovr/`, `state/ccache-cross-sdk/`, and `state/stage-frame/` — local
   ignored build, cache, and staged install.
 - `Data/` and `Source/` — project sources, artwork, desktop entry, and man pages.
 
@@ -40,7 +40,9 @@ installed below `~/botovr/lib/botovr`; application data is in `~/botovr/share/bo
 Localized catalogs, when available, are kept under `~/botovr/share/botovr/locale` so the
 app never reads the existing install's shared locale directory.
 No Dolphin-named executable, last-good binary, or legacy user-data directory is used
-or modified. User data keeps Baiji VR's folders, `~/.config/baiji` and `~/.local/share/baiji`.
+or modified. User data is in `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`; the installer
+and the launcher move version 0.9's `~/.config/baiji`, `~/.local/share/baiji` and `~/.cache/baiji` there once,
+never over a folder that is already there.
 The Frame's glibc is 2.39, so the dependency collector leaves glibc, `libmvec`, and
 `libgpg-error` to the Frame's compatible system copies instead of bundling newer SDK
 builds.
@@ -52,9 +54,9 @@ Build the normal Frame targets into a fresh staging directory, then package it w
 leaking into the release, while the normal CMake build and ccache remain incremental:
 
 ```bash
-VERSION=0.10.0
+VERSION=0.1.0
 STAGE_DIR="$(mktemp -d "$PWD/state/stage-release-$VERSION.XXXXXX")"
-BAIJI_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/botovr STAGE_DIR="$STAGE_DIR" \
+BOTOVR_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/botovr STAGE_DIR="$STAGE_DIR" \
   ./scripts/compile-cross-sdk.sh
 scripts/release/make-release.sh "$VERSION" "$STAGE_DIR/home/steamos/botovr" "$HOME/release-out"
 scripts/release/test-release.sh "$STAGE_DIR/home/steamos/botovr"
@@ -62,8 +64,8 @@ scripts/release/test-release.sh "$STAGE_DIR/home/steamos/botovr"
 
 It writes `botovr-<version>-linux-arm64.tar.gz`, `botovr-<version>-framedrop-linux-arm64.zip`,
 `botovr.framedrop.json` and `SHA256SUMS`. `test-release.sh` installs the release in a scratch home
-and checks fresh installs, updates, the upgrade from Baiji VR's `~/baiji` (known-good kept, user data
-kept, the Steam entry renamed in place), FrameDrop's `run.sh` and the uninstaller. Check the archive
+and checks fresh installs, updates, the upgrade from version 0.9's `~/baiji` (known-good kept, user data
+moved to the new folders and never over existing ones, the Steam entry renamed in place), FrameDrop's `run.sh` and the uninstaller. Check the archive
 contents and checksum before attaching it to a GitHub release; release upload/publication is a
 separate explicit step.
 
@@ -77,13 +79,13 @@ ssh frame 'LD_LIBRARY_PATH="$HOME/botovr/lib/botovr" "$HOME/botovr/bin/botovr-no
 To launch the Boto VR GUI in the nested X11 desktop with the SteamVR runtime:
 
 ```bash
-ssh frame 'BAIJI_DISPLAY=:0 "$HOME/botovr/bin/boto-vr"'
+ssh frame 'BOTOVR_DISPLAY=:0 "$HOME/botovr/bin/boto-vr"'
 ```
 
 The launcher preserves the Steam-provided `DISPLAY` (defaulting to `:2` for a direct
 nested-desktop launch), uses Qt's XCB platform plugin from Boto VR's private library
 directory, selects `/opt/steamvr/steamxr_linuxarm64.json`, and writes launcher logs
-under `~/.local/share/baiji/Logs/`.
+under `~/.local/share/botovr/Logs/`.
 
 ## Steam Frame development access
 
