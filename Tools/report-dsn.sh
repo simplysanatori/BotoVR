@@ -3,8 +3,7 @@
 #   Tools/report-dsn.sh               "found (...)" and exit 0, or "not found" and exit 1
 #   Tools/report-dsn.sh --file FILE   also writes it into FILE (mode 600), for BOTOVR_REPORT_DSN_FILE;
 #                                     the caller deletes FILE after configuring (compile-cross-sdk.sh does)
-# Where from: $BOTOVR_REPORT_DSN, else ~/.config/botovr-dev/sentry-dsn (a developer's machine, mode 600), else
-# the folder it had before the rename, ~/.config/baijivr-dev/sentry-dsn.
+# Where from: $BOTOVR_REPORT_DSN, else ~/.config/botovr-dev/sentry-dsn (a developer's machine, mode 600).
 # It is never committed, printed or logged; a build without one can save a report, not send it.
 set -euo pipefail
 out=""
@@ -15,10 +14,6 @@ case "${1:-}" in
 esac
 local_file="$HOME/.config/botovr-dev/sentry-dsn"
 local_name="~/.config/botovr-dev/sentry-dsn"
-if [[ ! -e "$local_file" && -e "$HOME/.config/baijivr-dev/sentry-dsn" ]]; then
-  local_file="$HOME/.config/baijivr-dev/sentry-dsn"
-  local_name="~/.config/baijivr-dev/sentry-dsn"
-fi
 dsn=""
 from=""
 if [[ -n "${BOTOVR_REPORT_DSN:-}" ]]; then

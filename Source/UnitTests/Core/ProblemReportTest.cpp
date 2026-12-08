@@ -807,10 +807,6 @@ TEST(ProblemReport, BuildWithoutAnAddress)
   EXPECT_EQ(ReadFile(dir / "dsn"), "https://sekret@example.com/1\n");
   EXPECT_EQ(fs::status(dir / "dsn").permissions(), fs::perms::owner_read | fs::perms::owner_write);
 
-  // The folder before the rename, then the new one, which wins.
-  WriteFile(dir / ".config/baijivr-dev/sentry-dsn", "https://oldkey@example.com/3\n");
-  EXPECT_EQ(run("", to_file), 0);
-  EXPECT_EQ(ReadFile(dir / "dsn"), "https://oldkey@example.com/3\n");
   WriteFile(dir / ".config/botovr-dev/sentry-dsn", "https://filekey@example.com/2 \n");
   EXPECT_EQ(run("", to_file), 0);
   EXPECT_EQ(ReadFile(dir / "dsn"), "https://filekey@example.com/2\n");
