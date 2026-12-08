@@ -881,3 +881,11 @@ TEST_F(VRWiiControllerMapping, AProfileThatIsNotThere)
   Wiimote::GetConfig()->SaveConfig();
   EXPECT_EQ(EveryGame(), before);
 }
+
+// Game INI files and -C options of 0.9 name the main settings by their old system name.
+TEST(ConfigSystemName, TheOldMainNameStillLoads)
+{
+  EXPECT_EQ(Config::GetSystemFromName("BotoVR"), Config::System::Main);
+  EXPECT_EQ(Config::GetSystemFromName("BaijiSteamVR"), Config::System::Main);
+  EXPECT_EQ(Config::GetSystemName(Config::System::Main), "BotoVR");
+}
