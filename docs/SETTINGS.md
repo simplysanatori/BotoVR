@@ -87,7 +87,8 @@ Changes are for the game's next start.
 | Setting | What it does |
 |---|---|
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
-| **Passthrough** | Your room around the game, if the headset can |
+| **Background** | **Black**, **Passthrough** (your room, if the headset can) or **Chroma Key** (one colour for Virtual Desktop or OBS to remove). Per game too |
+| **Key Color** | **Green**, **Blue** or **Magenta**, for Chroma Key |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
 | **Menu Sounds** | A tick when the beam points at a control, a click when you press one. Steam's own click when Steam is installed. On by default |

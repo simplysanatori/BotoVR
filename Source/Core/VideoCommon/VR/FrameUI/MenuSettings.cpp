@@ -240,13 +240,19 @@ std::vector<SettingRow> MakeGeneralRows()
   for (const int minutes : {1, 2, 5, 10, 15})
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
   return {
+      // Passthrough and Chroma Key, as Azahar VR's Background.
+      With(MakeChoice(Background, SECTION, RowKind::Segmented, "Background",
+                      "What shows behind the screen.",
+                      {{"Black", 0.0f}, {"Passthrough", 1.0f}, {"Chroma Key", 2.0f}}),
+           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
+      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Color",
+                      "The colour Virtual Desktop or OBS removes to show your room.",
+                      {{"Green", 0.0f}, {"Blue", 1.0f}, {"Magenta", 2.0f}}),
+           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
       With(MakeChoice(WindowScale, SECTION, RowKind::Segmented, "Window Scale",
                       "The size of text and buttons in Boto VR's window.",
                       {{"100%", 100.0f}, {"150%", 150.0f}, {"200%", 200.0f}}),
            SettingStore::Global, RowDisplay::Any, Applies::NextStart),
-      With(MakeRow(Passthrough, SECTION, RowKind::Switch, "Passthrough",
-                   "Shows your room around the game, if the headset can."),
-           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
       MakeRow(PointerBeams, SECTION, RowKind::Switch, "Pointer Beams",
               "Shows where the controllers point during a game. The menu always shows them."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
@@ -627,6 +633,31 @@ Binding BindAspectRatio()
   return binding;
 }
 
+// Background: Black, Passthrough or Chroma Key. Unset, Passthrough says; Passthrough is written
+// with it, for the code that reads that.
+Binding BindBackground()
+{
+  const Binding background = Bind(SettingId::Background, Config::GFX_VR_BACKGROUND);
+  // The row's key is Background's (Tools/check-vr-menu.py).
+  constexpr SettingId KEY = SettingId::Background;
+  const Binding passthrough = Bind(KEY, Config::GFX_VR_PASSTHROUGH);
+  const auto value = [](float choice, float on) {
+    return ToNumber(Config::VRBackgroundOf(static_cast<int>(std::lround(choice)), on != 0.0f));
+  };
+  Binding binding = background;
+  binding.read = [=] { return value(background.read(), passthrough.read()); };
+  binding.read_base = [=] { return value(background.read_base(), passthrough.read_base()); };
+  binding.write = [=](float number, SettingScope scope, bool save) {
+    passthrough.write(std::lround(number) == 1 ? 1.0f : 0.0f, scope, save);
+    background.write(number, scope, save);
+  };
+  binding.use_global = [=] {
+    background.use_global();
+    passthrough.use_global();
+  };
+  return binding;
+}
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -638,7 +669,8 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
-      Bind(SettingId::Passthrough, Config::GFX_VR_PASSTHROUGH),
+      BindBackground(),
+      Bind(SettingId::KeyColor, Config::GFX_VR_CHROMA_KEY_COLOR),
       Bind(SettingId::PointerBeams, Config::GFX_VR_POINTER_BEAMS),
       Bind(SettingId::Messages, Config::GFX_VR_TOASTS),
       Bind(SettingId::FramePacing, Config::GFX_VR_EAGER_HEARTBEAT),
@@ -784,6 +816,8 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
   }
   if (row.turned_on_by != SettingId::None && !state.IsOn(row.turned_on_by))
     return Lock::SwitchedOff;
+  if (row.id == SettingId::KeyColor && state.Get(SettingId::Background) != 2.0f)
+    return Lock::NoChromaKey;
   if (row.id != SettingId::None && state.scope == SettingScope::Global &&
       state.values.game_value[Index(row.id)])
   {
@@ -810,6 +844,8 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return fmt::format("Turn on {} to change it.", row.label);
   case Lock::CannotCurve:
     return "This VR runtime cannot curve the screen.";
+  case Lock::NoChromaKey:
+    return "Choose Chroma Key as the Background to change it.";
   case Lock::None:
     break;
   }

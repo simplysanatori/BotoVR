@@ -78,6 +78,10 @@ public:
   // The pointers are good until the next call.
   void BuildLayers(XrSpace space, std::size_t game_layers,
                    std::vector<XrCompositionLayerBaseHeader*>* layers);
+  // Background: Chroma Key. An opaque quad of one colour that fills the view, to go under every
+  // other layer (`view_space` is the head's), or nothing. Before BuildLayers, which counts it with
+  // the game's layers. Not under the video handoff lock; good until the next call.
+  XrCompositionLayerBaseHeader* BuildBackdrop(XrSpace view_space);
 
   // Something is moving or can be pointed at: every refresh counts, whatever the game's pacing.
   bool IsActive() const;
@@ -205,6 +209,11 @@ private:
   bool m_overlays_failed = false;
   bool m_menu_overlay_failed = false;
   bool m_stats_overlay_failed = false;
+  // Chroma Key's colour, from when it is first on.
+  std::unique_ptr<Overlay> m_backdrop;
+  bool m_backdrop_failed = false;
+  int m_backdrop_color = -1;
+  XrCompositionLayerQuad m_backdrop_layer{XR_TYPE_COMPOSITION_LAYER_QUAD};
 
   Frame m_frame;
   s64 m_last_time_ns = 0;

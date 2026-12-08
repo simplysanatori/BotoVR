@@ -291,6 +291,17 @@ extern const Info<bool> GFX_VR_DOLPHINXR_RENDER_FIXES;
 extern const Info<bool> GFX_VR_METROID_THERMAL_VISOR_FIX;
 extern const Info<bool> GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX;
 extern const Info<bool> GFX_VR_PASSTHROUGH;
+// Background: 0 Black, 1 Passthrough, 2 Chroma Key (a solid colour behind the screen for Virtual
+// Desktop or OBS to remove); -1 unset. Writing it writes GFX_VR_PASSTHROUGH too, for the code that
+// reads that. GFX_VR_PASSTHROUGH decides Passthrough (VRBackgroundOf): it is what the renderer
+// follows, it is turned off where passthrough cannot run, and an old file may have only it.
+extern const Info<int> GFX_VR_BACKGROUND;
+constexpr int VRBackgroundOf(int background, bool passthrough)
+{
+  return passthrough ? 1 : background == 2 ? 2 : 0;
+}
+// 0 green, 1 blue, 2 magenta.
+extern const Info<int> GFX_VR_CHROMA_KEY_COLOR;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS;
 extern const Info<float> GFX_VR_PASSTHROUGH_SCENE_OPACITY;

@@ -1595,9 +1595,14 @@ void OpenXRManager::FrameThreadLoop()
     // layers go in under it. They are there without a game frame too: a game that has drawn
     // nothing (or hangs) still has the menu and a way out.
     std::vector<XrCompositionLayerBaseHeader*> ui_layers;
+    XrCompositionLayerBaseHeader* backdrop = nullptr;
     if (m_ui && should_render)
     {
-      const std::size_t game_layers = !have_frame ? 0 : last_frame.is_stereo_quad ? 2 : 1;
+      // Background: Chroma Key, under the screen (never under Immersive's picture).
+      if (!have_frame || last_frame.is_quad || last_frame.is_stereo_quad)
+        backdrop = m_ui->BuildBackdrop(m_view_space);
+      const std::size_t game_layers =
+          (!have_frame ? 0 : last_frame.is_stereo_quad ? 2 : 1) + (backdrop ? 1 : 0);
       m_ui->BuildLayers(m_reference_space, game_layers, &ui_layers);
     }
 
@@ -1639,6 +1644,8 @@ void OpenXRManager::FrameThreadLoop()
     std::array<XrCompositionLayerCylinderKHR, 2> cylinder_layers{};
     std::vector<XrCompositionLayerBaseHeader*> layers;
     const bool submit_content = should_render && have_frame;
+    if (backdrop && (!submit_content || last_frame.is_quad || last_frame.is_stereo_quad))
+      layers.push_back(backdrop);
     if (submit_content)
     {
       // Where the screen is now, not where it was when the game drew this frame.

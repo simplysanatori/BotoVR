@@ -20,3 +20,4 @@ The first Boto VR release, with new art.
 - **Fast Forward Audio**: Sped Up, Normal Pitch or Muted
 - **Aspect Ratio**: 21:9, 16:10 and 3:2 too
 - **Menu Sounds**, on by default
+- **Background**: Black, Passthrough or Chroma Key, with **Key Color**

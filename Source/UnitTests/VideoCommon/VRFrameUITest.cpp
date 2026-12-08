@@ -1833,3 +1833,42 @@ TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
   EXPECT_FALSE(AspectRatioShape(static_cast<float>(AspectMode::ForceStandard)));
   EXPECT_EQ(AspectRatioShape(options[5].value), std::make_pair(3, 2));
 }
+
+TEST_F(VRFrameUISettings, BackgroundIsPassthroughOrChromaKey)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::Background);
+  // Unset, Passthrough says.
+  Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, true);
+  EXPECT_EQ(ReadSettings().global[ROW], 1.0f);
+  Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
+  EXPECT_EQ(ReadSettings().global[ROW], 0.0f);
+
+  WriteSetting(SettingId::Background, 2.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 2);
+  EXPECT_FALSE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  EXPECT_EQ(ReadSettings().global[ROW], 2.0f);
+
+  WriteSetting(SettingId::Background, 1.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 1);
+  EXPECT_TRUE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  EXPECT_EQ(ReadSettings().global[ROW], 1.0f);
+
+  WriteSetting(SettingId::Background, 0.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 0);
+  EXPECT_FALSE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  // Passthrough decides: turned off where it cannot run, or the only key of an old game file.
+  EXPECT_EQ(Config::VRBackgroundOf(-1, true), 1);
+  EXPECT_EQ(Config::VRBackgroundOf(1, false), 0);
+  EXPECT_EQ(Config::VRBackgroundOf(0, true), 1);
+  EXPECT_EQ(Config::VRBackgroundOf(2, false), 2);
+  EXPECT_EQ(Config::VRBackgroundOf(2, true), 1);
+
+  // Key Color waits for Chroma Key.
+  SettingState state;
+  state.values = ReadSettings();
+  state.scope = SettingScope::Global;
+  const SettingRow& color = GetSettingRow(SettingId::KeyColor);
+  EXPECT_EQ(GetLock(color, state), Lock::NoChromaKey);
+  state.Set(SettingId::Background, 2.0f);
+  EXPECT_NE(GetLock(color, state), Lock::NoChromaKey);
+}

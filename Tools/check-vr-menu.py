@@ -216,6 +216,13 @@ def parse_pane():
         "kind": "AddChoice", "display": "ALL", "group": "AddDisplay", "range": None,
         "choices": [(s, norm(v)) for s, v in
                     re.findall(r'\{tr\("((?:[^"\\]|\\.)*)"\), ([^{}]+?)\}', display.group(1))]}
+    # Background's list (AddBackground) also writes Passthrough. Linux's is last.
+    background = re.search(r"VRSettingsPage::AddBackground\(.*?choices\{(.*?)\};", text, re.S)
+    calls = re.findall(r"AddBackground\(layout, (\w+)\)", text)
+    controls["GFX_VR_BACKGROUND"] = {
+        "kind": "AddChoice", "display": calls[-1], "group": "AddHeadset", "range": None,
+        "choices": [(s, norm(v)) for s, v in
+                    re.findall(r'\{tr\("((?:[^"\\]|\\.)*)"\), ([^{}]+?)\}', background.group(1))]}
     minutes = re.search(r"for \(const u32 m : \{([^}]*)\}\)", text)
     controls["MAIN_AUTOSAVE_MINUTES"] = {
         "kind": "AddChoice", "display": "ALL", "group": "AddAutosave", "range": None,

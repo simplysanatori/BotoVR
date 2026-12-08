@@ -41,7 +41,8 @@ enum class SettingId : int
 
   // General
   WindowScale,
-  Passthrough,
+  Background,
+  KeyColor,
   PointerBeams,
   Messages,
   FramePacing,
@@ -225,6 +226,7 @@ enum class Lock
   AutosaveOff,
   SwitchedOff,
   CannotCurve,
+  NoChromaKey,
 };
 
 const std::vector<SettingRow>& GetSettingRows();

@@ -26,6 +26,7 @@
 #include "Core/System.h"
 
 #include "DolphinQt/Config/HideObjectAddEditDialog.h"
+#include "DolphinQt/Config/ToolTipControls/ToolTipComboBox.h"
 #include "DolphinQt/Debugger/CullingCodeFinderWidget.h"
 #include "DolphinQt/Debugger/ShaderHunterWidget.h"
 #include "DolphinQt/Settings.h"
@@ -136,6 +137,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
            "for each frame of the game, and lets SteamVR smooth the motion.")}},
       {Config::GFX_VR_PASSTHROUGH.GetLocation(),
        {tr("Passthrough"), tr("Shows your room around the game, if the headset can.")}},
+      {Config::GFX_VR_BACKGROUND.GetLocation(),
+       {tr("Background"), tr("What shows behind the screen.")}},
+      {Config::GFX_VR_CHROMA_KEY_COLOR.GetLocation(),
+       {tr("Key Color"), tr("The colour Virtual Desktop or OBS removes to show your room.")}},
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
@@ -599,10 +604,54 @@ void VRSettingsPage::AddHeadset()
   // On Linux, Immersive's picture is always opaque (VulkanOpenXR turns coverage off there), so
   // only the room around a screen can be seen.
 #if defined(_WIN32)
-  AddBool(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH);
+  AddBackground(layout, TWO_EYES);
+  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_CHROMA_KEY_COLOR,
+                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
 #else
-  AddBool(layout, Screen3D, Config::GFX_VR_PASSTHROUGH);
+  AddBackground(layout, Screen3D);
+  AddChoice<int>(layout, Screen3D, Config::GFX_VR_CHROMA_KEY_COLOR,
+                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
 #endif
+}
+
+void VRSettingsPage::AddBackground(QGridLayout* layout, unsigned displays)
+{
+  // As the VR menu's Background: unset, Passthrough says; Passthrough is written with it.
+  const std::vector<std::pair<QString, int>> choices{
+      {tr("Black"), 0}, {tr("Passthrough"), 1}, {tr("Chroma Key"), 2}};
+  auto* const background = new ToolTipComboBox;
+  for (const auto& [name, value] : choices)
+    background->addItem(name, value);
+  const Text text = GetText(Config::GFX_VR_BACKGROUND.GetLocation());
+  background->SetTitle(text.label);
+  background->SetDescription(text.description);
+  background->setFocusPolicy(Qt::StrongFocus);
+  background->installEventFilter(this);
+  const auto refresh = [this, background] {
+    const int value =
+        Config::VRBackgroundOf(Read(Config::GFX_VR_BACKGROUND), Read(Config::GFX_VR_PASSTHROUGH));
+    const QSignalBlocker blocker(background);
+    background->setCurrentIndex(background->findData(value));
+  };
+  connect(background, &QComboBox::currentIndexChanged, this, [this, background](int index) {
+    const int value = background->itemData(index).toInt();
+    const auto set = [this](const auto& setting, auto number) {
+      if (m_layer)
+        m_layer->Set(setting, number);
+      else
+        Config::SetBaseOrCurrent(setting, number);
+    };
+    {
+      Config::ConfigChangeCallbackGuard guard;
+      set(Config::GFX_VR_PASSTHROUGH, value == 1);
+      set(Config::GFX_VR_BACKGROUND, value);
+    }
+    if (m_layer)
+      Config::OnConfigChanged();
+  });
+  connect(&Settings::Instance(), &Settings::ConfigChanged, background, refresh);
+  refresh();
+  AddRow(layout, displays, MakeLabel(Config::GFX_VR_BACKGROUND.GetLocation()), background);
 }
 
 QVBoxLayout* VRSettingsPage::AddAdvanced()
@@ -1013,7 +1062,8 @@ void VRPane::ResetSettings()
   // Headset
   reset(Config::GFX_VR_REQUESTED_REFRESH_RATE, Config::GFX_VR_RESOLUTION_SCALE,
         Config::GFX_VR_EAGER_HEARTBEAT, Config::GFX_VR_GAMMA, Config::GFX_VR_FOVEATION_LEVEL,
-        Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH);
+        Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH, Config::GFX_VR_BACKGROUND,
+        Config::GFX_VR_CHROMA_KEY_COLOR);
 
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_MENU_SOUNDS,

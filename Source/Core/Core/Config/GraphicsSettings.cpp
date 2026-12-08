@@ -297,6 +297,8 @@ const Info<bool> GFX_VR_METROID_THERMAL_VISOR_FIX{
     {System::GFX, "VR", "MetroidThermalVisorFix"}, true};
 const Info<bool> GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX{
     {System::GFX, "VR", "MetroidD3DThermalPaletteFix"}, true};
+const Info<int> GFX_VR_BACKGROUND{{System::GFX, "VR", "Background"}, -1};
+const Info<int> GFX_VR_CHROMA_KEY_COLOR{{System::GFX, "VR", "ChromaKeyColor"}, 0};
 const Info<bool> GFX_VR_PASSTHROUGH{{System::GFX, "VR", "Passthrough"}, false};
 const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG{
     {System::GFX, "VR", "PassthroughRemoveBlackBackground"}, true};

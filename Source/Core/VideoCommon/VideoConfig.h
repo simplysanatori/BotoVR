@@ -440,6 +440,9 @@ struct VideoConfig final
   bool vr_dolphinxr_render_fixes = false;  // GFX_VR_DOLPHINXR_RENDER_FIXES
   bool vr_metroid_thermal_visor_fix = false;  // Preserve thermal EFB copy layers for MP1 Vulkan
   bool vr_metroid_d3d_thermal_palette_fix = false;  // Layered MP1 thermal palette conversion on D3D11
+  // Background: Chroma Key (VR::UI::VrUi::BuildBackdrop), in the screen modes only.
+  bool vr_chroma_key = false;
+  int vr_chroma_key_color = 0;
   bool vr_passthrough = false;  // Show the headset camera feed behind unrendered (transparent) areas
   // Reveal EFB regions untouched by game color draws or clears. Off initializes coverage
   // opaque so only elements marked with Passthrough overrides make holes.

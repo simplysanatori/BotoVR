@@ -6,6 +6,7 @@
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -2719,6 +2720,52 @@ void VrUi::AddQuad(Group group, const Overlay& overlay, const Posef& pose, float
   quad.layer.size = {width, height};
   m_slots.Add(group, reinterpret_cast<u64>(overlay.GetSwapchain()), rect.extent.width,
               rect.extent.height, quad);
+}
+
+XrCompositionLayerBaseHeader* VrUi::BuildBackdrop(XrSpace view_space)
+{
+  // Azahar VR's: green, blue or magenta, 10 m ahead and 200 m across, so it fills any view.
+  constexpr std::array<std::array<u8, 4>, 3> COLORS{{
+      {0, 255, 0, 255},
+      {0, 0, 255, 255},
+      {255, 0, 255, 255},
+  }};
+  constexpr u32 SIZE = 8;
+  if (!g_ActiveConfig.vr_chroma_key || g_ActiveConfig.vr_passthrough ||
+      !g_ActiveConfig.vr_stereo_screen || view_space == XR_NULL_HANDLE || m_backdrop_failed)
+  {
+    return nullptr;
+  }
+  if (!m_backdrop)
+  {
+    m_backdrop = m_create_overlay(SIZE, SIZE);
+    m_backdrop_failed = !m_backdrop;
+    if (!m_backdrop)
+      return nullptr;
+  }
+  const int color = std::clamp(g_ActiveConfig.vr_chroma_key_color, 0, 2);
+  if (color != m_backdrop_color)
+  {
+    std::vector<u8> pixels(SIZE * SIZE * 4);
+    for (std::size_t i = 0; i < pixels.size(); i += 4)
+      std::ranges::copy(COLORS[static_cast<std::size_t>(color)], pixels.begin() + i);
+    m_backdrop->Upload(pixels.data());
+    m_backdrop_color = color;
+  }
+  m_backdrop->Poll();
+  if (!m_backdrop->HasImage())
+    return nullptr;
+  m_backdrop_layer = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+  // Opaque: no source alpha.
+  m_backdrop_layer.layerFlags = 0;
+  m_backdrop_layer.space = view_space;
+  m_backdrop_layer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+  m_backdrop_layer.subImage.swapchain = m_backdrop->GetSwapchain();
+  m_backdrop_layer.subImage.imageRect = {{0, 0}, {static_cast<s32>(SIZE), static_cast<s32>(SIZE)}};
+  m_backdrop_layer.pose.orientation.w = 1.0f;
+  m_backdrop_layer.pose.position = {0.0f, 0.0f, -10.0f};
+  m_backdrop_layer.size = {200.0f, 200.0f};
+  return reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_backdrop_layer);
 }
 
 void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,

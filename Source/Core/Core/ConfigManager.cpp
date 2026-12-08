@@ -256,6 +256,8 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ClearAppliedVRSetting("SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
   ClearAppliedVRSetting("Passthrough", Config::GFX_VR_PASSTHROUGH);
+  ClearAppliedVRSetting("Background", Config::GFX_VR_BACKGROUND);
+  ClearAppliedVRSetting("ChromaKeyColor", Config::GFX_VR_CHROMA_KEY_COLOR);
   ClearAppliedVRSetting("ARMode", Config::GFX_VR_PASSTHROUGH);
   ClearAppliedVRSetting("PassthroughRemoveBlackBackground",
                         Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG);
@@ -384,6 +386,8 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
   const bool has_passthrough = values.find("Passthrough") != values.end();
   ApplyVRSetting(values, "Passthrough", Config::GFX_VR_PASSTHROUGH);
+  ApplyVRSetting(values, "Background", Config::GFX_VR_BACKGROUND);
+  ApplyVRSetting(values, "ChromaKeyColor", Config::GFX_VR_CHROMA_KEY_COLOR);
   // Legacy key from before the XR_FB_passthrough rework.
   if (!has_passthrough)
     ApplyVRSetting(values, "ARMode", Config::GFX_VR_PASSTHROUGH);

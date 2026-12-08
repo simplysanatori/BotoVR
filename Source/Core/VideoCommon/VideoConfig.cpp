@@ -336,6 +336,9 @@ void VideoConfig::Refresh()
   vr_metroid_d3d_thermal_palette_fix =
       Config::Get(Config::GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX);
   vr_passthrough = Config::Get(Config::GFX_VR_PASSTHROUGH);
+  vr_chroma_key = Config::VRBackgroundOf(Config::Get(Config::GFX_VR_BACKGROUND),
+                                         Config::Get(Config::GFX_VR_PASSTHROUGH)) == 2;
+  vr_chroma_key_color = Config::Get(Config::GFX_VR_CHROMA_KEY_COLOR);
   vr_passthrough_remove_black_bg = Config::Get(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG);
   vr_passthrough_remove_black_clears =
       Config::Get(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS);
