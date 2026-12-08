@@ -1,6 +1,16 @@
 # Release notes
 
-Thanks to thejerf for [Baiji](../README.upstream.md) and to iChris4 for dolphinXR, which Baiji VR is built on.
+Thanks to thejerf for [Baiji](../README.upstream.md) and to iChris4 for dolphinXR, which Boto VR (formerly Baiji VR) is built on.
+
+## Boto VR 0.10.0 (beta)
+
+<!-- DRAFT: wording to be approved by the owner -->
+
+- Baiji VR is now Boto VR, its own project
+- New art
+- The program moves to `~/botovr`; saves and settings are kept
+- The Steam entry is renamed in place
+- Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
 
 ## Baiji VR 0.9.2 (beta)
 
