@@ -34,4 +34,28 @@ inline FrameXr::Input::Posef HeldMenuPose(const FrameXr::Input::Posef& aim,
   return {FaceViewer(at, head, {0.0f, 1.0f, 0.0f}), at};
 }
 
+// How far a stick goes before it counts (Azahar VR's).
+constexpr float STICK_THRESHOLD = 0.5f;
+
+// Controllers without a D-Pad, while a grip moves the screen: the other hand's stick is the D-Pad,
+// four ways (Azahar VR's Move Screens).
+struct StickDpad
+{
+  bool up = false;
+  bool down = false;
+  bool left = false;
+  bool right = false;
+};
+
+inline StickDpad DpadOfStick(float x, float y)
+{
+  StickDpad dpad;
+  if (std::max(std::abs(x), std::abs(y)) < STICK_THRESHOLD)
+    return dpad;
+  if (std::abs(x) > std::abs(y))
+    (x > 0.0f ? dpad.right : dpad.left) = true;
+  else
+    (y > 0.0f ? dpad.up : dpad.down) = true;
+  return dpad;
+}
 }  // namespace VR::UI::GrabRules

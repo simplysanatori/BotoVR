@@ -1835,3 +1835,14 @@ TEST(VRFrameUI, HeldMenuFollowsTheHandAndFacesTheHead)
   held = GrabRules::HeldMenuPose(aim, local, head);
   EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_FARTHEST, 1e-4f);
 }
+
+TEST(VRFrameUI, MoveScreensStickIsADpad)
+{
+  using GrabRules::DpadOfStick;
+  EXPECT_FALSE(DpadOfStick(0.3f, -0.4f).down);
+  EXPECT_TRUE(DpadOfStick(0.2f, 0.9f).up);
+  EXPECT_TRUE(DpadOfStick(0.1f, -0.7f).down);
+  EXPECT_TRUE(DpadOfStick(-0.8f, 0.6f).left);
+  EXPECT_FALSE(DpadOfStick(-0.8f, 0.6f).up);
+  EXPECT_TRUE(DpadOfStick(0.9f, -0.2f).right);
+}

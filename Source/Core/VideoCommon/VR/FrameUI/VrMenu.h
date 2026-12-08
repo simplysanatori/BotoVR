@@ -78,6 +78,7 @@ enum class MenuItem
   ModsPrevious,
   ModsNext,
   ResetScreen,
+  MoveScreens,
   QuickSave,
   QuickLoad,
   FastForward,
@@ -239,6 +240,9 @@ struct MenuState
   std::string title;
   bool wii = false;
   bool fast_forward = false;
+  // Not the Frame's controllers: Position has Move Screens.
+  bool other_controllers = false;
+  bool lock_screen = false;
 
   MenuGames games;
   MenuFiles files;

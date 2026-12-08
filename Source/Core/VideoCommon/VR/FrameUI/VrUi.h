@@ -88,6 +88,7 @@ public:
   {
     m_filter.SetMenuChords(on);
     m_filter.SetVrFlatChord(!on);
+    m_other_controllers = on;
   }
 
   // Any thread: a message in the headset for `ms`. A newer one replaces it.
@@ -132,6 +133,7 @@ private:
   // The menu is open but away: a grip holds a screen.
   void UpdateAside(const Controllers& controllers);
   void EndAside();
+  void StartMoveScreens();
   // Open and not away.
   bool MenuShown() const { return m_menu_open && m_aside == Aside::None; }
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
@@ -265,6 +267,7 @@ private:
   {
     None,
     ByGrip,  // a grip on a screen behind it, until let go
+    ByRow,   // Move Screens (controllers whose grips are bumpers in a game), until B or Menu
   };
   Aside m_aside = Aside::None;
   // The hand that holds the menu (-1: none), and where the menu is in its aim space.
@@ -272,6 +275,8 @@ private:
   FrameXr::Input::Vec3f m_menu_grab_local;
   // Both grips let go since it opened: one held then grabs nothing.
   bool m_menu_grips_free = false;
+  // Not the Frame's: their grips are the bumpers in a game (ControllerScheme.h).
+  bool m_other_controllers = false;
   bool m_menu_armed = false;  // everything let go since it opened
   MenuState m_menu;
   std::vector<MenuWidget> m_widgets;

@@ -879,8 +879,18 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
   placement = m_grab.Update(m_manager->GetScreenAnchor(), placement,
                             RayFromPose(ToPose(c.aim_pose)));
 
-  // The D-Pad moves it half a degree at a time, for an edge just out of view.
-  const int nudge = controllers[0].dpad_left ? 1 : controllers[0].dpad_right ? -1 : 0;
+  // The D-Pad moves it half a degree at a time, for an edge just out of view. Controllers without
+  // one have the other hand's stick in Move Screens.
+  GrabRules::StickDpad dpad{controllers[0].dpad_up, controllers[0].dpad_down,
+                            controllers[0].dpad_left, controllers[0].dpad_right};
+  if (m_aside == Aside::ByRow && m_other_controllers)
+  {
+    const auto& other = controllers[static_cast<std::size_t>(1 - m_grab_hand)];
+    const GrabRules::StickDpad stick = GrabRules::DpadOfStick(other.thumbstick_x, other.thumbstick_y);
+    dpad = {dpad.up || stick.up, dpad.down || stick.down, dpad.left || stick.left,
+            dpad.right || stick.right};
+  }
+  const int nudge = dpad.left ? 1 : dpad.right ? -1 : 0;
   if (nudge != m_nudge || (nudge && frame.time_ns >= m_nudge_at_ns))
   {
     m_nudge_at_ns = frame.time_ns + (nudge != m_nudge ? NUDGE_FIRST_NS : NUDGE_REPEAT_NS);
@@ -895,7 +905,7 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
   m_manager->SetScreenPlacement(placement);
 
   // Up or down bends it, a step a press.
-  const int step = controllers[0].dpad_up ? 1 : controllers[0].dpad_down ? -1 : 0;
+  const int step = dpad.up ? 1 : dpad.down ? -1 : 0;
   if (step != std::exchange(m_curve_step, step) && step)
   {
     if (!m_manager->CanCurveScreen())
@@ -1196,14 +1206,35 @@ void VrUi::UpdateAside(const Controllers& controllers)
 {
   const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
                     controllers[0].menu_button;
+  const bool back_pressed = back && !m_back_down;
   m_back_down = back;
   // Let go: the menu again.
   if (m_aside == Aside::ByGrip && m_grab_hand < 0)
     EndAside();
+  // B or Menu: the menu again, as Azahar VR's Move Screens.
+  if (m_aside == Aside::ByRow && back_pressed)
+    EndAside();
+}
+
+void VrUi::StartMoveScreens()
+{
+  m_aside = Aside::ByRow;
+  m_menu_grab_hand = -1;
+  EndDrag();
+  StopScrolling();
+  ClosePopup();
+  m_press_down = false;
+  m_press_item = MenuItem::None;
+  m_menu.hover = MenuItem::None;
+  m_menu.show_tooltip = false;
+  ShowToast("Grip a Screen to Move It \u00b7 B to Finish", ToastFit::kLongNs);
+  UpdatePause();
 }
 
 void VrUi::EndAside()
 {
+  if (m_aside == Aside::ByRow)
+    m_toast_until_ns = 0;
   m_aside = Aside::None;
   // What is held now was for the screen.
   m_menu_armed = false;
@@ -1227,7 +1258,8 @@ void VrUi::CloseMenu()
 
 void VrUi::UpdatePause()
 {
-  const bool wanted = m_menu_open && !ShowsGame(m_menu.tab, m_menu.section) &&
+  const bool wanted = m_menu_open &&
+                      (m_aside == Aside::ByRow || !ShowsGame(m_menu.tab, m_menu.section)) &&
                       m_frame.time_ns >= m_pause_after_ns;
   if (wanted == m_pause_wanted)
     return;
@@ -1255,6 +1287,8 @@ void VrUi::RefreshMenuState()
     m_menu.title = game_id;
   m_menu.wii = Core::System::GetInstance().IsWii();
   m_menu.fast_forward = m_fast_forward;
+  m_menu.other_controllers = m_other_controllers;
+  m_menu.lock_screen = g_ActiveConfig.vr_lock_screen;
 
   SettingState& settings = m_menu.settings;
   settings.has_game = !game_id.empty() && game_id != DEFAULT_GAME_ID;
@@ -2375,6 +2409,9 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::ResetScreen:
     events.reset_screen = true;
     HandleEvents(events);
+    break;
+  case MenuItem::MoveScreens:
+    StartMoveScreens();
     break;
   case MenuItem::QuickSave:
     events.quick_save = true;
