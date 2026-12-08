@@ -82,7 +82,71 @@ static_assert(BUTTONS.size() == 15);
 
 void PadFilter::Reset()
 {
+  const bool menu_chords = m_menu_chords;
   *this = PadFilter{};
+  m_menu_chords = menu_chords;
+}
+
+void PadFilter::UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events)
+{
+  MenuChords& c = m_chords;
+  const bool menu = raw[LEFT].menu_button || raw[RIGHT].menu_button;
+  const bool right_bumper_raw = raw[RIGHT].bumper_button;
+  const bool left_bumper_raw = raw[LEFT].bumper_button;
+  const bool right_trigger_raw = IsDown(raw[RIGHT], TRIGGER);
+  if (menu && !c.down)
+  {
+    // What was down before Menu is the game's.
+    c = {};
+    c.right_bumper_ignored = right_bumper_raw;
+    c.left_bumper_ignored = left_bumper_raw;
+    c.right_trigger_ignored = right_trigger_raw;
+  }
+  c.down = menu;
+  if (!menu)
+  {
+    c = {};
+    return;
+  }
+  c.right_bumper_ignored = c.right_bumper_ignored && right_bumper_raw;
+  c.left_bumper_ignored = c.left_bumper_ignored && left_bumper_raw;
+  c.right_trigger_ignored = c.right_trigger_ignored && right_trigger_raw;
+  const bool right_bumper = right_bumper_raw && !c.right_bumper_ignored;
+  const bool left_bumper = left_bumper_raw && !c.left_bumper_ignored;
+  const bool right_trigger = right_trigger_raw && !c.right_trigger_ignored;
+
+  if (c.right_bumper_down && !right_bumper)
+    events->quick_save = true;
+  c.right_bumper_down = right_bumper;
+
+  if (left_bumper && !c.left_bumper_down)
+  {
+    c.left_bumper_since = now_ns;
+    c.left_bumper_done = false;
+  }
+  c.left_bumper_down = left_bumper;
+  if (left_bumper && !c.left_bumper_done && now_ns - c.left_bumper_since >= QUICK_LOAD_NS)
+  {
+    c.left_bumper_done = true;
+    events->quick_load = true;
+  }
+
+  const float trigger = raw[RIGHT].trigger_value;
+  const bool pulled =
+      right_trigger && (trigger > (c.right_trigger_down ? TRIGGER_OFF : TRIGGER_ON) ||
+                        (raw[RIGHT].trigger_button && trigger <= 0.0f));
+  if (c.right_trigger_down && !pulled)
+    events->fast_forward = true;
+  c.right_trigger_down = pulled;
+
+  c.used |= right_bumper || left_bumper || pulled;
+  if (c.used)
+    m_menu = MenuState::Done;
+
+  // Their own presses are for these, not the game.
+  m_swallowed[RIGHT][BUMPER] |= right_bumper;
+  m_swallowed[LEFT][BUMPER] |= left_bumper;
+  m_swallowed[RIGHT][TRIGGER] |= right_trigger;
 }
 
 void PadFilter::SwallowHeld(const Controllers& controllers)
@@ -174,6 +238,9 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     m_view_used = true;
   }
   m_switch_down = all;
+
+  if (m_menu_chords)
+    UpdateMenuChords(raw, now_ns, &events);
 
   // ---- Menu ----
   const bool menu = right.menu_button || left.menu_button;

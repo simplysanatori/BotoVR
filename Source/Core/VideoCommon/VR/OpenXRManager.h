@@ -28,6 +28,7 @@
 #include "Common/Matrix.h"
 #include "Common/VR/OpenXRInputState.h"
 #include "VideoCommon/VR/CameraAnchorMath.h"
+#include "VideoCommon/VR/ControllerScheme.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/ipd_smoother.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
@@ -880,6 +881,10 @@ private:
   std::array<bool, 2> m_haptics_active{false, false};
   std::array<u64, 2> m_haptic_pulse_until_us{0, 0};
   std::array<XrPath, 2> m_logged_interaction_profiles{XR_NULL_PATH, XR_NULL_PATH};
+  // The controllers that are not the Frame's, as the Frame's (ControllerScheme.h). Pacing thread.
+  std::array<ControllerScheme, 2> m_hand_schemes{ControllerScheme::Frame, ControllerScheme::Frame};
+  ControllerScheme m_active_scheme = ControllerScheme::Frame;
+  ControllerSchemeAdapter m_scheme_adapter;
 
   std::array<XrViewConfigurationView, 2> m_view_config_views{};
   std::array<XrView, 2> m_views{};
