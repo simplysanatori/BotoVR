@@ -706,12 +706,16 @@ if(ENABLE_VR)
     message(FATAL_ERROR "Git is required to prepare the OpenXR SDK.")
   endif()
   # A build directory inside this repository (Android's app/.cxx) would make git apply the patch
-  # to the repository instead, which skips every file: the ceiling keeps git in the copy.
+  # to the repository instead, which skips every file: the ceiling keeps git in the copy. Only
+  # for Android: the other builds have always been made without the patch (state/ is in the tree).
+  set(OPENXR_PATCH_ENV "")
+  if(ANDROID)
+    set(OPENXR_PATCH_ENV "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}")
+  endif()
   set(OPENXR_COMPATIBILITY_PATCH
       "${CMAKE_CURRENT_SOURCE_DIR}/CMake/OpenXR-Loader-Exceptions.patch")
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}"
-            "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
+    COMMAND ${OPENXR_PATCH_ENV} "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
             --unidiff-zero --check "${OPENXR_COMPATIBILITY_PATCH}"
     RESULT_VARIABLE OPENXR_PATCH_CHECK_RESULT
     OUTPUT_VARIABLE OPENXR_PATCH_CHECK_OUTPUT
@@ -722,8 +726,7 @@ if(ENABLE_VR)
       "${OPENXR_PATCH_CHECK_OUTPUT}\n${OPENXR_PATCH_CHECK_ERROR}")
   endif()
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}"
-            "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
+    COMMAND ${OPENXR_PATCH_ENV} "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
             --unidiff-zero "${OPENXR_COMPATIBILITY_PATCH}"
     RESULT_VARIABLE OPENXR_PATCH_APPLY_RESULT
     OUTPUT_VARIABLE OPENXR_PATCH_APPLY_OUTPUT
