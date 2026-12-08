@@ -116,7 +116,7 @@ static bool InhibitPortal()
     return false;
 
   QHash<QString, QVariant> options;
-  options["handle_token"] = "baiji_" + QString::number(std::rand(), 0x10);
+  options["handle_token"] = "botovr_" + QString::number(std::rand(), 0x10);
   options["reason"] = QObject::tr("Playing a game");
   uint32_t flags = 9;  // logout | idle
   QDBusReply<QDBusObjectPath> reply = interface.call("Inhibit", "", flags, options);

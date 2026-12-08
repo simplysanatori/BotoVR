@@ -98,8 +98,8 @@ std::vector<std::pair<std::string, std::string>> ReadZip(const std::string& path
 }
 
 constexpr const char* MAPS =
-    "00400000-00500000 r--p 00000000 103:02 12 /home/player/baiji/bin/baiji\n"
-    "00500000-00900000 r-xp 00100000 103:02 12 /home/player/baiji/bin/baiji\n"
+    "00400000-00500000 r--p 00000000 103:02 12 /home/player/botovr/bin/botovr\n"
+    "00500000-00900000 r-xp 00100000 103:02 12 /home/player/botovr/bin/botovr\n"
     "7f0000000000-7f0000010000 rw-p 00000000 00:00 0 [heap]\n"
     "7f1000000000-7f1000100000 r-xp 00000000 103:02 44 /usr/lib/libc.so.6 (deleted)\n"
     "7f2000000000-7f2000100000 rw-s 00000000 00:05 9 /dev/dri/renderD128\n";
@@ -108,7 +108,7 @@ LastRun MakeRun()
 {
   LastRun run;
   run.started = 1700000000;
-  run.program = {"0.9.0 (abc, main)", "baijivr@0.9.0", "/home/player/baiji/bin/baiji",
+  run.program = {"0.9.0 (abc, main)", "baijivr@0.9.0", "/home/player/botovr/bin/botovr",
                  "00112233445566778899aabbccddeeff00112233"};
   run.game.id = "GM8E01";
   run.game.revision = 2;
@@ -131,10 +131,10 @@ LastRun MakeCrashRun()
   run.pc = 0x500010;
   // The recorder's own, the signal's trampoline, and from there on what crashed.
   run.frames = {0x600000, 0x7f1000000010, 0x500010, 0x500200};
-  run.symbols = {"/home/player/baiji/bin/baiji(Handle+0x1) [0x600000]",
+  run.symbols = {"/home/player/botovr/bin/botovr(Handle+0x1) [0x600000]",
                  "/usr/lib/libc.so.6(+0x10) [0x7f1000000010]",
-                 "/home/player/baiji/bin/baiji(Draw+0x1c) [0x500010]",
-                 "/home/player/baiji/bin/baiji(+0x200) [0x500200]"};
+                 "/home/player/botovr/bin/botovr(Draw+0x1c) [0x500010]",
+                 "/home/player/botovr/bin/botovr(+0x200) [0x500200]"};
   run.maps = MAPS;
   return run;
 }
@@ -239,14 +239,14 @@ TEST(ProblemReport, MarkerRoundTrip)
 {
   CrashRecord::Game game{"GM8E01", 2, "Metroid = Prime", "Flat", "gpu", "driver 1", "A: b=c\n\nD: e\n"};
   const std::string text =
-      CrashRecord::MarkerText(77, 1700000000, {"1 (a)", "baijivr@1", "/x/baiji", "ab"}, game,
+      CrashRecord::MarkerText(77, 1700000000, {"1 (a)", "baijivr@1", "/x/botovr", "ab"}, game,
                               CrashRecord::Cause::DeviceLost, "Device lost in vkQueueSubmit");
   LastRun run;
   ParseMarker(text, &run);
   EXPECT_EQ(run.pid, 77);
   EXPECT_EQ(run.started, 1700000000);
   EXPECT_EQ(run.program.version, "1 (a)");
-  EXPECT_EQ(run.program.exe, "/x/baiji");
+  EXPECT_EQ(run.program.exe, "/x/botovr");
   EXPECT_EQ(run.program.build_id, "ab");
   EXPECT_EQ(run.game.title, "Metroid = Prime");
   EXPECT_EQ(run.settings, (std::vector<std::string>{"A: b=c", "D: e"}));
@@ -296,7 +296,7 @@ TEST(ProblemReport, OtherInstances)
   EXPECT_FALSE(IsOtherInstance(0));
   EXPECT_FALSE(IsOtherInstance(-1));
 #ifdef __linux__
-  // This one, and one that is not Baiji VR.
+  // This one, and one that is not Boto VR.
   EXPECT_FALSE(IsOtherInstance(static_cast<int>(getpid())));
   EXPECT_FALSE(IsOtherInstance(1));
 #endif
@@ -317,7 +317,7 @@ TEST(ProblemReport, Classify)
   EXPECT_EQ(Classify(run), Kind::DeviceLost);
   EXPECT_EQ(ReasonText(Kind::OutOfMemory), "Ran Out of Memory");
   EXPECT_EQ(ReasonText(Kind::DeviceLost), "Graphics Driver Stopped Responding");
-  EXPECT_EQ(ReasonText(Kind::Crashed), "Baiji VR Crashed");
+  EXPECT_EQ(ReasonText(Kind::Crashed), "Boto VR Crashed");
   EXPECT_EQ(ReasonText(Kind::Unexpected), "Closed Unexpectedly");
 }
 
@@ -328,7 +328,7 @@ TEST(ProblemReport, Modules)
   std::vector<MapRange> ranges;
   const auto modules = ParseMaps(MAPS, &ranges);
   ASSERT_EQ(modules.size(), 2u);
-  EXPECT_EQ(modules[0].path, "/home/player/baiji/bin/baiji");
+  EXPECT_EQ(modules[0].path, "/home/player/botovr/bin/botovr");
   EXPECT_EQ(modules[0].base, 0x400000u);
   EXPECT_EQ(modules[0].end, 0x900000u);
   EXPECT_EQ(modules[1].path, "/usr/lib/libc.so.6");
@@ -393,7 +393,7 @@ TEST(ProblemReport, ManualReport)
   now.started = 0;
   Report report = BuildManual(now, MakeContext(dir.Get()));
   SetNote(&report, "  It stopped.\nMy disc is in /home/player/Games  \n", SOMEBODY);
-  EXPECT_EQ(ReportText(report), R"(Baiji VR Problem Report
+  EXPECT_EQ(ReportText(report), R"(Boto VR Problem Report
 
 Game: Metroid Prime
 Game ID: GM8E01
@@ -437,7 +437,7 @@ TEST(ProblemReport, WithoutAGame)
 TEST(ProblemReport, CrashReport)
 {
   const Report report = BuildCrash(MakeCrashRun(), MakeContext("/does/not/exist/"));
-  EXPECT_EQ(report.headline, "Baiji VR Closed Unexpectedly");
+  EXPECT_EQ(report.headline, "Boto VR Closed Unexpectedly");
   EXPECT_EQ(report.kind, Kind::Crashed);
   // From where it happened on.
   ASSERT_EQ(report.frames.size(), 2u);
@@ -445,18 +445,18 @@ TEST(ProblemReport, CrashReport)
   EXPECT_EQ(report.frames[0].offset, 0x100010u);
   EXPECT_EQ(report.frames[1].symbol, "");
   ASSERT_EQ(report.modules.size(), 1u);
-  EXPECT_EQ(report.modules[0].path, "~/baiji/bin/baiji");
+  EXPECT_EQ(report.modules[0].path, "~/botovr/bin/botovr");
   EXPECT_EQ(report.modules[0].build_id, "00112233445566778899aabbccddeeff00112233");
   const std::string text = ReportText(report);
-  EXPECT_TRUE(text.starts_with("Baiji VR Crash Report\n\nReason: Baiji VR Crashed\n")) << text;
+  EXPECT_TRUE(text.starts_with("Boto VR Crash Report\n\nReason: Boto VR Crashed\n")) << text;
   EXPECT_TRUE(text.contains(R"(
 Crash
   SIGSEGV (11), code 1, address 0x0000000000000010, thread Video thread
-  #0  0x0000000000500010 baiji + 0x100010 (Draw+0x1c)
-  #1  0x0000000000500200 baiji + 0x100200
+  #0  0x0000000000500010 botovr + 0x100010 (Draw+0x1c)
+  #1  0x0000000000500200 botovr + 0x100200
 
 Modules
-  ~/baiji/bin/baiji 0x0000000000400000-0x0000000000900000 build id 00112233445566778899aabbccddeeff00112233
+  ~/botovr/bin/botovr 0x0000000000400000-0x0000000000900000 build id 00112233445566778899aabbccddeeff00112233
 )")) << text;
   // Its own settings, not those of now.
   EXPECT_TRUE(text.contains("  Folder: ~/x\n"));
@@ -501,9 +501,9 @@ TEST(ProblemReport, Zip)
   EXPECT_FALSE(error.empty());
 
   const std::string name = ZipName(1700000000);
-  EXPECT_TRUE(name.starts_with("baijivr-report-2023111"));
+  EXPECT_TRUE(name.starts_with("botovr-report-2023111"));
   EXPECT_TRUE(name.ends_with(".zip"));
-  EXPECT_EQ(name.size(), std::string("baijivr-report-20231114-221320.zip").size());
+  EXPECT_EQ(name.size(), std::string("botovr-report-20231114-221320.zip").size());
 }
 
 // ---- Sending ----
@@ -541,8 +541,8 @@ TEST(ProblemReport, Title)
   EXPECT_EQ(MakeTitle(report), "First");
   report.note = std::string(116, 'a') + "éééé";
   EXPECT_EQ(MakeTitle(report), std::string(116, 'a') + "...");
-  EXPECT_EQ(MakeTitle(BuildCrash(MakeCrashRun(), {})), "Baiji VR Closed Unexpectedly: Baiji VR Crashed");
-  EXPECT_EQ(MakeTitle(BuildCrash(MakeRun(), {})), "Baiji VR Closed Unexpectedly");
+  EXPECT_EQ(MakeTitle(BuildCrash(MakeCrashRun(), {})), "Boto VR Closed Unexpectedly: Boto VR Crashed");
+  EXPECT_EQ(MakeTitle(BuildCrash(MakeRun(), {})), "Boto VR Closed Unexpectedly");
 }
 
 TEST(ProblemReport, EnvelopeBytes)
@@ -816,19 +816,19 @@ TEST(ProblemReport, BuildWithoutAnAddress)
   EXPECT_FALSE(ReadFile(dir / "out").contains("sekret"));
 }
 
-// scripts/baiji-vr with a program that only writes what it is told.
+// scripts/boto-vr with a program that only writes what it is told.
 TEST(ProblemReport, TheLauncherKeepsTheLogsOfTheLastRuns)
 {
-  const std::string script = GetRepository() + "/scripts/baiji-vr";
+  const std::string script = GetRepository() + "/scripts/boto-vr";
   ASSERT_TRUE(fs::exists(script));
   for (const bool debug : {false, true})
   {
     const TempDir home;
     const std::string logs = home / ".local/share/baiji/Logs/";
-    WriteFile(home / "root/bin/baiji", "#!/usr/bin/env bash\necho \"run $RUN\"\n"
+    WriteFile(home / "root/bin/botovr", "#!/usr/bin/env bash\necho \"run $RUN\"\n"
                                        "[[ -z \"$FULL\" ]] || echo \"full $RUN\" >> '" +
                                            logs + "dolphin.log'\n");
-    fs::permissions(home / "root/bin/baiji", fs::perms::owner_all);
+    fs::permissions(home / "root/bin/botovr", fs::perms::owner_all);
     if (debug)
       WriteFile(home / ".config/baiji/debug-logging", "");
     const auto run = [&](int number, bool full) {
@@ -903,7 +903,7 @@ TEST(OpenPage, Choice)
 TEST(OpenPage, Environment)
 {
   const char* const ours[] = {"HOME=/home/player",
-                              "LD_LIBRARY_PATH=/home/player/baiji/lib",
+                              "LD_LIBRARY_PATH=/home/player/botovr/lib",
                               "LD_PRELOAD=x.so",
                               "QT_PLUGIN_PATH=/x",
                               "QT_QPA_PLATFORM=xcb",

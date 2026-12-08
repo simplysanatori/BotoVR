@@ -723,7 +723,7 @@ void CommandProcessorManager::HandleUnknownOpcode(u8 cmd_byte, const u8* buffer,
                    "{3}\n"
                    "\n"
                    "Further errors will be sent to the Video Backend log and "
-                    "Baiji VR will now likely crash or hang.",
+                    "Boto VR will now likely crash or hang.",
                    cmd_byte, fmt::ptr(buffer), preprocess, Common::GetStringT(advice));
   }
 }

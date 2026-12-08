@@ -776,7 +776,7 @@ void UpdateOpenXRInputOverride(unsigned int index, WiimoteSource source)
 
   OpenXROverrideInstall& installed = s_openxr_overrides[index];
   const bool enable = source == WiimoteSource::OpenXR;
-  // Baiji has no handedness setting: the right controller is the Wii Remote.
+  // Boto VR has no handedness setting: the right controller is the Wii Remote.
   constexpr bool prefer_left_hand = false;
   if (enable == installed.enabled && wiimote == installed.controller &&
       (!enable ||

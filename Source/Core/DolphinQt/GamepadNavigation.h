@@ -6,7 +6,7 @@
 // D-pad moves the game list, A pressed twice starts the game, B is Escape, and the right stick
 // scrolls. In menus and dialogs the stick and the D-pad are the arrow keys, A presses what has the
 // focus, and the bumpers move the focus. It reads SDL's gamepads, which is what Steam Input gives
-// the app in gamepad mode, and sends keys to Baiji's own widgets. It never moves or clicks the
+// the app in gamepad mode, and sends keys to Boto VR's own widgets. It never moves or clicks the
 // mouse, and it does nothing on a desktop.
 
 #pragma once

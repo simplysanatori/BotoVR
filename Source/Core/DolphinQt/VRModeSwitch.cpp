@@ -699,7 +699,7 @@ void VRModeSwitch::UpdateButton()
 void VRModeSwitch::Poll()
 {
   Buttons buttons;
-  // Only while Baiji has the keys: the controller reaches SDL in the background, too.
+  // Only while Boto VR has the keys: the controller reaches SDL in the background, too.
   if (!QApplication::activeWindow() || IsSwitching() || GetMode() == Mode::VR)
   {
     m_menu_hold.Reset();

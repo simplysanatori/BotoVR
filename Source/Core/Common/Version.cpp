@@ -10,8 +10,8 @@
 namespace Common
 {
 #ifdef BAIJI_STEAMVR
-#define EMULATOR_NAME "Baiji VR"
-#define USER_AGENT_NAME "BaijiVR"
+#define EMULATOR_NAME "Boto VR"
+#define USER_AGENT_NAME "BotoVR"
 #else
 #define EMULATOR_NAME "Dolphin"
 #define USER_AGENT_NAME "Dolphin"

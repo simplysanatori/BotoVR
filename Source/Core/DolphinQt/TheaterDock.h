@@ -2,7 +2,7 @@
 // Licensed under GPLv3 or any later version
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Baiji's window in SteamVR's theater, the big screen that stays when the dashboard closes: while the
+// Boto VR's window in SteamVR's theater, the big screen that stays when the dashboard closes: while the
 // dashboard is open Steam Input gives the controllers to Steam's own interface. From Azahar for Frame
 // (citra_qt/frame_mode.cpp, core/steam_cef.cpp).
 //

@@ -51,7 +51,7 @@ namespace GameMods::Internal
 {
 namespace
 {
-constexpr const char* USER_AGENT = "Baiji";
+constexpr const char* USER_AGENT = "BotoVR";
 constexpr const char* CATALOG_URL =
     "https://raw.githubusercontent.com/simplysanatori/gc-wii-game-fixes/main/catalog/";
 

@@ -147,7 +147,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
 
       // Menu and Pointers
       {Config::MAIN_INTERFACE_WINDOW_SCALE.GetLocation(),
-       {tr("Window Scale"), tr("The size of text and buttons in Baiji VR's window. Applies from "
+       {tr("Window Scale"), tr("The size of text and buttons in Boto VR's window. Applies from "
                                "the next start.")}},
       {Config::GFX_VR_POINTER_BEAMS.GetLocation(),
        {tr("Pointer Beams"), tr("Shows where the controllers point during a game. The VR menu always shows them.")}},

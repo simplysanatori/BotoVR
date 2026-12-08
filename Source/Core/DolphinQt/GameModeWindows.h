@@ -2,7 +2,7 @@
 // Licensed under GPLv3 or any later version
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The windows Baiji opens in Steam's Game Mode (dialogs, message boxes, file dialogs, Settings,
+// The windows Boto VR opens in Steam's Game Mode (dialogs, message boxes, file dialogs, Settings,
 // Mapping, a game's Properties...) sized for SteamVR's theater screen. gamescope shows the newest
 // window as the whole picture, scaled to fit the 16:9 screen (Common/WindowFit.h has the rule).
 // Only active when Host::IsGameMode(); nothing changes on a desktop.

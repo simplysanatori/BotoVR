@@ -547,7 +547,7 @@ void QueueSupportPage()
 void RequestSwitchToFlat()
 {
   if (!ModeSwitch::Request(ModeSwitch::Mode::Flat))
-    VrUi::PostToast("Switch to Flat Needs Baiji VR's Window", 5000);
+    VrUi::PostToast("Switch to Flat Needs Boto VR's Window", 5000);
 }
 
 VrUi::VrUi(OpenXRManager* manager, CreateOverlay create_overlay, u32 max_layers)
@@ -2056,7 +2056,7 @@ void VrUi::StartGame()
     return;
   Core::QueueHostJob([path = game->path, title = game->title](Core::System&) {
     const GamesHost* const host = GetGamesHost();
-    const std::string refusal = host ? host->play(path) : "Games Start in Baiji VR's Window";
+    const std::string refusal = host ? host->play(path) : "Games Start in Boto VR's Window";
     if (!refusal.empty())
     {
       VrUi::PostToast(refusal, 5000);

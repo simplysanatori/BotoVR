@@ -67,7 +67,7 @@ float Axis(const ciface::Core::Device& device, std::string_view positive, std::s
                     -1.0f, 1.0f);
 }
 
-// A dialog or another window of Baiji's, as opposed to the main window, a menu or a tooltip.
+// A dialog or another window of Boto VR's, as opposed to the main window, a menu or a tooltip.
 bool IsDialogLike(const QWidget* window, const QWidget* main)
 {
   if (window == main || !window->isVisible() || qobject_cast<const QDockWidget*>(window) ||
@@ -242,7 +242,7 @@ QWidget* GamepadNavigation::GetWindow() const
 
 GamepadNavigation::Target GamepadNavigation::GetTarget() const
 {
-  // Only while Baiji has the keys: the controller reaches SDL in the background, too.
+  // Only while Boto VR has the keys: the controller reaches SDL in the background, too.
   const QWidget* const active = QApplication::activeWindow();
   if (!m_main || !m_list || !active)
     return Target::None;

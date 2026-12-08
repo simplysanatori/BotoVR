@@ -194,7 +194,7 @@ void GCPad::LoadDefaults(const ControllerInterface& ciface)
 #ifdef ENABLE_VR
   SetDefaultDevice("OpenXR/0/OpenXR Controller");
 
-  // Baiji's default pad is the Steam Frame controller, not a keyboard.
+  // Boto VR's default pad is the Steam Frame controller, not a keyboard.
   // By position: A is the right button, as on Nintendo's own controllers.
   m_buttons->SetControlExpression(0, "`B`");
   m_buttons->SetControlExpression(1, "`A`");

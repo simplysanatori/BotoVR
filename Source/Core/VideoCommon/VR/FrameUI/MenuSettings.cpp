@@ -219,7 +219,7 @@ std::vector<SettingRow> MakeGeneralRows()
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
   return {
       With(MakeChoice(WindowScale, SECTION, RowKind::Segmented, "Window Scale",
-                      "The size of text and buttons in Baiji VR's window.",
+                      "The size of text and buttons in Boto VR's window.",
                       {{"100%", 100.0f}, {"150%", 150.0f}, {"200%", 200.0f}}),
            SettingStore::Global, RowDisplay::Any, Applies::NextStart),
       With(MakeRow(Passthrough, SECTION, RowKind::Switch, "Passthrough",

@@ -35,7 +35,7 @@ namespace GameModeWindows
 {
 namespace
 {
-constexpr char SCROLLED[] = "baiji_game_mode_scroll";
+constexpr char SCROLLED[] = "boto_game_mode_scroll";
 
 Common::WindowFit::Size ToSize(const QSize& s)
 {
@@ -123,10 +123,10 @@ bool AddScrollArea(QWidget* window)
   if (buttons)
     top->removeWidget(buttons);  // (still the window's child, under the scroll area below)
   auto* content = new QWidget;
-  content->setObjectName(QStringLiteral("baiji_game_mode_content"));
+  content->setObjectName(QStringLiteral("boto_game_mode_content"));
   content->setLayout(top);  // Qt takes the layout, with its widgets, from the window
   auto* scroll = new QScrollArea(window);
-  scroll->setObjectName(QStringLiteral("baiji_game_mode_scroll"));
+  scroll->setObjectName(QStringLiteral("boto_game_mode_scroll"));
   scroll->setFrameShape(QFrame::NoFrame);
   scroll->setWidgetResizable(true);
   scroll->setWidget(content);

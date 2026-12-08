@@ -87,7 +87,7 @@ void AchievementManager::Init(void* hwnd)
     // In non-x64 build, will only look for RA_Integration.dll.
     rc_client_begin_load_raintegration(
         m_client, UTF8ToWString(File::GetExeDirectory()).c_str(), reinterpret_cast<HWND>(hwnd),
-        "BaijiSteamVR", Common::GetScmDescStr().c_str(), LoadIntegrationCallback, NULL);
+        "BotoVR", Common::GetScmDescStr().c_str(), LoadIntegrationCallback, NULL);
 #else   // RC_CLIENT_SUPPORTS_RAINTEGRATION
     if (HasAPIToken())
       Login("");
@@ -989,10 +989,10 @@ void AchievementManager::LoadGameCallback(int result, const char* error_message,
   instance.m_loading_volume.reset(nullptr);
   if (result == RC_API_FAILURE)
   {
-    WARN_LOG_FMT(ACHIEVEMENTS, "Load data request rejected for an old Baiji VR version.");
-    OSD::AddMessage("RetroAchievements no longer supports this version of Baiji VR.",
+    WARN_LOG_FMT(ACHIEVEMENTS, "Load data request rejected for an old Boto VR version.");
+    OSD::AddMessage("RetroAchievements no longer supports this version of Boto VR.",
                     OSD::Duration::VERY_LONG, OSD::Color::RED);
-    OSD::AddMessage("Please update Baiji VR to a newer version.", OSD::Duration::VERY_LONG,
+    OSD::AddMessage("Please update Boto VR to a newer version.", OSD::Duration::VERY_LONG,
                     OSD::Color::RED);
     return;
   }

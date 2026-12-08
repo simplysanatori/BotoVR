@@ -85,7 +85,7 @@ bool Host::IsGameMode()
     return true;
   if (forced == QStringLiteral("0"))
     return false;
-  // Steam's Game Mode runs Baiji under gamescope; the KDE desktop does not.
+  // Steam's Game Mode runs Boto VR under gamescope; the KDE desktop does not.
   return qEnvironmentVariable("XDG_CURRENT_DESKTOP") == QStringLiteral("gamescope");
 }
 
@@ -180,7 +180,7 @@ bool Host::GetRenderFocus()
 {
 #ifdef BAIJI_STEAMVR
   // The main window, settings dialogs, and the render widget all belong to the same Qt
-  // application. Keep focus while switching among them; only lose it when Baiji itself
+  // application. Keep focus while switching among them; only lose it when Boto VR itself
   // becomes inactive.
   return m_application_focused.load(std::memory_order_acquire);
 #elif defined(_WIN32)

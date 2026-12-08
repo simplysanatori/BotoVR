@@ -883,7 +883,7 @@ void Jit64::Jit(u32 em_address, bool clear_cache_and_retry_on_failure)
   }
 
   PanicAlertFmtT("JIT failed to find code space after a cache clear. This should never happen. "
-                  "Please report this incident in the Baiji VR project. The application will now exit.");
+                  "Please report this incident in the Boto VR project. The application will now exit.");
   std::exit(-1);
 }
 

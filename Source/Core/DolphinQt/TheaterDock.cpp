@@ -109,7 +109,7 @@ void TheaterDock::Run(const QStringList& args, std::function<void(const std::str
   auto* const process = new QProcess(this);
   m_process = process;
 
-  // Steam's overlay and Baiji's own libraries are not for it.
+  // Steam's overlay and Boto VR's own libraries are not for it.
   QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
   environment.remove(QStringLiteral("LD_PRELOAD"));
   environment.remove(QStringLiteral("LD_LIBRARY_PATH"));

@@ -228,7 +228,7 @@ const std::vector<std::unique_ptr<VideoBackendBase>>& VideoBackendBase::GetAvail
     // Emplace the Vulkan backend at the beginning so it takes precedence over OpenGL.
     // On macOS, we prefer Vulkan over OpenGL due to OpenGL support being deprecated by Apple.
     // On Android VR builds, Vulkan is the preferred default for the direct OpenXR swapchain
-    // path (GLES also supports it now, and remains selectable explicitly). BaijiSteamVR also
+    // path (GLES also supports it now, and remains selectable explicitly). Boto VR also
     // defaults to Vulkan for its Steam Frame OpenXR presentation path.
     backends.emplace(backends.begin(), std::make_unique<Vulkan::VideoBackend>());
 #else

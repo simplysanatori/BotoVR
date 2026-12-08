@@ -771,7 +771,7 @@ static bool ValidateHeaders(const StateHeader& header)
     std::string oldest_version = version_range.first;
     std::string newest_version = version_range.second;
 
-    loaded_str = "Baiji VR " + oldest_version + " - " + newest_version;
+    loaded_str = "Boto VR " + oldest_version + " - " + newest_version;
   }
   else if (loaded_version != STATE_VERSION)
   {
@@ -782,7 +782,7 @@ static bool ValidateHeaders(const StateHeader& header)
   {
     const std::string message =
         loaded_str.empty() ?
-            "This savestate was created using an incompatible version of Baiji VR" :
+            "This savestate was created using an incompatible version of Boto VR" :
             "This savestate was created using the incompatible version " + loaded_str;
     Core::DisplayMessage(message, OSD::Duration::NORMAL);
   }

@@ -236,7 +236,7 @@ static std::vector<std::string> StringListToStdVector(QStringList list)
 
 static QString GetMainWindowTitle()
 {
-  return QStringLiteral("Baiji VR");
+  return QStringLiteral("Boto VR");
 }
 
 MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boot_parameters,
@@ -977,7 +977,7 @@ void MainWindow::OnStopComplete()
 
   SetFullScreenResolution(false);
 
-  // The game starts again in the other mode, unless the player closed Baiji or started another one.
+  // The game starts again in the other mode, unless the player closed Boto VR or started another one.
   if (m_vr_mode_switch->OnStopComplete(m_exit_requested || m_pending_boot != nullptr))
     return;
 
@@ -2192,7 +2192,7 @@ void MainWindow::OnPlayRecording()
   }
 
   QString dtm_file = DolphinFileDialog::getOpenFileName(
-      this, tr("Select the Recording File to Play"), QString(), tr("Baiji VR TAS Movies (*.dtm)"));
+      this, tr("Select the Recording File to Play"), QString(), tr("Boto VR TAS Movies (*.dtm)"));
 
   if (dtm_file.isEmpty())
     return;
@@ -2270,7 +2270,7 @@ void MainWindow::OnExportRecording()
   const Core::CPUThreadGuard guard(m_system);
 
   QString dtm_file = DolphinFileDialog::getSaveFileName(
-      this, tr("Save Recording File As"), QString(), tr("Baiji VR TAS Movies (*.dtm)"));
+      this, tr("Save Recording File As"), QString(), tr("Boto VR TAS Movies (*.dtm)"));
   if (!dtm_file.isEmpty())
     m_system.GetMovie().SaveRecording(dtm_file.toStdString());
 }

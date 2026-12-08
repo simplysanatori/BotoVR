@@ -132,7 +132,7 @@ std::string GenerateChangelog(const picojson::array& versions)
     {
       if (!changelog.empty())
         changelog += "<hr>";
-      changelog += "<b>Baiji VR " + ver_obj["shortrev"].get<std::string>() + "</b>";
+      changelog += "<b>Boto VR " + ver_obj["shortrev"].get<std::string>() + "</b>";
       changelog += "<p>" + ver_obj["changelog_html"].get<std::string>() + "</p>";
     }
   }
@@ -142,7 +142,7 @@ std::string GenerateChangelog(const picojson::array& versions)
 
 bool AutoUpdateChecker::SystemSupportsAutoUpdates()
 {
-  // BaijiSteamVR is a standalone build with no auto-update service.
+  // Boto VR is a standalone build with no auto-update service.
   return false;
 }
 

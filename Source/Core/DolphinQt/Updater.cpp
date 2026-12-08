@@ -60,7 +60,7 @@ void Updater::OnUpdateAvailable(const NewVersionInformation& info)
     dialog->setWindowTitle(tr("Update available"));
 
     auto* label = new QLabel(
-        tr("<h2>A new version of Baiji VR is available!</h2>Baiji VR %1 is available for "
+        tr("<h2>A new version of Boto VR is available!</h2>Boto VR %1 is available for "
            "download. "
            "You are running %2.<br> Would you like to update?<br><h4>Release Notes:</h4>")
             .arg(QString::fromStdString(info.new_shortrev))
@@ -73,7 +73,7 @@ void Updater::OnUpdateAvailable(const NewVersionInformation& info)
     changelog->setOpenExternalLinks(true);
     changelog->setMinimumWidth(400);
 
-    auto* update_later_check = new QCheckBox(tr("Update after closing Baiji VR"));
+    auto* update_later_check = new QCheckBox(tr("Update after closing Boto VR"));
 
     connect(update_later_check, &QCheckBox::toggled, [&](bool checked) { later = checked; });
 

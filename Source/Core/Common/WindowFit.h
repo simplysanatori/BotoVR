@@ -2,7 +2,7 @@
 // Licensed under GPLv3 or any later version
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The size of a window Baiji opens in Steam's Game Mode. gamescope shows the newest window of
+// The size of a window Boto VR opens in Steam's Game Mode. gamescope shows the newest window of
 // the app as the whole picture, scaled to fit SteamVR's 16:9 theater screen: a dialog of another
 // shape filled only part of it, and one taller than the screen lost its buttons under the bottom
 // edge. So every such window gets a 16:9 size inside the main window's. Pure arithmetic, no Qt.

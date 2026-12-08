@@ -11,7 +11,7 @@ namespace IOS::HLE
 {
 std::optional<IPCReply> BluetoothStubDevice::Open(const OpenRequest& request)
 {
-  PanicAlertFmtT("Bluetooth passthrough mode is enabled, but Baiji VR was built without libusb."
+  PanicAlertFmtT("Bluetooth passthrough mode is enabled, but Boto VR was built without libusb."
                  " Passthrough mode cannot be used.");
   return IPCReply(IPC_ENOENT);
 }

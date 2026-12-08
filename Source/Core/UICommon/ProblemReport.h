@@ -67,7 +67,7 @@ enum class Kind
 };
 
 Kind Classify(const LastRun& run);
-// "Baiji VR Crashed"; "" for Manual.
+// "Boto VR Crashed"; "" for Manual.
 std::string ReasonText(Kind kind);
 // "crashed": a tag.
 std::string_view KindKey(Kind kind);
@@ -183,7 +183,7 @@ std::string FullText(const Report& report);
 // Of a saved or sent report: name and contents.
 std::vector<std::pair<std::string, std::string>> GetFiles(const Report& report);
 
-// "baijivr-report-20261125-153012.zip" (local time).
+// "botovr-report-20261125-153012.zip" (local time).
 std::string ZipName(s64 time);
 // Into `dir`, which is made when missing. The zip's path, or empty and why not.
 std::string SaveZip(const Report& report, const std::string& dir, s64 time, std::string* error);

@@ -418,7 +418,7 @@ void SetUserDirectory(std::string custom_path)
       home = "";
     std::string home_path = std::string(home) + DIR_SEP;
 
-    // Linux uses Baiji's own XDG paths (unless a Baiji-specific override or portable
+    // Linux uses Boto VR's own XDG paths (unless a BAIJI_USERPATH override or portable
     // mode is explicitly selected). It never probes legacy emulator paths or migrates
     // their data. The hidden-directory fallback below is only for other POSIX systems:
     // 1. GetExeDirectory()/portable.txt exists

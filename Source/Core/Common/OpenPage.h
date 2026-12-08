@@ -24,7 +24,7 @@ bool IsPage(std::string_view url);
 Opener ChooseOpener(std::string_view path, bool game_mode);
 // Empty: not with this opener, or not this address.
 std::vector<std::string> MakeArguments(Opener opener, std::string_view url);
-// Without what baiji-vr sets for itself: another program has its own libraries and Qt plugins.
+// Without what boto-vr sets for itself: another program has its own libraries and Qt plugins.
 std::vector<std::string> CleanEnvironment(const char* const* environment);
 
 // Steam's Game Mode runs under gamescope.

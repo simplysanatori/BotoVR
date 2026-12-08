@@ -2,7 +2,7 @@
 // Licensed under GPLv3 or any later version
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The game list with the controller, in Baiji's window before a game starts: the D-pad or the left
+// The game list with the controller, in Boto VR's window before a game starts: the D-pad or the left
 // stick move the highlighted game, repeating while held. From Azahar for Frame. Pure arithmetic, no
 // Qt: ListNav is the timing, ButtonPress one button, ListNavAllowed the rule for when the window
 // takes them.
@@ -161,8 +161,8 @@ struct ListNavState
   bool game_running = false;  // a game runs (also paused, with a menu over it)
   bool list_visible = false;  // the game list (not the empty page) shows
   bool popup_open = false;    // a menu or dropdown is open
-  bool dialog_open = false;   // a dialog or another window of Baiji's is shown
-  bool main_active = false;   // Baiji's main window has the keys
+  bool dialog_open = false;   // a dialog or another window of Boto VR's is shown
+  bool main_active = false;   // Boto VR's main window has the keys
 };
 
 // The D-pad, the left stick and A drive the game list only here: no game, the list shown, nothing

@@ -290,7 +290,8 @@ bool IsOtherInstance([[maybe_unused]] int pid)
     return false;
   std::error_code ec;
   const std::string exe = fs::read_symlink(fmt::format("/proc/{}/exe", pid), ec).filename().string();
-  return exe.starts_with("baiji");
+  // "baiji" is the program of Baiji VR 0.9.x, before the rename.
+  return exe.starts_with("botovr") || exe.starts_with("baiji");
 #else
   return false;
 #endif
@@ -314,7 +315,7 @@ std::string ReasonText(Kind kind)
   case Kind::DeviceLost:
     return "Graphics Driver Stopped Responding";
   case Kind::Crashed:
-    return "Baiji VR Crashed";
+    return "Boto VR Crashed";
   case Kind::Unexpected:
     return "Closed Unexpectedly";
   case Kind::Manual:
@@ -670,7 +671,7 @@ std::vector<std::string> FindLogs(const std::string& dir, s64 started)
   std::vector<std::string> found;
   for (const char* const name : {"baiji-launcher.log", MAIN_LOG})
   {
-    // Newest first, as scripts/baiji-vr turns them over.
+    // Newest first, as scripts/boto-vr turns them over.
     std::vector<std::string> files;
     std::error_code ec;
     for (int i = 0; i <= 8; ++i)
@@ -807,7 +808,7 @@ Report BuildCrash(const LastRun& run, const Context& context)
 {
   const Scrubber& scrub = context.scrub;
   Report report = Build(run, Classify(run), context);
-  report.headline = "Baiji VR Closed Unexpectedly";
+  report.headline = "Boto VR Closed Unexpectedly";
   report.reason = ReasonText(report.kind);
   report.detail = scrub.Apply(run.detail);
   report.started = run.started;
@@ -859,7 +860,7 @@ void SetNote(Report* report, std::string_view note, const Scrubber& scrub)
 std::string ReportText(const Report& report)
 {
   const bool manual = report.kind == Kind::Manual;
-  std::string s = manual ? "Baiji VR Problem Report\n\n" : "Baiji VR Crash Report\n\n";
+  std::string s = manual ? "Boto VR Problem Report\n\n" : "Boto VR Crash Report\n\n";
   const auto row = [&s](std::string_view label, std::string_view value) {
     if (!value.empty())
       s += fmt::format("{}: {}\n", label, value);
@@ -943,7 +944,7 @@ std::vector<std::pair<std::string, std::string>> GetFiles(const Report& report)
 
 std::string ZipName(s64 time)
 {
-  return "baijivr-report-" + LocalTime(time, "%Y%m%d-%H%M%S") + ".zip";
+  return "botovr-report-" + LocalTime(time, "%Y%m%d-%H%M%S") + ".zip";
 }
 
 static bool WriteZip(const std::vector<std::pair<std::string, std::string>>& files,

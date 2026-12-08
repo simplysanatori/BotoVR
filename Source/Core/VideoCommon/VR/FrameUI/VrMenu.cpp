@@ -1063,7 +1063,7 @@ void AddGames(Builder* builder, const MenuState& state)
   const float cy = chips.empty() ? (kGamesTopY0 + kGamesTopY1) * 0.5f : kGamesCountCy;
   count.rect = {kGamesX0, cy - 10.0f, kGamesX1, cy + 10.0f};
   if (!games.has_window)
-    count.label = "The list of games is in Baiji VR's window.";
+    count.label = "The list of games is in Boto VR's window.";
   else if (games.list)
     count.label = GameCount(games.shown.size(), !games.search.empty()) + " \u00b7 " + SortName(games.sort);
 

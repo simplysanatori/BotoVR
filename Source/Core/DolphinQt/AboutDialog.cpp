@@ -14,19 +14,20 @@
 
 AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
 {
-  setWindowTitle(tr("About Baiji VR"));
+  setWindowTitle(tr("About Boto VR"));
 
   const QString text =
       QStringLiteral(R"(
-<p style='font-size:38pt; font-weight:400;'>Baiji VR</p>
+<p style='font-size:38pt; font-weight:400;'>Boto VR</p>
 
 <p style='font-size:18pt;'>%VERSION%</p>
 
 <p>
-Baiji VR is a free and open-source GameCube and Wii emulator, an unofficial fork of Baiji.
+Boto VR is a free and open-source GameCube and Wii emulator. It started from thejerf's Baiji.
 </p>
 
 <p>
+<a href='https://github.com/simplysanatori/BotoVR'>Boto VR's project page</a><br>
 <a href='https://github.com/thejerf/baijiSteamVR'>Baiji's project page</a>
 </p>
 
@@ -48,7 +49,7 @@ Licensed under GPL-3.0-or-later; Dolphin's own files are GPL-2.0-or-later. See C
               // your language. If you aren't sure which type is appropriate, see
               // https://en.wikipedia.org/wiki/Quotation_mark#Specific_language_features
                tr("\u00A9 2003-2024+ Dolphin Team. \u201cGameCube\u201d and \u201cWii\u201d are "
-                  "trademarks of Nintendo. Baiji VR is not affiliated with Nintendo.")));
+                  "trademarks of Nintendo. Boto VR is not affiliated with Nintendo.")));
 
   QLabel* logo = new QLabel();
   logo->setPixmap(Resources::GetAppIcon().pixmap(200, 200));

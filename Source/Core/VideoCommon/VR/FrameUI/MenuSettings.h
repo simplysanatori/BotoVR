@@ -135,7 +135,7 @@ enum class Applies
 {
   Now,
   NextGame,
-  NextStart,  // of Baiji VR
+  NextStart,  // of Boto VR
 };
 
 enum class RowDisplay
