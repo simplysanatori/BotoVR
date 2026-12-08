@@ -18,6 +18,9 @@
 
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
+#include "Core/Config/UISettings.h"
+
+#include "UICommon/GameCovers.h"
 
 #include "VideoCommon/VideoConfig.h"
 
@@ -217,7 +220,7 @@ std::vector<SettingRow> MakeGeneralRows()
                                 "Minutes of play between two autosaves.", {}, FormatMinutes);
   for (const int minutes : {1, 2, 5, 10, 15})
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
-  return {
+  std::vector<SettingRow> rows{
       // The Passthrough setting: Black is off. A choice, so that more can come.
       With(MakeChoice(Background, SECTION, RowKind::Segmented, "Background",
                       "What shows behind the screen.",
@@ -260,6 +263,14 @@ std::vector<SettingRow> MakeGeneralRows()
                       {1.0f, 10.0f, 1.0f}, FormatNumber),
            SettingStore::LocalGame),
   };
+  // As Azahar VR's: Download Thumbnails is after it (VrMenu).
+  if (UICommon::COVERS_ARE_SHOWN)
+  {
+    rows.push_back(MakeHeader(SECTION, "Games"));
+    rows.push_back(MakeRow(DownloadGameCovers, SECTION, RowKind::Switch, "Download Game Covers",
+                           "Downloads a cover from libretro-thumbnails for each new game."));
+  }
+  return rows;
 }
 
 std::vector<SettingRow> MakeGraphicsRows()
@@ -590,6 +601,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::Autosave, Config::MAIN_AUTOSAVE_ENABLED),
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
+      Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),

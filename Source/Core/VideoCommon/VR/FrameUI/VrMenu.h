@@ -101,6 +101,7 @@ enum class MenuItem
   FileAdd,
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
   ReportProblem,  // in Settings, General
+  DownloadThumbnails,
   ControlsLink,
   About,
   Support,
@@ -163,7 +164,6 @@ struct MenuGames
     NoCover,
     OwnImage,
     ResetCover,
-    Download,
     NUM_OPTIONS,
   };
   // Of the question.

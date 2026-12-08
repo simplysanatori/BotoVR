@@ -2364,13 +2364,6 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     {
       QueueCover(games.game, CoverChoice::Default);
     }
-    else if (option == MenuGames::Download)
-    {
-      Core::QueueHostJob([](Core::System&) {
-        if (const GamesHost* const host = GetGamesHost())
-          host->download_thumbnails();
-      });
-    }
     break;
   case MenuGames::Popup::Covers:
     QueueCover(games.game, option == 0 ? CoverChoice::Box :
@@ -2653,6 +2646,14 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::ControlsLink:
     QueueControlsPage();
+    break;
+  case MenuItem::DownloadThumbnails:
+    Core::QueueHostJob([](Core::System&) {
+      if (const GamesHost* const host = GetGamesHost())
+        host->download_thumbnails();
+      else
+        VrUi::PostAnswer("Download Thumbnails Needs Boto VR's Window");
+    });
     break;
   case MenuItem::About:
   {

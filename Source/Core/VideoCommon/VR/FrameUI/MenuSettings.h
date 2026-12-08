@@ -48,6 +48,7 @@ enum class SettingId : int
   Autosave,
   AutosaveEvery,
   AutosaveKeep,
+  DownloadGameCovers,
 
   // Graphics
   ScreenDepth,

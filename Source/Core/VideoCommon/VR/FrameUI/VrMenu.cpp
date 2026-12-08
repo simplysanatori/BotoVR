@@ -12,6 +12,7 @@
 
 #include "Common/StringUtil.h"
 #include "Core/VRWiiController.h"
+#include "UICommon/GameCovers.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
 #include "VideoCommon/VR/FrameUI/md3_fonts.h"
 #include "VideoCommon/VR/FrameUI/ui_ttf.h"
@@ -401,7 +402,9 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
 }
 
 // What is after General's settings: a heading, and rows that do something.
-constexpr int HELP_ROWS = 5;
+// Download Thumbnails, under the Games header of the settings, then Help.
+constexpr int GAMES_ROWS = UICommon::COVERS_ARE_SHOWN ? 1 : 0;
+constexpr int HELP_ROWS = GAMES_ROWS + 5;
 
 void AddHelp(Builder* builder, const MenuState& state, float y)
 {
@@ -415,23 +418,34 @@ void AddHelp(Builder* builder, const MenuState& state, float y)
     w.label = label;
     return &w;
   };
-  add(Kind::Header, MenuItem::None, 0, "Help");
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::ReportProblem, 1, "Report a Problem"))
+  if (GAMES_ROWS != 0)
+  {
+    if (MenuWidget* const w = add(Kind::Action, MenuItem::DownloadThumbnails, 0,
+                                  "Download Thumbnails"))
+    {
+      w->value = "Download";
+      w->tooltip = "Downloads covers for the games that have none.";
+    }
+  }
+  add(Kind::Header, MenuItem::None, GAMES_ROWS, "Help");
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::ReportProblem, GAMES_ROWS + 1,
+                                "Report a Problem"))
   {
     w->value = "Save Report";
     w->tooltip = "Saves a report to your Downloads folder. Nothing is sent.";
   }
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::ControlsLink, 2, "Controls Page"))
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::ControlsLink, GAMES_ROWS + 2, "Controls Page"))
   {
     w->value = "Open Page";
     w->tooltip = "Opens the list of controls on GitHub.";
   }
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::About, 3, "About Boto VR"))
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::About, GAMES_ROWS + 3, "About Boto VR"))
   {
     w->value = state.version.empty() ? "Boto VR" : state.version;
     w->tooltip = "Shows the version and the build.";
   }
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, 4, "Support simplysanatori"))
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, GAMES_ROWS + 4,
+                                "Support simplysanatori"))
   {
     w->value = "ko-fi.com/sana748653";
     w->tooltip = "Opens the page.";
@@ -1177,7 +1191,7 @@ void AddGames(Builder* builder, const MenuState& state)
     }
     AddMenu(builder, anchor, kGamesOptionsMenuW,
             {game->path == games.running ? "Continue" : "Play", "Favourite", "Choose Another Cover",
-             "No Cover", "Use My Own Image", "Reset Cover", "Download Thumbnails"},
+             "No Cover", "Use My Own Image", "Reset Cover"},
             game->favorite ? MenuGames::Favourite : -1);
     break;
   }
