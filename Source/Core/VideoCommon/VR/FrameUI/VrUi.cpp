@@ -32,6 +32,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/FastForward.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/GameSettingScope.h"
 #include "Core/HW/GCPad.h"
@@ -440,10 +441,7 @@ private:
 
 void QueueFastForward(bool on)
 {
-  Core::QueueHostJob([on](Core::System&) {
-    const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
-    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
-  });
+  Core::QueueHostJob([on](Core::System& system) { FastForward::Set(system, on); });
 }
 
 // What the pacing thread needs of the config, read where the config may be read. Host thread.

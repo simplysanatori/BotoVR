@@ -28,6 +28,7 @@
 #include "Core/Config/UISettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/FastForward.h"
 #include "Core/FreeLookManager.h"
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/IOS.h"
@@ -184,10 +185,9 @@ static void HandleFlatShortcuts(const Common::VR::FlatShortcuts::Pressed& presse
   }
   if (pressed.fast_forward)
   {
-    Core::QueueHostJob([](Core::System&) {
-      const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
-      const bool on = Config::Get(Config::MAIN_EMULATION_SPEED) == normal;
-      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
+    Core::QueueHostJob([](Core::System& system) {
+      const bool on = !FastForward::IsOn();
+      FastForward::Set(system, on);
       OSD::AddMessage(on ? "Fast Forward" : "Normal Speed");
     });
   }
@@ -1059,7 +1059,7 @@ void HotkeyScheduler::Run()
       const bool finder_forces_audio_mute =
           CullingCodeFinder::GetInstance().IsAudioMuteRuntimeOverrideActive();
       const bool wants_temp_audio_mute =
-          finder_forces_audio_mute ||
+          finder_forces_audio_mute || FastForward::MutesAudio() ||
           (throttle_hotkey_active && Config::Get(Config::MAIN_AUDIO_MUTE_ON_DISABLED_SPEED_LIMIT));
 
       Core::SetIsThrottlerTempDisabled(throttle_hotkey_active || finder_forces_turbo);

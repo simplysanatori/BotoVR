@@ -163,6 +163,7 @@ private:
   void AddScreenRows(QGridLayout* layout);
   void AddMenuAndPointers();
   void AddAutosave();
+  void AddFastForward();
   void AddTools(QVBoxLayout* layout);
 
   void OnEmulationStateChanged(Core::State state);

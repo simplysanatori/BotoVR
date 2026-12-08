@@ -92,6 +92,7 @@ Changes are for the game's next start.
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
 | **Frame Pacing** | **Every Refresh**: a picture at each refresh of the headset. **Match Game**: one for each frame of the game, and SteamVR smooths the motion |
 | **Refresh Rate** | A multiple of the game's frame rate is smoothest, for example 120 Hz for 60 FPS |
+| **Fast Forward Audio** | **Sped Up**, **Normal Pitch** or **Muted**. Per game too |
 | **Autosave** | A state while you play and when you close the game. Off by default |
 | **Every** | Minutes of play between two autosaves: 5 by default |
 | **Keep** | How many: 3 by default |

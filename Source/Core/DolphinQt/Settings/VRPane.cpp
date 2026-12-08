@@ -168,6 +168,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::MAIN_AUTOSAVE_KEEP.GetLocation(),
        {tr("Keep"), tr("Older ones are deleted.")}},
 
+      // Fast Forward
+      {Config::MAIN_FAST_FORWARD_AUDIO.GetLocation(),
+       {tr("Fast Forward Audio"), tr("What the game's sound does during Fast Forward.")}},
+
       // Advanced
       {Config::GFX_VR_REFERENCE_SPACE_MODE.GetLocation(),
        {tr("Starting Position"),
@@ -737,6 +741,7 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
   m_page->AddHeadset();
   AddMenuAndPointers();
   AddAutosave();
+  AddFastForward();
   AddTools(m_page->AddAdvanced());
 
   connect(m_page->m_forced_vbi_frequency, &QComboBox::currentIndexChanged, this,
@@ -843,6 +848,15 @@ void VRPane::AddAutosave()
   connect(enabled, &QCheckBox::toggled, this, update);
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, update);
   update();
+}
+
+void VRPane::AddFastForward()
+{
+  auto* const layout = m_page->AddGroup(tr("Fast Forward"), VRSettingsPage::ALL);
+  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_AUDIO,
+                         {{tr("Sped Up"), 0},
+                          {tr("Normal Pitch"), 1},
+                          {tr("Muted"), 2}});
 }
 
 void VRPane::AddTools(QVBoxLayout* layout)

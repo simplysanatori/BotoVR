@@ -46,6 +46,7 @@ enum class SettingId : int
   Autosave,
   AutosaveEvery,
   AutosaveKeep,
+  FastForwardAudio,
 
   // Graphics
   ScreenDepth,
