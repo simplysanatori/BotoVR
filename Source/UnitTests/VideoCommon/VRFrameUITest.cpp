@@ -30,6 +30,7 @@
 #include "Common/VR/PadFilter.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
+#include "VideoCommon/VR/FrameUI/window_parallax.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
 
@@ -580,6 +581,61 @@ TEST(VRFrameUI, ShaderRowFitsItsMenu)
   EXPECT_EQ(options[0].label, "Off");
   EXPECT_EQ(FormatValue(row, 0.0f, state), "Off");
   EXPECT_EQ(FormatValue(row, 2.0f, state), "FXAA");
+}
+
+// Azahar VR's test of its HoloFollow, at 90 Hz, then at 30 game frames a second.
+TEST(VRFrameUI, WindowParallaxFollowsAMoveNotAPlace)
+{
+  constexpr float HALF_IPD = 0.032f;
+  for (const float hz : {90.0f, 30.0f})
+  {
+    const float dt = 1.0f / hz;
+    const auto steps = [hz](float seconds) { return static_cast<int>(seconds * hz); };
+    WindowParallax h;
+    // Sitting 10 cm off centre: no shift at the start, none later.
+    EXPECT_EQ(h.Step(0.10f, HALF_IPD, dt), 0.0f);
+    float v = 0.0f;
+    for (int i = 0; i < steps(13.3f); ++i)
+      v = h.Step(0.10f, HALF_IPD, dt);
+    EXPECT_LT(std::abs(v), 0.01f);
+    // A quick 2 cm lean to the right: positive, under one eye's shift.
+    for (int i = 0; i < steps(0.11f); ++i)
+      v = h.Step(0.12f, HALF_IPD, dt);
+    EXPECT_GT(v, 0.4f);
+    EXPECT_LE(v, 1.0f);
+    // A big lean is clamped to one eye's shift,
+    for (int i = 0; i < steps(0.22f); ++i)
+      v = h.Step(0.40f, HALF_IPD, dt);
+    EXPECT_NEAR(v, 1.0f, 0.02f);
+    // and back to the rest over time.
+    for (int i = 0; i < steps(33.3f); ++i)
+      v = h.Step(0.40f, HALF_IPD, dt);
+    EXPECT_LT(std::abs(v), 0.05f);
+    h.Reset();
+    EXPECT_EQ(h.Step(-0.3f, HALF_IPD, dt), 0.0f);
+  }
+  // A long pause is one short step: the rest does not jump to the head.
+  WindowParallax h;
+  h.Step(0.0f, HALF_IPD, 0.0f);
+  EXPECT_GT(h.Step(0.032f, HALF_IPD, 60.0f), 0.5f);
+}
+
+TEST(VRFrameUI, WindowParallaxMeasuresAlongTheScreen)
+{
+  FrameXr::Input::Posef screen;
+  screen.position = {0.0f, 1.5f, -2.0f};
+  EXPECT_NEAR(HeadAcross({0.1f, 1.5f, 0.0f}, screen), 0.1f, 1e-6f);
+  EXPECT_NEAR(HeadAcross({-0.1f, 1.7f, -0.5f}, screen), -0.1f, 1e-6f);
+  // A screen turned 90 degrees to the left (about +Y) has its right along -Z.
+  const float s = std::sqrt(0.5f);
+  screen.orientation = {0.0f, s, 0.0f, s};
+  EXPECT_NEAR(HeadAcross({0.0f, 1.5f, -2.3f}, screen), 0.3f, 1e-5f);
+  EXPECT_NEAR(HeadAcross({0.4f, 1.5f, -2.0f}, screen), 0.0f, 1e-5f);
+  // The row.
+  const SettingRow& row = GetSettingRow(SettingId::WindowParallax);
+  EXPECT_EQ(row.label, "Window Parallax");
+  EXPECT_EQ(row.display, RowDisplay::Screen);
+  EXPECT_FALSE(Config::GFX_VR_WINDOW_PARALLAX.GetDefaultValue());
 }
 
 TEST(VRFrameUI, Rail)

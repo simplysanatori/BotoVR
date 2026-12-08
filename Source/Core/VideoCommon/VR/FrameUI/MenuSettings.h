@@ -51,6 +51,7 @@ enum class SettingId : int
   ScreenDepth,
   Convergence,
   ScreenHudDepth,
+  WindowParallax,
   InternalResolution,
   DynamicResolution,
   TextureFiltering,

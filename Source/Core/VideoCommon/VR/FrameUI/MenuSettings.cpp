@@ -286,6 +286,10 @@ std::vector<SettingRow> MakeGraphicsRows()
                        Config::GFX_VR_SCREEN_HUD_DEPTH_STEP},
                       FormatHudShift),
            SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(WindowParallax, SECTION, RowKind::Switch, "Window Parallax",
+                   "Moving your head sideways slides near things against far ones, as through a "
+                   "window."),
+           SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -667,6 +671,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
+      Bind(SettingId::WindowParallax, Config::GFX_VR_WINDOW_PARALLAX),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),

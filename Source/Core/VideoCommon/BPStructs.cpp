@@ -417,6 +417,9 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
         if (g_framebuffer_manager)
           g_framebuffer_manager->RequestVRClearEFB();
       }
+      // Window Parallax: the head's place for the next game frame, in FIFO order like the pose.
+      if (g_ActiveConfig.vr_stereo_screen && VR::g_openxr)
+        system.GetGeometryShaderManager().LatchWindowParallax();
 #endif
 
       if (g_ActiveConfig.bImmediateXFB)

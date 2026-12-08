@@ -82,6 +82,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
            "screen's size. Lower is easier on the eyes.")}},
       {Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
        {tr("HUD Depth"), tr("Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.")}},
+      {Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
+       {tr("Window Parallax"), tr("Moving your head sideways slides near things against far ones, "
+                                  "as through a window.")}},
       {Config::GFX_STEREO_CONVERGENCE.GetLocation(),
        {tr("Convergence"),
         tr("The game distance that sits at the screen. Higher brings the world nearer.")}},
@@ -533,6 +536,7 @@ QGridLayout* VRSettingsPage::AddScreen()
             [](float value) {
               return std::abs(value) < 0.5f ? tr("Off") : QString::asprintf("%+.0f", value);
             });
+  AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX);
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);
@@ -988,7 +992,7 @@ void VRPane::ResetSettings()
   reset(Config::GFX_VR_VIRTUAL_SCREEN, Config::GFX_VR_SCREEN_DISTANCE, Config::GFX_VR_SCREEN_SIZE,
         Config::GFX_VR_SCREEN_YAW, Config::GFX_VR_SCREEN_PITCH, Config::GFX_VR_HUD_THICKNESS,
         Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE, Config::GFX_VR_SCREEN_HUD_DEPTH,
-        Config::GFX_VR_LOCK_SCREEN);
+        Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_LOCK_SCREEN);
 
   // Immersive
   reset(Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_STEREO_SEPARATION,
