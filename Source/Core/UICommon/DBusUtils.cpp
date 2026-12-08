@@ -20,7 +20,7 @@ static bool InhibitMate();
 static bool InhibitPortal();
 static void Uninhibit();
 
-static constexpr char s_app_id[] = "org.baijisteamvr.BaijiSteamVR";
+static constexpr char s_app_id[] = "io.github.simplysanatori.BotoVR";
 
 // Cookie for the org.freedesktop.ScreenSaver interface
 static uint32_t s_fdo_cookie = 0;

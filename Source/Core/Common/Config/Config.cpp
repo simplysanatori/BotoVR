@@ -155,8 +155,8 @@ void ClearCurrentRunLayer()
 }
 
 static const std::map<System, std::string> system_to_name = {
-#ifdef BAIJI_STEAMVR
-    {System::Main, "BaijiSteamVR"},
+#ifdef BOTOVR_STEAMVR
+    {System::Main, "BotoVR"},
 #else
     {System::Main, "Dolphin"},
 #endif
@@ -182,6 +182,11 @@ std::optional<System> GetSystemFromName(const std::string& name)
   const auto system = std::ranges::find(system_to_name, name, Common::Projection::Value{});
   if (system != system_to_name.end())
     return system->first;
+#ifdef BOTOVR_STEAMVR
+  // The main settings' name in 0.9.x, as game INI files of that time have it.
+  if (name == "BaijiSteamVR")
+    return System::Main;
+#endif
 
   return {};
 }

@@ -2056,7 +2056,7 @@ AbstractFramebuffer* VulkanOpenXR::AcquireEyeFramebuffer(uint32_t eye_index)
   // OverrideImageLayout below changes texture state that queued commands may read.
   DrainRecordingWorkerForDirectAccess();
   ASSERT(eye_index < 2);
-#if defined(BAIJI_STEAMVR)
+#if defined(BOTOVR_STEAMVR)
   // Do not acquire a second XR image pair while the previous pair is still being written.
   // The submit worker releases/publishes the pending pair after its fence signals; meanwhile
   // the pacing thread keeps reprojecting the last completed pair.
@@ -2223,7 +2223,7 @@ void VulkanOpenXR::ReleaseEyeTexture(uint32_t eye_index)
   if (!m_image_acquired[eye_index])
     return;
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.stereo_mode == StereoMode::SBS)
   {
     // Frame StereoScreen: render both eyes before giving either image back.
@@ -2617,7 +2617,7 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
   DrainRecordingWorkerForDirectAccess();
   ASSERT(VR::g_openxr != nullptr);
 
-#if defined(BAIJI_STEAMVR)
+#if defined(BOTOVR_STEAMVR)
   // Keep displaying the last completed pair while the submit worker finishes the prior pair.
   if (m_stereo_finalization_in_flight.load(std::memory_order_acquire))
   {

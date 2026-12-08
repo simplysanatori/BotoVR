@@ -1,0 +1,7 @@
+// Made by CMake (UICommon/CMakeLists.txt). Never commit the made file.
+#pragma once
+
+// Where Send Report sends to; "" takes Send Report away (Save Report stays).
+#define BOTOVR_REPORT_DSN "@BOTOVR_REPORT_DSN_VALUE@"
+// "production" in a release build (BOTOVR_RELEASE_BUILD), else "development".
+#define BOTOVR_REPORT_ENVIRONMENT "@BOTOVR_REPORT_ENVIRONMENT_VALUE@"

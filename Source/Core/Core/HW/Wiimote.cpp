@@ -170,7 +170,7 @@ Common::Quaternion GetMotionOrientation(const Common::VR::OpenXRControllerState&
 }
 
 // dolphinXR Wii Remote Motion (GFX_VR_WIIMOTE_MOTION_MODEL): gyroscope from pose changes,
-// accelerometer lever, fixed pointer range and a timed off-screen hide. Off: Baiji 0.9.1's motion.
+// accelerometer lever, fixed pointer range and a timed off-screen hide. Off: the motion of 0.9.1.
 bool MotionModelOn()
 {
   return Config::Get(Config::GFX_VR_WIIMOTE_MOTION_MODEL);
@@ -182,7 +182,7 @@ float MotionPitchDegrees()
   return MotionModelOn() ? Config::Get(Config::GFX_VR_WIIMOTE_MOTION_PITCH) : 0.0f;
 }
 
-// Baiji 0.9.1's motion (dolphinXR Wii Remote Motion off).
+// The motion of 0.9.1 (dolphinXR Wii Remote Motion off).
 struct OpenXRVelocityHistory
 {
   bool has_pose_sample = false;
@@ -514,7 +514,7 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
   Wiimote::OpenXRGyroSteering gyro_steering;
   u64 gyro_ticks = 0;
   Common::Vec3 gyro{};
-  // Baiji 0.9.1's motion (dolphinXR Wii Remote Motion off).
+  // The motion of 0.9.1 (dolphinXR Wii Remote Motion off).
   bool motion_model = false;
   OpenXRVelocityHistory left_history_091;
   OpenXRVelocityHistory right_history_091;

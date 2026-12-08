@@ -9,4 +9,4 @@ Exec=/home/steamos/botovr/bin/boto-vr
 TryExec=/home/steamos/botovr/bin/boto-vr
 Terminal=false
 Categories=Game;Emulator;
-StartupWMClass=BaijiSteamVR
+StartupWMClass=botovr

@@ -108,7 +108,7 @@ LastRun MakeRun()
 {
   LastRun run;
   run.started = 1700000000;
-  run.program = {"0.9.0 (abc, main)", "baijivr@0.9.0", "/home/player/botovr/bin/botovr",
+  run.program = {"0.9.0 (abc, main)", "botovr@0.9.0", "/home/player/botovr/bin/botovr",
                  "00112233445566778899aabbccddeeff00112233"};
   run.game.id = "GM8E01";
   run.game.revision = 2;
@@ -239,7 +239,7 @@ TEST(ProblemReport, MarkerRoundTrip)
 {
   CrashRecord::Game game{"GM8E01", 2, "Metroid = Prime", "Flat", "gpu", "driver 1", "A: b=c\n\nD: e\n"};
   const std::string text =
-      CrashRecord::MarkerText(77, 1700000000, {"1 (a)", "baijivr@1", "/x/botovr", "ab"}, game,
+      CrashRecord::MarkerText(77, 1700000000, {"1 (a)", "botovr@1", "/x/botovr", "ab"}, game,
                               CrashRecord::Cause::DeviceLost, "Device lost in vkQueueSubmit");
   LastRun run;
   ParseMarker(text, &run);
@@ -347,10 +347,10 @@ TEST(ProblemReport, LogsOfARun)
     WriteFile(dir / name, "x\n");
     SetAge(dir / name, time);
   };
-  log("baiji-launcher.log", 5000);
-  log("baiji-launcher.log.old", 4000);
-  log("baiji-launcher.log.old2", 3000);
-  log("baiji-launcher.log.old3", 2000);
+  log("boto-vr-launcher.log", 5000);
+  log("boto-vr-launcher.log.old", 4000);
+  log("boto-vr-launcher.log.old2", 3000);
+  log("boto-vr-launcher.log.old3", 2000);
   log("dolphin.log.old", 3000);
   const auto find = [&dir](s64 started) {
     std::vector<std::string> names;
@@ -359,11 +359,11 @@ TEST(ProblemReport, LogsOfARun)
     return names;
   };
   // This run's, and the one before it.
-  EXPECT_EQ(find(0), (std::vector<std::string>{"baiji-launcher.log", "baiji-launcher.log.old",
+  EXPECT_EQ(find(0), (std::vector<std::string>{"boto-vr-launcher.log", "boto-vr-launcher.log.old",
                                                "dolphin.log.old"}));
   // Of the run that started at 2500: another has run since.
-  EXPECT_EQ(find(2500), (std::vector<std::string>{"baiji-launcher.log.old2",
-                                                  "baiji-launcher.log.old3", "dolphin.log.old"}));
+  EXPECT_EQ(find(2500), (std::vector<std::string>{"boto-vr-launcher.log.old2",
+                                                  "boto-vr-launcher.log.old3", "dolphin.log.old"}));
 }
 
 TEST(ProblemReport, LastLinesOfALog)
@@ -387,7 +387,7 @@ TEST(ProblemReport, LastLinesOfALog)
 TEST(ProblemReport, ManualReport)
 {
   const TempDir dir;
-  WriteFile(dir / "baiji-launcher.log", "opened /home/player/a.iso on player-frame from 10.0.0.7\n");
+  WriteFile(dir / "boto-vr-launcher.log", "opened /home/player/a.iso on player-frame from 10.0.0.7\n");
   LastRun now = MakeRun();
   now.settings.clear();
   now.started = 0;
@@ -417,11 +417,11 @@ Settings
 )");
   EXPECT_EQ(FullText(report),
             ReportText(report) +
-                "\nbaiji-launcher.log (Last 1 Lines)\nopened ~/a.iso on <host> from <ip>\n");
+                "\nboto-vr-launcher.log (Last 1 Lines)\nopened ~/a.iso on <host> from <ip>\n");
   const auto files = GetFiles(report);
   ASSERT_EQ(files.size(), 2u);
   EXPECT_EQ(files[0].first, "report.txt");
-  EXPECT_EQ(files[1].first, "baiji-launcher.log");
+  EXPECT_EQ(files[1].first, "boto-vr-launcher.log");
 }
 
 TEST(ProblemReport, WithoutAGame)
@@ -479,8 +479,8 @@ Modules
 TEST(ProblemReport, Zip)
 {
   const TempDir dir;
-  WriteFile(dir / "logs/baiji-launcher.log", std::string(5000, 'a') + "\nb\n");
-  WriteFile(dir / "logs/baiji-launcher.log.old", "c\n");
+  WriteFile(dir / "logs/boto-vr-launcher.log", std::string(5000, 'a') + "\nb\n");
+  WriteFile(dir / "logs/boto-vr-launcher.log.old", "c\n");
   LastRun now = MakeRun();
   now.started = 0;
   const Report report = BuildManual(now, MakeContext(dir / "logs/"));
@@ -550,16 +550,16 @@ TEST(ProblemReport, EnvelopeBytes)
   Report report;
   report.headline = "Report a Problem";
   report.version = "0.9.0 a";
-  report.release = "baijivr@0.9.0";
+  report.release = "botovr@0.9.0";
   report.os = "SteamOS";
   report.note = "Hi \"you\"";
-  report.logs.push_back({"baiji-launcher.log", "one\ntwo\n", 2});
+  report.logs.push_back({"boto-vr-launcher.log", "one\ntwo\n", 2});
   const std::string text = ReportText(report);
   const std::string event =
       R"({"environment":"development","event_id":"0123","extra":{"note":"Hi \"you\"",)"
       R"("system":"SteamOS","version":"0.9.0 a"},"level":"warning",)"
-      R"("message":{"formatted":"Hi \"you\""},"platform":"native","release":"baijivr@0.9.0",)"
-      R"("sdk":{"name":"baijivr","settings":{"infer_ip":"never"},"version":"1"},"server_name":"",)"
+      R"("message":{"formatted":"Hi \"you\""},"platform":"native","release":"botovr@0.9.0",)"
+      R"("sdk":{"name":"botovr","settings":{"infer_ip":"never"},"version":"1"},"server_name":"",)"
       R"("tags":{"reason":"manual","report":"manual"},"timestamp":1700000000,)"
       R"("user":{"geo":{}}})";
   EXPECT_EQ(MakeEnvelope(report, "0123", 1700000000),
@@ -572,7 +572,7 @@ TEST(ProblemReport, EnvelopeBytes)
                             R"("type":"attachment"}})",
                             text.size()) +
                 "\n" + text + "\n" +
-                R"({"content_type":"text\/plain","filename":"baiji-launcher.log","length":8,)"
+                R"({"content_type":"text\/plain","filename":"boto-vr-launcher.log","length":8,)"
                 R"("type":"attachment"})"
                 "\none\ntwo\n\n");
 }
@@ -580,7 +580,7 @@ TEST(ProblemReport, EnvelopeBytes)
 TEST(ProblemReport, EnvelopeOfACrash)
 {
   const TempDir dir;
-  WriteFile(dir / "baiji-launcher.log", "/home/player/x\n");
+  WriteFile(dir / "boto-vr-launcher.log", "/home/player/x\n");
   Report report = BuildCrash(MakeCrashRun(), MakeContext(dir.Get()));
   SetNote(&report, "I opened /home/player/x", SOMEBODY);
   const std::string envelope = MakeEnvelope(report, std::string(32, 'a'), 1700000000);
@@ -590,7 +590,7 @@ TEST(ProblemReport, EnvelopeOfACrash)
   ASSERT_EQ(items.size(), 3u);
   const picojson::value event = ParseJson(items[0].data);
   EXPECT_EQ(event.get("level").to_str(), "fatal");
-  EXPECT_EQ(event.get("release").to_str(), "baijivr@0.9.0");
+  EXPECT_EQ(event.get("release").to_str(), "botovr@0.9.0");
   EXPECT_EQ(event.get("tags").get("report").to_str(), "crash");
   EXPECT_EQ(event.get("tags").get("mode").to_str(), "vr");
   EXPECT_EQ(event.get("tags").get("game_id").to_str(), "GM8E01");
@@ -732,9 +732,9 @@ TEST(ProblemReport, SendToAStub)
   ASSERT_NE(body, std::string::npos);
   const std::string headers = request.substr(0, body + 2);
   EXPECT_TRUE(headers.contains("\r\nX-Sentry-Auth: Sentry sentry_version=7, "
-                               "sentry_client=baijivr/1, sentry_key=testkey\r\n"));
+                               "sentry_client=botovr/1, sentry_key=testkey\r\n"));
   EXPECT_TRUE(headers.contains("\r\nContent-Type: application/x-sentry-envelope\r\n"));
-  EXPECT_TRUE(headers.contains("\r\nUser-Agent: baijivr/1\r\n"));
+  EXPECT_TRUE(headers.contains("\r\nUser-Agent: botovr/1\r\n"));
   EXPECT_FALSE(headers.contains("Expect:"));
   picojson::value header;
   const auto items = ParseEnvelope(std::string_view(request).substr(body + 4), &header);
@@ -793,7 +793,7 @@ TEST(ProblemReport, BuildWithoutAnAddress)
   const std::string script = GetRepository() + "/Tools/report-dsn.sh";
   const TempDir dir;
   const auto run = [&](const std::string& environment, const std::string& arguments) {
-    return RunCommand("env -u BAIJI_REPORT_DSN HOME='" + dir.Get() + "' " + environment + " bash '" +
+    return RunCommand("env -u BOTOVR_REPORT_DSN HOME='" + dir.Get() + "' " + environment + " bash '" +
                       script + "' " + arguments + " > '" + (dir / "out") + "' 2>&1");
   };
   EXPECT_EQ(run("", ""), 1);
@@ -802,17 +802,21 @@ TEST(ProblemReport, BuildWithoutAnAddress)
   EXPECT_EQ(run("", to_file), 1);
   EXPECT_FALSE(fs::exists(dir / "dsn"));
 
-  EXPECT_EQ(run("BAIJI_REPORT_DSN=https://sekret@example.com/1", to_file), 0);
+  EXPECT_EQ(run("BOTOVR_REPORT_DSN=https://sekret@example.com/1", to_file), 0);
   EXPECT_EQ(ReadFile(dir / "out"), "Report DSN: found (the environment)\n");
   EXPECT_EQ(ReadFile(dir / "dsn"), "https://sekret@example.com/1\n");
   EXPECT_EQ(fs::status(dir / "dsn").permissions(), fs::perms::owner_read | fs::perms::owner_write);
 
-  WriteFile(dir / ".config/baijivr-dev/sentry-dsn", "https://filekey@example.com/2 \n");
+  // The folder before the rename, then the new one, which wins.
+  WriteFile(dir / ".config/baijivr-dev/sentry-dsn", "https://oldkey@example.com/3\n");
+  EXPECT_EQ(run("", to_file), 0);
+  EXPECT_EQ(ReadFile(dir / "dsn"), "https://oldkey@example.com/3\n");
+  WriteFile(dir / ".config/botovr-dev/sentry-dsn", "https://filekey@example.com/2 \n");
   EXPECT_EQ(run("", to_file), 0);
   EXPECT_EQ(ReadFile(dir / "dsn"), "https://filekey@example.com/2\n");
   EXPECT_FALSE(ReadFile(dir / "out").contains("filekey"));
 
-  EXPECT_EQ(run("BAIJI_REPORT_DSN='https://sekret@example.com/1\"; rm'", to_file), 2);
+  EXPECT_EQ(run("BOTOVR_REPORT_DSN='https://sekret@example.com/1\"; rm'", to_file), 2);
   EXPECT_FALSE(ReadFile(dir / "out").contains("sekret"));
 }
 
@@ -824,30 +828,30 @@ TEST(ProblemReport, TheLauncherKeepsTheLogsOfTheLastRuns)
   for (const bool debug : {false, true})
   {
     const TempDir home;
-    const std::string logs = home / ".local/share/baiji/Logs/";
+    const std::string logs = home / ".local/share/botovr/Logs/";
     WriteFile(home / "root/bin/botovr", "#!/usr/bin/env bash\necho \"run $RUN\"\n"
                                        "[[ -z \"$FULL\" ]] || echo \"full $RUN\" >> '" +
                                            logs + "dolphin.log'\n");
     fs::permissions(home / "root/bin/botovr", fs::perms::owner_all);
     if (debug)
-      WriteFile(home / ".config/baiji/debug-logging", "");
+      WriteFile(home / ".config/botovr/debug-logging", "");
     const auto run = [&](int number, bool full) {
-      return RunCommand(fmt::format("env HOME='{}' BAIJI_ROOT='{}' RUN={} FULL={} bash '{}'",
+      return RunCommand(fmt::format("env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME HOME='{}' BOTOVR_ROOT='{}' RUN={} FULL={} bash '{}'",
                                     home.Get(), home / "root", number, full ? "1" : "", script));
     };
     // The first run has nothing to turn over, not even the folder.
     EXPECT_EQ(run(1, false), 0);
-    EXPECT_EQ(ReadFile(logs + "baiji-launcher.log"), "run 1\n");
-    EXPECT_FALSE(fs::exists(logs + "baiji-launcher.log.old"));
+    EXPECT_EQ(ReadFile(logs + "boto-vr-launcher.log"), "run 1\n");
+    EXPECT_FALSE(fs::exists(logs + "boto-vr-launcher.log.old"));
     EXPECT_EQ(run(2, true), 0);
-    EXPECT_EQ(ReadFile(logs + "baiji-launcher.log.old"), "run 1\n");
+    EXPECT_EQ(ReadFile(logs + "boto-vr-launcher.log.old"), "run 1\n");
     for (int i = 3; i <= 12; ++i)
       EXPECT_EQ(run(i, i <= 4), 0);
-    EXPECT_EQ(ReadFile(logs + "baiji-launcher.log"), "run 12\n");
-    EXPECT_EQ(ReadFile(logs + "baiji-launcher.log.old"), "run 11\n");
+    EXPECT_EQ(ReadFile(logs + "boto-vr-launcher.log"), "run 12\n");
+    EXPECT_EQ(ReadFile(logs + "boto-vr-launcher.log.old"), "run 11\n");
     for (int i = 2; i <= 8; ++i)
-      EXPECT_EQ(ReadFile(fmt::format("{}baiji-launcher.log.old{}", logs, i)), fmt::format("run {}\n", 12 - i));
-    EXPECT_FALSE(fs::exists(logs + "baiji-launcher.log.old9"));
+      EXPECT_EQ(ReadFile(fmt::format("{}boto-vr-launcher.log.old{}", logs, i)), fmt::format("run {}\n", 12 - i));
+    EXPECT_FALSE(fs::exists(logs + "boto-vr-launcher.log.old9"));
     // A run without the other log turns none over.
     EXPECT_FALSE(fs::exists(logs + "dolphin.log"));
     EXPECT_EQ(ReadFile(logs + "dolphin.log.old"), "full 4\n");

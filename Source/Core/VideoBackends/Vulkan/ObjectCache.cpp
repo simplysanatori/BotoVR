@@ -635,7 +635,7 @@ void FillFoveationDensityLayer(u8* dst, u32 map_width, u32 map_height, u32 texel
     }
   }
 }
-// Baiji 0.9.1's map, used without Smart Foveated EFB: a radially symmetric density falloff.
+// The map of 0.9.1, used without Smart Foveated EFB: a radially symmetric density falloff.
 // R8G8_UNORM texels hold (x, y) shading density: 255 = full rate, 128 = half rate per axis, and
 // so on. The GPU quantizes to the rates it supports (Adreno: 1, 1/2, 1/4 per axis).
 void FillRadialFoveationDensityLayer(u8* dst, u32 width, u32 height, int level)
@@ -715,7 +715,7 @@ VkImageView ObjectCache::GetEFBFragmentDensityMapView(u32 fb_width, u32 fb_heigh
     return VK_NULL_HANDLE;
   }
 
-  // Without Smart Foveated EFB the map is fixed: a new level makes a new map (Baiji 0.9.1).
+  // Without Smart Foveated EFB the map is fixed: a new level makes a new map (as in 0.9.1).
   if (m_efb_fdm_view != VK_NULL_HANDLE && m_efb_fdm_fb_width == fb_width &&
       m_efb_fdm_fb_height == fb_height && m_efb_fdm_layers == layers &&
       (g_ActiveConfig.vr_smart_efb_foveation ||

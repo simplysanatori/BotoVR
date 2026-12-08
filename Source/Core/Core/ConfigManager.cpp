@@ -333,7 +333,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "ForcedVBIFrequency", Config::GFX_VR_FORCED_VBI_FREQUENCY);
   if (!has_forced_vbi_frequency)
     ApplyVRSetting(values, "AutoVBIFromHMD", Config::GFX_VR_AUTO_VBI_FROM_HMD);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   // Immersive VR on the Frame needs Exact Screen Depth off and Auto-Exclude EFB Effects on by
   // default (GetVRExactScreenDepth). The bundled profiles' values for these two were not made on
   // the Frame, so in Immersive VR only the player's own values (GFX.ini, the game's settings, a

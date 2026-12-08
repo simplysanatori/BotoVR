@@ -229,7 +229,7 @@ extern const Info<int> GFX_VR_STATS_POSITION;
 extern const Info<float> GFX_VR_HEAD_LOCKED_CURVATURE;
 extern const Info<bool> GFX_VR_DONT_CLEAR_SCREEN;
 extern const Info<bool> GFX_VR_LOAD_CUSTOM_SHADERS;
-// No CPU culling at all in VR (Baiji 0.9.1's "Show Missing Objects"); wins over HeadCPUCull.
+// No CPU culling at all in VR (0.9.1's "Show Missing Objects"); wins over HeadCPUCull.
 extern const Info<bool> GFX_VR_DISABLE_CPU_CULL;
 // Off: CPU culling in VR as in 0.9.1 (CPU Cull setting, the game's view). On: the head cone.
 extern const Info<bool> GFX_VR_HEAD_CPU_CULL;

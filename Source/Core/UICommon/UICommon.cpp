@@ -410,7 +410,7 @@ void SetUserDirectory(std::string custom_path)
   }
   else
   {
-    const char* env_path = getenv("BAIJI_USERPATH");
+    const char* env_path = getenv("BOTOVR_USERPATH");
     const char* home = getenv("HOME");
     if (!home)
       home = getenv("PWD");
@@ -418,13 +418,13 @@ void SetUserDirectory(std::string custom_path)
       home = "";
     std::string home_path = std::string(home) + DIR_SEP;
 
-    // Linux uses Boto VR's own XDG paths (unless a BAIJI_USERPATH override or portable
+    // Linux uses Boto VR's own XDG paths (unless a BOTOVR_USERPATH override or portable
     // mode is explicitly selected). It never probes legacy emulator paths or migrates
     // their data. The hidden-directory fallback below is only for other POSIX systems:
     // 1. GetExeDirectory()/portable.txt exists
     //    -> Use GetExeDirectory()/User
-    // 2. $BAIJI_USERPATH is set
-    //    -> Use $BAIJI_USERPATH
+    // 2. $BOTOVR_USERPATH is set
+    //    -> Use $BOTOVR_USERPATH
     // 3. A legacy hidden user directory exists, and we're not in flatpak
     //    -> Use that directory
     // 4. Default

@@ -48,7 +48,7 @@
 
 Host::Host()
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   m_application_focused =
       QGuiApplication::applicationState() == Qt::ApplicationState::ApplicationActive;
   connect(qApp, &QGuiApplication::applicationStateChanged, this,
@@ -79,8 +79,8 @@ Host* Host::GetInstance()
 
 bool Host::IsGameMode()
 {
-  // BAIJI_RENDER_TO_MAIN=1 / 0 forces either behaviour for testing.
-  const QString forced = qEnvironmentVariable("BAIJI_RENDER_TO_MAIN").trimmed();
+  // BOTOVR_RENDER_TO_MAIN=1 / 0 forces either behaviour for testing.
+  const QString forced = qEnvironmentVariable("BOTOVR_RENDER_TO_MAIN").trimmed();
   if (forced == QStringLiteral("1"))
     return true;
   if (forced == QStringLiteral("0"))
@@ -101,7 +101,7 @@ void Host::OpenPage(const QString& url)
 
 bool Host::IsRenderToMain()
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   // Batch mode intentionally uses a separate render window because its main window is hidden.
   if (Settings::Instance().IsBatchModeEnabled())
     return false;
@@ -178,7 +178,7 @@ static void RunWithGPUThreadInactive(std::function<void()> f)
 
 bool Host::GetRenderFocus()
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   // The main window, settings dialogs, and the render widget all belong to the same Qt
   // application. Keep focus while switching among them; only lose it when Boto VR itself
   // becomes inactive.
@@ -288,7 +288,7 @@ void Host_UpdateTitle(const std::string& title)
 
 bool Host_RendererHasFocus()
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   return Host::GetInstance()->GetRenderFocus();
 #else
   return Host::GetInstance()->GetRenderFocus() || Host::GetInstance()->GetGBAFocus();
