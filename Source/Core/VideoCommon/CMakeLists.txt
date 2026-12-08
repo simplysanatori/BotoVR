@@ -343,6 +343,7 @@ if(ENABLE_VR)
     VR/FrameUI/games_snapshot.h
     VR/FrameUI/games_tab.cpp
     VR/FrameUI/games_tab.h
+    VR/FrameUI/grab_rules.h
     VR/FrameUI/grid_focus.h
     VR/FrameUI/geometry.cpp
     VR/FrameUI/list_scroll.cpp

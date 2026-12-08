@@ -127,6 +127,13 @@ private:
   void UpdateStats(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateGrab(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateMenu(const Frame& frame, const Controllers& controllers, float dt);
+  // A grip on the menu holds it; on a screen behind it, the menu steps aside while it is held.
+  void UpdateMenuGrab(const Frame& frame, const Controllers& controllers);
+  // The menu is open but away: a grip holds a screen.
+  void UpdateAside(const Controllers& controllers);
+  void EndAside();
+  // Open and not away.
+  bool MenuShown() const { return m_menu_open && m_aside == Aside::None; }
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
   void UpdateToasts(const Frame& frame);
   void HandleEvents(const PadEvents& events);
@@ -253,6 +260,18 @@ private:
 
   // The menu.
   bool m_menu_open = false;
+  // Open, but away while a screen is held.
+  enum class Aside
+  {
+    None,
+    ByGrip,  // a grip on a screen behind it, until let go
+  };
+  Aside m_aside = Aside::None;
+  // The hand that holds the menu (-1: none), and where the menu is in its aim space.
+  int m_menu_grab_hand = -1;
+  FrameXr::Input::Vec3f m_menu_grab_local;
+  // Both grips let go since it opened: one held then grabs nothing.
+  bool m_menu_grips_free = false;
   bool m_menu_armed = false;  // everything let go since it opened
   MenuState m_menu;
   std::vector<MenuWidget> m_widgets;

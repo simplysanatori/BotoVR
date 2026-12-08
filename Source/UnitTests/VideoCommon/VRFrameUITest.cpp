@@ -30,6 +30,8 @@
 #include "Common/VR/PadFilter.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
+#include "VideoCommon/VR/FrameUI/geometry.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
 
@@ -1803,4 +1805,33 @@ TEST(VRFrameUI, FlatShortcuts)
   }
   EXPECT_EQ(took(), 0);
   FlatShortcuts::SetGameRunning(false);
+}
+
+TEST(VRFrameUI, HeldMenuFollowsTheHandAndFacesTheHead)
+{
+  using namespace FrameXr::Input;
+  const Vec3f head{0.0f, 1.6f, 0.0f};
+  // Grabbed 1 m ahead of a hand at the head's height.
+  Posef aim;
+  aim.position = {0.2f, 1.6f, 0.0f};
+  const Vec3f menu{0.2f, 1.6f, -1.0f};
+  const Vec3f local = Transform(Inverse(aim), menu);
+
+  // The hand moves half a metre to the left: so does the menu.
+  aim.position = {-0.3f, 1.6f, 0.0f};
+  Posef held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(held.position.x, -0.3f, 1e-4f);
+  EXPECT_NEAR(held.position.z, -1.0f, 1e-4f);
+  // Its front (+Z) faces the head.
+  const Vec3f front = Rotate(held.orientation, {0.0f, 0.0f, 1.0f});
+  const Vec3f to_head = Normalized(head - held.position);
+  EXPECT_GT(Dot(front, to_head), 0.999f);
+
+  // Not nearer than 0.6 m, nor farther than 3 m.
+  aim.position = {0.0f, 1.6f, 0.9f};
+  held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_NEAREST, 1e-4f);
+  aim.position = {0.0f, 1.6f, -4.0f};
+  held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_FARTHEST, 1e-4f);
 }

@@ -52,6 +52,7 @@
 #include "VideoCommon/VR/FrameUI/PadBindings.h"
 #include "VideoCommon/VR/FrameUI/cover_art.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
@@ -643,8 +644,8 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
 
   const Controllers raw = *controllers;
   WatchInstall();
-  UpdateMenu(frame, raw, dt);
   UpdateGrips(raw);
+  UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
   UpdateGrab(frame, raw, dt);
 
@@ -676,6 +677,8 @@ void VrUi::OnFocusLost()
     SaveScreenPlacement();
   }
   m_grip_down = {};
+  m_menu_grab_hand = -1;
+  m_menu_grips_free = false;
   m_stats_hand = -1;
   m_stats_wrist = false;
   EndDrag();
@@ -843,13 +846,15 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
     const bool down = m_grip_down[static_cast<std::size_t>(hand)];
     const bool pressed = m_grip_pressed[static_cast<std::size_t>(hand)];
 
-    if (m_grab_hand == hand && (!down || !frame.has_screen || !c.aim_pose.valid || m_menu_open))
+    // With the menu open, only while it is away for a screen.
+    const bool can_move = !m_menu_open || m_aside != Aside::None;
+    if (m_grab_hand == hand && (!down || !frame.has_screen || !c.aim_pose.valid || !can_move))
     {
       m_grab_hand = -1;
       SaveScreenPlacement();
     }
     if (m_grab_hand < 0 && pressed && m_stats_hand != hand && frame.has_screen &&
-        c.aim_pose.valid && !m_menu_open && !g_ActiveConfig.vr_lock_screen)
+        c.aim_pose.valid && can_move && !g_ActiveConfig.vr_lock_screen)
     {
       const PanelQuad screen = m_manager->GetScreenQuad();
       const Ray ray = RayFromPose(ToPose(c.aim_pose));
@@ -1017,7 +1022,7 @@ PanelQuad VrUi::GetMenuQuad() const
   quad.pose = m_menu_pose;
   quad.width_m = VrMenu::WIDTH * VrMenu::METRES_PER_DP * m_menu_scale;
   quad.height_m = VrMenu::HEIGHT * VrMenu::METRES_PER_DP * m_menu_scale;
-  quad.visible = m_menu_open;
+  quad.visible = MenuShown();
   return quad;
 }
 
@@ -1030,6 +1035,9 @@ void VrUi::OpenMenu(const Frame& frame)
   m_menu_pose = PlaceAhead(distance, MENU_DROP * m_menu_scale);
   m_menu_open = true;
   m_menu_armed = false;
+  m_aside = Aside::None;
+  m_menu_grab_hand = -1;
+  m_menu_grips_free = false;
   m_press_down = false;
   m_press_item = MenuItem::None;
   EndDrag();
@@ -1132,12 +1140,86 @@ void VrUi::StopScrolling()
   m_list_drag.Cancel();
 }
 
+void VrUi::UpdateMenuGrab(const Frame& frame, const Controllers& controllers)
+{
+  if (m_menu_grab_hand >= 0)
+  {
+    const auto i = static_cast<std::size_t>(m_menu_grab_hand);
+    if (!m_grip_down[i] || !controllers[i].aim_pose.valid)
+      m_menu_grab_hand = -1;
+  }
+  if (m_menu_grab_hand < 0 && m_menu_grips_free)
+  {
+    const PanelQuad menu = GetMenuQuad();
+    for (int hand = 0; hand < 2; ++hand)
+    {
+      const auto i = static_cast<std::size_t>(hand);
+      const auto& c = controllers[i];
+      if (!m_grip_pressed[i] || !c.aim_pose.valid)
+        continue;
+      const Posef aim = ToPose(c.aim_pose);
+      const Ray ray = RayFromPose(aim);
+      if (IntersectQuad(ray, menu).in_bounds)
+      {
+        m_menu_grab_hand = hand;
+        m_menu_grab_local = Transform(Inverse(aim), m_menu_pose.position);
+        m_manager->PulseHaptics(i);
+        break;
+      }
+      // A screen behind the menu: held as in a game (UpdateGrab), the menu away until let go.
+      if (!frame.has_screen || g_ActiveConfig.vr_lock_screen)
+        continue;
+      const PanelQuad screen = m_manager->GetScreenQuad();
+      if (screen.visible && IntersectQuad(ray, screen).in_bounds)
+      {
+        m_aside = Aside::ByGrip;
+        EndDrag();
+        StopScrolling();
+        m_press_down = false;
+        m_press_item = MenuItem::None;
+        m_menu.hover = MenuItem::None;
+        m_menu.show_tooltip = false;
+        return;
+      }
+    }
+  }
+  m_menu_grips_free |= !m_grip_down[0] && !m_grip_down[1];
+  if (m_menu_grab_hand >= 0 && frame.head_valid)
+  {
+    const auto& c = controllers[static_cast<std::size_t>(m_menu_grab_hand)];
+    m_menu_pose = GrabRules::HeldMenuPose(ToPose(c.aim_pose), m_menu_grab_local,
+                                          frame.head.position);
+  }
+}
+
+void VrUi::UpdateAside(const Controllers& controllers)
+{
+  const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
+                    controllers[0].menu_button;
+  m_back_down = back;
+  // Let go: the menu again.
+  if (m_aside == Aside::ByGrip && m_grab_hand < 0)
+    EndAside();
+}
+
+void VrUi::EndAside()
+{
+  m_aside = Aside::None;
+  // What is held now was for the screen.
+  m_menu_armed = false;
+  m_press_down = false;
+  m_press_item = MenuItem::None;
+  m_menu_grips_free = false;
+}
+
 void VrUi::CloseMenu()
 {
   if (!m_menu_open)
     return;
   m_edit.Cancel();
   m_menu_open = false;
+  m_aside = Aside::None;
+  m_menu_grab_hand = -1;
   EndDrag();
   m_press_item = MenuItem::None;
   UpdatePause();
@@ -1372,6 +1454,18 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
     m_draw_mutex.unlock();
   }
   m_menu.autosave_list &= m_menu.saves.autosaves.size() > 1;
+
+  if (m_aside != Aside::None)
+  {
+    UpdateAside(controllers);
+    return;
+  }
+  if (!m_edit.IsListening())
+  {
+    UpdateMenuGrab(frame, controllers);
+    if (m_aside != Aside::None)
+      return;
+  }
 
   const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
                     controllers[0].menu_button;
@@ -2462,7 +2556,7 @@ void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
     const Posef aim = beam.activity.Pose();
     const Ray ray = RayFromPose(aim);
     beam.start = aim.position;
-    if (m_menu_open)
+    if (MenuShown())
     {
       const QuadHit hit = IntersectQuad(ray, menu);
       beam.visible = true;
@@ -2618,7 +2712,7 @@ void VrUi::ShowBriefToast(std::string text)
     return;
   }
   ShowToast(std::move(text), ToastFit::kBriefNs);
-  if (!m_frame.head_valid || m_toast_until_ns == 0 || m_menu_open)
+  if (!m_frame.head_valid || m_toast_until_ns == 0 || MenuShown())
     return;
   const auto eyes = m_manager->LocateEyes();
   m_toast_corner = eyes && FrameXr::Vis::Toast::InView(*eyes, GetToastCorner());
@@ -2630,7 +2724,7 @@ void VrUi::UpdateToasts(const Frame& frame)
   {
     std::lock_guard lock(s_toast_mutex);
     posted = std::exchange(s_toast, std::nullopt);
-    if (!posted && s_next_toast_ready && m_toast_until_ns == 0 && !m_menu_open && frame.head_valid)
+    if (!posted && s_next_toast_ready && m_toast_until_ns == 0 && !MenuShown() && frame.head_valid)
       posted = std::exchange(s_next_toast, std::nullopt);
   }
   if (posted && (posted->always || g_ActiveConfig.vr_toasts))
@@ -2720,9 +2814,9 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   UploadStats();
 
   // ---- Quads, in drawing order ----
-  m_slots.Begin(static_cast<u32>(game_layers) * 2 + (m_menu_open ? 1 : 0));
+  m_slots.Begin(static_cast<u32>(game_layers) * 2 + (MenuShown() ? 1 : 0));
 
-  if (m_menu_open && m_menu_overlay && m_menu_overlay->HasImage())
+  if (MenuShown() && m_menu_overlay && m_menu_overlay->HasImage())
   {
     const PanelQuad quad = GetMenuQuad();
     AddQuad(Group::Ui, *m_menu_overlay, quad.pose, quad.width_m, quad.height_m,
@@ -2753,7 +2847,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     {
       const ToastFit::Box& box = m_toast_boxes[TOAST_ROW];
       // Not on that screen any more, or under the menu: ahead, as it was when it appeared.
-      m_toast_corner = m_toast_corner && g_ActiveConfig.vr_stereo_screen && !m_menu_open;
+      m_toast_corner = m_toast_corner && g_ActiveConfig.vr_stereo_screen && !MenuShown();
       const FrameXr::Vis::Toast::Placed toast =
           m_toast_corner ? GetToastCorner() :
                            FrameXr::Vis::Toast::Placed{m_toast_pose, box.width_m * m_toast_scale,
