@@ -361,6 +361,11 @@ void VideoConfig::Refresh()
   vr_foveation_dynamic = Config::Get(Config::GFX_VR_FOVEATION_DYNAMIC);
   vr_efb_foveation = Config::Get(Config::GFX_VR_EFB_FOVEATION);
   vr_smart_efb_foveation = Config::Get(Config::GFX_VR_SMART_EFB_FOVEATION);
+  vr_eye_tracked_foveation = Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  vr_foveation_inner_ring = Config::Get(Config::GFX_VR_FOVEATION_INNER_RING);
+  vr_foveation_middle_ring = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  vr_foveation_middle_rate = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  vr_foveation_outer_rate = Config::Get(Config::GFX_VR_FOVEATION_OUTER_RATE);
   bEFBAccessEnable = Config::Get(Config::GFX_HACK_EFB_ACCESS_ENABLE);
   bEFBAccessDeferInvalidation = Config::Get(Config::GFX_HACK_EFB_DEFER_INVALIDATION);
   bBBoxEnable = Config::Get(Config::GFX_HACK_BBOX_ENABLE);

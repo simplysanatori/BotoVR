@@ -255,6 +255,11 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("DynamicFoveation", Config::GFX_VR_FOVEATION_DYNAMIC);
   ClearAppliedVRSetting("FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ClearAppliedVRSetting("SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
+  ClearAppliedVRSetting("EyeTrackedFoveation", Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  ClearAppliedVRSetting("FoveationInnerRing", Config::GFX_VR_FOVEATION_INNER_RING);
+  ClearAppliedVRSetting("FoveationMiddleRing", Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  ClearAppliedVRSetting("FoveationMiddleRate", Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  ClearAppliedVRSetting("FoveationOuterRate", Config::GFX_VR_FOVEATION_OUTER_RATE);
   ClearAppliedVRSetting("Passthrough", Config::GFX_VR_PASSTHROUGH);
   ClearAppliedVRSetting("ARMode", Config::GFX_VR_PASSTHROUGH);
   ClearAppliedVRSetting("PassthroughRemoveBlackBackground",
@@ -382,6 +387,11 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "DynamicFoveation", Config::GFX_VR_FOVEATION_DYNAMIC);
   ApplyVRSetting(values, "FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ApplyVRSetting(values, "SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
+  ApplyVRSetting(values, "EyeTrackedFoveation", Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  ApplyVRSetting(values, "FoveationInnerRing", Config::GFX_VR_FOVEATION_INNER_RING);
+  ApplyVRSetting(values, "FoveationMiddleRing", Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  ApplyVRSetting(values, "FoveationMiddleRate", Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  ApplyVRSetting(values, "FoveationOuterRate", Config::GFX_VR_FOVEATION_OUTER_RATE);
   const bool has_passthrough = values.find("Passthrough") != values.end();
   ApplyVRSetting(values, "Passthrough", Config::GFX_VR_PASSTHROUGH);
   // Legacy key from before the XR_FB_passthrough rework.

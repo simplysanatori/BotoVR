@@ -335,6 +335,11 @@ const Info<bool> GFX_VR_FOVEATION_DYNAMIC{{System::GFX, "VR", "DynamicFoveation"
 // per-game where the EFB pass runs long and uninterrupted.
 const Info<bool> GFX_VR_EFB_FOVEATION{{System::GFX, "VR", "FoveateEFB"}, false};
 const Info<bool> GFX_VR_SMART_EFB_FOVEATION{{System::GFX, "VR", "SmartFoveateEFB"}, false};
+const Info<bool> GFX_VR_EYE_TRACKED_FOVEATION{{System::GFX, "VR", "EyeTrackedFoveation"}, false};
+const Info<int> GFX_VR_FOVEATION_INNER_RING{{System::GFX, "VR", "FoveationInnerRing"}, 40};
+const Info<int> GFX_VR_FOVEATION_MIDDLE_RING{{System::GFX, "VR", "FoveationMiddleRing"}, 70};
+const Info<int> GFX_VR_FOVEATION_MIDDLE_RATE{{System::GFX, "VR", "FoveationMiddleRate"}, 2};
+const Info<int> GFX_VR_FOVEATION_OUTER_RATE{{System::GFX, "VR", "FoveationOuterRate"}, 4};
 // Graphics.Hacks
 
 const Info<bool> GFX_HACK_EFB_ACCESS_ENABLE{{System::GFX, "Hacks", "EFBAccessEnable"}, false};

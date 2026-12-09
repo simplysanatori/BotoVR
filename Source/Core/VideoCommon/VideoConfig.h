@@ -461,6 +461,12 @@ struct VideoConfig final
   bool vr_foveation_dynamic = true;  // Let the runtime drop the foveation level when GPU load allows
   bool vr_efb_foveation = false;  // Also foveate the EFB pass (hurts EFB-copy-heavy games)
   bool vr_smart_efb_foveation = false;  // GFX_VR_SMART_EFB_FOVEATION
+  bool vr_eye_tracked_foveation = false;  // GFX_VR_EYE_TRACKED_FOVEATION
+  // GFX_VR_FOVEATION_INNER_RING .. OUTER_RATE (VR/eye_foveation.h Rings)
+  int vr_foveation_inner_ring = 40;
+  int vr_foveation_middle_ring = 70;
+  int vr_foveation_middle_rate = 2;
+  int vr_foveation_outer_rate = 4;
   // D3D only config, mostly to be merged into the above
   int iAdapter = 0;
 

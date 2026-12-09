@@ -65,6 +65,7 @@
 #include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/VR/CameraAnchorSource.h"
 #include "VideoCommon/VR/CameraPitch.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 #include "VideoCommon/VR/FrameUI/cylinder_layer.h"
@@ -573,6 +574,21 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
   }
 #endif
 
+#if !defined(ANDROID)
+  // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and the
+  // switch is on. Read at a game start.
+  {
+    if (Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION))
+    {
+      const bool listed = runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
+      INFO_LOG_FMT(OPENXR, "OpenXR: Runtime {} XR_EXT_eye_gaze_interaction (Eye-Tracked Foveation).",
+                   listed ? "lists" : "does not list");
+      if (listed)
+        enabled_extensions.push_back(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
+    }
+  }
+#endif
+
   // Screen Curve can be turned on at any time, so this is there whenever the runtime has it.
   m_has_cylinder_layers = runtime_has(XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME);
   if (m_has_cylinder_layers)
@@ -1036,6 +1052,19 @@ bool OpenXRManager::InitializeSystem()
   m_system_supports_fb_passthrough = false;
 #endif
   INFO_LOG_FMT(OPENXR, "OpenXR: System '{}' (vendor {:08x})", props.systemName, props.vendorId);
+  m_system_has_eye_gaze = false;
+  if (IsExtensionEnabled(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME))
+  {
+    XrSystemEyeGazeInteractionPropertiesEXT gaze_props{
+        XR_TYPE_SYSTEM_EYE_GAZE_INTERACTION_PROPERTIES_EXT};
+    XrSystemProperties gaze_query{XR_TYPE_SYSTEM_PROPERTIES};
+    gaze_query.next = &gaze_props;
+    m_system_has_eye_gaze =
+        XR_SUCCEEDED(xrGetSystemProperties(m_instance, m_system_id, &gaze_query)) &&
+        gaze_props.supportsEyeGazeInteraction == XR_TRUE;
+    INFO_LOG_FMT(OPENXR, "OpenXR: Eye gaze interaction: {}",
+                 m_system_has_eye_gaze ? "yes" : "no");
+  }
   if (m_xrCreatePassthroughFB != nullptr)
   {
     INFO_LOG_FMT(OPENXR, "OpenXR: XR_FB_passthrough system support: {}",
@@ -2251,6 +2280,35 @@ bool OpenXRManager::InitializeInputActions()
       suggest_frame(false);
   }
 
+  // Eye-Tracked Foveation: the gaze, a pose without hands.
+  if (m_system_has_eye_gaze)
+  {
+    XrActionCreateInfo gaze_info{XR_TYPE_ACTION_CREATE_INFO};
+    CopyOpenXRName(gaze_info.actionName, XR_MAX_ACTION_NAME_SIZE, "eye_gaze");
+    CopyOpenXRName(gaze_info.localizedActionName, XR_MAX_LOCALIZED_ACTION_NAME_SIZE, "Eye Gaze");
+    gaze_info.actionType = XR_ACTION_TYPE_POSE_INPUT;
+    if (XR_FAILED(xrCreateAction(m_input_action_set, &gaze_info, &m_action_eye_gaze)))
+      m_action_eye_gaze = XR_NULL_HANDLE;
+    const XrPath gaze_profile = to_path("/interaction_profiles/ext/eye_gaze_interaction");
+    const XrPath gaze_path = to_path("/user/eyes_ext/input/gaze_ext/pose");
+    if (m_action_eye_gaze != XR_NULL_HANDLE && gaze_profile != XR_NULL_PATH &&
+        gaze_path != XR_NULL_PATH)
+    {
+      const XrActionSuggestedBinding binding{m_action_eye_gaze, gaze_path};
+      XrInteractionProfileSuggestedBinding suggested{
+          XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
+      suggested.interactionProfile = gaze_profile;
+      suggested.countSuggestedBindings = 1;
+      suggested.suggestedBindings = &binding;
+      if (XR_FAILED(xrSuggestInteractionProfileBindings(m_instance, &suggested)))
+      {
+        WARN_LOG_FMT(OPENXR, "OpenXR: The eye gaze binding was refused.");
+        xrDestroyAction(m_action_eye_gaze);
+        m_action_eye_gaze = XR_NULL_HANDLE;
+      }
+    }
+  }
+
   XrSessionActionSetsAttachInfo attach_info{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
   const XrActionSet action_set = m_input_action_set;
   attach_info.countActionSets = 1;
@@ -2281,6 +2339,18 @@ bool OpenXRManager::InitializeInputActions()
     }
   };
 
+  if (m_action_eye_gaze != XR_NULL_HANDLE)
+  {
+    XrActionSpaceCreateInfo gaze_space_info{XR_TYPE_ACTION_SPACE_CREATE_INFO};
+    gaze_space_info.action = m_action_eye_gaze;
+    gaze_space_info.poseInActionSpace = {{0.f, 0.f, 0.f, 1.f}, {0.f, 0.f, 0.f}};
+    if (XR_FAILED(xrCreateActionSpace(m_session, &gaze_space_info, &m_eye_gaze_space)))
+      m_eye_gaze_space = XR_NULL_HANDLE;
+    m_eye_gaze_ready.store(m_eye_gaze_space != XR_NULL_HANDLE, std::memory_order_release);
+    INFO_LOG_FMT(OPENXR, "OpenXR: Eye gaze for foveation {}.",
+                 m_eye_gaze_space != XR_NULL_HANDLE ? "ready" : "unavailable");
+  }
+
   for (size_t hand = 0; hand < m_input_hand_paths.size(); ++hand)
   {
     create_action_space(m_action_aim_pose, m_input_hand_paths[hand], &m_aim_spaces[hand], "aim");
@@ -2299,6 +2369,16 @@ bool OpenXRManager::InitializeInputActions()
 
 void OpenXRManager::DestroyInputActions()
 {
+  m_eye_gaze_ready.store(false, std::memory_order_release);
+  {
+    std::lock_guard lock(m_gaze_mutex);
+    m_gaze_published.reset();
+  }
+  m_gaze_filter.Reset();
+  if (m_eye_gaze_space != XR_NULL_HANDLE)
+    xrDestroySpace(m_eye_gaze_space);
+  m_eye_gaze_space = XR_NULL_HANDLE;
+  m_action_eye_gaze = XR_NULL_HANDLE;  // destroyed with the action set
   for (auto& space : m_aim_spaces)
   {
     if (space != XR_NULL_HANDLE)
@@ -2545,6 +2625,65 @@ XrTime OpenXRManager::GetInputSampleTime()
   return display_time;
 }
 
+void OpenXRManager::UpdateEyeGaze()
+{
+  if (m_eye_gaze_space == XR_NULL_HANDLE || m_view_space == XR_NULL_HANDLE)
+    return;
+  std::optional<std::array<float, 2>> sample;
+  XrActionStatePose state{XR_TYPE_ACTION_STATE_POSE};
+  XrActionStateGetInfo get_info{XR_TYPE_ACTION_STATE_GET_INFO};
+  get_info.action = m_action_eye_gaze;
+  XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
+  constexpr XrSpaceLocationFlags ORIENTATION_OK =
+      XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT;
+  if (XR_SUCCEEDED(xrGetActionStatePose(m_session, &get_info, &state)) && state.isActive &&
+      m_frame_state.predictedDisplayTime != 0 &&
+      XR_SUCCEEDED(xrLocateSpace(m_eye_gaze_space, m_view_space,
+                                 m_frame_state.predictedDisplayTime, &location)) &&
+      (location.locationFlags & ORIENTATION_OK) == ORIENTATION_OK)
+  {
+    const XrQuaternionf& q = location.pose.orientation;
+    sample = Foveation::GazeTangents({q.x, q.y, q.z, q.w});
+  }
+  const s64 now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                         std::chrono::steady_clock::now().time_since_epoch())
+                         .count();
+  const auto head = m_gaze_filter.Update(sample, now_ns);
+
+  // Each eye's own tangents: the eyes' orientations in the head's space.
+  std::optional<GazeOfEyes> eyes;
+  if (head)
+  {
+    std::array<XrView, 2> views{{{XR_TYPE_VIEW}, {XR_TYPE_VIEW}}};
+    XrViewLocateInfo locate_info{XR_TYPE_VIEW_LOCATE_INFO};
+    locate_info.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
+    locate_info.displayTime = m_frame_state.predictedDisplayTime;
+    locate_info.space = m_view_space;
+    XrViewState view_state{XR_TYPE_VIEW_STATE};
+    u32 view_count = 0;
+    if (XR_SUCCEEDED(xrLocateViews(m_session, &locate_info, &view_state, 2, &view_count,
+                                   views.data())) &&
+        view_count == 2 && (view_state.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT))
+    {
+      GazeOfEyes value{};
+      value.time_ns = now_ns;
+      bool ok = true;
+      for (u32 eye = 0; eye < 2 && ok; ++eye)
+      {
+        const XrQuaternionf& o = views[eye].pose.orientation;
+        const auto in_eye = Foveation::InEye(*head, {o.x, o.y, o.z, o.w});
+        ok = in_eye.has_value();
+        if (ok)
+          value.tangents[eye] = *in_eye;
+      }
+      if (ok)
+        eyes = value;
+    }
+  }
+  std::lock_guard lock(m_gaze_mutex);
+  m_gaze_published = eyes;
+}
+
 void OpenXRManager::UpdateInputActions()
 {
   if (!m_session_running || m_session == XR_NULL_HANDLE || m_input_action_set == XR_NULL_HANDLE)
@@ -2575,6 +2714,7 @@ void OpenXRManager::UpdateInputActions()
     return;
   }
   SetSessionFocused(true);
+  UpdateEyeGaze();
 
   std::array<Common::VR::OpenXRControllerState, 2> controllers{};
   std::array<bool, 2> actions_active{};
@@ -3516,6 +3656,23 @@ bool OpenXRManager::LocateViews()
   {
     m_eye_views[i].pose = m_views[i].pose;
     m_eye_views[i].fov = m_views[i].fov;
+  }
+  // Eye-Tracked Foveation: the pacing thread's last gaze, with these views. One the pacing thread
+  // stopped renewing (unfocused, or no sync) is let go.
+  if (m_eye_gaze_ready.load(std::memory_order_acquire))
+  {
+    std::optional<GazeOfEyes> gaze;
+    {
+      std::lock_guard lock(m_gaze_mutex);
+      gaze = m_gaze_published;
+    }
+    const s64 now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+    if (gaze && now_ns - gaze->time_ns <= Foveation::GazeFilter::HOLD_NS)
+      m_gaze_snapshot = gaze->tangents;
+    else
+      m_gaze_snapshot.reset();
   }
 
   const XrVector3f& left_eye = m_views[0].pose.position;
