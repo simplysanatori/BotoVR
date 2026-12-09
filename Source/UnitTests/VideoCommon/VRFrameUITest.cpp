@@ -1106,8 +1106,8 @@ TEST(VRFrameUI, DropDownMenu)
   s.section = MenuSection::Graphics;
   s.open_setting = SettingId::InternalResolution;
   s.settings.Set(SettingId::InternalResolution, 2.0f);
-  // Past Frame Generation's three rows, where Internal Resolution was before them.
-  s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 3 * 64.0f;
+  // Past Convergence, HUD Depth, Window Parallax and Frame Generation's three rows.
+  s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 6 * 64.0f;
   const auto widgets = VrMenu::Layout(s);
   const auto menu = std::ranges::find(widgets, MenuWidget::Kind::Menu, &MenuWidget::kind);
   ASSERT_NE(menu, widgets.end());
@@ -2265,6 +2265,8 @@ TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
   MenuState state;
   state.tab = MenuTab::Settings;
   state.section = MenuSection::Graphics;
+  // Past Convergence, HUD Depth and Window Parallax.
+  state.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 3 * 64.0f;
   const std::vector<MenuWidget> widgets = VrMenu::Layout(state);
   const auto import = std::ranges::find(widgets, MenuItem::ImportLossless, &MenuWidget::item);
   ASSERT_NE(import, widgets.end());
