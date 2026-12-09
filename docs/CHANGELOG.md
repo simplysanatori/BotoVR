@@ -32,7 +32,7 @@ The first Boto VR release, with new art.
 - New names: **3D Depth** (3D Strength), **Convergence** (World Scale), **HUD Layer Separation** (Immersive's HUD Depth)
 - **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
 - PC VR builds for Linux x86_64 and Windows x64: SteamVR, Monado or any OpenXR runtime <!-- draft: not tried on a headset yet -->
-- An APK for Meta Quest 3/3S and the Vive XR Elite, opening on the Games tab <!-- draft: not tried on a headset yet -->
+- An APK for Meta Quest (2, 3, 3S, Pro) and the Vive XR Elite, opening on the Games tab <!-- draft: not tried on a headset yet -->
 - **Edit Controls** for every GameCube and Wii controller, for every game or for one game
 - Mods, cheats, texture packs and **VR Patches** in the app; Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
 - **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on

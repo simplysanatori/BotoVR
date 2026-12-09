@@ -1,6 +1,6 @@
 # Boto VR on standalone headsets
 
-Meta Quest 3/3S first, then the VIVE XR Elite. One APK for both: the `quest` flavour of
+Meta Quest (2, 3, 3S, Pro) first, then the VIVE XR Elite. One APK for both: the `quest` flavour of
 `Source/Android`, arm64-v8a, OpenXR through the Khronos loader, Vulkan.
 
 ## Where it is

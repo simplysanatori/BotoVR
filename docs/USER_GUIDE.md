@@ -1,6 +1,6 @@
 # Boto VR: user guide
 
-The short version is in the [README](../Readme.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md).
+The short version is in the [README](../README.md). This guide has the rest: installing and removing in detail, your games, mods and texture packs, performance, troubleshooting and what a bug report holds. The controls are in [CONTROLS.md](CONTROLS.md) and the settings in [SETTINGS.md](SETTINGS.md).
 
 ## Status and known issues
 
@@ -206,3 +206,84 @@ Please don't report Boto VR's problems to Dolphin.
 ## Support upstream
 
 dolphinXR: <https://github.com/sponsors/iChris4>
+
+## Features in detail
+
+The longer feature descriptions that used to be in the README.
+
+### 3D modes
+
+- **Stereoscopic 3D**: the game's world is rendered once for each eye, and each eye sees its own image on a virtual screen.
+- **Immersive 3D**: the world is rendered at the headset's wide field of view, with 3DoF or 6DoF head tracking, two steps over **Internal Resolution**.
+- **Natural 3D**: the gap between the two images is set from your IPD, the distance between your eyes. Too wide strains your eyes, too narrow looks flat. Matched, far scenery looks as far away as in real life.
+- **Screen Curve** and adjustable **World Scale**
+- **VR to Flat, live**: move a running game to a flat window in SteamVR and back to VR, right where you left off.
+
+### Custom VR menu
+
+A completely redesigned VR menu (following Material Design). Supports global and per-game settings.
+
+<img src="images/menu-main.png" width="49%" alt="Main"> <img src="images/menu-games.png" width="49%" alt="Games">
+
+- **Main**: save states, autosaves, screenshots and Fast Forward
+- **Games**: your games list, with search, sorting and favourites
+- **Position**: screen distance, size, curve and aspect ratio
+- **Stats**: frame rate, game speed, internal resolution, Dynamic Resolution, late frames and GPU time
+- **Controls**: custom controls for each controller, and the profiles to switch between
+- **Mods**: mods, cheats and texture packs from public repositories, many downloadable in the app
+- **Settings**, with **Report a Problem** and a support link
+
+<img src="images/menu-position.png" width="49%" alt="Position"> <img src="images/menu-stats.png" width="49%" alt="Stats">
+
+### Controller menu
+
+Every GameCube and Wii controller is drawn with its defaults for the Steam Frame controllers.
+
+<img src="images/menu-controls-gamecube.png" width="49%" alt="GameCube Controller"> <img src="images/menu-controls-nunchuk.png" width="49%" alt="Wii Remote and Nunchuk">
+
+- **Wii games**: GameCube Controller, Wii Remote, Wii Remote + Nunchuk, Wii Remote (Sideways) or Classic Controller
+- **Edit Controls**, with global and per-game mappings and saved profiles
+- **Well-known games start with the right controller**: Kirby's Return to Dream Land and New Super Mario Bros. Wii with the Wii Remote (Sideways), Super Mario Galaxy with the Nunchuk
+
+<img src="images/menu-edit-controls.png" width="49%" alt="Edit Controls"> <img src="images/menu-controls-sideways.png" width="49%" alt="Wii Remote (Sideways)">
+
+### Mods, cheats and textures menu
+
+- **Mods and cheats**: 40 for 23 games
+- **Textures**: 24 texture packs from their original source, 10 of them downloadable in the app
+
+<img src="images/menu-mods.png" width="49%" alt="Mods and Cheats"> <img src="images/menu-textures.png" width="49%" alt="Textures">
+
+No texture pack is hosted by this project.
+
+### Game-specific fixes
+
+- **Fire Emblem: Path of Radiance** (USA): other Dolphin VR versions freeze or show a white screen. Both are fixed here.
+- **Fixes to switch on under Mods**: Eternal Darkness, F-Zero GX, Luigi's Mansion, Metroid Prime, Star Fox Adventures, The Last Story, The Legend of Zelda: Skyward Sword and Wii Sports Resort
+- **16:9 widescreen** in 12 games, such as The Wind Waker, Double Dash!!, Super Smash Bros. Melee and Pikmin 2
+- **60 FPS** in Super Mario Sunshine and Pikmin 2
+
+### Other fixes
+
+- **Save states**: no freeze while saving; both eyes come back right in VR
+- **Immersive 3D**: drawing errors
+- **Wii Remote**: Shake works in VR
+- The screen keeps one shape when a game changes video modes
+- No crash on exit; errors show in the headset
+
+### Experimental
+
+Off by default: **Dynamic Resolution**, **Pin Emulation Threads**, **Performance Hint** and [more](SETTINGS.md#performance), with a [performance test](USER_GUIDE.md#performance-test).
+
+### Controls
+
+The README has the ten most-used controls. The full list, with the Flat and Game Mode ones, is [CONTROLS.md](CONTROLS.md). The picture of what each Frame button does is `images/controls.png`.
+
+### More fixes for Immersive
+
+- A game looks wrong in Immersive: switch to Stereoscopic 3D.
+- Immersive is slow: turn on **Dynamic Resolution**.
+
+### Quest, XR Elite and PC VR
+
+Not released. [QUEST.md](QUEST.md) and [PCVR.md](PCVR.md) are my notes on both. **Edit Controls** for gamepads and the mouse is planned.

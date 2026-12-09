@@ -262,3 +262,12 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 How it was made: I started this project and used AI (Claude) to speed up development. I write, review and fix code
 by hand all the way through, keep the AI's work checked and reined in, and aim to keep the port as lightweight as
 possible. I test it on my own Steam Frame.
+
+### README notes (technical detail moved out of README.md)
+
+- Install: the README names the 0.1.0 tarball `botovr-<version>-linux-arm64.tar.gz` and `scripts/release/install.sh` (args `[--dry-run] [botovr-*-linux-arm64.tar.gz]`; run from the unpacked folder it installs that folder). FrameDrop's manifest is `botovr.framedrop.json`, written by `scripts/release/make-release.sh`. Frametanium Plus adds the app from `simplysanatori/BotoVR`. None of these exist until the first release.
+- Uninstall: `~/botovr/bin/boto-vr-uninstall` (`--migrate`, `--purge`, `--dry-run`, `--yes`); `scripts/release/uninstall.sh` runs it with `--yes`.
+- Art: the cover (`docs/images/cover.jpg`), the app icon (`Data/botovr.png`, `Data/Sys/Resources/botovr_logo*.png`) and the Steam art (`scripts/release/art/`) are all written by `scripts/release/art/source/build.py`; see `scripts/release/art/CREDITS.md`.
+- Credits kept out of the README's short list (full list in `Externals/licenses.md`): Azahar VR (VR menu, Dynamic Resolution, the window in Game Mode, downloads, Super Resolution and Frame Generation); AMD FidelityFX CAS (MIT) and Qualcomm Snapdragon Game Super Resolution 1 (BSD-3-Clause) by way of Azahar VR; lsfg-vk (https://lsfg-vk.dev) and Eden (https://git.eden-emu.dev/eden-emu/eden) (GPL-3.0) for Frame Generation, which reads Lossless Scaling's shaders from the player's own Lossless.dll (none of Lossless Scaling ships); GameTDB (https://www.gametdb.com/) for game names; libretro-thumbnails for covers and banners.
+- dolphinXR gives the VR modes, VR Patches, Wii Remote motion and some performance switches. Not affiliated with Nintendo, Valve or the Dolphin project.
+- Meta Quest (2, 3, 3S, Pro) and XR Elite (one APK) and PC VR (Linux x86_64, Windows x64) are untested on a headset; see `docs/QUEST.md` and `docs/PCVR.md`.
