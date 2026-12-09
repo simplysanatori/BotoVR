@@ -381,6 +381,9 @@ public:
   XrSystemId GetSystemId() const { return m_system_id; }
   XrSession GetSession() const { return m_session; }
   XrSpace GetReferenceSpace() const { return m_reference_space; }
+  uint32_t GetMaxLayerCount() const { return m_max_layer_count; }
+  // The VR home (VRHome.cpp): its menu, not the manager's, is open the whole time.
+  void SetMenuAlwaysOpen(bool open) { m_menu_always_open = open; }
 
   // Frame-state snapshots. Written by whichever thread runs WaitFrame (the pacing
   // thread when active, the presenting thread otherwise) and readable from any thread.
@@ -825,6 +828,7 @@ private:
   std::thread m_frame_thread;
   // Lives as long as the pacing thread runs, and is its.
   std::unique_ptr<UI::VrUi> m_ui;
+  bool m_menu_always_open = false;
   std::atomic<bool> m_frame_thread_running{false};
   std::atomic<bool> m_frame_thread_should_exit{false};
   std::mutex m_publish_mutex;

@@ -11,6 +11,7 @@
 
 #include "Common/CommonTypes.h"
 #include "Core/IOS/ES/Formats.h"
+#include "DiscIO/Blob.h"
 #include "DiscIO/Volume.h"
 
 namespace DiscIO

@@ -1,0 +1,104 @@
+# Boto VR on standalone headsets
+
+Meta Quest 3/3S first, then the VIVE XR Elite. One APK for both: the `quest` flavour of
+`Source/Android`, arm64-v8a, OpenXR through the Khronos loader, Vulkan.
+
+## Where it is
+
+- The APK builds on my desktop and in CI (`.github/workflows/android.yml`, unsigned).
+- Nothing has run on a headset yet. Everything below "needs a headset" is untested.
+- Package `io.github.simplysanatori.botovr` (`.debug` on a debug build), name Boto VR, the boto
+  tile as its icon. Azahar VR uses `org.azaharvr.quest` for both headsets; I kept mine apart.
+
+## Build
+
+```
+Source/Android/build-botovr.sh            # debug, signed with the debug key
+Source/Android/build-botovr.sh release    # unsigned; I sign it myself
+```
+
+It wants `~/Android/Sdk` with `platforms;android-36` and NDK r28c (`ndk;28.2.13676358`) and a JDK
+17 or 21 (`~/Android/jdk-21` if JAVA_HOME is not set). r29 does not work: its clang 21 will not
+compile fmt 11.0.2 from Externals. It runs at nice 19 with four compiles at once
+(`NATIVE_JOBS`). The APK lands in `Source/Android/app/build/outputs/apk/quest/`.
+
+No release key anywhere in the repo or on GitHub.
+
+## What it does
+
+- The app opens in VR on the VR menu's Games tab (`VrHomeActivity`, `VideoCommon/VR/VRHome.cpp`,
+  `Source/Android/jni/VRHome.cpp`). No 2D game list: it is not a launcher in this flavour.
+- The rail has only Games there. Choosing a game starts it with no question; when it stops, the
+  home comes back.
+- Add Folder uses the menu's folder browser. Its places on Android are the shared storage
+  (`/storage/emulated/0`) and any card or drive under `/storage`.
+- With no folder yet, the app's own `Android/data/<package>/files/Games` is added, so a PC can
+  copy games there over USB.
+- On Meta's headsets it asks once for All Files Access (the browser reads by path). HTC's
+  settings have no page for it, so on the XR Elite it doesn't ask and the Games folder above is
+  the way in.
+- Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
+  is PNG only here (no JPEG decoder without Qt).
+- 7z and rar mods need bsdtar, which Android lacks: zip only.
+- Load/ and Cache/ get a `.nomedia`, so Android's media scanner leaves texture packs alone.
+- Meta's runtime says 32 composition layers and drops frames above 16, so Android caps it at 16.
+- Controllers start with the Frame's profiles (`Data/Sys/Profiles/*/Steam Frame*.ini`): every
+  headset's controllers reach the game as the Frame's (the table below).
+
+## Controllers
+
+`VideoCommon/VR/ControllerScheme.h` turns Touch (Quest 3/3S, Touch Plus, Quest 2), Focus 3 (XR
+Elite) and Index into the Frame's controller right after the OpenXR actions are read. The pad
+device, the profiles and the Frame's combinations stay as they are. The Frame's own controller
+goes through untouched. PC VR uses the same code.
+
+| On the headset's controllers | Frame button it becomes | In a game (Frame profiles) |
+| --- | --- | --- |
+| Right A | A | GameCube B |
+| Right B | B | GameCube A |
+| Left X (Index: left A) | X | GameCube Y |
+| Left Y (Index: left B) | Y | GameCube X |
+| Left Menu (and right Menu where there is one) | Menu | Start; held 1 s the VR menu |
+| Both stick clicks held 1 s | Menu held | The VR menu |
+| Right grip | Right bumper | GameCube Z |
+| Left grip | Left bumper | |
+| Triggers | Triggers | L and R |
+| R3 pressed briefly | View, briefly | The game's View button. Never stops the game |
+| R3 held 1 s | R3 held | Reset the screen or view |
+| L3 pressed briefly | | The left stick is the D-Pad until the next L3 press |
+| L3 held 1 s | L3 held | Stereoscopic 3D or Immersive |
+| Menu, then right grip | View, then right bumper | Quick Save, when I let go of the grip |
+| Menu, then left grip held 0.5 s | View, then left bumper | Quick Load |
+| Menu, then right trigger | View, then right trigger | Fast Forward on or off |
+
+With the VR menu open the grips stay grips, as on the Frame (moving the screen, the menu).
+
+Index has no Menu binding: SteamVR keeps the system button. On Index the VR menu is only both
+stick clicks held 1 s.
+
+The game gets the Frame's layout by position, so on Touch GameCube A is the right B button. I
+still have to try that on the Quest and decide if A should be A there.
+
+Stop the Game is in the VR menu; View held 1.5 s can't happen on these controllers.
+
+## XR Elite
+
+- `XR_HTC_vive_focus3_controller_interaction` is asked for when the runtime has it (not in the
+  Frame's build): X, Y and Menu on the left, A and B on the right, grips, triggers, sticks.
+- The manifest has `com.htc.intent.category.VRAPP` and the `com.htc.vr.content.*` 6DoF meta-data
+  next to Meta's `com.oculus.intent.category.VR` and the Khronos `IMMERSIVE_HMD` category.
+- No All Files Access question (Azahar VR issue 6): games go in the app's Games folder.
+- One APK for both, where Azahar VR makes an XR Elite one of its own: that one has headtracking
+  `required="false"` and no `com.oculus` entries. Sideloading doesn't check either; HTC's store
+  might. If it refuses, a second flavour is the way.
+
+## Needs a headset
+
+- The home starts, shows the Games tab and the beams follow both controllers.
+- Taking the headset off and putting it back on: the home starts again once if the runtime
+  stopped its session; a second stop closes the app.
+- Add Folder, the All Files Access question, the Games folder on both headsets.
+- Starting a game from the home, and the home coming back after Stop the Game.
+- The whole controller table on Touch and on the XR Elite, haptics, the grip/bumper split.
+- 16 layers on Meta: no dropped frames with toasts and the menu up.
+- Cover downloads over Wi-Fi.

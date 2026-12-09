@@ -8,9 +8,11 @@ import org.dolphinemu.dolphinemu.features.input.model.controlleremu.EmulatedCont
 object QuestVrSettings {
     const val STEREO_MODE_OPENXR = 6
 
-    const val GC_PROFILE_NAME = "Quest Touch GameCube.ini"
-    const val WIIMOTE_PROFILE_NAME = "OpenXR Wii Remote.ini"
-    const val HOTKEY_PROFILE_NAME = "Quest.ini"
+    // The Frame's profiles: every headset's controllers reach the game as the Frame's
+    // (VideoCommon/VR/ControllerScheme.h).
+    const val GC_PROFILE_NAME = "Steam Frame GameCube.ini"
+    const val WIIMOTE_PROFILE_NAME = "Steam Frame Wii Remote.ini"
+    const val HOTKEY_PROFILE_NAME = "Steam Frame.ini"
     private const val OPENXR_DEVICE = "OpenXR/0/OpenXR Controller"
     private const val VR_SECTION = "VR"
 

@@ -18,6 +18,7 @@ import org.dolphinemu.dolphinemu.dialogs.AlertMessage
 import org.dolphinemu.dolphinemu.ui.main.MainActivity
 import org.dolphinemu.dolphinemu.utils.CompressCallback
 import org.dolphinemu.dolphinemu.utils.Log
+import org.dolphinemu.dolphinemu.vr.VrHomeActivity
 import java.lang.ref.WeakReference
 import java.util.concurrent.Semaphore
 
@@ -567,9 +568,13 @@ object NativeLibrary {
                 // (see EmulationActivity.startEmulationActivity), so the back stack is empty.
                 // Re-launch MainActivity in that case so the user lands on the game list instead
                 // of the app exiting.
+                // A standalone headset goes back to the VR home.
                 if (emulationActivity.isTaskRoot) {
-                    val intent = Intent(emulationActivity, MainActivity::class.java)
+                    val home = if (BuildConfig.IS_QUEST) VrHomeActivity::class.java else MainActivity::class.java
+                    val intent = Intent(emulationActivity, home)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    if (BuildConfig.IS_QUEST)
+                        intent.addCategory("com.oculus.intent.category.VR")
                     emulationActivity.startActivity(intent)
                 }
                 emulationActivity.finish()

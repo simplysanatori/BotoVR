@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Boto VR's tile (scripts/release/art/source/app.svg), whole inside any launcher's mask. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/botovr_icon_background" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/botovr_icon"
+            android:inset="24%" />
+    </foreground>
+</adaptive-icon>

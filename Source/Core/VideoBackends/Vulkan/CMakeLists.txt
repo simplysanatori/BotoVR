@@ -76,6 +76,13 @@ if(ENABLE_VR)
     ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/OpenXRUtilitySession.cpp
     ${CMAKE_SOURCE_DIR}/Externals/imgui/imgui/backends/imgui_impl_vulkan.cpp
   )
+  if(ANDROID)
+    # The VR home of a standalone headset: the menu with no game.
+    target_sources(videovulkan PRIVATE
+      ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/VRHome.cpp
+      ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/VRHome.h
+    )
+  endif()
   target_compile_definitions(videovulkan PRIVATE IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
   target_link_libraries(videovulkan PRIVATE imgui openxr_loader)
   target_include_directories(videovulkan PRIVATE

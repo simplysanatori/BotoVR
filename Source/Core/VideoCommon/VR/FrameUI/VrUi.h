@@ -70,6 +70,10 @@ public:
     bool has_screen = false;
   };
 
+  // No game (the VR home of a standalone headset): the menu stays open on the Games tab, and the
+  // other tabs are not there. While the pacing thread is not running.
+  void SetHome(bool home);
+
   // Once a frame with the controllers as read; leaves them as the game may see them.
   void Update(const Frame& frame, Controllers* controllers);
   // The controllers are the system's now (its menu, another app).
@@ -275,6 +279,7 @@ private:
 
   // The menu.
   bool m_menu_open = false;
+  bool m_home = false;
   // Open, but away while a screen is held.
   enum class Aside
   {

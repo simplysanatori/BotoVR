@@ -211,6 +211,7 @@ struct MenuFiles
 
 struct MenuState
 {
+  bool home = false;  // no game: only the Games tab (VrUi::SetHome)
   MenuTab tab = MenuTab::Main;
   MenuPage page = MenuPage::Main;
   bool autosave_list = false;

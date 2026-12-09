@@ -303,6 +303,10 @@ void CreateDirectories()
 #else
   // Disable media scanning in directories with a .nomedia file
   File::CreateEmptyFile(File::GetUserPath(D_COVERCACHE_IDX) + DIR_SEP NOMEDIA_FILE);
+  // Texture packs are thousands of pictures: Android's media scanner reads them all (Azahar VR).
+  File::CreateFullPath(File::GetUserPath(D_LOAD_IDX));
+  File::CreateEmptyFile(File::GetUserPath(D_LOAD_IDX) + NOMEDIA_FILE);
+  File::CreateEmptyFile(File::GetUserPath(D_CACHE_IDX) + NOMEDIA_FILE);
 #endif
 }
 

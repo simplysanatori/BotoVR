@@ -106,7 +106,8 @@ void GenericLogFmt(LogLevel level, LogType type, const char* file, int line, con
                 "too many arguments?");
 
 #if FMT_VERSION >= 110000
-  auto&& format_str = fmt::format_string<Args...>(format);
+  // S{}: a constant (clang will not take the parameter in a consteval call); the same string.
+  auto&& format_str = fmt::format_string<Args...>(S{});
 #else
   auto&& format_str = format;
 #endif
