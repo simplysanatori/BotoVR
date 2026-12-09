@@ -187,6 +187,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Dynamic Foveation** | Less detail only when the headset is busy |
 | **Camera Anchor**, **Controller Anchor** | Only in games with an anchor set up |
 | **Advanced** | Each one says what it does when you point at it |
+| **Stereoscopic 3D Mode** | **Graphics** > **Enhancements**, Flat only: both eyes of Stereoscopic 3D in the window, with its **3D Depth**, **HUD Depth** and **Convergence**. **Side by Side** halves each eye's width, for 3D TVs; **Side by Side Full Width** doesn't. Off by default. The **2D** / **SBS** / **SBS Full** button in the menu bar picks them in turn |
 
 ### Game Covers
 

@@ -253,6 +253,9 @@ void VideoConfig::Refresh()
   else if (vr_super_resolution == 2)
     sPostProcessingShader = "SuperResolution/SGSR1";
   stereo_per_eye_resolution_full = Config::Get(Config::GFX_STEREO_PER_EYE_RESOLUTION_FULL);
+  vr_flat_side_by_side = 0;
+  ApplyFlatSideBySide(Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE), vr_openxr_enabled,
+                      &stereo_mode, &stereo_per_eye_resolution_full, &vr_flat_side_by_side);
   stereo_depth = Config::Get(Config::GFX_STEREO_DEPTH) *
                  Config::Get(Config::GFX_STEREO_DEPTH_PERCENTAGE) * 0.00001f;
   stereo_convergence = Config::Get(Config::GFX_STEREO_CONVERGENCE) *
@@ -437,8 +440,20 @@ void VideoConfig::VerifyValidity()
           "Stereoscopic 3D isn't supported by your GPU, support for OpenGL 3.2 is required.",
           10000);
       stereo_mode = StereoMode::Off;
+      vr_flat_side_by_side = 0;
     }
   }
+}
+
+void ApplyFlatSideBySide(int choice, bool openxr, StereoMode* stereo_mode, bool* full_width,
+                         int* flat_side_by_side)
+{
+  if (openxr || (choice != 1 && choice != 2))
+    return;
+  // The presenter's two-layer blit, as the headset's Stereoscopic 3D renders its eyes.
+  *stereo_mode = StereoMode::SBS;
+  *full_width = choice == 2;
+  *flat_side_by_side = choice;
 }
 
 void VideoConfig::Init()

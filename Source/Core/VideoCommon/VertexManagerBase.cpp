@@ -2286,7 +2286,7 @@ void VertexManagerBase::Flush()
           // HUD Depth (Stereoscopic 3D): an orthographic draw moves with the 2D HUD, unless it draws
           // into a render target or reads a picture the game copied from its frame (bloom, blur, a
           // block drawn back in place). GeometryShaderGen's hud_edge keeps full-screen passes whole.
-          if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
+          if (g_ActiveConfig.StereoscopicEyes() && g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
               g_ActiveConfig.stereo_mode != StereoMode::Off &&
               g_ActiveConfig.stereo_mode != StereoMode::OpenXR &&
               xfmem.projection.type == ProjectionType::Orthographic)

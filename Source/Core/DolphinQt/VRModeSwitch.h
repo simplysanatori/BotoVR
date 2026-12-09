@@ -6,6 +6,10 @@
 // stopped and started again in the other mode, and the state is loaded (see Core/ModeSwitch.h). The
 // next start uses the mode last switched to. In Flat, the VR button in the menu bar and Menu held
 // for 3 s go back.
+//
+// Beside it, in Flat, Azahar VR's quick Stereoscopic 3D Mode button: 2D, SBS (Side by Side) and SBS
+// Full (Side by Side Full Width) in turn (GFX_VR_FLAT_SIDE_BY_SIDE). It is there without a headset
+// too.
 
 #pragma once
 
@@ -121,6 +125,7 @@ private:
 
   ModeSwitch::Mode GetMode() const;
   void UpdateButton();
+  void CycleSideBySide();
   void Poll();
   void Ask();
 
@@ -143,6 +148,7 @@ private:
   Common::EventHook m_core_state_hook;
   Config::ConfigChangedCallbackID m_config_callback;
 
+  QPointer<QToolButton> m_side_by_side_button;
   QPointer<QToolButton> m_button;
   QTimer* m_timer = nullptr;
   ModeSwitch::MenuHold m_menu_hold;

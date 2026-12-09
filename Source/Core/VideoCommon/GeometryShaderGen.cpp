@@ -51,7 +51,8 @@ GeometryShaderUid GetGeometryShaderUid(PrimitiveType primitive_type)
   uid_data->code_version = 39;
   uid_data->primitive_type = static_cast<u32>(primitive_type);
   uid_data->numTexGens = xfmem.numTexGen.numTexGens;
-  uid_data->hud_edge = g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
+  uid_data->hud_edge = g_ActiveConfig.StereoscopicEyes() &&
+                       g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
                        g_ActiveConfig.stereo_mode != StereoMode::Off &&
                        g_ActiveConfig.stereo_mode != StereoMode::OpenXR &&
                        xfmem.projection.type == ProjectionType::Orthographic;

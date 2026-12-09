@@ -208,6 +208,40 @@ void EnhancementsWidget::CreateWidgets()
   ++row;
 
   main_layout->addWidget(enhancements_box);
+
+  // Flat's Side by Side: Stereoscopic 3D's eyes in the window, as Azahar VR's Stereoscopy group.
+  // Not per game (Azahar VR's isn't either).
+  if (m_game_layer == nullptr)
+  {
+    auto* const stereoscopy_box = new QGroupBox(tr("Stereoscopy"));
+    auto* const stereoscopy_layout = new QGridLayout();
+    stereoscopy_box->setLayout(stereoscopy_layout);
+    stereoscopy_layout->setColumnStretch(1, 1);
+
+    m_flat_side_by_side =
+        new ConfigChoice({tr("Off"), tr("Side by Side"), tr("Side by Side Full Width")},
+                         Config::GFX_VR_FLAT_SIDE_BY_SIDE);
+    stereoscopy_layout->addWidget(new QLabel(tr("Stereoscopic 3D Mode:")), 0, 0);
+    stereoscopy_layout->addWidget(m_flat_side_by_side, 0, 1, 1, -1);
+
+    // The 3D Depth of Stereoscopic 3D in the headset (the VR page has it too).
+    m_flat_3d_depth = new ConfigFloatSlider(0.0f, 100.0f, Config::GFX_VR_SCREEN_DEPTH, 5.0f);
+    auto* const depth_value = new QLabel;
+    depth_value->setMinimumWidth(depth_value->fontMetrics().horizontalAdvance(tr("Natural")));
+    const auto show_depth = [this, depth_value] {
+      const float value = m_flat_3d_depth->GetValue();
+      depth_value->setText(value < 0.5f  ? tr("Off") :
+                           value > 99.5f ? tr("Natural") :
+                                           QString::asprintf("%.0f%%", value));
+    };
+    show_depth();
+    connect(m_flat_3d_depth, &ConfigFloatSlider::valueChanged, depth_value, show_depth);
+    stereoscopy_layout->addWidget(new ConfigFloatLabel(tr("3D Depth:"), m_flat_3d_depth), 1, 0);
+    stereoscopy_layout->addWidget(m_flat_3d_depth, 1, 1);
+    stereoscopy_layout->addWidget(depth_value, 1, 2);
+
+    main_layout->addWidget(stereoscopy_box);
+  }
   main_layout->addStretch();
 
   setLayout(main_layout);
@@ -531,6 +565,16 @@ void EnhancementsWidget::AddDescriptions()
   m_arbitrary_mipmap_detection->SetDescription(tr(TR_ARBITRARY_MIPMAP_DETECTION_DESCRIPTION));
 
   m_hdr->SetDescription(tr(TR_HDR_DESCRIPTION));
+
+  if (m_flat_side_by_side)
+  {
+    m_flat_side_by_side->SetTitle(tr("Stereoscopic 3D Mode"));
+    m_flat_side_by_side->SetDescription(
+        tr("Flat only: both eyes of Stereoscopic 3D in the window. Side by Side halves each eye's "
+           "width, for 3D TVs."));
+    m_flat_3d_depth->SetTitle(tr("3D Depth"));
+    m_flat_3d_depth->SetDescription(tr("How strong the 3D is."));
+  }
 }
 
 void EnhancementsWidget::ConfigureColorCorrection()
