@@ -56,6 +56,7 @@ enum class SettingId : int
   DownloadGameCovers,
   FastForwardAudio,
   MenuSounds,
+  CheckForUpdates,
 
   // Graphics
   ScreenDepth,

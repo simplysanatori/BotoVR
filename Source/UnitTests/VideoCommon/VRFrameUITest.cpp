@@ -21,6 +21,7 @@
 #include "Core/GameSettingScope.h"
 #include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/VRWiiController.h"
 #include "InputCommon/ControllerInterface/OpenXR/FrameControllerNames.h"
 #include "VideoCommon/VR/FrameUI/GrabHint.h"
@@ -963,7 +964,16 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
       }
     }
   }
-  EXPECT_EQ(seen.size(), NUM_SETTINGS);
+  // Rows a build leaves out: Controllers off PC VR, Check for Updates off a release build.
+  std::size_t left_out = 0;
+  if (!Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
+    ++left_out;
+  if (!SelfUpdate::IsAvailable())
+    ++left_out;
+  EXPECT_EQ(seen.size() + left_out, NUM_SETTINGS);
+  EXPECT_EQ(seen.contains(SettingId::CheckForUpdates), SelfUpdate::IsAvailable());
+  // Its binding reads a left-out row as a global one.
+  EXPECT_EQ(GetSettingRow(SettingId::CheckForUpdates).store, SettingStore::Global);
 }
 
 TEST(VRFrameUI, EyeTrackedFoveationIsOnlyShownWhereItCanBe)

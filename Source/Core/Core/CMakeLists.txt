@@ -130,6 +130,10 @@ add_library(core
   GameMods/GameMods.h
   GameMods/GameModsInternal.h
   GameMods/Install.cpp
+  SelfUpdate/Release.cpp
+  SelfUpdate/Release.h
+  SelfUpdate/SelfUpdate.cpp
+  SelfUpdate/SelfUpdate.h
   FreeLookManager.h
   FastForward.cpp
   FastForward.h
@@ -861,6 +865,20 @@ if(MSVC)
   # Add precompiled header
   target_link_libraries(core PRIVATE use_pch)
 endif()
+
+# Boto VR's update check: its version and whether it checks, for SelfUpdate.cpp only.
+set(BOTOVR_UPDATE_CHECKS_VALUE 0)
+if(BOTOVR_RELEASE_BUILD)
+  set(BOTOVR_UPDATE_CHECKS_VALUE 1)
+endif()
+set(BOTOVR_UPDATE_TEST_HOOKS_VALUE 0)
+if(ENABLE_TESTS AND NOT BOTOVR_RELEASE_BUILD)
+  set(BOTOVR_UPDATE_TEST_HOOKS_VALUE 1)
+endif()
+configure_file(SelfUpdate/botovr_update_config.h.in
+               "${CMAKE_CURRENT_BINARY_DIR}/SelfUpdate/botovr_update_config.h" @ONLY)
+set_source_files_properties(SelfUpdate/SelfUpdate.cpp PROPERTIES
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/SelfUpdate")
 
 if(USE_RETRO_ACHIEVEMENTS)
   target_link_libraries(core PUBLIC rcheevos)

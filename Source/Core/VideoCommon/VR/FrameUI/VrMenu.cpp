@@ -1090,9 +1090,17 @@ void AddQuestion(Builder* builder, const std::string& title, const std::vector<s
   }
 }
 
-Rect GetGamesGrid(const MenuGames& games)
+// The update's line, under the grid.
+constexpr float UPDATE_LINE_H = 48.0f;
+constexpr float UPDATE_LINE_GAP = 12.0f;
+constexpr Rect UPDATE_LINE{kGamesX0, kGamesY1 - UPDATE_LINE_H, kGamesX1, kGamesY1};
+
+Rect GetGamesGrid(const MenuState& state)
 {
-  return {kGamesX0, kGamesY0, kGamesX1, games.typing ? kGamesTypingY1 : kGamesY1};
+  if (state.games.typing)
+    return {kGamesX0, kGamesY0, kGamesX1, kGamesTypingY1};
+  const float bottom = GetUpdateLine(state) ? UPDATE_LINE.y0 - UPDATE_LINE_GAP : kGamesY1;
+  return {kGamesX0, kGamesY0, kGamesX1, bottom};
 }
 
 void AddKeyboard(Builder* builder)
@@ -1206,7 +1214,7 @@ void AddGames(Builder* builder, const MenuState& state)
     count.label = GameCount(games.shown.size(), !games.search.empty()) + " \u00b7 " + SortName(games.sort);
 
   const std::size_t first = builder->GetCount();
-  const Rect GRID = GetGamesGrid(games);
+  const Rect GRID = GetGamesGrid(state);
   const Rect CLIP{GRID.x0 - kGamesClipRoom, GRID.y0 - kGamesClipRoom, GRID.x1 + kGamesClipRoom,
                       GRID.y1 + kGamesClipRoom};
   Rect options_rect{};
@@ -1255,6 +1263,15 @@ void AddGames(Builder* builder, const MenuState& state)
     MenuWidget& bar = builder->Add(Kind::Scrollbar, MenuItem::Scrollbar);
     bar.rect = Scrolling::HitRect(list->bar);
     bar.rect.x0 = kGamesX1;
+  }
+  if (const std::optional<UpdateLine> line = GetUpdateLine(state))
+  {
+    // Only a line with a button does something.
+    MenuWidget& w =
+        builder->Add(Kind::Snackbar, line->button.empty() ? MenuItem::None : MenuItem::Update);
+    w.rect = UPDATE_LINE;
+    w.label = line->text;
+    w.value = line->button;
   }
 
   switch (games.popup)
@@ -1536,6 +1553,36 @@ float GetScroll(const MenuState& state, const MenuList& list)
   return list.games ? state.games.scroll : state.scroll[static_cast<std::size_t>(list.section)];
 }
 
+std::optional<UpdateLine> GetUpdateLine(const MenuState& state)
+{
+  const SelfUpdate::View& update = state.update;
+  // On a standalone headset an update ends the app: only at the home, with no game.
+  if (!update.Shown() || state.games.typing || (update.home_only && !state.home))
+    return std::nullopt;
+  using SelfUpdate::Phase;
+  const std::string percent = fmt::format(" · {}%", update.percent);
+  switch (update.phase)
+  {
+  case Phase::Available:
+    return UpdateLine{fmt::format("Update Available: Boto VR {}", update.version),
+                      update.method == SelfUpdate::Method::OpenPage ? "Open GitHub" : "Update"};
+  case Phase::Downloading:
+    return UpdateLine{"Downloading Update" + percent, "Cancel"};
+  case Phase::Verifying:
+    return UpdateLine{"Verifying Update" + percent, "Cancel"};
+  case Phase::Extracting:
+    return UpdateLine{"Extracting Update" + percent, "Cancel"};
+  case Phase::Ready:
+    if (!update.home_only)
+      return UpdateLine{"Update Ready: Installs When You Close Boto VR", {}};
+    [[fallthrough]];
+  case Phase::Installing:
+    return UpdateLine{"Installing Update", {}};
+  default:
+    return std::nullopt;
+  }
+}
+
 const std::string& GetTooltip(const MenuWidget& widget, int option)
 {
   // A locked row says why.
@@ -1642,7 +1689,7 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   }
   if (state.tab == MenuTab::Games)
   {
-    const Rect grid = GetGamesGrid(state.games);
+    const Rect grid = GetGamesGrid(state);
     const int rows = (static_cast<int>(state.games.shown.size()) + kGamesColumns - 1) / kGamesColumns;
     const float content = std::max(0.0f, static_cast<float>(rows) * kGameRow - kGameGap);
     return MenuList{{grid, kGamesBarRight, content, std::max(0.0f, content - grid.H())},

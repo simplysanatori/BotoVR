@@ -12,6 +12,7 @@
 
 #include "Common/CommonTypes.h"
 #include "Core/GameMods/GameMods.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "VideoCommon/VR/FrameUI/FileList.h"
 #include "VideoCommon/VR/FrameUI/MenuSettings.h"
 #include "VideoCommon/VR/FrameUI/PadArt.h"
@@ -100,6 +101,7 @@ enum class MenuItem
   FileRow,  // -1: the folder it is in
   FileAdd,
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
+  Update,            // the update's button on the Games tab
   ReportProblem,  // in Settings, General
   DownloadThumbnails,
   ControlsLink,
@@ -252,6 +254,8 @@ struct MenuState
 
   MenuGames games;
   MenuFiles files;
+  // A newer Boto VR (Core/SelfUpdate): a line at the foot of the Games tab.
+  SelfUpdate::View update;
   // The hovered one is where the D-Pad is.
   bool focus = false;
 
@@ -357,6 +361,14 @@ constexpr const char* NO_PAD_PROFILE = "Default";
 constexpr const char* MORE_PAD_PROFILES = "More Profiles";
 constexpr std::size_t MAX_PAD_PROFILES = 9;
 std::vector<std::string> GetPadProfileOptions(const MenuState& state);
+
+// The update's line on the Games tab and its button ("": none), or nothing when it is not shown.
+struct UpdateLine
+{
+  std::string text;
+  std::string button;
+};
+std::optional<UpdateLine> GetUpdateLine(const MenuState& state);
 
 // What a widget's tooltip says with the pointer on its choice `option` (-1: none): the choice's
 // own, or the widget's.

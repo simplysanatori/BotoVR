@@ -26,6 +26,7 @@
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/UISettings.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 
 #include "UICommon/GameCovers.h"
 
@@ -329,6 +330,14 @@ std::vector<SettingRow> MakeGeneralRows()
                             {"Valve Index", 3.0f, "Index controllers."},
                             {"Vive XR Elite / Focus 3", 4.0f,
                              "The controllers of a Vive XR Elite or Focus 3."}}));
+  }
+  // Core/SelfUpdate: release builds only. Before Games: Download Thumbnails follows that one's row
+  // (VrMenu).
+  if (SelfUpdate::IsAvailable())
+  {
+    rows.push_back(MakeHeader(SECTION, "Updates"));
+    rows.push_back(MakeRow(CheckForUpdates, SECTION, RowKind::Switch, "Check for Updates",
+                           "Checks GitHub once a day for a new version."));
   }
   // As Azahar VR's: Download Thumbnails is after it (VrMenu).
   if (UICommon::COVERS_ARE_SHOWN)
@@ -896,6 +905,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
+      Bind(SettingId::CheckForUpdates, Config::MAIN_CHECK_FOR_UPDATES),
       Bind(SettingId::FastForwardAudio, Config::MAIN_FAST_FORWARD_AUDIO),
       Bind(SettingId::MenuSounds, Config::GFX_VR_MENU_SOUNDS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
@@ -971,7 +981,12 @@ const std::vector<SettingRow>& GetSettingRows()
 
 const SettingRow& GetSettingRow(SettingId id)
 {
-  return *std::ranges::find(GetSettingRows(), id, &SettingRow::id);
+  // A row this build leaves out (Controllers off PC VR, Check for Updates off a release build) is
+  // still bound (GetBindings): a global one with no choices.
+  static const SettingRow left_out{};
+  const std::vector<SettingRow>& rows = GetSettingRows();
+  const auto it = std::ranges::find(rows, id, &SettingRow::id);
+  return it == rows.end() ? left_out : *it;
 }
 
 int CountOwnValues(MenuSection section, const SettingState& state)

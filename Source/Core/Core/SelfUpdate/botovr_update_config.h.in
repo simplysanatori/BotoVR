@@ -1,0 +1,10 @@
+// Made by CMake (Core/CMakeLists.txt) for SelfUpdate.cpp.
+#pragma once
+
+// This build's version (BOTOVR_VERSION), which a release's tag is compared with.
+#define BOTOVR_UPDATE_VERSION "@BOTOVR_VERSION@"
+// 1: a release build (BOTOVR_RELEASE_BUILD), which checks for updates.
+#define BOTOVR_UPDATE_CHECKS_VALUE @BOTOVR_UPDATE_CHECKS_VALUE@
+// 1: a build with the unit tests and no release, where BOTOVR_UPDATE_TEST_URL points the check at
+// a test server.
+#define BOTOVR_UPDATE_TEST_HOOKS_VALUE @BOTOVR_UPDATE_TEST_HOOKS_VALUE@

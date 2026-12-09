@@ -36,6 +36,7 @@
 #include "Core/FastForward.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/GameSettingScope.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/HW/GCPad.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/Wiimote.h"
@@ -118,6 +119,8 @@ constexpr s64 NUDGE_REPEAT_NS = 100'000'000;
 
 // The VR home: no game, the menu on the Games tab (SetHome).
 std::atomic<bool> s_home{false};
+// Of SelfUpdate::View::failures: the toasts already shown.
+std::atomic<u32> s_update_failures_seen{0};
 
 void QueueJob(std::function<void(Core::System&)> job)
 {
@@ -602,6 +605,46 @@ void QueueControlsPage()
       break;
     case Common::OpenPage::Opener::Nothing:
       VrUi::PostAnswer("github.com/simplysanatori/BotoVR, docs/CONTROLS.md");
+      break;
+    }
+  });
+}
+
+// The update's button (Core/SelfUpdate): Update, Cancel or Open GitHub. A Games tab job, so it also
+// runs at the home.
+void QueueUpdate()
+{
+  QueueGamesJob([](Core::System&) {
+    switch (SelfUpdate::Press())
+    {
+    case SelfUpdate::Pressed::OpenPage:
+    {
+      const std::string page = SelfUpdate::GetReleasePage();
+      if (!SelfUpdate::IsReleasePageUrl(page))
+        break;
+      switch (Common::OpenPage::Open(page))
+      {
+      case Common::OpenPage::Opener::Steam:
+        VrUi::PostAnswer("Opening GitHub in Steam");
+        break;
+      case Common::OpenPage::Opener::Xdg:
+        VrUi::PostAnswer("Opening GitHub");
+        break;
+      case Common::OpenPage::Opener::Nothing:
+        VrUi::PostAnswer("github.com/simplysanatori/BotoVR/releases");
+        break;
+      }
+      break;
+    }
+    case SelfUpdate::Pressed::Manual:
+      // Azahar VR's words for the XR Elite.
+      VrUi::PostToast("Copy the APK to the headset's Downloads folder, then open it in Settings > "
+                      "Storage > File browser.",
+                      8000);
+      break;
+    case SelfUpdate::Pressed::Started:
+    case SelfUpdate::Pressed::Cancelled:
+    case SelfUpdate::Pressed::Nothing:
       break;
     }
   });
@@ -1509,8 +1552,23 @@ void VrUi::RefreshMenuState()
     RequestBindings();
   if (m_menu.tab == MenuTab::Stats)
     m_menu.stats = GetStatsGroups(Perf::GetStats());
+  WatchUpdate();
   SetLiveSettings();
   QueueReadSettings(m_settings_serial);
+}
+
+void VrUi::WatchUpdate()
+{
+  // A copy under the update's own lock; the network and the files are on its thread.
+  SelfUpdate::View view = SelfUpdate::GetView();
+  // Once a process, whichever menu sees it first.
+  if (s_update_failures_seen.exchange(view.failures) != view.failures)
+  {
+    ShowToast(view.failure == SelfUpdate::Failure::NotInstalled ? "Update Not Installed" :
+                                                                  "Update Not Downloaded",
+              ToastFit::kLongNs);
+  }
+  m_menu.update = std::move(view);
 }
 
 void VrUi::SetLiveSettings()
@@ -2803,6 +2861,11 @@ void VrUi::Activate(const MenuWidget& widget, int option)
       else
         VrUi::PostAnswer("Download Thumbnails Needs Boto VR's Window");
     });
+    break;
+  case MenuItem::Update:
+    QueueUpdate();
+    // The next look at the update is at once.
+    m_last_refresh_ns = 0;
     break;
   case MenuItem::About:
   {

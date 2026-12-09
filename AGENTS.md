@@ -252,10 +252,25 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
   committed: `Tools/report-dsn.sh`, used only by `scripts/compile-cross-sdk.sh`; a build without one has no **Send
   Report**. A release is built with `BOTOVR_RELEASE_BUILD=ON`, and its version is `BOTOVR_VERSION` in `CMakeLists.txt`.
   `BOTOVR_TEST_CRASH=segv|abort|trap|throw` crashes a build with the unit tests (and no release), after `BOTOVR_TEST_CRASH_SECONDS`.
+- Update check (`Core/SelfUpdate/`, after Azahar VR's `update_version`, `desktop_update`, `quest_update`, `update_prompt`
+  and Android `UpdateInstaller`): only a `BOTOVR_RELEASE_BUILD=ON` build checks (CI's pcvr.yml with a version, the
+  Android release build type, the Frame runbook). At most once a day (`check.txt` in `~/.cache/botovr/Update/`), off
+  with `Main/General/CheckForUpdates`; one GET of `api.github.com/repos/simplysanatori/BotoVR/releases/latest` with
+  `User-Agent: BotoVR`, nothing else sent. The worker thread does the network and the files; VrUi reads
+  `SelfUpdate::GetView()` every 250 ms on the menu and queues `Press()` as a Games-tab job. Every package is checked
+  against the release's one `SHA256SUMS` (`scripts/release/make-sums.sh`; the file names are the README's). Frame:
+  the tarball is unpacked to `Update/stage/release`, and as Boto VR closes `Update/apply.sh` (spawned through
+  `systemd-run --user --scope`, else directly) waits for it to exit and runs that `install.sh` with
+  `BOTOVR_VR_SKIP_STEAM=1`; no relaunch, and `scripts/boto-vr` waits while `Update/installing` names a live pid. Linux
+  AppImage: downloaded beside `$APPIMAGE` and renamed over it at exit. Quest: `VrHome.takeUpdate()` hands the APK to
+  `vr/UpdateInstaller.kt` (PackageInstaller, same package, higher versionCode; Android checks the signature). XR
+  Elite, Windows, the Linux tarball and a Frame copy outside `~/botovr` get a toast or the release page. A test build
+  (`ENABLE_TESTS`, no release) reads `BOTOVR_UPDATE_TEST_URL` and `BOTOVR_UPDATE_TEST_PLATFORM`
+  (`frame|linuxpc|windows`); `SelfUpdateTest`'s `EndToEnd` runs against such a server with `BOTOVR_UPDATE_E2E`.
 - Licences: Dolphin's files are GPL-2.0-or-later. Files that follow Azahar for Frame's say GPL-3.0-or-later in their
   first lines (`DynamicResolutionController.h`, `WindowFit.h`, `GameModeWindows.*`, `GameMods/Install.cpp`, `VrMenu.*`, `VrUi.cpp`,
   `games_snapshot.*`, `games_tab.*`, `grid_focus.h`, `cover_art.*`, `PadEdit.*`, `GrabHint.h`, `list_scroll.*`, `ipd_smoother.h`, `cylinder_layer.h`, `window_parallax.h`, `ListNav.h`, `GamepadNavigation.*`,
-  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`; `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
+  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`, `SelfUpdate/SelfUpdate.*`, `vr/UpdateInstaller.kt`; `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
 - Testing: unit tests (`VRFrameUITest`, `GameModsTest`, `DynamicResolutionTest`), and games on a desktop with a
   simulated headset. Headset results are the owner's to confirm.
 

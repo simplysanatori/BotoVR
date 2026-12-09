@@ -605,3 +605,83 @@ TEST(VRGames, QuestionFits)
     EXPECT_EQ(words, box[0].label);
   }
 }
+
+// Boto VR's update (Core/SelfUpdate): a line at the foot of the tab, under the tiles.
+TEST(VRGames, UpdateLine)
+{
+  frame_xr::ui::InitFonts();
+  const Kit kit(1.5f);
+  MenuState state = GamesMenu(40);
+  EXPECT_TRUE(Of(state, MenuItem::Update).empty());
+  const float plain_bottom = VrMenu::GetList(state)->bar.list.y1;
+
+  state.update.phase = SelfUpdate::Phase::Available;
+  state.update.version = "0.1.1";
+  state.update.method = SelfUpdate::Method::Install;
+  const auto shown = [&](const std::string& text, const std::string& button) {
+    const auto lines = VrMenu::Layout(state);
+    const auto it = std::ranges::find_if(lines, [&](const MenuWidget& w) {
+      return w.kind == MenuWidget::Kind::Snackbar;
+    });
+    ASSERT_NE(it, lines.end()) << text;
+    EXPECT_EQ(it->label, text);
+    EXPECT_EQ(it->value, button);
+    EXPECT_EQ(it->item, button.empty() ? MenuItem::None : MenuItem::Update);
+    EXPECT_GE(it->rect.x0, kGamesX0);
+    EXPECT_LE(it->rect.x1, kGamesX1);
+    EXPECT_LE(it->rect.y1, kGamesY1);
+    EXPECT_LE(kit.TextWidth(Type::Body, it->label) + kit.TextWidth(Type::Label, it->value),
+              it->rect.W() - 64.0f)
+        << text;
+    // The tiles and the list end above it.
+    const auto list = VrMenu::GetList(state);
+    ASSERT_TRUE(list);
+    EXPECT_LT(list->bar.list.y1, plain_bottom);
+    EXPECT_LE(list->bar.list.y1, it->rect.y0);
+    for (const MenuWidget& tile : lines)
+    {
+      if (tile.item != MenuItem::GameTile)
+        continue;
+      const float bottom = tile.clipped ? std::min(tile.rect.y1, tile.clip.y1) : tile.rect.y1;
+      EXPECT_LE(bottom, it->rect.y0) << tile.label;
+    }
+  };
+  shown("Update Available: Boto VR 0.1.1", "Update");
+  state.update.method = SelfUpdate::Method::OpenPage;
+  shown("Update Available: Boto VR 0.1.1", "Open GitHub");
+  state.update.phase = SelfUpdate::Phase::Downloading;
+  state.update.percent = 42;
+  shown("Downloading Update · 42%", "Cancel");
+  state.update.phase = SelfUpdate::Phase::Verifying;
+  state.update.percent = 97;
+  shown("Verifying Update · 97%", "Cancel");
+  state.update.phase = SelfUpdate::Phase::Extracting;
+  state.update.percent = 99;
+  shown("Extracting Update · 99%", "Cancel");
+  state.update.phase = SelfUpdate::Phase::Ready;
+  state.update.percent = 100;
+  shown("Update Ready: Installs When You Close Boto VR", "");
+
+  // Not while typing a search.
+  state.games.typing = true;
+  EXPECT_FALSE(GetUpdateLine(state));
+  state.games.typing = false;
+
+  // A standalone headset's: only at the home, where it is installed at once.
+  state.update.home_only = true;
+  EXPECT_FALSE(GetUpdateLine(state));
+  state.home = true;
+  shown("Installing Update", "");
+  state.update.phase = SelfUpdate::Phase::Available;
+  state.update.method = SelfUpdate::Method::Manual;
+  shown("Update Available: Boto VR 0.1.1", "Update");
+
+  // Nothing found, or the check is still out.
+  for (const SelfUpdate::Phase phase :
+       {SelfUpdate::Phase::Idle, SelfUpdate::Phase::Checking, SelfUpdate::Phase::Current})
+  {
+    state.update.phase = phase;
+    EXPECT_FALSE(GetUpdateLine(state));
+    EXPECT_EQ(VrMenu::GetList(state)->bar.list.y1, plain_bottom);
+  }
+}
