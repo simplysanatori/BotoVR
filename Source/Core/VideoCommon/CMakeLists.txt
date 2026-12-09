@@ -378,6 +378,7 @@ if(ENABLE_VR)
     VR/Perf/Stats.cpp
     VR/Perf/Stats.h
     VR/Perf/StatsCounters.h
+    VR/Perf/Thermal.h
     VR/Perf/VRPerf.cpp
     VR/Perf/VRPerf.h
   )

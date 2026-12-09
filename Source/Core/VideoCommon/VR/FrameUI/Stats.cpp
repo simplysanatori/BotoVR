@@ -12,6 +12,7 @@
 
 #include <fmt/format.h>
 
+#include "VideoCommon/VR/Perf/Thermal.h"
 #include "VideoCommon/VideoCommon.h"
 
 namespace VR::UI
@@ -151,9 +152,24 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
     system.rows.push_back({"GPU", fmt::format("{:.0f}%", *stats.gpu)});
   if (stats.gpu_mhz)
     system.rows.push_back({"GPU Clock", fmt::format("{} MHz", *stats.gpu_mhz)});
+  if (stats.cpu_temp)
+    system.rows.push_back({"CPU Temp", fmt::format("{:.0f} \u00b0C", *stats.cpu_temp)});
+  if (stats.gpu_temp)
+    system.rows.push_back({"GPU Temp", fmt::format("{:.0f} \u00b0C", *stats.gpu_temp)});
+
+  // From the loads, so only while they are measured.
+  StatsGroup limit{"Limit", {}};
+  if (stats.frames)
+  {
+    const auto late = GetLate(stats);
+    limit.rows.push_back({"Limit", Perf::GetLimit({stats.cpu, stats.gpu, stats.cpu_temp,
+                                                   stats.gpu_temp, second.speed, second.fps,
+                                                   static_cast<int>(stats.frames->slow),
+                                                   late.value_or(0)})});
+  }
 
   std::vector<StatsGroup> groups;
-  for (StatsGroup* const group : {&game, &display, &resolution, &system})
+  for (StatsGroup* const group : {&game, &display, &resolution, &system, &limit})
   {
     if (!group->rows.empty())
       groups.push_back(std::move(*group));
