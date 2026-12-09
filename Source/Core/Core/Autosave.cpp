@@ -33,6 +33,21 @@ namespace Autosave
 {
 namespace
 {
+#ifdef _WIN32
+// MSVC's file_clock has no to_sys; shift by the difference between the two clocks' "now".
+template <typename FileTime>
+std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
+{
+  return std::chrono::system_clock::now() - (FileTime::clock::now() - t);
+}
+#else
+template <typename FileTime>
+std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
+{
+  return FileTime::clock::to_sys(t);
+}
+#endif
+
 std::mutex s_mutex;
 std::atomic<bool> s_queued{false};
 Scheduler s_scheduler;
@@ -94,7 +109,7 @@ std::vector<Entry> ListAll(const std::string& game_id)
     entry.path = GetDirectory() + name;
     entry.menu = name == prefix + "menu.sav";
     entry.time = std::chrono::duration_cast<std::chrono::seconds>(
-                     std::chrono::file_clock::to_sys(written).time_since_epoch())
+                     FileTimeToSys(written).time_since_epoch())
                      .count();
     const std::string picture = entry.path.substr(0, entry.path.size() - 4) + ".png";
     if (File::Exists(picture))

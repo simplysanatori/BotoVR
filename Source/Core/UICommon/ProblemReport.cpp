@@ -63,6 +63,21 @@ namespace ProblemReport
 {
 namespace
 {
+#ifdef _WIN32
+// MSVC's file_clock has no to_sys; shift by the difference between the two clocks' "now".
+template <typename FileTime>
+std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
+{
+  return std::chrono::system_clock::now() - (FileTime::clock::now() - t);
+}
+#else
+template <typename FileTime>
+std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
+{
+  return FileTime::clock::to_sys(t);
+}
+#endif
+
 std::string ReadFile(const std::string& path)
 {
   std::ifstream f(path, std::ios::binary);
@@ -687,7 +702,7 @@ std::vector<std::string> FindLogs(const std::string& dir, s64 started)
     {
       const auto written = fs::last_write_time(files[i], ec);
       if (!ec && std::chrono::duration_cast<std::chrono::seconds>(
-                     fs::file_time_type::clock::to_sys(written).time_since_epoch())
+                     FileTimeToSys(written).time_since_epoch())
                          .count() >= started)
       {
         first = i;
