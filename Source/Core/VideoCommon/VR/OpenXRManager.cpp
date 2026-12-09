@@ -341,6 +341,10 @@ static std::string PathToString(XrInstance instance, XrPath path)
     }                                                                                              \
   } while (false)
 
+// The Vive Focus 3 / XR Elite controllers' profile (PC VR). A string, as the frame one below.
+static constexpr const char* VIVE_FOCUS3_CONTROLLER_EXTENSION =
+    "XR_HTC_vive_focus3_controller_interaction";
+
 std::vector<const char*> OpenXRManager::GetAvailableControllerExtensions()
 {
 #if defined(ANDROID)
@@ -352,11 +356,14 @@ std::vector<const char*> OpenXRManager::GetAvailableControllerExtensions()
   // build environments, so keep its published extension name as a string literal.
   static constexpr const char* FRAME_CONTROLLER_EXTENSION =
       "XR_VALVE_frame_controller_interaction";
-  static const std::array<const char*, 4> s_optional = {
+  static const std::array s_optional = {
       XR_FB_TOUCH_CONTROLLER_PRO_EXTENSION_NAME,
       XR_META_TOUCH_CONTROLLER_PLUS_EXTENSION_NAME,
       XR_BD_CONTROLLER_INTERACTION_EXTENSION_NAME,
       FRAME_CONTROLLER_EXTENSION,
+#if !(defined(__linux__) && defined(__aarch64__) && !defined(__ANDROID__))  // not the Frame
+      VIVE_FOCUS3_CONTROLLER_EXTENSION,
+#endif
   };
 
   uint32_t ext_count = 0;
@@ -1539,7 +1546,9 @@ void OpenXRManager::FrameThreadLoop()
 
     const bool runtime_should_render =
         m_should_render_snapshot.load(std::memory_order_acquire);
-#ifdef BOTOVR_STEAMVR
+    // On the Frame, the app window's focus; on a PC the headset shows the game whatever window
+    // the desktop has focused, so the session's focus decides, as upstream.
+#if defined(BOTOVR_STEAMVR) && !defined(BOTOVR_PC)
     const bool should_render = runtime_should_render && Host_RendererHasFocus();
 #else
     const bool should_render = runtime_should_render &&
@@ -2201,6 +2210,50 @@ bool OpenXRManager::InitializeInputActions()
                         {m_action_haptic, "/user/hand/right/output/haptic"},
                     });
 
+  // Vive Focus 3 and XR Elite (PC VR through VIVE Streaming or SteamVR): Touch's layout, X, Y and
+  // Menu on the left. squeeze/value came in the extension's second revision; squeeze/click is the
+  // fallback for a runtime with the first.
+  if (IsExtensionEnabled(VIVE_FOCUS3_CONTROLLER_EXTENSION))
+  {
+    const auto suggest_focus3 = [&](const char* squeeze_left, const char* squeeze_right) {
+      const bool value = std::string_view{squeeze_left}.ends_with("/value");
+      const XrAction squeeze = value ? m_action_squeeze_value : m_action_squeeze_click;
+      return suggest_bindings(
+          "/interaction_profiles/htc/vive_focus3_controller",
+          {
+              {m_action_primary_click, "/user/hand/left/input/x/click"},
+              {m_action_secondary_click, "/user/hand/left/input/y/click"},
+              {m_action_menu_click, "/user/hand/left/input/menu/click"},
+              {m_action_thumbstick_click, "/user/hand/left/input/thumbstick/click"},
+              {m_action_thumbstick_x, "/user/hand/left/input/thumbstick/x"},
+              {m_action_thumbstick_y, "/user/hand/left/input/thumbstick/y"},
+              {m_action_trigger_click, "/user/hand/left/input/trigger/click"},
+              {m_action_trigger_value, "/user/hand/left/input/trigger/value"},
+              {squeeze, squeeze_left},
+              {m_action_aim_pose, "/user/hand/left/input/aim/pose"},
+              {m_action_grip_pose, "/user/hand/left/input/grip/pose"},
+              {m_action_primary_click, "/user/hand/right/input/a/click"},
+              {m_action_secondary_click, "/user/hand/right/input/b/click"},
+              {m_action_thumbstick_click, "/user/hand/right/input/thumbstick/click"},
+              {m_action_thumbstick_x, "/user/hand/right/input/thumbstick/x"},
+              {m_action_thumbstick_y, "/user/hand/right/input/thumbstick/y"},
+              {m_action_trigger_click, "/user/hand/right/input/trigger/click"},
+              {m_action_trigger_value, "/user/hand/right/input/trigger/value"},
+              {squeeze, squeeze_right},
+              {m_action_aim_pose, "/user/hand/right/input/aim/pose"},
+              {m_action_grip_pose, "/user/hand/right/input/grip/pose"},
+              {m_action_haptic, "/user/hand/left/output/haptic"},
+              {m_action_haptic, "/user/hand/right/output/haptic"},
+          });
+    };
+    if (!suggest_focus3("/user/hand/left/input/squeeze/value",
+                        "/user/hand/right/input/squeeze/value"))
+    {
+      suggest_focus3("/user/hand/left/input/squeeze/click",
+                     "/user/hand/right/input/squeeze/click");
+    }
+  }
+
   static constexpr const char* FRAME_CONTROLLER_PROFILE =
       "/interaction_profiles/valve/frame_controller_valve";
   if (IsExtensionEnabled("XR_VALVE_frame_controller_interaction"))
@@ -2838,6 +2891,7 @@ void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* c
   }
 
   m_ui->SetMenuChords(m_active_scheme != ControllerScheme::Frame);
+  m_ui->SetVrFlatChord(m_active_scheme == ControllerScheme::Frame);
   m_ui->Update(frame, controllers);
 }
 
@@ -3429,7 +3483,7 @@ bool OpenXRManager::EndFrameDetached(XrTime display_time,
                                      bool lock_graphics_queue)
 {
   const bool session_focused = m_session_focused.load(std::memory_order_acquire);
-#ifdef BOTOVR_STEAMVR
+#if defined(BOTOVR_STEAMVR) && !defined(BOTOVR_PC)  // as above
   const bool application_focused = Host_RendererHasFocus();
   const bool can_submit_layers = should_render && application_focused;
 #else

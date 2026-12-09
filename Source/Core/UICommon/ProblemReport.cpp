@@ -1186,7 +1186,13 @@ static void StartTestCrash()
     if (kind == "abort")
       std::abort();
     if (kind == "trap")
+    {
+#ifdef _MSC_VER
+      __debugbreak();
+#else
       __builtin_trap();
+#endif
+    }
     if (kind == "throw")
       kind[0] = std::string().at(1);  // std::out_of_range
     volatile int* volatile nowhere = nullptr;

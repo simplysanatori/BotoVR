@@ -535,7 +535,13 @@ const Info<bool> MAIN_MOVIE_SHOW_OSD{{System::Main, "Movie", "ShowMovieWindow"},
 
 // Main.Input
 
+#ifdef BOTOVR_PC
+// PC VR: the headset's controllers keep working while another desktop window has the focus, as
+// the headset keeps showing the game (the OpenXR session's focus decides). Keyboards still need it.
+const Info<bool> MAIN_INPUT_BACKGROUND_INPUT{{System::Main, "Input", "BackgroundInput"}, true};
+#else
 const Info<bool> MAIN_INPUT_BACKGROUND_INPUT{{System::Main, "Input", "BackgroundInput"}, false};
+#endif
 
 // Main.SDL_Hints
 

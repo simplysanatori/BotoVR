@@ -423,7 +423,11 @@ std::string GetPadEditLock(PadKind kind)
   if (!known)
     return "The game has another controller.";
   if (GetConfig(kind)->GetController(0)->GetDefaultDevice().ToString() != FRAME_DEVICE)
+#ifdef BOTOVR_PC
+    return "Only for the VR controllers.";
+#else
     return "Only for the Frame controllers.";
+#endif
   return {};
 }
 

@@ -337,11 +337,16 @@ void SetUserDirectory(std::string custom_path)
   bool appdata_found = SUCCEEDED(
       SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, nullptr, appdata.put()));
 
-  // Check our registry keys
+  // Check our registry keys. Boto VR keeps its own, so it never follows Dolphin's folder.
+#ifdef BOTOVR_PC
+#define USER_DIR_REGISTRY_KEY TEXT("Software\\BotoVR")
+#else
+#define USER_DIR_REGISTRY_KEY TEXT("Software\\Dolphin Emulator")
+#endif
   wil::unique_hkey hkey;
   DWORD local = 0;
   std::unique_ptr<TCHAR[]> configPath;
-  if (RegOpenKeyEx(HKEY_CURRENT_USER, TEXT("Software\\Dolphin Emulator"), 0, KEY_QUERY_VALUE,
+  if (RegOpenKeyEx(HKEY_CURRENT_USER, USER_DIR_REGISTRY_KEY, 0, KEY_QUERY_VALUE,
                    hkey.put()) == ERROR_SUCCESS)
   {
     DWORD size = sizeof(local);
@@ -395,7 +400,7 @@ void SetUserDirectory(std::string custom_path)
     // they will use this as the User directory instead.
     // (If we're in this case, then this key doesn't exist, so it's OK to set it.)
     std::wstring wstr_path = UTF8ToWString(user_path);
-    RegSetKeyValueW(HKEY_CURRENT_USER, TEXT("Software\\Dolphin Emulator"), TEXT("UserConfigPath"),
+    RegSetKeyValueW(HKEY_CURRENT_USER, USER_DIR_REGISTRY_KEY, TEXT("UserConfigPath"),
                     REG_SZ, wstr_path.c_str(),
                     static_cast<DWORD>((wstr_path.size() + 1) * sizeof(wchar_t)));
   }

@@ -692,10 +692,34 @@ if(ENABLE_VR)
   set(BUILD_CONFORMANCE_TESTS OFF CACHE BOOL "" FORCE)
   set(BUILD_SDK_TESTS OFF CACHE BOOL "" FORCE)
   set(DYNAMIC_LOADER OFF CACHE BOOL "" FORCE)
+  # The static loader cannot export a system jsoncpp (desktop distributions ship one).
+  set(BUILD_WITH_SYSTEM_JSONCPP OFF CACHE BOOL "" FORCE)
+
+  # PC VR (SteamVR, Monado or any OpenXR runtime on a desktop): everything but the Steam Frame's
+  # Linux arm64 build and Android. The define is only added when it is on, so the Frame's compile
+  # lines stay as they were.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND _M_ARM_64)
+    set(_BOTOVR_PC_DEFAULT OFF)
+  elseif(ANDROID)
+    set(_BOTOVR_PC_DEFAULT OFF)
+  else()
+    set(_BOTOVR_PC_DEFAULT ON)
+  endif()
+  option(BOTOVR_PC "A PC VR build (not the Steam Frame's)" ${_BOTOVR_PC_DEFAULT})
+  if(BOTOVR_PC)
+    add_compile_definitions(BOTOVR_PC)
+    if(WIN32)
+      # Boto VR's own names and paths on Windows too (Linux gets them above).
+      add_compile_definitions(BOTOVR_STEAMVR)
+    endif()
+  endif()
+  message(STATUS "PC VR build (BOTOVR_PC): ${BOTOVR_PC}")
 
   # Keep the Khronos SDK submodule pinned upstream and apply Boto VR's narrow
   # no-exceptions loader compatibility patch to a binary-tree copy. This also
-  # works when the checked-out source tree is read-only.
+  # works when the checked-out source tree is read-only. GIT_CEILING_DIRECTORIES keeps
+  # git apply from finding a repository above the copy (a build folder inside the
+  # checkout), where it would skip every file of the patch without an error.
   set(OPENXR_PATCHED_SOURCE_DIR "${CMAKE_BINARY_DIR}/OpenXR-patched-source")
   file(REMOVE_RECURSE "${OPENXR_PATCHED_SOURCE_DIR}")
   file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/Externals/OpenXR/"
@@ -708,7 +732,8 @@ if(ENABLE_VR)
   set(OPENXR_COMPATIBILITY_PATCH
       "${CMAKE_CURRENT_SOURCE_DIR}/CMake/OpenXR-Loader-Exceptions.patch")
   execute_process(
-    COMMAND "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
+    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}"
+            "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
             --unidiff-zero --check "${OPENXR_COMPATIBILITY_PATCH}"
     RESULT_VARIABLE OPENXR_PATCH_CHECK_RESULT
     OUTPUT_VARIABLE OPENXR_PATCH_CHECK_OUTPUT
@@ -719,7 +744,8 @@ if(ENABLE_VR)
       "${OPENXR_PATCH_CHECK_OUTPUT}\n${OPENXR_PATCH_CHECK_ERROR}")
   endif()
   execute_process(
-    COMMAND "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
+    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_BINARY_DIR}"
+            "${OPENXR_PATCH_GIT_EXECUTABLE}" -C "${OPENXR_PATCHED_SOURCE_DIR}" apply
             --unidiff-zero "${OPENXR_COMPATIBILITY_PATCH}"
     RESULT_VARIABLE OPENXR_PATCH_APPLY_RESULT
     OUTPUT_VARIABLE OPENXR_PATCH_APPLY_OUTPUT

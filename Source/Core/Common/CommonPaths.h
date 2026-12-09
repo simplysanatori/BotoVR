@@ -11,7 +11,9 @@
 #define ROOT_DIR "."
 
 // The normal user directory
-#ifdef _WIN32
+#if defined(_WIN32) && defined(BOTOVR_PC)
+#define NORMAL_USER_DIR "BotoVR"  // never Dolphin's own folder
+#elif defined(_WIN32)
 #define NORMAL_USER_DIR "Dolphin Emulator"
 #elif defined(__APPLE__)
 #define NORMAL_USER_DIR "Library/Application Support/Dolphin"

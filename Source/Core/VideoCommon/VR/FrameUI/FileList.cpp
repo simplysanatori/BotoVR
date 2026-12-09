@@ -54,7 +54,11 @@ int CountGames(const fs::path& folder)
 
 std::string GetHome()
 {
+#ifdef _WIN32
+  const char* const home = std::getenv("USERPROFILE");
+#else
   const char* const home = std::getenv("HOME");
+#endif
   return home && *home ? home : "/";
 }
 

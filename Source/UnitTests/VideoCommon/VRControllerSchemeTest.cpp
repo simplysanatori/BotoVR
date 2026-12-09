@@ -222,7 +222,7 @@ struct MenuChords
   VR::UI::PadFilter filter;
   ControllerSchemeAdapter adapter;
   Controllers raw{};
-  // As VrUi::SetMenuChords: these controllers have no VR or Flat chord.
+  // As OpenXRManager sets them for a controller that isn't the Frame's.
   MenuChords()
   {
     filter.SetMenuChords(true);

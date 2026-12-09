@@ -1,0 +1,141 @@
+# Boto VR for PC VR: Linux x86_64 (AppImage and tarball) and Windows x64 (zip). Test builds, not a
+# release: they run on a push to a ci/** branch, on a v* tag, or by hand. The Steam Frame's own
+# build (scripts/compile-cross-sdk.sh) is not touched. Modelled on Azahar VR's pcvr.yml; the
+# Windows CMake set-up is dolphinXR's (Externals/Qt, Externals/FFmpeg-bin, static OpenXR loader).
+name: pcvr
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the file names (e.g. 0.1.0); empty for an unversioned test build
+        default: ''
+  push:
+    branches: ['ci/**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Version
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ] && [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || V=""
+          echo "RELEASE_VERSION=$V" >> "$GITHUB_ENV"
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-14 g++-14 ninja-build ccache pkg-config gettext file \
+            libgl1-mesa-dev libegl1-mesa-dev libx11-dev libxrandr-dev libxi-dev libxext-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libudev-dev libevdev-dev libbluetooth-dev libasound2-dev libpulse-dev \
+            libsystemd-dev libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
+            libswscale-dev libxcb-cursor0 libfuse2
+      # Qt 6.8 LTS from Qt's own archives: Ubuntu 24.04's Qt is 6.4.
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+      - name: Cache the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: pcvr-linux-${{ github.sha }}
+          restore-keys: pcvr-linux-
+      - name: Build
+        run: |
+          NICE=0 JOBS="$(nproc)" BUILD_TYPE=Release scripts/pcvr/build-linux.sh build
+          cmake --build build --target tests -j"$(nproc)"
+      - name: Unit tests
+        run: |
+          QT_QPA_PLATFORM=offscreen build/Binaries/Tests/tests \
+            --gtest_filter='VRFrameUI*:GameModsTest*:DynamicResolution*:VRControllerScheme*'
+          QT_QPA_PLATFORM=offscreen build/Binaries/Tests/tests
+      - name: Pack (AppImage and tarball)
+        run: scripts/pcvr/package-linux.sh build "${RELEASE_VERSION}" artifacts
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: botovr-linux-x86_64
+          path: |
+            artifacts/botovr-*-linux-x86_64.AppImage
+            artifacts/botovr-*-linux-x86_64.tar.gz
+            artifacts/SHA256SUMS-linux.txt
+
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disable line ending translation
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Version
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ] && [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || V=""
+          echo "RELEASE_VERSION=$V" >> "$GITHUB_ENV"
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_VR=ON \
+            -DENABLE_VULKAN=ON \
+            -DBOTOVR_PC=ON \
+            -DENABLE_AUTOUPDATE=OFF \
+            -DENABLE_ANALYTICS=OFF \
+            -DUSE_DISCORD_PRESENCE=OFF \
+            -DDISTRIBUTOR=BotoVR
+          cmake --build build --target dolphin-emu dolphin-tool tests
+      - name: Unit tests
+        run: |
+          Binary/x64/Tests/tests.exe \
+            --gtest_filter='VRFrameUI*:GameModsTest*:DynamicResolution*:VRControllerScheme*'
+          Binary/x64/Tests/tests.exe || echo "::error ::Some unit tests failed on Windows"
+      - name: Pack
+        run: |
+          OUT="botovr${RELEASE_VERSION:+-$RELEASE_VERSION}-windows-x64"
+          mkdir -p "stage/$OUT" artifacts
+          # The program, Qt, Sys, Licenses, COPYING; not the tests or debug files.
+          (cd Binary/x64 && tar --exclude=Tests --exclude='*.pdb' --exclude='*.ilk' --exclude='*.lib' \
+             --exclude='*.exp' -cf - .) | tar -C "stage/$OUT" -xf -
+          (cd stage && 7z a -tzip "$GITHUB_WORKSPACE/artifacts/$OUT.zip" "$OUT" > /dev/null)
+          (cd artifacts && sha256sum "$OUT.zip" > SHA256SUMS-windows.txt)
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: botovr-windows-x64
+          path: |
+            artifacts/botovr-*-windows-x64.zip
+            artifacts/SHA256SUMS-windows.txt

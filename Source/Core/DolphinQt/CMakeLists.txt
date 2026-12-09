@@ -564,6 +564,9 @@ if(WIN32)
     OUTPUT_NAME      Dolphin
     WIN32_EXECUTABLE TRUE
   )
+  if(BOTOVR_PC)
+    set_target_properties(dolphin-emu PROPERTIES OUTPUT_NAME BotoVR)
+  endif()
 
   file(GLOB_RECURSE dolphinqt_sys_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/Data/Sys/*")
   add_custom_target(dolphin-emu-sys-copy

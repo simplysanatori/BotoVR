@@ -231,12 +231,13 @@ extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
 extern const Info<bool> GFX_VR_MENU_PAUSES_GAME;
 // Which controllers the VR controls are for: 0 Automatic (what the runtime reports), 1 Steam Frame,
-// 2 Meta Quest, 3 Valve Index, 4 Vive XR Elite / Focus 3. Not on the Frame: it has its own.
+// 2 Meta Quest, 3 Valve Index, 4 Vive XR Elite / Focus 3. PC VR only (BOTOVR_PC): the Frame has
+// its own, and a Quest's are found.
 extern const Info<int> GFX_VR_CONTROLLERS;
-#if defined(__linux__) && !defined(__ANDROID__) && defined(_M_ARM_64)
-constexpr bool VR_CONTROLLERS_CAN_BE_CHOSEN = false;
-#else
+#ifdef BOTOVR_PC
 constexpr bool VR_CONTROLLERS_CAN_BE_CHOSEN = true;
+#else
+constexpr bool VR_CONTROLLERS_CAN_BE_CHOSEN = false;
 #endif
 extern const Info<bool> GFX_VR_SHOW_STATS;
 // 0: in front of you, 1: on the left wrist.

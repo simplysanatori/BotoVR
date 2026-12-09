@@ -1458,7 +1458,9 @@ void MainWindow::BootGame(std::unique_ptr<BootParameters>&& parameters)
        (presentation_mode == OpenXRPresentationMode::Legacy &&
         !Config::Get(Config::GFX_VR_ENABLE_OPENXR))))
   {
+#ifndef BOTOVR_PC  // the Frame's desktop laser; a PC's flat window has none
     FrameFlatModeInputWarningDialog::ShowUnlessDisabled(this);
+#endif
   }
 #endif
 
