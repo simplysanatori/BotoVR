@@ -2733,8 +2733,11 @@ void OpenXRManager::UpdateInputActions()
   }
 
   // Touch, Focus 3, Index...: as the Frame's controller. The Frame's stays as read.
-  const ControllerScheme scheme = m_hand_schemes[1] != ControllerScheme::Frame ? m_hand_schemes[1] :
-                                                                                  m_hand_schemes[0];
+  const ControllerScheme detected = m_hand_schemes[1] != ControllerScheme::Frame ?
+                                        m_hand_schemes[1] :
+                                        m_hand_schemes[0];
+  // The Controllers setting over what the runtime reports.
+  const ControllerScheme scheme = ChosenScheme(g_ActiveConfig.vr_controllers, detected);
   m_active_scheme = scheme;
   if (scheme != ControllerScheme::Frame)
     m_scheme_adapter.Apply(scheme, &controllers, input_time, m_ui && m_ui->IsMenuOpen());

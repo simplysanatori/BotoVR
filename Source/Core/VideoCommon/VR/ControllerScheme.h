@@ -54,6 +54,25 @@ inline ControllerScheme SchemeForProfile(std::string_view profile)
   return ControllerScheme::Touch;
 }
 
+// The scheme of the Controllers setting (GFX_VR_CONTROLLERS), or the one detected for Automatic
+// and an unknown value. Azahar VR's ChosenScheme.
+inline ControllerScheme ChosenScheme(int setting, ControllerScheme detected)
+{
+  switch (setting)
+  {
+  case 1:
+    return ControllerScheme::Frame;
+  case 2:
+    return ControllerScheme::Touch;
+  case 3:
+    return ControllerScheme::Index;
+  case 4:
+    return ControllerScheme::Focus3;
+  default:
+    return detected;
+  }
+}
+
 class ControllerSchemeAdapter
 {
 public:

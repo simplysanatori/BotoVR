@@ -157,6 +157,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Fast Forward Speed"), tr("How fast Fast Forward runs the game.")}},
       {Config::GFX_VR_MENU_PAUSES_GAME.GetLocation(),
        {tr("Menu Pauses Game"), tr("Stops the game while the menu is open.")}},
+      {Config::GFX_VR_CONTROLLERS.GetLocation(),
+       {tr("Controllers"), tr("Which controllers the buttons are for. Automatic uses the ones "
+                              "SteamVR reports.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
@@ -808,6 +811,15 @@ void VRPane::AddMenuAndPointers()
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_SPEED,
                          {{tr("150%"), 150}, {tr("200%"), 200}, {tr("300%"), 300}, {tr("400%"), 400}});
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_PAUSES_GAME);
+  if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
+  {
+    m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_CONTROLLERS,
+                           {{tr("Automatic"), 0},
+                            {tr("Steam Frame"), 1},
+                            {tr("Meta Quest"), 2},
+                            {tr("Valve Index"), 3},
+                            {tr("Vive XR Elite / Focus 3"), 4}});
+  }
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_SHOW_STATS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_STATS_POSITION,
                          {{tr("In Front"), 0}, {tr("On Wrist"), 1}});
@@ -1009,7 +1021,7 @@ void VRPane::ResetSettings()
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_SHOW_STATS,
         Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
-        Config::GFX_VR_MENU_PAUSES_GAME);
+        Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS);
 
   // Advanced
   reset(Config::GFX_VR_REFERENCE_SPACE_MODE, Config::GFX_VR_TRACKING_MODE,

@@ -283,6 +283,7 @@ void VideoConfig::Refresh()
   vr_screen_yaw = Config::Get(Config::GFX_VR_SCREEN_YAW);
   vr_screen_pitch = Config::Get(Config::GFX_VR_SCREEN_PITCH);
   vr_lock_screen = Config::Get(Config::GFX_VR_LOCK_SCREEN);
+  vr_controllers = Config::VR_CONTROLLERS_CAN_BE_CHOSEN ? Config::Get(Config::GFX_VR_CONTROLLERS) : 0;
   vr_screen_curve = Config::Get(Config::GFX_VR_SCREEN_CURVE);
   vr_screen_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_DEPTH), 0.0f, 100.0f);
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);

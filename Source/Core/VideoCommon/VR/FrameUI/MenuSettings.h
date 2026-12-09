@@ -38,6 +38,7 @@ enum class SettingId : int
 
   // General
   Background,
+  Controllers,
   WindowScale,
   FastForwardSpeed,
   MenuPausesGame,

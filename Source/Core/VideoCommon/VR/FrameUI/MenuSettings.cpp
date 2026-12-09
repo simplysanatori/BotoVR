@@ -262,6 +262,19 @@ std::vector<SettingRow> MakeGeneralRows()
                       {1.0f, 10.0f, 1.0f}, FormatNumber),
            SettingStore::LocalGame),
   };
+  // As Azahar VR's, after Background. The Frame has its own controllers.
+  if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
+  {
+    rows.insert(rows.begin() + 1,
+                MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
+                           "Which controllers the buttons are for. Automatic uses the ones SteamVR "
+                           "reports.",
+                           {{"Automatic", 0.0f},
+                            {"Steam Frame", 1.0f},
+                            {"Meta Quest", 2.0f},
+                            {"Valve Index", 3.0f},
+                            {"Vive XR Elite / Focus 3", 4.0f}}));
+  }
   // As Azahar VR's: Download Thumbnails is after it (VrMenu).
   if (UICommon::COVERS_ARE_SHOWN)
   {
@@ -591,6 +604,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
       Bind(SettingId::Background, Config::GFX_VR_PASSTHROUGH),
+      Bind(SettingId::Controllers, Config::GFX_VR_CONTROLLERS),
       Bind(SettingId::FastForwardSpeed, Config::MAIN_FAST_FORWARD_SPEED),
       Bind(SettingId::MenuPausesGame, Config::GFX_VR_MENU_PAUSES_GAME),
       Bind(SettingId::PointerBeams, Config::GFX_VR_POINTER_BEAMS),

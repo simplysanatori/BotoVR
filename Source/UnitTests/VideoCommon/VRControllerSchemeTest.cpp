@@ -195,6 +195,16 @@ TEST(VRControllerScheme, GripsAreGripsInTheMenu)
   EXPECT_FALSE(out[1].squeeze_button);
 }
 
+TEST(VRControllerScheme, ControllersSetting)
+{
+  EXPECT_EQ(VR::ChosenScheme(0, ControllerScheme::Index), ControllerScheme::Index);
+  EXPECT_EQ(VR::ChosenScheme(1, ControllerScheme::Touch), ControllerScheme::Frame);
+  EXPECT_EQ(VR::ChosenScheme(2, ControllerScheme::Frame), ControllerScheme::Touch);
+  EXPECT_EQ(VR::ChosenScheme(3, ControllerScheme::Touch), ControllerScheme::Index);
+  EXPECT_EQ(VR::ChosenScheme(4, ControllerScheme::Touch), ControllerScheme::Focus3);
+  EXPECT_EQ(VR::ChosenScheme(9, ControllerScheme::Focus3), ControllerScheme::Focus3);
+}
+
 TEST(VRControllerScheme, RightMenuKept)
 {
   ControllerSchemeAdapter adapter;
