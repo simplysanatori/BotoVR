@@ -4,38 +4,51 @@
 
 <!-- DRAFT: wording to be approved by the owner -->
 
-The first Boto VR release, with new art.
+The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest, VIVE XR Elite and PC VR.
 
-- Stereoscopic 3D and Immersive 3D, with natural 3D matched to your IPD; hold **L3** for 1 second to switch
-- Both bumpers, then **View** and **Menu**: VR or Flat
-- A VR menu with **Global** and **Per-Game** settings, save states with pictures, Autosave and **Show Stats**
-- Start another GameCube or Wii game without leaving VR: covers, banners, search, sorting and favourites
-- **Screen Curve**; move and resize the screen with the grips
-- Grab the VR menu with a grip; a grip on the screen behind it moves the screen
-- Grip and stick up or down in Immersive: **World Scale**
-- **Move Screens** for Touch, Focus 3 and Index controllers, and **Controllers** to choose them
-- **Fast Forward Speed**: 150%, 200%, 300% or 400%, and **Fast Forward Audio**: Sped Up, Normal Pitch or Muted
-- **Menu Pauses Game** and **Menu Sounds**, both on by default
+**3D and the screen**
+
+- Stereoscopic 3D and Immersive 3D, matched to your IPD. Hold the left stick down (L3) for 1 second to switch between them
+- Switch between VR and Flat during a game: hold both bumpers, then press View and Menu together
+- **Screen Curve**, and move or resize the screen with the grips
 - **Background**: Black, Passthrough or Chroma Key, with **Key Color**
-- **Aspect Ratio**: 21:9, 16:10 and 3:2 too
-- **Black Frame Insertion** for Stereoscopic 3D at 120 Hz, off by default
-- **Optimize**: 10 seconds of play set **Internal Resolution** and **Dynamic Resolution**
-- **Super Resolution**: AMD CAS or SGSR 1, with **Sharpness**, off by default
-- **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or 60, 90 or 120 FPS, with **Flow Scale** and **Import Lossless.dll**, off by default
-- **Split GPU Work** in the performance settings, for a headset that freezes at a high Internal Resolution
-- **Eye-Tracked Foveation**: less detail away from where you look, with Azahar VR's ring settings
-- **Report a Problem** in the Help menu and in the VR menu's settings, with **Controls Page** and **About Boto VR**
-- **Download Game Covers** and **Download Thumbnails** in the VR menu's settings
-- Azahar VR's names and order: **Reset Position**, the rail and the Main tab
-- **Show Stats** beside the VR menu, with temperatures and **Limit**
-- Stats: **App FPS**, **Upscaling**, **Frame Gen** and **Frame Gen FPS**, in Azahar VR's order
-- Stereoscopic 3D: **HUD Depth** and **Window Parallax**
-- New names: **3D Depth** (3D Strength), **Convergence** (World Scale), **HUD Layer Separation** (Immersive's HUD Depth)
+- **Aspect Ratio**: 21:9, 16:10 and 3:2 as well
+- **HUD Depth** and **Window Parallax** in Stereoscopic 3D
+- **World Scale** in Immersive: hold a grip and push the stick up or down
+
+**VR menu**
+
+- Global and per-game settings, save states with pictures, Autosave and **Show Stats**
+- Grab the VR menu with a grip to move it
+- Start another GC or Wii game from the VR menu, with covers, banners, search, sorting and favourites
+- Edit the controls of GC and Wii games from the VR menu
+- **Fast Forward Speed** (150% to 400%) and **Fast Forward Audio** (Sped Up, Normal Pitch or Muted)
+- **Menu Pauses Game** and **Menu Sounds**
+- Stats beside the VR menu: **App FPS**, **Upscaling**, **Frame Gen**, temperatures and **Limit**
+- **Report a Problem**, **Controls Page** and **About Boto VR**
+- **Download Game Covers** and **Download Thumbnails**
+
+**Picture and speed**
+
+- **Optimize**: plays 10 seconds, then sets **Internal Resolution** and **Dynamic Resolution**
+- **Super Resolution** (upscaling): AMD CAS or SGSR 1, with **Sharpness**
+- **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or up to 60, 90 or 120 FPS
+- **Black Frame Insertion** in Stereoscopic 3D at 120 Hz
 - **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
-- PC VR builds for Linux x86_64 and Windows x64: SteamVR, Monado or any OpenXR runtime <!-- draft: not tried on a headset yet -->
-- An APK for Meta Quest (2, 3, 3S, Pro) and the Vive XR Elite, opening on the Games tab <!-- draft: not tried on a headset yet -->
-- **Edit Controls** for every GameCube and Wii controller, for every game or for one game
-- Mods, cheats, texture packs and **VR Patches** in the app; Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
-- **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on
-- The installer moves version 0.9's program, saves and settings to `~/botovr`, `~/.local/share/botovr` and `~/.config/botovr`, and renames its Steam entry in place
-- Controls changed in SteamVR's own controller bindings have to be set again
+- **Eye-Tracked Foveation** in Immersive: less detail away from where you look <!-- keep only if the headset test works -->
+- **Split GPU Work**, for a headset that freezes at a high Internal Resolution <!-- keep only if the headset test works -->
+
+**Mods**
+
+- Download mods, cheats, texture packs and VR Patches in the app. Riivolution mods such as Retro Rewind and Deluxe X work, with their options
+- DolphinVR Redux's Wii Remote Motion and performance options, off until you turn them on
+
+**Platforms**
+
+- An APK for Meta Quest (2, 3, 3S, Pro) and VIVE XR Elite <!-- keep only if the headset test works -->
+- PC VR for Windows and Linux: SteamVR, Monado or any OpenXR runtime <!-- keep only if the headset test works -->
+
+**Coming from Baiji VR 0.9**
+
+- The installer moves your settings and saves, and renames the Steam entry
+- Controls you changed in SteamVR's own controller bindings need setting again
