@@ -87,7 +87,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
 {
   static const std::map<Config::Location, Text> texts{
       {Config::GFX_VR_PRESENTATION_MODE.GetLocation(),
-       {tr("Display"), tr("How games are shown. During a game, change it in the VR menu.")}},
+       {tr("Display"), tr("How the game is shown.")}},
 
       // Screen
       {Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),
@@ -118,9 +118,11 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("HUD Depth"), tr("How far in front of or behind the screen the HUD sits.")}},
       {Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
        {tr("Window Parallax"),
-        tr("Move your head sideways to see around objects, like through a window.")}},
+        tr("Moving your head sideways slides near things against far ones, like looking through a "
+           "window.")}},
       {Config::GFX_STEREO_CONVERGENCE.GetLocation(),
-       {tr("Convergence"), tr("Moves the whole 3D picture closer or farther.")}},
+       {tr("Convergence"), tr("The game distance that sits at the screen. Higher brings more of the world out of "
+          "it.")}},
       {Config::GFX_VR_SCREEN_CURVE.GetLocation(),
        {tr("Screen Curve"), tr("Bends the screen so its sides come toward you.")}},
       {Config::GFX_VR_LOCK_SCREEN.GetLocation(),
@@ -173,7 +175,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_BACKGROUND.GetLocation(),
        {tr("Background"), tr("What shows behind the screen.")}},
       {Config::GFX_VR_CHROMA_KEY_COLOR.GetLocation(),
-       {tr("Key Color"), tr("The colour Virtual Desktop or OBS removes to show your room.")}},
+       {tr("Key Colour"), tr("The colour Virtual Desktop or OBS removes to show your room.")}},
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
@@ -188,21 +190,22 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("The size of text and buttons in Boto VR's window. Applies from the next start.")}},
       {Config::GFX_VR_POINTER_BEAMS.GetLocation(),
        {tr("Pointer Beams"),
-        tr("Shows where the controllers point during a game, not only in the VR menu.")}},
+        tr("Shows where the controllers point during a game, not only in the menu.")}},
       {Config::GFX_VR_TOASTS.GetLocation(),
-       {tr("Messages"), tr("Shows short messages in the headset, for example Quick Saved.")}},
+       {tr("Messages"), tr("Shows short messages, for example Quick Saved.")}},
       {Config::MAIN_FAST_FORWARD_SPEED.GetLocation(),
        {tr("Fast Forward Speed"), tr("How fast Fast Forward runs the game.")}},
       {Config::GFX_VR_MENU_PAUSES_GAME.GetLocation(),
-       {tr("Menu Pauses Game"), tr("Pauses the game while the VR menu is open.")}},
+       {tr("Menu Pauses Game"), tr("Pauses the game while this menu is open.")}},
       {Config::GFX_VR_CONTROLLERS.GetLocation(),
-       {tr("Controllers"), tr("Which controllers the buttons are for.")}},
+       {tr("Controllers"), tr("Which controllers the controls, pictures and buttons are for. Automatic uses the ones "
+          "SteamVR reports.")}},
       {Config::GFX_VR_L3_SWITCHES_DISPLAY.GetLocation(),
        {tr("L3 Switches Display"),
         tr("Holding L3 for 1 second switches between Stereoscopic 3D and Immersive.")}},
       {Config::GFX_VR_MENU_SOUNDS.GetLocation(),
        {tr("Menu Sounds"),
-        tr("Plays a sound when you point at, switch or toggle a VR menu control.")}},
+        tr("Plays a sound when you point at, switch or toggle a menu control.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
@@ -214,7 +217,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::MAIN_AUTOSAVE_MINUTES.GetLocation(),
        {tr("Every"), tr("Minutes of play between autosaves.")}},
       {Config::MAIN_AUTOSAVE_KEEP.GetLocation(),
-       {tr("Keep"), tr("How many autosaves the game keeps; the oldest go.")}},
+       {tr("Keep"), tr("How many autosaves the game keeps. The oldest go.")}},
 
       // Fast Forward
       {Config::MAIN_FAST_FORWARD_AUDIO.GetLocation(),
@@ -693,7 +696,7 @@ void VRSettingsPage::AddHeadset()
 
   m_refresh_rate =
       AddChoice<int>(layout, ALL, Config::GFX_VR_REQUESTED_REFRESH_RATE,
-                     {{tr("Auto"), Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO},
+                     {{tr("Off"), Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO},
                       {tr("60 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_60},
                       {tr("72 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_72},
                       {tr("90 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_90},
