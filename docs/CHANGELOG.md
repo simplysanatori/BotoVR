@@ -1,59 +1,52 @@
 # Release notes
 
-## Boto VR 0.1.0 (beta)
+## Boto VR 0.1.0 (pre-release)
 
-<!-- DRAFT: wording to be approved by the owner -->
+A pre-release for testing: GC and Wii games in VR. Not checked in a headset yet: Foveated Rendering following your eyes, Split GPU Work, the Quest/XR Elite APK and PC VR. Please report what you find.
 
-The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest, VIVE XR Elite and PC VR.
+**3D**
 
-**3D and the screen**
-
-- Stereoscopic 3D and Immersive 3D, matched to your IPD. **3D Depth** at **Off** is plain 2D
-- **Immersive Mode**: hold the left stick down (L3) for 1 second to turn it on or off; **L3 Switches Immersive Mode** turns that off
-- Switch between VR and Flat during a game: hold both bumpers, then press View and Menu together
+- Stereoscopic 3D and Immersive 3D, matched to your IPD. Set **3D Depth** to **Off** for plain 2D
+- **Immersive Mode**: hold L3 for 1 second to turn it on or off
+- Switch between VR and Flat during a game
 - **Screen Curve**, and move or resize the screen with the grips
-- **Background**: Black, Passthrough or Chroma Key, with **Key Colour**
-- **Aspect Ratio**: 21:9, 16:10 and 3:2 as well
-- **HUD Depth** and **Window Parallax** in Stereoscopic 3D
-- **Stereoscopic 3D Mode** in Flat: **Side by Side** or **Side by Side Full Width**
-- **World Scale** in Immersive: hold a grip and push the stick up or down
+- Passthrough or Chroma Key background
+- **HUD Depth** and **Window Parallax**
+- **Side by Side** in Flat, for 3D TVs and monitors
+- **World Scale** in Immersive
 
 **VR menu**
 
-- Global and per-game settings, save states with pictures, Autosave and **Show Stats**
-- Grab the VR menu with a grip to move it
-- Start another GC or Wii game from the VR menu, with covers, banners, search, sorting and favourites
-- Edit the controls of GC and Wii games from the VR menu
-- **Share Buttons** in Edit Controls: one button can press several controls
-- **Fast Forward Speed** (150% to 400%) and **Fast Forward Audio** (Sped Up, Normal Pitch or Muted)
-- **Menu Pauses Game** and **Menu Sounds**
-- Stats beside the VR menu: **App FPS**, **Upscaling**, **Frame Gen**, temperatures and **Limit**
-- **Report a Problem**, **Controls Page** and **About Boto VR**
-- **Download Game Covers** and **Download Thumbnails**
-- **Update** on the Games tab when a new version is out, and **Check for Updates** to turn the check off
+- Global and per-game settings, save states with pictures, and Autosave
+- Start another GC or Wii game from the VR menu, with covers, search and favourites
+- Edit controls in the VR menu, with **Share Buttons** so one button can press several controls
+- Fast Forward up to 400%
+- Built-in updater
 
 **Picture and speed**
 
-- **Optimize**: plays 10 seconds, then sets **Internal Resolution** and **Dynamic Resolution**
-- **Super Resolution** (upscaling): AMD CAS or SGSR 1, with **Sharpness**
-- **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or up to 60, 90 or 120 FPS
-- **Black Frame Insertion** in Stereoscopic 3D at 120 Hz
-- **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
-- **Foveated Rendering** in Immersive follows your eyes on a headset with eye tracking <!-- keep only if the headset test works -->
-- **Split GPU Work**, for a headset that freezes at a high Internal Resolution <!-- keep only if the headset test works -->
+- **Optimize** sets **Internal Resolution** and **Dynamic Resolution** for you
+- **Super Resolution** (upscaling): AMD CAS or SGSR 1
+- **Frame Generation** with your own Lossless Scaling (LSFG)
+- **Black Frame Insertion** at 120 Hz
+- Shaders: CRT and more, or your own
+- **Foveated Rendering** in Immersive, following your eyes on a headset with eye tracking
+- **Split GPU Work**, for a headset that freezes at a high Internal Resolution
 
 **Mods**
 
-- Download mods, cheats, texture packs and VR Patches in the app. Riivolution mods such as Retro Rewind and Deluxe X work, with their options
-- Retro Rewind updates from its own feed, and Deluxe X editions with **Add from File**
-- DolphinVR Redux's Wii Remote Motion and performance options, off until you turn them on
+- Download mods, cheats, texture packs and VR Patches in the app
+- Riivolution mods: Retro Rewind with its own updates, and Deluxe X with its editions
+- DolphinVR Redux's Wii Remote Motion
 
 **Platforms**
 
-- An APK for Meta Quest (2, 3, 3S, Pro) and VIVE XR Elite <!-- keep only if the headset test works -->
-- PC VR for Windows and Linux: SteamVR, Monado or any OpenXR runtime <!-- keep only if the headset test works -->
+- Steam Frame
+- Meta Quest (2, 3, 3S, Pro) and VIVE XR Elite, in one APK
+- PC VR on Windows and Linux: SteamVR, Monado or any OpenXR runtime
 
 **Coming from Baiji VR 0.9**
 
 - The installer moves your settings and saves, and renames the Steam entry
 - Controls you changed in SteamVR's own controller bindings need setting again
+
