@@ -18,6 +18,7 @@
 #include "Common/MathUtil.h"
 #include "Common/ScopeGuard.h"
 #include "Common/SmallVector.h"
+#include "Common/Timer.h"
 
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/DolphinAnalytics.h"
@@ -2615,6 +2616,7 @@ void VertexManagerBase::OnDraw()
     g_gfx->Flush();
     m_unflushed_efb_copy = false;
     m_last_efb_copy_draw_counter = m_draw_counter;
+    m_split_draw_counter = m_draw_counter;
   }
 
   // If we didn't have any CPU access last frame, do nothing.
@@ -2629,6 +2631,7 @@ void VertexManagerBase::OnDraw()
     g_gfx->Flush();
     m_unflushed_efb_copy = false;
     m_last_efb_copy_draw_counter = m_draw_counter;
+    m_split_draw_counter = m_draw_counter;
   }
 }
 
@@ -2662,6 +2665,29 @@ void VertexManagerBase::OnEFBCopyToRAM()
 
   m_unflushed_efb_copy = false;
   g_gfx->Flush();
+  m_split_draw_counter = m_draw_counter;
+}
+
+void VertexManagerBase::OnEFBCopyForSplit()
+{
+  // Azahar VR's rule (Turnip): a render pass of more than 20 draws is submitted on its own. Each
+  // submit takes a command buffer of the ring (GFX_COMMAND_BUFFERS_IN_FLIGHT, 16 by default, for
+  // two frames in flight), so a frame gets a few at most.
+  constexpr u32 MIN_DRAWS_TO_SPLIT = 20;
+  constexpr u32 MAX_SPLITS_PER_FRAME = 6;
+  constexpr int MIN_EFB_SCALE = 3;
+  if (g_framebuffer_manager->GetEFBScale() < MIN_EFB_SCALE ||
+      m_splits_this_frame >= MAX_SPLITS_PER_FRAME ||
+      m_draw_counter - m_split_draw_counter <= MIN_DRAWS_TO_SPLIT)
+  {
+    return;
+  }
+  // The copy has ended the EFB's render pass, so this never splits a pass (and a foveated EFB
+  // pass is never open here, which Flush would leave whole).
+  g_gfx->Flush();
+  m_split_draw_counter = m_draw_counter;
+  ++m_splits_this_frame;
+  ++m_split_log_splits;
 }
 
 void VertexManagerBase::OnEndFrame()
@@ -2696,6 +2722,25 @@ void VertexManagerBase::OnEndFrame()
   m_vr_sky_projection_load.reset();
   m_last_efb_copy_draw_counter = 0;
   m_scheduled_command_buffer_kicks.clear();
+  if (g_ActiveConfig.vr_split_gpu_work)
+  {
+    m_split_draw_counter = 0;
+    m_splits_this_frame = 0;
+    ++m_split_log_frames;
+    const u64 now_us = Common::Timer::NowUs();
+    if (m_split_log_time_us == 0)
+    {
+      m_split_log_time_us = now_us;
+    }
+    else if (now_us - m_split_log_time_us >= 10'000'000)
+    {
+      INFO_LOG_FMT(VIDEO, "Split GPU Work: {} extra submits in {} frames (IR {}x)",
+                   m_split_log_splits, m_split_log_frames, g_framebuffer_manager->GetEFBScale());
+      m_split_log_splits = 0;
+      m_split_log_frames = 0;
+      m_split_log_time_us = now_us;
+    }
+  }
 
   // If we have no CPU access at all, leave everything in the one command buffer for maximum
   // parallelism between CPU/GPU, at the cost of slightly higher latency.

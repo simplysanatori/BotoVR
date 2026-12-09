@@ -230,6 +230,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("AsyncEFBCopies", Config::GFX_VR_ASYNC_EFB_COPIES);
   ClearAppliedVRSetting("NonBlockingPerfQueries", Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   ClearAppliedVRSetting("SkipOverwrittenClears", Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  ClearAppliedVRSetting("SplitGpuWork", Config::GFX_VR_SPLIT_GPU_WORK);
   ClearAppliedVRSetting("ForcedVBIFrequency", Config::GFX_VR_FORCED_VBI_FREQUENCY);
   ClearAppliedVRSetting("AutoVBIFromHMD", Config::GFX_VR_AUTO_VBI_FROM_HMD);
   ClearAppliedVRSetting("ExactScreenDepth", Config::GFX_VR_EXACT_SCREEN_DEPTH);
@@ -334,6 +335,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "AsyncEFBCopies", Config::GFX_VR_ASYNC_EFB_COPIES);
   ApplyVRSetting(values, "NonBlockingPerfQueries", Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   ApplyVRSetting(values, "SkipOverwrittenClears", Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  ApplyVRSetting(values, "SplitGpuWork", Config::GFX_VR_SPLIT_GPU_WORK);
   const bool has_forced_vbi_frequency = values.find("ForcedVBIFrequency") != values.end();
   ApplyVRSetting(values, "ForcedVBIFrequency", Config::GFX_VR_FORCED_VBI_FREQUENCY);
   if (!has_forced_vbi_frequency)

@@ -349,6 +349,10 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(SkipOverwrittenClears, SECTION, RowKind::Switch, "Skip Overwritten Clears",
                    "Leaves out clears of the picture that are drawn over anyway."),
            SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeRow(SplitGpuWork, SECTION, RowKind::Switch, "Split GPU Work",
+                   "At 3x and above, sends each frame to the GPU in parts. Try it if the headset "
+                   "freezes at a high Internal Resolution."),
+           SettingStore::VRFile),
       With(MakeRow(VulkanRecordingWorker, SECTION, RowKind::Switch, "Vulkan Recording Worker",
                    "Records Vulkan draws on a helper thread to take work off the video thread."),
            SettingStore::Global, RowDisplay::Any, Applies::NextGame),
@@ -599,6 +603,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::NonBlockingEFBCopies, Config::GFX_VR_ASYNC_EFB_COPIES),
       Bind(SettingId::NonBlockingPerfQueries, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES),
       Bind(SettingId::SkipOverwrittenClears, Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS),
+      Bind(SettingId::SplitGpuWork, Config::GFX_VR_SPLIT_GPU_WORK),
       Bind(SettingId::VulkanRecordingWorker, Config::GFX_VULKAN_RECORDING_WORKER),
       Bind(SettingId::PinEmulationThreads, Config::GFX_VR_PIN_EMULATION_CORES),
       Bind(SettingId::PerformanceHint, Config::GFX_VR_PERFORMANCE_HINT),

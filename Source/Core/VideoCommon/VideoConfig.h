@@ -427,6 +427,7 @@ struct VideoConfig final
   bool vr_efb_copy_diagnostics = false;
   bool vr_non_blocking_perf_queries = false;
   bool vr_skip_overwritten_clears = false;
+  bool vr_split_gpu_work = false;  // GFX_VR_SPLIT_GPU_WORK
   bool vr_perf_log = false;
   bool vr_eager_heartbeat = true;  // Fill every HMD slot vs pace to game (PC SSW/ASW)
   int vr_requested_refresh_rate = 0;  // Hz; 0 means no request to the OpenXR runtime

@@ -217,6 +217,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS.GetLocation(),
        {tr("Skip Overwritten Clears"),
         tr("Leaves out clears of the picture that are drawn over anyway. Immersive only.")}},
+      {Config::GFX_VR_SPLIT_GPU_WORK.GetLocation(),
+       {tr("Split GPU Work"),
+        tr("At 3x and above, sends each frame to the GPU in parts. Try it if the headset "
+           "freezes at a high Internal Resolution.")}},
       {Config::GFX_VR_PERF_LOG.GetLocation(),
        {tr("Performance Log"), tr("Writes a line a second to perf.csv in the Logs folder.")}},
 
@@ -719,6 +723,7 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   AddBool(performance, TWO_EYES, Config::GFX_VR_ASYNC_EFB_COPIES);
   AddBool(performance, TWO_EYES, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   AddBool(performance, Immersive, Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  AddBool(performance, TWO_EYES, Config::GFX_VR_SPLIT_GPU_WORK);
   if (!m_layer)
     AddBool(performance, TWO_EYES, Config::GFX_VR_PERF_LOG);
   return box_layout;

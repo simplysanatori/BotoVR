@@ -127,6 +127,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Non-Blocking EFB Copies** | Does not wait for the GPU when the game copies the picture to memory | both |
 | **Non-Blocking Perf Queries** | Does not wait for the GPU's answers about what was drawn | both |
 | **Skip Overwritten Clears** | Leaves out clears that are drawn over anyway | Immersive |
+| **Split GPU Work** | At 3x and above, sends each frame to the GPU in parts at the game's copies of the picture. For a headset that freezes at a high Internal Resolution | both |
 | **Vulkan Recording Worker** | Records the GPU's commands on another thread. From the next game start | both |
 | **Performance Log** | Writes a line a second to `perf.csv` in the Logs folder | both |
 

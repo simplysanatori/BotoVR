@@ -265,6 +265,7 @@ const Info<bool> GFX_VR_ASYNC_EFB_COPIES{{System::GFX, "VR", "AsyncEFBCopies"}, 
 const Info<bool> GFX_VR_EFB_COPY_DIAGNOSTICS{{System::GFX, "VR", "EFBCopyDiagnostics"}, false};
 const Info<bool> GFX_VR_NON_BLOCKING_PERF_QUERIES{{System::GFX, "VR", "NonBlockingPerfQueries"}, false};
 const Info<bool> GFX_VR_SKIP_OVERWRITTEN_CLEARS{{System::GFX, "VR", "SkipOverwrittenClears"}, false};
+const Info<bool> GFX_VR_SPLIT_GPU_WORK{{System::GFX, "VR", "SplitGpuWork"}, false};
 const Info<bool> GFX_VR_PERF_LOG{{System::GFX, "VR", "PerfLog"}, false};
 #if defined(__ANDROID__) && defined(ENABLE_VR)
 constexpr bool DEFAULT_VR_ANDROID_DIRECT_TO_HMD = true;

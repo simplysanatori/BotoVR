@@ -210,6 +210,7 @@ std::string DescribeSwitches()
   add("AsyncEFBCopies", Config::GFX_VR_ASYNC_EFB_COPIES);
   add("NonBlockingPerfQueries", Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   add("SkipOverwrittenClears", Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  add("SplitGpuWork", Config::GFX_VR_SPLIT_GPU_WORK);
   add("InternalResolution", Config::GFX_EFB_SCALE);
   const int mode = static_cast<int>(Config::Get(Config::GFX_SHADER_COMPILATION_MODE));
   if (mode != 0)

@@ -314,6 +314,7 @@ void VideoConfig::Refresh()
   vr_efb_copy_diagnostics = Config::Get(Config::GFX_VR_EFB_COPY_DIAGNOSTICS);
   vr_non_blocking_perf_queries = Config::Get(Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   vr_skip_overwritten_clears = Config::Get(Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  vr_split_gpu_work = Config::Get(Config::GFX_VR_SPLIT_GPU_WORK);
   vr_perf_log = Config::Get(Config::GFX_VR_PERF_LOG);
   vr_requested_refresh_rate = Config::Get(Config::GFX_VR_REQUESTED_REFRESH_RATE);
   if (!Config::GetAsString(Config::GFX_VR_REFERENCE_SPACE_MODE.GetLocation()) &&

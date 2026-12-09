@@ -67,6 +67,7 @@ enum class SettingId : int
   NonBlockingEFBCopies,
   NonBlockingPerfQueries,
   SkipOverwrittenClears,
+  SplitGpuWork,
   VulkanRecordingWorker,
   PinEmulationThreads,
   PerformanceHint,

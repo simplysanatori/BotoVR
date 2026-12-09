@@ -269,6 +269,9 @@ extern const Info<bool> GFX_VR_ASYNC_EFB_COPIES;
 extern const Info<bool> GFX_VR_EFB_COPY_DIAGNOSTICS;
 extern const Info<bool> GFX_VR_NON_BLOCKING_PERF_QUERIES;
 extern const Info<bool> GFX_VR_SKIP_OVERWRITTEN_CLEARS;
+// At 3x Internal Resolution and above: the frame's GPU work is submitted in parts, at the game's
+// EFB copies, instead of in one command buffer (VertexManagerBase::OnEFBCopyForSplit).
+extern const Info<bool> GFX_VR_SPLIT_GPU_WORK;
 extern const Info<bool> GFX_VR_PERF_LOG;
 extern const Info<bool> GFX_VR_AUTO_VBI_FROM_HMD;
 extern const Info<bool> GFX_VR_EXACT_SCREEN_DEPTH;
