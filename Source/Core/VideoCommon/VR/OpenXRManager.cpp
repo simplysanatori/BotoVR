@@ -78,6 +78,9 @@ std::unique_ptr<OpenXRManager> g_openxr;
 
 namespace
 {
+// Eye-Tracked Foveation: whether the runtime of this run listed XR_EXT_eye_gaze_interaction.
+std::atomic<bool> s_runtime_lists_eye_gaze{false};
+
 const char* ReferenceSpaceTypeName(XrReferenceSpaceType type)
 {
   switch (type)
@@ -578,6 +581,8 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
   // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and the
   // switch is on. Read at a game start.
   {
+    s_runtime_lists_eye_gaze.store(runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME),
+                                   std::memory_order_relaxed);
     if (Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION))
     {
       const bool listed = runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
@@ -2623,6 +2628,12 @@ XrTime OpenXRManager::GetInputSampleTime()
   }
 #endif
   return display_time;
+}
+
+bool OpenXRManager::CanOfferEyeTrackedFoveation()
+{
+  return s_runtime_lists_eye_gaze.load(std::memory_order_relaxed) &&
+         g_backend_info.bCanVRShadingRateEFB;
 }
 
 void OpenXRManager::UpdateEyeGaze()

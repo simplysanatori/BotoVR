@@ -71,6 +71,13 @@ public:
     bool fragmentDensityMapNonSubsampled = false;
     VkExtent2D minFragmentDensityTexelSize{1, 1};
     VkExtent2D maxFragmentDensityTexelSize{1, 1};
+    // VK_KHR_fragment_shading_rate with pipeline and attachment rates (Eye-Tracked Foveation).
+    bool fragmentShadingRateAttachment = false;
+    VkExtent2D minShadingRateTexelSize{0, 0};
+    VkExtent2D maxShadingRateTexelSize{0, 0};
+    // Set once the device is created with it: the EFB is foveated by a shading rate image that
+    // follows the eyes, and the fragment density map is off (Vulkan allows one or the other).
+    bool shadingRateFoveation = false;
   };
 
   VulkanContext(VkInstance instance, VkPhysicalDevice physical_device);
@@ -106,7 +113,8 @@ public:
   static std::unique_ptr<VulkanContext> Create(
       VkInstance instance, VkPhysicalDevice gpu, VkSurfaceKHR surface, bool enable_debug_utils,
       bool enable_validation_layer, u32 api_version,
-      const std::vector<std::string>& extra_device_extensions = {});
+      const std::vector<std::string>& extra_device_extensions = {},
+      bool want_shading_rate_foveation = false);
 
   // Enable/disable debug message runtime.
   bool EnableDebugUtils();
@@ -140,6 +148,10 @@ public:
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
   bool SupportsNonSubsampledFragmentDensityMap() const { return m_fdm_non_subsampled_enabled; }
+  // Eye-Tracked Foveation: VK_KHR_fragment_shading_rate was enabled at device creation, with
+  // VK_KHR_create_renderpass2 for its render passes. The rate image's texel size (square).
+  bool SupportsShadingRateFoveation() const { return m_device_info.shadingRateFoveation; }
+  u32 GetShadingRateTexelSize() const;
 
   // Dumps VK_EXT_device_fault diagnostics after VK_ERROR_DEVICE_LOST when the driver supports it.
   void LogDeviceFaultInfo() const;
@@ -247,6 +259,7 @@ private:
   bool m_timeline_semaphore_enabled = false;
   bool m_fragment_density_map_enabled = false;
   bool m_fdm_non_subsampled_enabled = false;
+  bool m_want_shading_rate_foveation = false;
   bool m_device_fault_enabled = false;
 
   // VK_EXT_device_address_binding_report diagnostics (paired with VK_EXT_device_fault). A dedicated

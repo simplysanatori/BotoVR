@@ -679,6 +679,7 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
   for (std::size_t i = 0; i < static_cast<std::size_t>(MenuSection::Stats); ++i)
   {
     MenuState s;
+    s.settings.can_eye_track = true;  // every row shown
     s.section = static_cast<MenuSection>(i);
     s.tab = s.section == MenuSection::Screen ? MenuTab::Position : MenuTab::Settings;
     std::set<int> found;
@@ -788,6 +789,32 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
     }
   }
   EXPECT_EQ(seen.size(), NUM_SETTINGS);
+}
+
+TEST(VRFrameUI, EyeTrackedFoveationIsOnlyShownWhereItCanBe)
+{
+  SettingState s;
+  const SettingId eye_rows[] = {SettingId::EyeTrackedFoveation, SettingId::FoveationInnerRing,
+                                SettingId::FoveationMiddleRing, SettingId::FoveationMiddleRate,
+                                SettingId::FoveationOuterRate};
+  for (const SettingId id : eye_rows)
+  {
+    EXPECT_FALSE(IsRowShown(GetSettingRow(id), s));
+    EXPECT_EQ(GetSettingRow(id).section, MenuSection::Graphics);
+  }
+  EXPECT_TRUE(IsRowShown(GetSettingRow(SettingId::FoveatedRendering), s));
+  s.can_eye_track = true;
+  for (const SettingId id : eye_rows)
+    EXPECT_TRUE(IsRowShown(GetSettingRow(id), s));
+
+  // Azahar VR's choices.
+  const SettingRow& inner = GetSettingRow(SettingId::FoveationInnerRing);
+  ASSERT_FALSE(inner.options.empty());
+  EXPECT_EQ(inner.options.front().label, "10%");
+  EXPECT_EQ(inner.options.back().label, "80%");
+  const SettingRow& outer = GetSettingRow(SettingId::FoveationOuterRate);
+  ASSERT_EQ(outer.options.size(), 5u);
+  EXPECT_EQ(outer.options.back().label, "1/16");
 }
 
 TEST(VRFrameUI, AntiAliasingIsWhatTheGPUCanDo)

@@ -3,6 +3,8 @@
 
 #include "VideoCommon/VR/FrameUI/MenuSettings.h"
 
+#include "VideoCommon/VR/eye_foveation.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -258,6 +260,22 @@ std::vector<SettingRow> MakeGraphicsRows()
 {
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::Graphics;
+  // Eye-Tracked Foveation's rings, as Azahar VR's.
+  SettingRow inner_ring = MakeSlider(FoveationInnerRing, SECTION, "Inner Ring Size",
+                                     "Full resolution area around where you look.", {},
+                                     FormatPercent);
+  SettingRow middle_ring =
+      MakeSlider(FoveationMiddleRing, SECTION, "Middle Ring Size",
+                 "Outer edge of the middle ring. Everything beyond uses the outer resolution.", {},
+                 FormatPercent);
+  const auto add_sizes = [](SettingRow* row, u32 low, u32 high) {
+    for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
+      row->options.push_back({fmt::format("{}%", pct), ToNumber(static_cast<int>(pct))});
+  };
+  add_sizes(&inner_ring, VR::Foveation::MIN_INNER_PCT, VR::Foveation::MAX_INNER_PCT);
+  add_sizes(&middle_ring, VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT);
+  const std::vector<SettingOption> RING_RATES = {
+      {"Full", 0.0f}, {"1/2", 1.0f}, {"1/4", 2.0f}, {"1/8", 3.0f}, {"1/16", 4.0f}};
   return {
       MakeHeader(SECTION, "Stereoscopic 3D"),
       With(MakeSlider(ScreenDepth, SECTION, "3D Depth",
@@ -333,6 +351,19 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "With Foveate the Game's Own Picture: foveates only the passes that measure "
                    "faster on the GPU and caches results per game."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
+      With(MakeRow(EyeTrackedFoveation, SECTION, RowKind::Switch, "Eye-Tracked Foveation",
+                   "Lowers resolution outside where you look to save GPU time."),
+           SettingStore::VRFile, RowDisplay::Any, Applies::NextGame),
+      With(std::move(inner_ring), SettingStore::VRFile),
+      With(std::move(middle_ring), SettingStore::VRFile),
+      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
+                      "Detail level in the middle ring. Lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile),
+      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
+                      "Detail level at the far edges. 1/16 is the lowest detail and fastest.",
+                      RING_RATES),
+           SettingStore::VRFile),
       With(MakeSlider(Gamma, SECTION, "Gamma", "Darkens a picture that is too bright.",
                       {Config::GFX_VR_GAMMA_MIN, Config::GFX_VR_GAMMA_MAX,
                        Config::GFX_VR_GAMMA_STEP},
@@ -599,6 +630,11 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL),
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
+      Bind(SettingId::EyeTrackedFoveation, Config::GFX_VR_EYE_TRACKED_FOVEATION),
+      Bind(SettingId::FoveationInnerRing, Config::GFX_VR_FOVEATION_INNER_RING),
+      Bind(SettingId::FoveationMiddleRing, Config::GFX_VR_FOVEATION_MIDDLE_RING),
+      Bind(SettingId::FoveationMiddleRate, Config::GFX_VR_FOVEATION_MIDDLE_RATE),
+      Bind(SettingId::FoveationOuterRate, Config::GFX_VR_FOVEATION_OUTER_RATE),
       Bind(SettingId::Gamma, Config::GFX_VR_GAMMA),
       Bind(SettingId::NonBlockingEFBCopies, Config::GFX_VR_ASYNC_EFB_COPIES),
       Bind(SettingId::NonBlockingPerfQueries, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES),
@@ -701,6 +737,21 @@ float StepScreenCurve(float degrees, int steps)
     stepped = next;
   }
   return stepped;
+}
+
+bool IsRowShown(const SettingRow& row, const SettingState& state)
+{
+  switch (row.id)
+  {
+  case SettingId::EyeTrackedFoveation:
+  case SettingId::FoveationInnerRing:
+  case SettingId::FoveationMiddleRing:
+  case SettingId::FoveationMiddleRate:
+  case SettingId::FoveationOuterRate:
+    return state.can_eye_track;
+  default:
+    return true;
+  }
 }
 
 Lock GetLock(const SettingRow& row, const SettingState& state)

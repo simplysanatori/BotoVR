@@ -409,6 +409,12 @@ public:
   // the eyes look with GetEyeViews (video thread): for each eye, tangents across and up of that
   // eye (as its field of view), nothing while it is not tracked.
   bool HasEyeGaze() const { return m_eye_gaze_ready.load(std::memory_order_acquire); }
+  // From xrGetSystemProperties, before the graphics device is made.
+  bool SystemHasEyeGaze() const { return m_system_has_eye_gaze; }
+  // Whether Eye-Tracked Foveation can be offered: the OpenXR runtime of this run listed
+  // XR_EXT_eye_gaze_interaction (known once a VR game started) and the GPU has shading rate
+  // images. Its settings are hidden otherwise.
+  static bool CanOfferEyeTrackedFoveation();
   using EyeGazeTangents = std::array<std::array<float, 2>, 2>;
   const std::optional<EyeGazeTangents>& GetEyeGaze() const { return m_gaze_snapshot; }
   // The pose actually used by the GS cache to render the current game frame.

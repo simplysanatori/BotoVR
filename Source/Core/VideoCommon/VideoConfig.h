@@ -226,6 +226,12 @@ struct BackendInfo
   // EFB render pass foveation: Vulkan with VK_EXT_fragment_density_map incl. the
   // nonSubsampledImages feature, multiview EFB only.
   bool bSupportsVRFoveatedEFB = false;
+  // Eye-Tracked Foveation: the EFB render passes take a shading rate image (Vulkan with
+  // VK_KHR_fragment_shading_rate, multiview EFB only, a headset with eye tracking).
+  bool bSupportsVRShadingRateEFB = false;
+  // The GPU could: VK_KHR_fragment_shading_rate with attachment rates and multiview, whether or
+  // not the device was made with it.
+  bool bCanVRShadingRateEFB = false;
   // Dedicated passthrough coverage: Vulkan on Windows desktop and Quest standalone.
   bool bSupportsVRPassthroughCoverage = false;
   u32 vr_passthrough_coverage_sample_counts = 0;

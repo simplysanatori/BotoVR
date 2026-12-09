@@ -63,6 +63,11 @@ enum class SettingId : int
   FoveatedRendering,
   FoveateEFB,
   SmartFoveatedEFB,
+  EyeTrackedFoveation,
+  FoveationInnerRing,
+  FoveationMiddleRing,
+  FoveationMiddleRate,
+  FoveationOuterRate,
   Gamma,
   NonBlockingEFBCopies,
   NonBlockingPerfQueries,
@@ -200,6 +205,7 @@ struct SettingState
   bool immersive = false;
   bool can_switch_mode = true;
   bool can_curve = true;  // the VR runtime
+  bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
 
   // The running game's, or the global one, as chosen.
   float Get(SettingId id) const;
@@ -224,6 +230,8 @@ enum class Lock
 };
 
 const std::vector<SettingRow>& GetSettingRows();
+// Rows of things this headset and GPU cannot do are not shown (Eye-Tracked Foveation's).
+bool IsRowShown(const SettingRow& row, const SettingState& state);
 const SettingRow& GetSettingRow(SettingId id);
 
 // How many settings of a section the player gave a value for the running game only.

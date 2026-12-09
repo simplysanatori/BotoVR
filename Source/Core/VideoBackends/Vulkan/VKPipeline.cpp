@@ -287,6 +287,7 @@ std::unique_ptr<VKPipeline> VKPipeline::Create(const AbstractPipelineConfig& con
   // The same applies to fragment density map (VR foveation) render passes.
   const bool multiview_pass = config.framebuffer_state.multiview != 0;
   const bool fdm_pass = config.framebuffer_state.fragment_density_map != 0;
+  const bool rate_pass = config.framebuffer_state.shading_rate != 0;
   const AbstractTextureFormat additional_format =
       config.framebuffer_state.additional_color_texture_format;
   VkRenderPass render_pass = g_object_cache->GetRenderPass(
@@ -297,7 +298,7 @@ std::unique_ptr<VKPipeline> VKPipeline::Create(const AbstractPipelineConfig& con
       config.framebuffer_state.additional_color_attachment_count == 0 ?
           VK_FORMAT_UNDEFINED :
           VKTexture::GetVkFormatForHostTextureFormat(additional_format),
-      fdm_pass);
+      fdm_pass, rate_pass);
 
   if (render_pass == VK_NULL_HANDLE)
   {
@@ -473,6 +474,18 @@ std::unique_ptr<VKPipeline> VKPipeline::Create(const AbstractPipelineConfig& con
       VK_NULL_HANDLE,        // VkPipeline                                       basePipelineHandle
       -1                     // int32_t                                          basePipelineIndex
   };
+
+  // Eye-Tracked Foveation: the render pass's shading rate image decides the rate (Azahar VR's
+  // combiners: keep the pipeline's 1x1, then replace it with the attachment's).
+  VkPipelineFragmentShadingRateStateCreateInfoKHR shading_rate_state = {
+      VK_STRUCTURE_TYPE_PIPELINE_FRAGMENT_SHADING_RATE_STATE_CREATE_INFO_KHR};
+  if (rate_pass)
+  {
+    shading_rate_state.fragmentSize = {1, 1};
+    shading_rate_state.combinerOps[0] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
+    shading_rate_state.combinerOps[1] = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR;
+    pipeline_info.pNext = &shading_rate_state;
+  }
 
   VkPipeline pipeline;
   VkResult res =

@@ -62,6 +62,12 @@ VKGfx::VKGfx(std::unique_ptr<SwapChain> swap_chain, float backbuffer_scale)
   }
 
   m_efb_frame_end_event = GetVideoEvents().after_frame_event.Register([this](Core::System&) {
+    // Eye-Tracked Foveation: the rings go where the eyes look, for the next frame.
+    if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
+    {
+      g_object_cache->UpdateEFBShadingRate();
+      return;
+    }
     if (!g_framebuffer_manager || !g_framebuffer_manager->IsEFBFoveated())
       return;
     RecordCommand command{};

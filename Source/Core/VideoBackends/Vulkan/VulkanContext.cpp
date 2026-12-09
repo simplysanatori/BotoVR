@@ -42,6 +42,7 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     // Feature/property structs for EXT extensions may only be chained when the device
     // advertises the extension.
     bool has_fdm_extension = false;
+    bool has_fsr_extension = false;
     {
       u32 ext_count = 0;
       if (vkEnumerateDeviceExtensionProperties(device, nullptr, &ext_count, nullptr) ==
@@ -55,6 +56,12 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
           has_fdm_extension =
               Common::Contains(exts, std::string_view{VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME},
                                &VkExtensionProperties::extensionName);
+          has_fsr_extension =
+              Common::Contains(exts,
+                               std::string_view{VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME},
+                               &VkExtensionProperties::extensionName) &&
+              Common::Contains(exts, std::string_view{VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME},
+                               &VkExtensionProperties::extensionName);
         }
       }
     }
@@ -63,6 +70,7 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     VkPhysicalDeviceVulkan12Properties properties_vk12 = {};
     VkPhysicalDeviceMultiviewProperties properties_multiview = {};
     VkPhysicalDeviceFragmentDensityMapPropertiesEXT properties_fdm = {};
+    VkPhysicalDeviceFragmentShadingRatePropertiesKHR properties_fsr = {};
     properties2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     properties2.pNext = nullptr;
     properties_subgroup.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
@@ -77,6 +85,12 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
           VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_PROPERTIES_EXT;
       InsertIntoChain(&properties2, &properties_fdm);
     }
+    if (has_fsr_extension)
+    {
+      properties_fsr.sType =
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR;
+      InsertIntoChain(&properties2, &properties_fsr);
+    }
 
     if (apiVersion >= VK_API_VERSION_1_2)
     {
@@ -90,6 +104,11 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     {
       minFragmentDensityTexelSize = properties_fdm.minFragmentDensityTexelSize;
       maxFragmentDensityTexelSize = properties_fdm.maxFragmentDensityTexelSize;
+    }
+    if (has_fsr_extension)
+    {
+      minShadingRateTexelSize = properties_fsr.minFragmentShadingRateAttachmentTexelSize;
+      maxShadingRateTexelSize = properties_fsr.maxFragmentShadingRateAttachmentTexelSize;
     }
 
     if (apiVersion >= VK_API_VERSION_1_2)
@@ -118,6 +137,7 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     VkPhysicalDeviceMultiviewFeatures features_multiview = {};
     VkPhysicalDeviceTimelineSemaphoreFeatures features_timeline_semaphore = {};
     VkPhysicalDeviceFragmentDensityMapFeaturesEXT features_fdm = {};
+    VkPhysicalDeviceFragmentShadingRateFeaturesKHR features_fsr = {};
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features_multiview.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
     InsertIntoChain(&features2, &features_multiview);
@@ -132,12 +152,22 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
       features_fdm.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT;
       InsertIntoChain(&features2, &features_fdm);
     }
+    if (has_fsr_extension)
+    {
+      features_fsr.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR;
+      InsertIntoChain(&features2, &features_fsr);
+    }
     vkGetPhysicalDeviceFeatures2(device, &features2);
     multiview = features_multiview.multiview != VK_FALSE && maxMultiviewViewCount >= 2;
     timelineSemaphore = features_timeline_semaphore.timelineSemaphore != VK_FALSE;
     fragmentDensityMap = features_fdm.fragmentDensityMap != VK_FALSE;
     fragmentDensityMapNonSubsampled =
         features_fdm.fragmentDensityMapNonSubsampledImages != VK_FALSE;
+    fragmentShadingRateAttachment = has_fsr_extension &&
+                                    features_fsr.pipelineFragmentShadingRate != VK_FALSE &&
+                                    features_fsr.attachmentFragmentShadingRate != VK_FALSE &&
+                                    minShadingRateTexelSize.width > 0 &&
+                                    minShadingRateTexelSize.width <= maxShadingRateTexelSize.width;
   }
 
   memcpy(deviceName, properties.deviceName, sizeof(deviceName));
@@ -586,6 +616,8 @@ void VulkanContext::PopulateBackendInfoFeatures(BackendInfo* backend_info, VkPhy
   // is only wired for the multiview EFB path.
   backend_info->bSupportsVRFoveatedEFB =
       info.multiview && info.fragmentDensityMap && info.fragmentDensityMapNonSubsampled;
+  backend_info->bSupportsVRShadingRateEFB = info.multiview && info.shadingRateFoveation;
+  backend_info->bCanVRShadingRateEFB = info.multiview && info.fragmentShadingRateAttachment;
   backend_info->max_fragment_dual_src_attachments = info.maxFragmentDualSrcAttachments;
 #if defined(_WIN32) || defined(ANDROID)
   // Windows desktop and Quest standalone (Adreno). Not MoltenVK — its framebuffer-fetch
@@ -713,10 +745,11 @@ void VulkanContext::PopulateBackendInfoMultisampleModes(BackendInfo* backend_inf
 std::unique_ptr<VulkanContext> VulkanContext::Create(
     VkInstance instance, VkPhysicalDevice gpu, VkSurfaceKHR surface, bool enable_debug_utils,
     bool enable_validation_layer, u32 vk_api_version,
-    const std::vector<std::string>& extra_device_extensions)
+    const std::vector<std::string>& extra_device_extensions, bool want_shading_rate_foveation)
 {
   std::unique_ptr<VulkanContext> context = std::make_unique<VulkanContext>(instance, gpu);
   context->m_extra_device_extensions = extra_device_extensions;
+  context->m_want_shading_rate_foveation = want_shading_rate_foveation;
 
   // Initialize DriverDetails so that we can check for bugs to disable features if needed.
   context->InitDriverDetails();
@@ -797,9 +830,23 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   AddExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME, false);
 
 #ifdef ENABLE_VR
+  // Eye-Tracked Foveation: a shading rate image for the EFB, in place of the density map (a
+  // device may not have both features on). Only for a headset with eye tracking and the switch on.
+  m_device_info.shadingRateFoveation = false;
+  if (m_want_shading_rate_foveation && m_device_info.fragmentShadingRateAttachment &&
+      m_device_info.multiview && AddExtension(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME, false))
+  {
+    m_device_info.shadingRateFoveation =
+        AddExtension(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME, false);
+  }
+  INFO_LOG_FMT(VIDEO, "Vulkan: Eye-Tracked Foveation shading rate image: {} (asked {}, device {})",
+               m_device_info.shadingRateFoveation ? "on" : "off", m_want_shading_rate_foveation,
+               m_device_info.fragmentShadingRateAttachment);
+
   // VR foveation: XR_FB_foveation_vulkan hands us runtime-owned fragment density maps
   // that our render passes read via VK_EXT_fragment_density_map (Quest-class devices).
-  AddExtension(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME, false);
+  if (!m_device_info.shadingRateFoveation)
+    AddExtension(VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME, false);
 
   // Diagnostic data for the restart-only OpenXR device loss. This is inert until a device fault
   // occurs, at which point it can expose NVIDIA fault addresses and vendor fault codes.
@@ -985,8 +1032,18 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
   // without it only the runtime's subsampled swapchain images can be foveated.
   VkPhysicalDeviceFragmentDensityMapFeaturesEXT fdm_features = {};
   const bool use_fragment_density_map =
-      m_device_info.fragmentDensityMap && m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
+      !m_device_info.shadingRateFoveation && m_device_info.fragmentDensityMap &&
+      m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
       Common::Contains(m_device_extensions, VK_EXT_FRAGMENT_DENSITY_MAP_EXTENSION_NAME);
+  VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsr_features = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR};
+  const bool use_fragment_shading_rate = m_device_info.shadingRateFoveation;
+  if (m_device_info.shadingRateFoveation)
+  {
+    // The EFB backend info is filled from this: no density map EFB with a shading rate one.
+    m_device_info.fragmentDensityMap = false;
+    m_device_info.fragmentDensityMapNonSubsampled = false;
+  }
   bool use_device_fault = false;
   if (m_device_info.apiVersion >= VK_API_VERSION_1_1 && vkGetPhysicalDeviceFeatures2 &&
       Common::Contains(m_device_extensions, VK_EXT_DEVICE_FAULT_EXTENSION_NAME))
@@ -1017,7 +1074,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
         m_device_info.fragmentDensityMapNonSubsampled ? VK_TRUE : VK_FALSE;
   }
   if (use_multiview || use_timeline_semaphore || use_fragment_density_map || use_device_fault ||
-      use_address_binding)
+      use_address_binding || use_fragment_shading_rate)
   {
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.features = device_features;
@@ -1046,6 +1103,16 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
                           "(nonSubsampledImages: {}).",
                    m_fdm_non_subsampled_enabled ? "yes - EFB foveation available" :
                                                   "no - swapchain foveation only");
+    }
+    if (use_fragment_shading_rate)
+    {
+      fsr_features.pipelineFragmentShadingRate = VK_TRUE;
+      fsr_features.attachmentFragmentShadingRate = VK_TRUE;
+      fsr_features.primitiveFragmentShadingRate = VK_FALSE;
+      InsertIntoChain(&features2, &fsr_features);
+      INFO_LOG_FMT(VIDEO, "Vulkan: Enabling fragment shading rate for Eye-Tracked Foveation "
+                          "(texel {}).",
+                   GetShadingRateTexelSize());
     }
     if (use_device_fault)
     {
@@ -1092,6 +1159,16 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     vkGetDeviceQueue(m_device, m_present_queue_family_index, 0, &m_present_queue);
   }
   return true;
+}
+
+u32 VulkanContext::GetShadingRateTexelSize() const
+{
+  // Azahar VR's choice: 16 pixels, within what the device takes.
+  const u32 low = std::max(m_device_info.minShadingRateTexelSize.width,
+                           m_device_info.minShadingRateTexelSize.height);
+  const u32 high = std::min(m_device_info.maxShadingRateTexelSize.width,
+                            m_device_info.maxShadingRateTexelSize.height);
+  return std::clamp(16u, std::max(low, 1u), std::max(high, std::max(low, 1u)));
 }
 
 void VulkanContext::LogDeviceFaultInfo() const

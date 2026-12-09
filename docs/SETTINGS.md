@@ -113,6 +113,9 @@ Changes are for the game's next start.
 | **Store XFB Copies to Texture Only** | Faster. Some videos and loading screens need it off |
 | **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Display** in the headset |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
+| **Eye-Tracked Foveation** | Less detail away from where you look. Off by default. Only shown with a headset that has eye tracking. From the next game |
+| **Inner Ring Size**, **Middle Ring Size** | Eye-Tracked Foveation's rings, in percent of half the picture. Default 40% and 70% |
+| **Middle Ring Resolution**, **Outer Ring Resolution** | How much detail the rings keep. Default 1/4 and 1/16 |
 | **Gamma** | Darkens a picture that is too bright |
 
 #### Performance

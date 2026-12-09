@@ -15,6 +15,7 @@ The first Boto VR release, with new art.
 - Mods, cheats, texture packs and **VR Patches** in the app; Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
 - **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on
 - **Split GPU Work** in the performance settings, for a headset that freezes at a high Internal Resolution
+- **Eye-Tracked Foveation**: less detail away from where you look, with Azahar VR's ring settings
 - **Report a Problem** in the Help menu and in the VR menu's settings
 - The installer moves version 0.9's program, saves and settings to `~/botovr`, `~/.local/share/botovr` and `~/.config/botovr`, and renames its Steam entry in place
 - Controls changed in SteamVR's own controller bindings have to be set again
