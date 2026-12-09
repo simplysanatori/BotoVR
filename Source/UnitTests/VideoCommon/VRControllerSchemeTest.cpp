@@ -212,7 +212,12 @@ struct MenuChords
   VR::UI::PadFilter filter;
   ControllerSchemeAdapter adapter;
   Controllers raw{};
-  MenuChords() { filter.SetMenuChords(true); }
+  // As OpenXRManager sets them for a controller that isn't the Frame's.
+  MenuChords()
+  {
+    filter.SetMenuChords(true);
+    filter.SetVrFlatChord(false);
+  }
   VR::UI::PadEvents Step(s64 now, Controllers* out = nullptr)
   {
     Controllers c = raw;
