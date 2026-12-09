@@ -423,8 +423,11 @@ public:
   bool SystemHasEyeGaze() const { return m_system_has_eye_gaze; }
   // Whether Eye-Tracked Foveation can be offered: the OpenXR runtime of this run listed
   // XR_EXT_eye_gaze_interaction (known once a VR game started) and the GPU has shading rate
-  // images. Its settings are hidden otherwise.
+  // images. Its rings are hidden otherwise.
   static bool CanOfferEyeTrackedFoveation();
+  // Whether Foveated Rendering can do anything: that, or fixed foveation (the runtime of this run
+  // gave XR_FB_foveation; the GPU's fragment density map is not known here). Greyed out otherwise.
+  static bool CanOfferFoveation();
   using EyeGazeTangents = std::array<std::array<float, 2>, 2>;
   const std::optional<EyeGazeTangents>& GetEyeGaze() const { return m_gaze_snapshot; }
   // The pose actually used by the GS cache to render the current game frame.

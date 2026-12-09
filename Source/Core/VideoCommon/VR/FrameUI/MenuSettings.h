@@ -82,7 +82,6 @@ enum class SettingId : int
   FoveatedRendering,
   FoveateEFB,
   SmartFoveatedEFB,
-  EyeTrackedFoveation,
   FoveationInnerRing,
   FoveationMiddleRing,
   FoveationMiddleRate,
@@ -234,6 +233,7 @@ struct SettingState
   bool l3_switches_display = true;  // GFX_VR_L3_SWITCHES_DISPLAY, for the controls help
   bool can_curve = true;  // the VR runtime
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
+  bool can_foveate = true;  // OpenXRManager::CanOfferFoveation
 
   // The running game's, or the global one, as chosen.
   float Get(SettingId id) const;
@@ -260,10 +260,11 @@ enum class Lock
   FrameGenOff,
   BlackFrameInsertionOn,
   DepthOff,  // 3D Depth is Off: plain 2D
+  CannotFoveate,
 };
 
 const std::vector<SettingRow>& GetSettingRows();
-// Rows of things this headset and GPU cannot do are not shown (Eye-Tracked Foveation's).
+// Rows of things this headset and GPU cannot do are not shown (the eye-tracked rings).
 bool IsRowShown(const SettingRow& row, const SettingState& state);
 const SettingRow& GetSettingRow(SettingId id);
 

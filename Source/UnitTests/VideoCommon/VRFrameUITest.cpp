@@ -1146,7 +1146,8 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
   for (std::size_t i = 0; i < static_cast<std::size_t>(MenuSection::Stats); ++i)
   {
     MenuState s;
-    s.settings.can_eye_track = true;  // every row shown
+    s.settings.can_eye_track = true;  // every row shown: the rings while Foveated Rendering is on
+    s.settings.Set(SettingId::FoveatedRendering, 2.0f);
     s.section = static_cast<MenuSection>(i);
     s.tab = s.section == MenuSection::Screen ? MenuTab::Position : MenuTab::Settings;
     std::set<int> found;
@@ -1269,21 +1270,65 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
   EXPECT_EQ(GetSettingRow(SettingId::CheckForUpdates).store, SettingStore::Global);
 }
 
-TEST(VRFrameUI, EyeTrackedFoveationIsOnlyShownWhereItCanBe)
+// As Azahar VR's: one Foveated Rendering row, its rings under it while it is on, where it follows
+// the eyes; greyed out where the runtime and GPU cannot foveate at all.
+TEST(VRFrameUI, FoveatedRenderingIsOneRow)
 {
   SettingState s;
-  const SettingId eye_rows[] = {SettingId::EyeTrackedFoveation, SettingId::FoveationInnerRing,
-                                SettingId::FoveationMiddleRing, SettingId::FoveationMiddleRate,
-                                SettingId::FoveationOuterRate};
-  for (const SettingId id : eye_rows)
+  s.scope = SettingScope::Global;
+  const SettingId rings[] = {SettingId::FoveationInnerRing, SettingId::FoveationMiddleRing,
+                             SettingId::FoveationMiddleRate, SettingId::FoveationOuterRate};
+  const SettingRow& row = GetSettingRow(SettingId::FoveatedRendering);
+  EXPECT_EQ(row.label, "Foveated Rendering");
+  EXPECT_EQ(row.tooltip, "Lowers resolution outside where you look to save GPU time.");
+  ASSERT_EQ(row.options.size(), 4u);
+  EXPECT_EQ(row.options[3].label, "High");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationMiddleRing).tooltip,
+            "Outer edge of the middle ring. Everything beyond uses the outer resolution.");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationMiddleRate).tooltip,
+            "Detail in the middle ring. Lower fractions save more GPU time.");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationOuterRate).tooltip,
+            "Detail past the middle ring. Lower fractions save more GPU time.");
+  for (const SettingRow& any : GetSettingRows())
+    EXPECT_NE(any.label, "Eye-Tracked Foveation");
+  // Under it: the rings, then Foveate the Game's Own Picture and Smart Foveated EFB.
+  const std::vector<SettingRow>& all = GetSettingRows();
+  const auto at = [&all](SettingId id) {
+    return std::ranges::find(all, id, &SettingRow::id) - all.begin();
+  };
+  EXPECT_EQ(at(SettingId::FoveationInnerRing), at(SettingId::FoveatedRendering) + 1);
+  EXPECT_EQ(at(SettingId::FoveateEFB), at(SettingId::FoveationOuterRate) + 1);
+  EXPECT_EQ(at(SettingId::SmartFoveatedEFB), at(SettingId::FoveateEFB) + 1);
+
+  // The rings: only where it follows the eyes, and while it is on.
+  EXPECT_TRUE(IsRowShown(row, s));
+  s.can_eye_track = true;
+  for (const SettingId id : rings)
   {
     EXPECT_FALSE(IsRowShown(GetSettingRow(id), s));
     EXPECT_EQ(GetSettingRow(id).section, MenuSection::Graphics);
   }
-  EXPECT_TRUE(IsRowShown(GetSettingRow(SettingId::FoveatedRendering), s));
-  s.can_eye_track = true;
-  for (const SettingId id : eye_rows)
+  s.Set(SettingId::FoveatedRendering, 2.0f);
+  for (const SettingId id : rings)
     EXPECT_TRUE(IsRowShown(GetSettingRow(id), s));
+  s.can_eye_track = false;
+  for (const SettingId id : rings)
+    EXPECT_FALSE(IsRowShown(GetSettingRow(id), s));
+
+  // Neither fixed nor eye-tracked foveation: greyed out, with why. Immersive only, as before.
+  s.immersive = true;
+  EXPECT_EQ(GetLock(row, s), Lock::None);
+  s.can_foveate = false;
+  EXPECT_EQ(GetLock(row, s), Lock::CannotFoveate);
+  EXPECT_EQ(ExplainLock(Lock::CannotFoveate, row), "This VR runtime or GPU cannot foveate.");
+  s.immersive = false;
+  EXPECT_EQ(GetLock(row, s), Lock::ImmersiveOnly);
+
+  // A config from before: the old Eye-Tracked Foveation switch on with the level Off is Medium.
+  EXPECT_EQ(Config::FoveationLevelOf(0, true), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_EQ(Config::FoveationLevelOf(0, false), 0);
+  EXPECT_EQ(Config::FoveationLevelOf(1, true), 1);
+  EXPECT_EQ(Config::FoveationLevelOf(3, false), 3);
 
   // Azahar VR's choices.
   const SettingRow& inner = GetSettingRow(SettingId::FoveationInnerRing);
@@ -1851,6 +1896,40 @@ TEST_F(VRFrameUISettings, ImmersiveModeIsTheSavedDisplay)
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::WorldScale), state), Lock::ImmersiveOnly);
   state.can_switch_mode = false;
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::ImmersiveMode), state), Lock::DisplayFixed);
+}
+
+// Foveated Rendering is one row: a config with the old Eye-Tracked Foveation switch on and the
+// level Off gets Medium, for every game and in a game's own file, and nothing reads the switch
+// after that.
+TEST_F(VRFrameUISettings, OldEyeTrackedFoveationBecomesMedium)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::FoveatedRendering);
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 0);
+  Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, true);
+  Config::Save();
+  SConfig::GetInstance().LoadSettings();
+  EXPECT_EQ(Config::GetBase(Config::GFX_VR_FOVEATION_LEVEL), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_FALSE(Config::GetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION));
+  // A level of its own stays.
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 3);
+  Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, true);
+  Config::Save();
+  SConfig::GetInstance().LoadSettings();
+  EXPECT_EQ(Config::GetBase(Config::GFX_VR_FOVEATION_LEVEL), 3);
+
+  // A game's own file.
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 0);
+  File::CreateFullPath(VRFile());
+  File::WriteStringToFile(VRFile(), "[Graphics.VR]\nEyeTrackedFoveation = True\n");
+  SConfig::GetInstance().ReloadGameVRConfigOverrides();
+  EXPECT_EQ(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_EQ(ReadSettings().game[ROW], 2.0f);
+  // A level chosen for the game takes the old switch out of its file: Off stays Off.
+  WriteSetting(SettingId::FoveatedRendering, 0.0f, PER_GAME, true);
+  EXPECT_EQ(Read(VRFile()).find("EyeTrackedFoveation"), std::string::npos);
+  EndGame();
+  SConfig::GetInstance().SetRunningGameMetadata("GTST01");
+  EXPECT_EQ(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), 0);
 }
 
 TEST_F(VRFrameUISettings, PerGameInTheVRFile)

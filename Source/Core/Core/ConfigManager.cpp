@@ -402,6 +402,20 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ApplyVRSetting(values, "SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
   ApplyVRSetting(values, "EyeTrackedFoveation", Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  // A game's file from before Foveated Rendering was one row: its Eye-Tracked Foveation on, with
+  // the level Off, is Medium (FoveationLevelOf).
+  if (const auto it = values.find("EyeTrackedFoveation"); it != values.end())
+  {
+    bool eye_tracked = false;
+    const int level = Config::Get(Config::GFX_VR_FOVEATION_LEVEL);
+    if (TryParse(it->second, &eye_tracked) &&
+        Config::FoveationLevelOf(level, eye_tracked) != level)
+    {
+      Config::SetCurrent(Config::GFX_VR_FOVEATION_LEVEL,
+                         Config::FoveationLevelOf(level, eye_tracked));
+      s_applied_vr_settings.insert("FoveationLevel");
+    }
+  }
   ApplyVRSetting(values, "FoveationInnerRing", Config::GFX_VR_FOVEATION_INNER_RING);
   ApplyVRSetting(values, "FoveationMiddleRing", Config::GFX_VR_FOVEATION_MIDDLE_RING);
   ApplyVRSetting(values, "FoveationMiddleRate", Config::GFX_VR_FOVEATION_MIDDLE_RATE);
@@ -476,6 +490,16 @@ void SConfig::LoadSettings()
   {
     Config::SetBase(Config::GFX_VR_FORCED_VBI_FREQUENCY, Config::GFX_VR_FORCED_VBI_FREQUENCY_90);
     Config::SetBase(Config::GFX_VR_AUTO_VBI_FROM_HMD, false);
+  }
+
+  // Foveated Rendering is one row (as Azahar VR's): the old Eye-Tracked Foveation switch on, with
+  // the level Off, becomes Medium, so nobody loses foveation. The switch is no longer read.
+  // (Get, as above: there is no base layer in some unit tests.)
+  if (Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION))
+  {
+    Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL,
+                    Config::FoveationLevelOf(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), true));
+    Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, false);
   }
 }
 

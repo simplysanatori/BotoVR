@@ -521,7 +521,7 @@ void QueueSwitchMode(bool to_immersive, std::optional<SettingScope> keep = std::
       }
       if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
       {
-        VrUi::PostToast("Turn Eye-Tracked Foveation Off to Switch", 5000);
+        VrUi::PostToast("Turn Foveated Rendering Off to Switch", 5000);
         return;
       }
       if (!to_immersive)
@@ -1577,6 +1577,7 @@ void VrUi::RefreshMenuState()
   settings.l3_switches_display = s_l3_switches_display;
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
+  settings.can_foveate = OpenXRManager::CanOfferFoveation();
   // A mapping window is another place to change them.
   const u32 mappings = Pad::GetConfig()->GetChanges() + Wiimote::GetConfig()->GetChanges();
   if (std::exchange(m_mappings_seen, mappings) != mappings)

@@ -616,7 +616,7 @@ void HotkeyScheduler::Run()
         }
         else if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
         {
-          OSD::AddMessage("Immersive Mode: turn Eye-Tracked Foveation off to change it");
+          OSD::AddMessage("Immersive Mode: turn Foveated Rendering off to change it");
         }
         else
         {

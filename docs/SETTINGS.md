@@ -137,11 +137,10 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Skip EFB Access from CPU** | Faster. Some effects and game logic need it off |
 | **Store EFB Copies to Texture Only** | Faster. Some effects need it off |
 | **Store XFB Copies to Texture Only** | Faster. Some videos and loading screens need it off |
-| **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Immersive Mode** in the headset |
-| **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
-| **Eye-Tracked Foveation** | Immersive: less detail away from where you look. Off by default. Only shown with a headset that has eye tracking. From the next game |
-| **Inner Ring Size**, **Middle Ring Size** | Eye-Tracked Foveation's rings, in percent of half the picture. Default 40% and 70% |
+| **Foveated Rendering** | Immersive: **Off**, **Low**, **Medium** or **High**. Less detail outside where you look: it follows your eyes on a headset with eye tracking (and a GPU with shading rate images), and is fixed in the middle of the view elsewhere. Greyed out where the VR runtime and GPU can't do either. From the next game. Has to be off to change **Immersive Mode** in the headset |
+| **Inner Ring Size**, **Middle Ring Size** | Under **Foveated Rendering** while it's on and follows your eyes: its rings, in percent of half the picture. Default 40% and 70% |
 | **Middle Ring Resolution**, **Outer Ring Resolution** | How much detail the rings keep. Default 1/4 and 1/16 |
+| **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
 | **Gamma** | Darkens a picture that is too bright |
 | **Shader** | **CRT**, **FXAA**, **32-bit Colour**, **16-bit Colour**, **Grayscale**, **Sepia**, and your own from the `Shaders` folder of the user folder. Each one costs a pass over each eye's picture. **Off** by default |
 

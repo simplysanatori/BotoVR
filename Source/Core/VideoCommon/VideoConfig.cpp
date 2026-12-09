@@ -396,7 +396,8 @@ void VideoConfig::Refresh()
   vr_foveation_dynamic = Config::Get(Config::GFX_VR_FOVEATION_DYNAMIC);
   vr_efb_foveation = Config::Get(Config::GFX_VR_EFB_FOVEATION);
   vr_smart_efb_foveation = Config::Get(Config::GFX_VR_SMART_EFB_FOVEATION);
-  vr_eye_tracked_foveation = Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  // One row (Foveated Rendering): on, it follows the eyes where the headset and GPU can.
+  vr_eye_tracked_foveation = vr_foveation_level > Config::GFX_VR_FOVEATION_LEVEL_OFF;
   vr_foveation_inner_ring = Config::Get(Config::GFX_VR_FOVEATION_INNER_RING);
   vr_foveation_middle_ring = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RING);
   vr_foveation_middle_rate = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RATE);

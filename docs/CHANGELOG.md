@@ -39,7 +39,7 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 - **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or up to 60, 90 or 120 FPS
 - **Black Frame Insertion** in Stereoscopic 3D at 120 Hz
 - **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
-- **Eye-Tracked Foveation** in Immersive: less detail away from where you look <!-- keep only if the headset test works -->
+- **Foveated Rendering** in Immersive follows your eyes on a headset with eye tracking <!-- keep only if the headset test works -->
 - **Split GPU Work**, for a headset that freezes at a high Internal Resolution <!-- keep only if the headset test works -->
 
 **Mods**

@@ -360,13 +360,13 @@ std::vector<SettingRow> MakeGraphicsRows()
 {
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::Graphics;
-  // Eye-Tracked Foveation's rings, as Azahar VR's.
+  // Foveated Rendering's rings where it follows the eyes, as Azahar VR's.
   SettingRow inner_ring = MakeSlider(FoveationInnerRing, SECTION, "Inner Ring Size",
                                      "Full resolution area around where you look.", {},
                                      FormatPercent);
   SettingRow middle_ring =
       MakeSlider(FoveationMiddleRing, SECTION, "Middle Ring Size",
-                 "Outer edge of the middle ring; past it is the outer ring.", {},
+                 "Outer edge of the middle ring. Everything beyond uses the outer resolution.", {},
                  FormatPercent);
   const auto add_sizes = [](SettingRow* row, u32 low, u32 high) {
     for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
@@ -481,10 +481,23 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(XFBCopiesToTexture, SECTION, RowKind::Switch, "Store XFB Copies to Texture Only",
                    "Faster, but some videos and loading screens need it off."),
            SettingStore::LocalGame),
+      // As Azahar VR's: one row. Where the headset tracks the eyes (and the GPU has the shading
+      // rate image) it follows them with the rings under it; elsewhere it is fixed
+      // (XR_FB_foveation). Immersive only: the screen's picture is never foveated.
       With(MakeChoice(FoveatedRendering, SECTION, RowKind::Dropdown, "Foveated Rendering",
-                      "Lowers detail at the edges of the view to save GPU time.",
+                      "Lowers resolution outside where you look to save GPU time.",
                       {{"Off", 0.0f}, {"Low", 1.0f}, {"Medium", 2.0f}, {"High", 3.0f}}),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
+      With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
+                      "Detail in the middle ring. Lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
+                      "Detail past the middle ring. Lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeRow(FoveateEFB, SECTION, RowKind::Switch, "Foveate the Game's Own Picture",
                    "Also foveates the game's own picture, faster in some games and slower in "
                    "others."),
@@ -492,19 +505,6 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(SmartFoveatedEFB, SECTION, RowKind::Switch, "Smart Foveated EFB",
                    "Foveates only the parts of the game's picture that get faster with it."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
-      With(MakeRow(EyeTrackedFoveation, SECTION, RowKind::Switch, "Eye-Tracked Foveation",
-                   "Lowers resolution outside where you look to save GPU time."),
-           SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
-      With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
-      With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
-      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
-                      "Detail in the middle ring; lower fractions save more GPU time.",
-                      RING_RATES),
-           SettingStore::VRFile, RowDisplay::Immersive),
-      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
-                      "Detail past the middle ring; lower fractions save more GPU time.",
-                      RING_RATES),
-           SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeSlider(Gamma, SECTION, "Gamma", "Darkens a picture that is too bright.",
                       {Config::GFX_VR_GAMMA_MIN, Config::GFX_VR_GAMMA_MAX,
                        Config::GFX_VR_GAMMA_STEP},
@@ -832,6 +832,24 @@ Binding BindShader()
           [&info, store] { GameSettingScope::UseGlobal(info, store); }};
 }
 
+// Foveated Rendering's level. A game's file from before it was one row can still have the old
+// Eye-Tracked Foveation switch on (Medium when the level is Off, SConfig's FoveationLevelOf): a
+// level chosen for the game takes it out, so Off stays Off.
+Binding BindFoveatedRendering()
+{
+  Binding binding = Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL);
+  binding.write = [level = binding.write](float number, SettingScope scope, bool save) {
+    level(number, scope, save);
+    const Config::Location& old = Config::GFX_VR_EYE_TRACKED_FOVEATION.GetLocation();
+    if (save && GameSettingScope::IsGameRunning() &&
+        GameSettingScope::HasOwnValue(old, SettingStore::VRFile))
+    {
+      GameSettingScope::RemoveFromVRFile(old);
+    }
+  };
+  return binding;
+}
+
 // Aspect Ratio's shapes are Custom (Stretch) with their width and height.
 Binding BindAspectRatio()
 {
@@ -940,10 +958,9 @@ const std::vector<Binding>& GetBindings()
       BindInverted(SettingId::SkipEFBAccess, Config::GFX_HACK_EFB_ACCESS_ENABLE),
       Bind(SettingId::EFBCopiesToTexture, Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM),
       Bind(SettingId::XFBCopiesToTexture, Config::GFX_HACK_SKIP_XFB_COPY_TO_RAM),
-      Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL),
+      BindFoveatedRendering(),
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
-      Bind(SettingId::EyeTrackedFoveation, Config::GFX_VR_EYE_TRACKED_FOVEATION),
       Bind(SettingId::FoveationInnerRing, Config::GFX_VR_FOVEATION_INNER_RING),
       Bind(SettingId::FoveationMiddleRing, Config::GFX_VR_FOVEATION_MIDDLE_RING),
       Bind(SettingId::FoveationMiddleRate, Config::GFX_VR_FOVEATION_MIDDLE_RATE),
@@ -1062,12 +1079,12 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
 {
   switch (row.id)
   {
-  case SettingId::EyeTrackedFoveation:
+  // The rings, while Foveated Rendering is on and follows the eyes (as Azahar VR's, under it).
   case SettingId::FoveationInnerRing:
   case SettingId::FoveationMiddleRing:
   case SettingId::FoveationMiddleRate:
   case SettingId::FoveationOuterRate:
-    return state.can_eye_track;
+    return state.can_eye_track && state.IsOn(SettingId::FoveatedRendering);
   default:
     return true;
   }
@@ -1090,6 +1107,9 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
   }
   if (row.id == SettingId::ScreenCurve && !state.can_curve)
     return Lock::CannotCurve;
+  // Neither fixed (XR_FB_foveation) nor eye-tracked foveation here: it would do nothing.
+  if (row.id == SettingId::FoveatedRendering && !state.can_foveate)
+    return Lock::CannotFoveate;
   if ((row.id == SettingId::AutosaveEvery || row.id == SettingId::AutosaveKeep) &&
       !state.IsOn(SettingId::Autosave))
   {
@@ -1141,6 +1161,8 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Turn off Black Frame Insertion to use it.";
   case Lock::DepthOff:
     return "Turn up 3D Depth to change it.";
+  case Lock::CannotFoveate:
+    return "This VR runtime or GPU cannot foveate.";
   case Lock::None:
     break;
   }

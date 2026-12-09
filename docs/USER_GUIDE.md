@@ -198,7 +198,7 @@ Version 0.9's folders (`~/.config/baiji`, `~/.local/share/baiji`, `~/.cache/baij
 - A 2D part looks wrong in Immersive: turn off **2D Parts on a Screen**. Or try **Exact 2D Depth** or **Fix Cut-Off 2D Parts** under **Advanced**.
 - Objects are missing in Immersive: turn on **Show Missing Objects**.
 - One eye looks wrong: turn off **Draw Both Eyes at Once**.
-- **Immersive Mode** cannot be changed in the headset: turn off **Foveated Rendering** and **Eye-Tracked Foveation**.
+- **Immersive Mode** cannot be changed in the headset: turn off **Foveated Rendering**.
 - A game's effects look wrong: turn off **Non-Blocking EFB Copies**.
 - A game is too slow: lower **Internal Resolution**. Some GameCube games are heavy for the Frame.
 - Sound comes from the window's place: a SteamOS limit.

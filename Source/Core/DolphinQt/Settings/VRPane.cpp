@@ -183,7 +183,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
-       {tr("Foveated Rendering"), tr("Lowers detail at the edges of the view to save GPU time. "
+       {tr("Foveated Rendering"), tr("Lowers resolution outside where you look to save GPU time. "
                                      "Applies from the next game.")}},
       {Config::GFX_VR_FOVEATION_DYNAMIC.GetLocation(),
        {tr("Dynamic Foveation"), tr("Less detail only when the headset is busy.")}},
@@ -247,20 +247,17 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_SMART_EFB_FOVEATION.GetLocation(),
        {tr("Smart Foveated EFB"),
         tr("Foveates only the parts of the game's picture that get faster with it.")}},
-      {Config::GFX_VR_EYE_TRACKED_FOVEATION.GetLocation(),
-       {tr("Eye-Tracked Foveation"),
-        tr("Lowers resolution outside where you look to save GPU time. Applies from the next "
-           "game.")}},
       {Config::GFX_VR_FOVEATION_INNER_RING.GetLocation(),
        {tr("Inner Ring Size"), tr("Full resolution area around where you look.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RING.GetLocation(),
-       {tr("Middle Ring Size"), tr("Outer edge of the middle ring; past it is the outer ring.")}},
+       {tr("Middle Ring Size"),
+        tr("Outer edge of the middle ring. Everything beyond uses the outer resolution.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RATE.GetLocation(),
        {tr("Middle Ring Resolution"),
-        tr("Detail in the middle ring; lower fractions save more GPU time.")}},
+        tr("Detail in the middle ring. Lower fractions save more GPU time.")}},
       {Config::GFX_VR_FOVEATION_OUTER_RATE.GetLocation(),
        {tr("Outer Ring Resolution"),
-        tr("Detail past the middle ring; lower fractions save more GPU time.")}},
+        tr("Detail past the middle ring. Lower fractions save more GPU time.")}},
       {Config::GFX_VULKAN_RECORDING_WORKER.GetLocation(),
        {tr("Vulkan Recording Worker"),
         tr("Records Vulkan draws on a helper thread to take work off the video thread. For the "
@@ -782,8 +779,38 @@ void VRSettingsPage::AddHeadset()
   AddSlider(layout, Screen3D, Config::GFX_VR_FRAME_GEN_FLOW, 25.0f, 100.0f, 5.0f,
             [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
 #endif
+  // One row, as the VR menu and Azahar VR: it follows the eyes where the headset and GPU can,
+  // with its rings under it (only shown there), and is fixed elsewhere.
   AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
+#ifdef ENABLE_VR
+  if (VR::OpenXRManager::CanOfferEyeTrackedFoveation())
+  {
+    const auto ring_sizes = [](u32 low, u32 high) {
+      std::vector<std::pair<QString, int>> sizes;
+      for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
+        sizes.emplace_back(QStringLiteral("%1%").arg(pct), static_cast<int>(pct));
+      return sizes;
+    };
+    const std::vector<std::pair<QString, int>> rates = {
+        {tr("Full"), 0}, {tr("1/2"), 1}, {tr("1/4"), 2}, {tr("1/8"), 3}, {tr("1/16"), 4}};
+    std::vector<QWidget*> rings{
+        AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_INNER_RING,
+                       ring_sizes(VR::Foveation::MIN_INNER_PCT, VR::Foveation::MAX_INNER_PCT)),
+        AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RING,
+                       ring_sizes(VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT)),
+        AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RATE, rates),
+        AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_OUTER_RATE, rates)};
+    // Greyed out while Foveated Rendering is Off (the VR menu hides them).
+    const auto lock_rings = [this, rings] {
+      const bool on = Read(Config::GFX_VR_FOVEATION_LEVEL) > Config::GFX_VR_FOVEATION_LEVEL_OFF;
+      for (QWidget* const ring : rings)
+        ring->setEnabled(on);
+    };
+    connect(&Settings::Instance(), &Settings::ConfigChanged, rings.front(), lock_rings);
+    lock_rings();
+  }
+#endif
   AddBool(layout, Immersive, Config::GFX_VR_FOVEATION_DYNAMIC);
   // On Linux, Immersive's picture is always opaque (VulkanOpenXR turns coverage off there), so
   // only the room around a screen can be seen.
@@ -885,25 +912,6 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   m_multiview = AddBool(tracking, Immersive, Config::GFX_VR_USE_VULKAN_MULTIVIEW);
   AddBool(tracking, Immersive, Config::GFX_VR_EFB_FOVEATION);
   AddBool(tracking, Immersive, Config::GFX_VR_SMART_EFB_FOVEATION);
-  // Eye-Tracked Foveation, only where the headset and GPU can do it.
-  if (VR::OpenXRManager::CanOfferEyeTrackedFoveation())
-  {
-    const auto ring_sizes = [](u32 low, u32 high) {
-      std::vector<std::pair<QString, int>> sizes;
-      for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
-        sizes.emplace_back(QStringLiteral("%1%").arg(pct), static_cast<int>(pct));
-      return sizes;
-    };
-    const std::vector<std::pair<QString, int>> rates = {
-        {tr("Full"), 0}, {tr("1/2"), 1}, {tr("1/4"), 2}, {tr("1/8"), 3}, {tr("1/16"), 4}};
-    AddBool(tracking, Immersive, Config::GFX_VR_EYE_TRACKED_FOVEATION);
-    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_INNER_RING,
-                   ring_sizes(VR::Foveation::MIN_INNER_PCT, VR::Foveation::MAX_INNER_PCT));
-    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RING,
-                   ring_sizes(VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT));
-    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RATE, rates);
-    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_OUTER_RATE, rates);
-  }
 #ifndef BOTOVR_STEAMVR
   AddChoice<OpenXRMirrorView>(tracking, HEADSET, Config::GFX_VR_MIRROR_VIEW,
                               {{tr("Both Eyes"), OpenXRMirrorView::BothEyes},
