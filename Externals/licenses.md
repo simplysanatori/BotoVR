@@ -16,6 +16,8 @@ Dolphin includes or links code of the following third-party software projects:
    [ISC](https://github.com/kinetiknz/cubeb/blob/master/LICENSE)
 - [Discord-RPC](https://github.com/discordapp/discord-rpc):
    [MIT](https://github.com/discordapp/discord-rpc/blob/master/LICENSE)
+- [Eden](https://git.eden-emu.dev/eden-emu/eden) (Frame Generation, by way of Azahar VR):
+   [GPLv3+](https://git.eden-emu.dev/eden-emu/eden)
 - [ENet](http://enet.bespin.org/):
    [MIT](http://enet.bespin.org/License.html)
 - [expr](https://github.com/zserge/expr):
@@ -44,6 +46,8 @@ Dolphin includes or links code of the following third-party software projects:
    [LGPLv2.1+](https://github.com/libusb/libusb/blob/master/COPYING)
 - [LLVM](http://llvm.org/):
    [University of Illinois/NCSA Open Source license](http://llvm.org/docs/DeveloperPolicy.html#license)
+- [lsfg-vk](https://lsfg-vk.dev) (Frame Generation's compute chain and Lossless.dll reader, by way of Eden and Azahar VR):
+   [GPLv3](https://git.lsfg-vk.dev/lsfg-vk-archive)
 - [Lua](https://www.lua.org/):
    [MIT](https://www.lua.org/license.html)
 - [LZO](http://www.oberhumer.com/opensource/lzo/):

@@ -69,6 +69,7 @@ PRIVATE
 
 if(ENABLE_VR)
   target_sources(videovulkan PRIVATE
+    LSFG/lsfg_chain.c
     VulkanOpenXR.cpp
     VulkanOpenXR.h
     VulkanOverlay.cpp

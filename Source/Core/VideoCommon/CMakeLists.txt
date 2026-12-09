@@ -364,6 +364,10 @@ if(ENABLE_VR)
     VR/CameraAnchorSource.h
     VR/CameraPitch.cpp
     VR/CameraPitch.h
+    VR/FrameGen.cpp
+    VR/FrameGen.h
+    VR/LSFG/lsfg.h
+    VR/LSFG/lsfg_dll.c
     VR/OpenXRManager.cpp
     VR/OpenXRManager.h
     VR/OverrideSuppression.cpp
