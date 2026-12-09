@@ -641,9 +641,16 @@ void AddScreen(Builder* builder, const MenuState& state)
 void AddEditControls(Builder* builder, const MenuState& state)
 {
   const bool listening = state.edit.listening != PadTarget::None;
-  MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
-  headline.rect = {LEFT, TOP, LEFT + 260.0f, TOP + CONTROL_H};
-  headline.label = "Edit Controls";
+  // Share Buttons at the start of the bar, where the title was (Azahar VR's device setting).
+  const SettingRow& share = GetSettingRow(SettingId::ShareButtons);
+  AddRow(builder, state, share, TOP + CONTROL_H * 0.5f - (ROW_H - 4.0f) * 0.5f);
+  if (MenuWidget* const w = builder->Find(Kind::Switch, static_cast<int>(share.id)))
+  {
+    constexpr float SWITCH_X0 = LEFT + 180.0f;
+    w->control = {SWITCH_X0, TOP, SWITCH_X0 + SWITCH_W, TOP + CONTROL_H};
+    w->rect.x1 = w->control.x1 + 8.0f;
+    w->disabled = w->disabled || listening;
+  }
   MenuWidget& done = builder->Add(Kind::Button, MenuItem::EditDone);
   constexpr float DONE_X0 = RIGHT - 96.0f;
   done.rect = {DONE_X0, TOP, RIGHT, TOP + CONTROL_H};
@@ -821,7 +828,8 @@ void AddControls(Builder* builder, const MenuState& state)
   builder->Text("Quick Load", "View, then Hold Left Bumper");
   builder->Text("Fast Forward", "View, then Right Trigger");
   builder->Text("Reset Position or View", "Hold R3 for 1 Second");
-  builder->Text("Stereoscopic 3D or Immersive", "Hold L3 for 1 Second");
+  if (state.settings.l3_switches_display)
+    builder->Text("Stereoscopic 3D or Immersive", "Hold L3 for 1 Second");
   builder->Gap(12.0f);
   builder->Text("Move Screen", "Grip");
   builder->Text("Screen Distance and Size", "Grip and Stick");

@@ -473,11 +473,13 @@ void QueueFastForward(bool on)
 std::atomic<bool> s_autosave_on{false};
 std::atomic<bool> s_can_switch_mode{true};
 std::atomic<bool> s_menu_pauses{true};
+std::atomic<bool> s_l3_switches_display{true};
 
 void ReadFlags()
 {
   s_autosave_on = Config::Get(Config::MAIN_AUTOSAVE_ENABLED);
   s_menu_pauses = Config::Get(Config::GFX_VR_MENU_PAUSES_GAME);
+  s_l3_switches_display = Config::Get(Config::GFX_VR_L3_SWITCHES_DISPLAY);
   FrameXr::UiSound::SetEnabled(Config::Get(Config::GFX_VR_MENU_SOUNDS));
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   s_can_switch_mode =
@@ -778,6 +780,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
 
+  m_filter.SetL3SwitchesDisplay(s_l3_switches_display);
   // With the menu on its Position tab the game runs, but it does not get the controllers.
   const PadEvents events = m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand,
                                            m_stats_hand, m_scale_hand);
@@ -1367,6 +1370,8 @@ void VrUi::OpenEditControls()
 
 void VrUi::UpdateListening(const Controllers& controllers, float dt, bool on_cancel)
 {
+  m_edit.SetShareButtons(
+      m_menu.settings.values.global[static_cast<std::size_t>(SettingId::ShareButtons)] != 0.0f);
   const PadEdit::Event event = m_edit.Update(controllers, dt, on_cancel);
   if (event == PadEdit::Event::Changed)
   {
@@ -1544,6 +1549,7 @@ void VrUi::RefreshMenuState()
     settings.scope = SettingScope::Global;
   settings.immersive = !m_frame.has_screen;
   settings.can_switch_mode = s_can_switch_mode;
+  settings.l3_switches_display = s_l3_switches_display;
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   // A mapping window is another place to change them.
