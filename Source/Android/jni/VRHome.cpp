@@ -301,8 +301,21 @@ void SetHost()
        .add_folder = [](const std::string& path) { AddFolder(path); },
        .download_thumbnails =
            [] {
+             // Only the games that lack one, as the PC's list does.
+             GameList lacking;
+             for (const auto& game : s_games->GetGames())
+             {
+               const std::string& id = game->GetGameTDBID();
+               if (!id.empty() && !File::Exists(UICommon::GetCoverPath(id)))
+                 lacking.push_back(game);
+             }
+             if (lacking.empty())
+             {
+               VR::UI::VrUi::PostToast("No Thumbnails to Download", MESSAGE_MS);
+               return;
+             }
              VR::UI::VrUi::PostToast("Downloading Thumbnails", MESSAGE_MS);
-             DownloadCovers(s_games->GetGames(), UICommon::CoverKind::Box, false);
+             DownloadCovers(std::move(lacking), UICommon::CoverKind::Box, false);
            },
        .publish = [] { s_games->Publish(); }});
   Scan();

@@ -29,6 +29,7 @@ class VrHomeActivity : AppCompatActivity() {
     private var ready = false
     private var resumed = false
     private var running = false
+    private var restarted = false
 
     private val poll = object : Runnable {
         override fun run() {
@@ -39,9 +40,15 @@ class VrHomeActivity : AppCompatActivity() {
                 return
             }
             if (!VrHome.isRunning()) {
-                // The runtime ended it (the player left), or it failed.
+                // It failed, or the runtime stopped the session while this is still in front (the
+                // headset taken off and put on again): once more, then the app closes.
                 val failure = VrHome.getFailure()
                 stopHome()
+                if (failure.isEmpty() && resumed && !restarted) {
+                    restarted = true
+                    handler.postDelayed({ startHome() }, RESTART_MS)
+                    return
+                }
                 if (failure.isNotEmpty())
                     Toast.makeText(this@VrHomeActivity, failure, Toast.LENGTH_LONG).show()
                 finish()
@@ -80,11 +87,13 @@ class VrHomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        restarted = false
         startHome()
     }
 
     override fun onPause() {
         resumed = false
+        handler.removeCallbacksAndMessages(null)
         stopHome()
         super.onPause()
     }
@@ -144,6 +153,7 @@ class VrHomeActivity : AppCompatActivity() {
 
     companion object {
         private const val POLL_MS = 100L
+        private const val RESTART_MS = 1000L
         private const val KEY_ASKED_STORAGE = "vr_home_asked_storage"
     }
 }

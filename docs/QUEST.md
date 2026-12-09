@@ -40,6 +40,7 @@ No release key anywhere in the repo or on GitHub.
 - Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
   is PNG only here (no JPEG decoder without Qt).
 - 7z and rar mods need bsdtar, which Android lacks: zip only.
+- Load/ and Cache/ get a `.nomedia`, so Android's media scanner leaves texture packs alone.
 - Meta's runtime says 32 composition layers and drops frames above 16, so Android caps it at 16.
 - Controllers start with the Frame's profiles (`Data/Sys/Profiles/*/Steam Frame*.ini`): every
   headset's controllers reach the game as the Frame's (the table below).
@@ -87,10 +88,15 @@ Stop the Game is in the VR menu; View held 1.5 s can't happen on these controlle
 - The manifest has `com.htc.intent.category.VRAPP` and the `com.htc.vr.content.*` 6DoF meta-data
   next to Meta's `com.oculus.intent.category.VR` and the Khronos `IMMERSIVE_HMD` category.
 - No All Files Access question (Azahar VR issue 6): games go in the app's Games folder.
+- One APK for both, where Azahar VR makes an XR Elite one of its own: that one has headtracking
+  `required="false"` and no `com.oculus` entries. Sideloading doesn't check either; HTC's store
+  might. If it refuses, a second flavour is the way.
 
 ## Needs a headset
 
 - The home starts, shows the Games tab and the beams follow both controllers.
+- Taking the headset off and putting it back on: the home starts again once if the runtime
+  stopped its session; a second stop closes the app.
 - Add Folder, the All Files Access question, the Games folder on both headsets.
 - Starting a game from the home, and the home coming back after Stop the Game.
 - The whole controller table on Touch and on the XR Elite, haptics, the grip/bumper split.
