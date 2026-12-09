@@ -767,7 +767,7 @@ TEST(VRFrameUI, LayoutIsAzaharVRs)
   EXPECT_EQ(immersive_mode.kind, RowKind::Switch);
   EXPECT_EQ(immersive_mode.display, RowDisplay::Any);
   EXPECT_EQ(immersive_mode.tooltip,
-            "Draws the game world around you: turn your head to look around it.");
+            "The game camera follows your head.");
 
   const SettingRow& l3 = GetSettingRow(SettingId::L3SwitchesDisplay);
   EXPECT_EQ(l3.label, "L3 Switches Immersive Mode");

@@ -91,7 +91,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       // (AddDisplay).
       {Config::GFX_VR_PRESENTATION_MODE.GetLocation(),
        {tr("Immersive Mode"),
-        tr("Draws the game world around you: turn your head to look around it.")}},
+        tr("The game camera follows your head.")}},
 
       // Screen
       {Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),

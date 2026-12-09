@@ -570,7 +570,7 @@ std::vector<SettingRow> MakeImmersiveRows()
   std::vector<SettingRow> rows;
   // The display (GFX_VR_PRESENTATION_MODE): On is Immersive, Off Stereoscopic 3D.
   rows.push_back(With(MakeRow(ImmersiveMode, SECTION, RowKind::Switch, "Immersive Mode",
-                              "Draws the game world around you: turn your head to look around it."),
+                              "The game camera follows your head."),
                       SettingStore::VRFile));
   SettingRow world = With(
       MakeSlider(WorldScale, SECTION, "World Scale",
