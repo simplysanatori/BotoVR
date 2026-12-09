@@ -109,7 +109,7 @@ bool IsPackFileName(const std::string& name);
 // A pack's files are being read by the running game (Item::in_use, at this moment).
 bool IsPackInUse(const std::string& pack_id);
 // Why Update, Remove and Add from File are refused while it is.
-inline constexpr const char* PACK_IN_USE = "Stop the game first: it reads these files.";
+inline constexpr const char* PACK_IN_USE = "Stop the game first, as it reads these files.";
 void CancelInstall();
 
 struct Progress
