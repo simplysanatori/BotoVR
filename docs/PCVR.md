@@ -76,6 +76,9 @@ first.
 - Windows: `botovr-<ver>-windows-x64.zip`, `BotoVR.exe` with Qt, `Sys` and the licences. Qt is
   Externals/Qt (6.5.1), as dolphinXR builds it.
 - No Steam entry on PC: start it from the desktop, then put the headset on.
+- Updates: a versioned CI build is a release build and checks GitHub once a day. The AppImage replaces itself when
+  Boto VR closes, if its folder is writable. Windows and the tarball open the release page: the Windows build hasn't
+  run yet, so I didn't want a self-replacing exe nobody has tried.
 
 ## Simulated runtime
 

@@ -33,6 +33,8 @@ private:
   void ConnectLayout();
   void CreateBasic();
   void CreateAutoUpdate();
+  // Boto VR's own update check (Core/SelfUpdate).
+  void CreateUpdateCheck();
   void CreateFallbackRegion();
   void AddDescriptions();
 

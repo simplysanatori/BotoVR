@@ -19,6 +19,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/DolphinAnalytics.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/System.h"
 
 #include "DolphinQt/Config/ConfigControls/ConfigBool.h"
@@ -67,6 +68,8 @@ void GeneralPane::CreateLayout()
   m_main_layout = new QVBoxLayout;
   // Create layout here
   CreateBasic();
+  if (SelfUpdate::IsAvailable())
+    CreateUpdateCheck();
 
   if (AutoUpdateChecker::SystemSupportsAutoUpdates())
     CreateAutoUpdate();
@@ -130,6 +133,18 @@ void GeneralPane::ConnectLayout()
   connect(m_button_generate_new_identity, &QPushButton::clicked, this,
           &GeneralPane::GenerateNewIdentity);
 #endif
+}
+
+void GeneralPane::CreateUpdateCheck()
+{
+  auto* group = new QGroupBox(tr("Updates"));
+  auto* layout = new QVBoxLayout;
+  group->setLayout(layout);
+  m_main_layout->addWidget(group);
+  // The same name and words as the VR menu's row.
+  auto* check = new ConfigBool(tr("Check for Updates"), Config::MAIN_CHECK_FOR_UPDATES);
+  check->SetDescription(tr("Checks GitHub once a day for a new version."));
+  layout->addWidget(check);
 }
 
 void GeneralPane::CreateBasic()

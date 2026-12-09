@@ -463,6 +463,8 @@ add_executable(dolphin-emu
   ToolBar.h
   Translation.cpp
   Translation.h
+  UpdatePrompt.cpp
+  UpdatePrompt.h
   Updater.cpp
   Updater.h
   WiiUpdate.cpp

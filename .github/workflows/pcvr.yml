@@ -38,6 +38,13 @@ jobs:
           if [ -z "$V" ] && [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; fi
           echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || V=""
           echo "RELEASE_VERSION=$V" >> "$GITHUB_ENV"
+          # A versioned build is a release build: it checks for updates (Core/SelfUpdate), and
+          # its version must be the program's own.
+          if [ -n "$V" ]; then
+            S=$(sed -n 's/^set(BOTOVR_VERSION "\(.*\)")$/\1/p' CMakeLists.txt)
+            [ "$V" = "$S" ] || { echo "::error ::version $V is not CMakeLists.txt's $S"; exit 1; }
+            echo "RELEASE_CMAKE=-DBOTOVR_RELEASE_BUILD=ON" >> "$GITHUB_ENV"
+          fi
       - name: Packages
         run: |
           sudo apt-get update
@@ -65,7 +72,7 @@ jobs:
           restore-keys: pcvr-linux-
       - name: Build
         run: |
-          NICE=0 JOBS="$(nproc)" BUILD_TYPE=Release scripts/pcvr/build-linux.sh build
+          NICE=0 JOBS="$(nproc)" BUILD_TYPE=Release scripts/pcvr/build-linux.sh build -- ${RELEASE_CMAKE:-}
           cmake --build build --target tests -j"$(nproc)"
       - name: Unit tests
         run: |
@@ -102,6 +109,11 @@ jobs:
           if [ -z "$V" ] && [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; fi
           echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || V=""
           echo "RELEASE_VERSION=$V" >> "$GITHUB_ENV"
+          if [ -n "$V" ]; then
+            S=$(sed -n 's/^set(BOTOVR_VERSION "\(.*\)")$/\1/p' CMakeLists.txt)
+            [ "$V" = "$S" ] || { echo "::error ::version $V is not CMakeLists.txt's $S"; exit 1; }
+            echo "RELEASE_CMAKE=-DBOTOVR_RELEASE_BUILD=ON" >> "$GITHUB_ENV"
+          fi
       - name: Set up MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -116,7 +128,7 @@ jobs:
             -DENABLE_AUTOUPDATE=OFF \
             -DENABLE_ANALYTICS=OFF \
             -DUSE_DISCORD_PRESENCE=OFF \
-            -DDISTRIBUTOR=BotoVR
+            -DDISTRIBUTOR=BotoVR ${RELEASE_CMAKE:-}
           cmake --build build --target dolphin-emu dolphin-tool tests
       - name: Unit tests
         run: |

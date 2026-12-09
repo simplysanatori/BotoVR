@@ -37,6 +37,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
 #include "Core/DolphinAnalytics.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/System.h"
 
 #include "DolphinQt/Host.h"
@@ -50,6 +51,7 @@
 #include "DolphinQt/Resources.h"
 #include "DolphinQt/Settings.h"
 #include "DolphinQt/Translation.h"
+#include "DolphinQt/UpdatePrompt.h"
 #include "DolphinQt/Updater.h"
 
 #include "UICommon/CommandLineParse.h"
@@ -386,9 +388,14 @@ int main(int argc, char* argv[])
       updater->start();
     }
 
+    // Boto VR's own: at most once a day, off with Check for Updates (Core/SelfUpdate).
+    UpdatePrompt::Start(&win);
+
     retval = app.exec();
   }
 
+  // A download stops here; a ready update is put in place as Boto VR closes.
+  SelfUpdate::Shutdown();
   Core::Shutdown(Core::System::GetInstance());
   UICommon::Shutdown();
   Host::GetInstance()->deleteLater();
