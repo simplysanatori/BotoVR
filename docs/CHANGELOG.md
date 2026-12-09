@@ -8,7 +8,7 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 
 **3D and the screen**
 
-- Stereoscopic 3D and Immersive 3D, matched to your IPD. Hold the left stick down (L3) for 1 second to switch between them
+- Stereoscopic 3D and Immersive 3D, matched to your IPD. Hold the left stick down (L3) for 1 second to switch between them; **L3 Switches Display** turns that off
 - Switch between VR and Flat during a game: hold both bumpers, then press View and Menu together
 - **Screen Curve**, and move or resize the screen with the grips
 - **Background**: Black, Passthrough or Chroma Key, with **Key Color**
