@@ -44,6 +44,7 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 **Mods**
 
 - Download mods, cheats, texture packs and VR Patches in the app. Riivolution mods such as Retro Rewind and Deluxe X work, with their options
+- Retro Rewind updates from its own feed, and Deluxe X editions with **Add from File**
 - DolphinVR Redux's Wii Remote Motion and performance options, off until you turn them on
 
 **Platforms**
