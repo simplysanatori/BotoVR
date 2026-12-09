@@ -49,6 +49,16 @@ constexpr float NaturalShift(float eye_distance, float width)
   return eye_distance / width;
 }
 
+// HUD Depth (Stereoscopic 3D): how far the right eye's 2D HUD moves right, in NDC (the left eye's
+// the same to the left), for `hud_depth` in percent of the natural shift: above 0 it is farther
+// than the screen, below 0 nearer. -50 to 50: at 50 it is twice as far as the screen, at -50 two
+// thirds as far, and never past infinity.
+constexpr float HudDepthShift(float hud_depth, float natural_shift)
+{
+  const float depth = hud_depth < -50.0f ? -50.0f : (hud_depth > 50.0f ? 50.0f : hud_depth);
+  return natural_shift > 0.0f ? depth * 0.01f * natural_shift : 0.0f;
+}
+
 // A grip holding the screen: it stays under the beam, at its distance.
 class ScreenGrab
 {

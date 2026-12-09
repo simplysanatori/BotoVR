@@ -310,9 +310,13 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
       // bpmem.zcontrol.pixel_format to PixelFormat::Z24 is when the game wants to copy from ZBuffer
       // (Zbuffer uses 24-bit Format)
       bool is_depth_copy = bpmem.zcontrol.pixel_format == PixelFormat::Z24;
-      // VR: a pane copied whole to a texture is a render target for the viewport classifier.
-      if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR)
+      // VR: a pane copied whole to a texture is a render target for the viewport classifier
+      // (Immersive, and HUD Depth in Stereoscopic 3D).
+      if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR ||
+          (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f))
+      {
         VR::NotifyVRTextureCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
+      }
       g_texture_cache->CopyRenderTargetToTexture(
           destAddr, PE_copy.tp_realFormat(), copy_width, copy_height, destStride, is_depth_copy,
           srcRect, PE_copy.intensity_fmt && PE_copy.auto_conv, PE_copy.half_scale, 1.0f,
@@ -367,6 +371,11 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
         }
         VR::NotifyVRXFBCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
       }
+      else if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f)
+      {
+        // HUD Depth tells render targets from the HUD by the frame too.
+        VR::NotifyVRXFBCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
+      }
 
       g_texture_cache->CopyRenderTargetToTexture(
           destAddr, EFBCopyFormat::XFB, copy_width, height, destStride, is_depth_copy, srcRect,
@@ -408,6 +417,9 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
         if (g_framebuffer_manager)
           g_framebuffer_manager->RequestVRClearEFB();
       }
+      // Window Parallax: the head's place for the next game frame, in FIFO order like the pose.
+      if (g_ActiveConfig.vr_stereo_screen && VR::g_openxr)
+        system.GetGeometryShaderManager().LatchWindowParallax();
 #endif
 
       if (g_ActiveConfig.bImmediateXFB)

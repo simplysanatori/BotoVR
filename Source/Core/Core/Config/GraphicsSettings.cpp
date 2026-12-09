@@ -224,6 +224,8 @@ const Info<float> GFX_VR_SCREEN_PITCH{{System::GFX, "VR", "ScreenPitch"}, 0.0f};
 const Info<bool> GFX_VR_LOCK_SCREEN{{System::GFX, "VR", "LockScreen"}, false};
 const Info<int> GFX_VR_SCREEN_CURVE{{System::GFX, "VR", "ScreenCurve"}, 0};
 const Info<float> GFX_VR_SCREEN_DEPTH{{System::GFX, "VR", "ScreenDepth"}, 100.0f};
+const Info<float> GFX_VR_SCREEN_HUD_DEPTH{{System::GFX, "VR", "ScreenHudDepth"}, 0.0f};
+const Info<bool> GFX_VR_WINDOW_PARALLAX{{System::GFX, "VR", "WindowParallax"}, false};
 const Info<bool> GFX_VR_POINTER_BEAMS{{System::GFX, "VR", "PointerBeams"}, false};
 const Info<bool> GFX_VR_TOASTS{{System::GFX, "VR", "Toasts"}, true};
 const Info<bool> GFX_VR_MENU_PAUSES_GAME{{System::GFX, "VR", "MenuPausesGame"}, true};

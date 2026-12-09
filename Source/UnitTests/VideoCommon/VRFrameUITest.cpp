@@ -32,6 +32,8 @@
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
 #include "VideoCommon/VR/FrameUI/geometry.h"
 #include "VideoCommon/VR/FrameUI/grab_rules.h"
+#include "VideoCommon/VR/FrameUI/window_parallax.h"
+#include "VideoCommon/PostProcessing.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
 
@@ -522,6 +524,175 @@ TEST(VRFrameUI, NaturalShiftIsTheEyesApartAtInfinity)
     EXPECT_NEAR(DISTANCE / (1.0f - apart(w) / EYES), DISTANCE * w / CONVERGENCE, 1e-2f);
 }
 
+TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
+{
+  constexpr float WIDTH = 2.67f, EYES = 0.063f, DISTANCE = 2.0f;
+  const float natural = NaturalShift(EYES, WIDTH);
+  // Where the HUD is seen: the eyes' pictures apart by `shift` each, on a screen DISTANCE away.
+  const auto seen = [&](float hud_depth) {
+    const float apart = 2.0f * HudDepthShift(hud_depth, natural) * WIDTH * 0.5f;
+    return DISTANCE / (1.0f - apart / EYES);
+  };
+  EXPECT_EQ(HudDepthShift(0.0f, natural), 0.0f);
+  EXPECT_NEAR(seen(0.0f), DISTANCE, 1e-5f);
+  EXPECT_NEAR(seen(50.0f), 2.0f * DISTANCE, 1e-3f);
+  EXPECT_NEAR(seen(-50.0f), DISTANCE * 2.0f / 3.0f, 1e-3f);
+  EXPECT_GT(seen(10.0f), DISTANCE);
+  EXPECT_LT(seen(-10.0f), DISTANCE);
+  // Never past infinity, however it is set; nothing without a screen.
+  EXPECT_LT(HudDepthShift(1000.0f, natural), natural);
+  EXPECT_GT(HudDepthShift(-1000.0f, natural), -natural);
+  EXPECT_EQ(HudDepthShift(1000.0f, natural), HudDepthShift(50.0f, natural));
+  EXPECT_EQ(HudDepthShift(30.0f, 0.0f), 0.0f);
+  // The row: Off at 0, a sign otherwise, Stereoscopic 3D only.
+  const SettingRow& row = GetSettingRow(SettingId::ScreenHudDepth);
+  EXPECT_EQ(row.label, "HUD Depth");
+  EXPECT_EQ(FormatValue(row, 0.0f), "Off");
+  EXPECT_EQ(FormatValue(row, 15.0f), "+15");
+  EXPECT_EQ(FormatValue(row, -15.0f), "-15");
+  EXPECT_EQ(row.display, RowDisplay::Screen);
+  EXPECT_EQ(Config::GFX_VR_SCREEN_HUD_DEPTH.GetDefaultValue(), 0.0f);
+}
+
+TEST(VRFrameUI, ShaderRowFitsItsMenu)
+{
+  const std::vector<std::string> bundled{"FXAA",     "32bit",           "16bit",
+                                         "grayscale", "sepia",          "bad_shader",
+                                         "auto_hdr", "invert",          "lens_distortion",
+                                         "integer_scaling"};
+  // Dolphin's that suit a headset, in order.
+  EXPECT_EQ(PickShaders({}, bundled, {}),
+            (std::vector<std::string>{"FXAA", "32bit", "16bit", "grayscale", "sepia"}));
+  // The player's own first, sorted.
+  EXPECT_EQ(PickShaders({"zz", "crt"}, {"FXAA", "sepia"}, {""}),
+            (std::vector<std::string>{"crt", "zz", "FXAA", "sepia"}));
+  // The one in use always, even when the list is full.
+  std::vector<std::string> own;
+  for (int i = 0; i < 12; ++i)
+    own.push_back(fmt::format("own{:02}", i));
+  const std::vector<std::string> full = PickShaders(own, bundled, {"invert", "own00"});
+  EXPECT_EQ(full.size(), MAX_SHADERS);
+  EXPECT_EQ(full.front(), "own00");
+  EXPECT_EQ(full.back(), "invert");
+  EXPECT_EQ(std::ranges::count(full, "own00"), 1);
+  // The row: Off, then the list, by name.
+  const SettingRow& row = GetSettingRow(SettingId::Shader);
+  SettingState state;
+  state.values.shaders = {"crt", "FXAA"};
+  const std::vector<SettingOption> options = GetOptions(row, state);
+  ASSERT_EQ(options.size(), 3u);
+  EXPECT_EQ(options[0].label, "Off");
+  EXPECT_EQ(FormatValue(row, 0.0f, state), "Off");
+  EXPECT_EQ(FormatValue(row, 2.0f, state), "FXAA");
+}
+
+TEST(VRFrameUI, ShadersHavePlainNames)
+{
+  EXPECT_EQ(ShaderLabel("CRT"), "CRT");
+  EXPECT_EQ(ShaderLabel("32bit"), "32-bit Colour");
+  EXPECT_EQ(ShaderLabel("16bit"), "16-bit Colour");
+  EXPECT_EQ(ShaderLabel("grayscale"), "Grayscale");
+  EXPECT_EQ(ShaderLabel("sepia"), "Sepia");
+  EXPECT_EQ(ShaderLabel("my_soft_crt"), "My Soft Crt");
+  EXPECT_EQ(ShaderLabel("Lottes"), "Lottes");
+  // The config keeps the file name; each choice of Sys's has its own tooltip.
+  SettingState settings;
+  settings.values.shaders = {"my_soft_crt", "CRT", "32bit"};
+  const std::vector<SettingOption> options =
+      GetOptions(GetSettingRow(SettingId::Shader), settings);
+  ASSERT_EQ(options.size(), 4u);
+  EXPECT_EQ(options[1].label, "My Soft Crt");
+  EXPECT_EQ(options[2].label, "CRT");
+  EXPECT_EQ(options[3].label, "32-bit Colour");
+  EXPECT_TRUE(options[0].tooltip.empty());
+  for (std::size_t i = 1; i < options.size(); ++i)
+    EXPECT_FALSE(options[i].tooltip.empty()) << options[i].label;
+  EXPECT_NE(options[2].tooltip, options[3].tooltip);
+
+  // In the open menu: Off has the row's tooltip, the others their own.
+  MenuState s;
+  s.tab = MenuTab::Settings;
+  s.section = MenuSection::Graphics;
+  s.open_setting = SettingId::Shader;
+  s.settings = settings;
+  std::vector<std::string> shown;
+  for (float scroll = 0.0f; scroll < 4000.0f && shown.empty(); scroll += 48.0f)
+  {
+    s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = scroll;
+    for (const MenuWidget& w : VrMenu::Layout(s))
+    {
+      if (w.kind == MenuWidget::Kind::Option)
+        shown.push_back(w.tooltip);
+    }
+  }
+  ASSERT_EQ(shown.size(), 4u);
+  EXPECT_EQ(shown[0], GetSettingRow(SettingId::Shader).tooltip);
+  EXPECT_EQ(shown[2], options[2].tooltip);
+}
+
+// Needs the Sys folder.
+TEST(VRFrameUI, CrtShaderIsListedFirstOfSys)
+{
+  const std::vector<std::string> sys = VideoCommon::PostProcessing::GetShaderList();
+  ASSERT_TRUE(std::ranges::find(sys, "CRT") != sys.end()) << "Sys/Shaders/CRT.glsl is missing";
+  EXPECT_EQ(PickShaders({}, sys, {}).front(), "CRT");
+}
+
+// Azahar VR's test of its HoloFollow, at 90 Hz, then at 30 game frames a second.
+TEST(VRFrameUI, WindowParallaxFollowsAMoveNotAPlace)
+{
+  constexpr float HALF_IPD = 0.032f;
+  for (const float hz : {90.0f, 30.0f})
+  {
+    const float dt = 1.0f / hz;
+    const auto steps = [hz](float seconds) { return static_cast<int>(seconds * hz); };
+    WindowParallax h;
+    // Sitting 10 cm off centre: no shift at the start, none later.
+    EXPECT_EQ(h.Step(0.10f, HALF_IPD, dt), 0.0f);
+    float v = 0.0f;
+    for (int i = 0; i < steps(13.3f); ++i)
+      v = h.Step(0.10f, HALF_IPD, dt);
+    EXPECT_LT(std::abs(v), 0.01f);
+    // A quick 2 cm lean to the right: positive, under one eye's shift.
+    for (int i = 0; i < steps(0.11f); ++i)
+      v = h.Step(0.12f, HALF_IPD, dt);
+    EXPECT_GT(v, 0.4f);
+    EXPECT_LE(v, 1.0f);
+    // A big lean is clamped to one eye's shift,
+    for (int i = 0; i < steps(0.22f); ++i)
+      v = h.Step(0.40f, HALF_IPD, dt);
+    EXPECT_NEAR(v, 1.0f, 0.02f);
+    // and back to the rest over time.
+    for (int i = 0; i < steps(33.3f); ++i)
+      v = h.Step(0.40f, HALF_IPD, dt);
+    EXPECT_LT(std::abs(v), 0.05f);
+    h.Reset();
+    EXPECT_EQ(h.Step(-0.3f, HALF_IPD, dt), 0.0f);
+  }
+  // A long pause is one short step: the rest does not jump to the head.
+  WindowParallax h;
+  h.Step(0.0f, HALF_IPD, 0.0f);
+  EXPECT_GT(h.Step(0.032f, HALF_IPD, 60.0f), 0.5f);
+}
+
+TEST(VRFrameUI, WindowParallaxMeasuresAlongTheScreen)
+{
+  FrameXr::Input::Posef screen;
+  screen.position = {0.0f, 1.5f, -2.0f};
+  EXPECT_NEAR(HeadAcross({0.1f, 1.5f, 0.0f}, screen), 0.1f, 1e-6f);
+  EXPECT_NEAR(HeadAcross({-0.1f, 1.7f, -0.5f}, screen), -0.1f, 1e-6f);
+  // A screen turned 90 degrees to the left (about +Y) has its right along -Z.
+  const float s = std::sqrt(0.5f);
+  screen.orientation = {0.0f, s, 0.0f, s};
+  EXPECT_NEAR(HeadAcross({0.0f, 1.5f, -2.3f}, screen), 0.3f, 1e-5f);
+  EXPECT_NEAR(HeadAcross({0.4f, 1.5f, -2.0f}, screen), 0.0f, 1e-5f);
+  // The row.
+  const SettingRow& row = GetSettingRow(SettingId::WindowParallax);
+  EXPECT_EQ(row.label, "Window Parallax");
+  EXPECT_EQ(row.display, RowDisplay::Screen);
+  EXPECT_FALSE(Config::GFX_VR_WINDOW_PARALLAX.GetDefaultValue());
+}
+
 TEST(VRFrameUI, Rail)
 {
   MenuState s;
@@ -771,7 +942,9 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
       continue;
     EXPECT_FALSE(row.tooltip.empty()) << row.label;
     EXPECT_TRUE(seen.insert(row.id).second) << row.label;
-    if (row.kind == RowKind::Segmented || row.kind == RowKind::Dropdown)
+    // (The Shader row's options are the shaders found: GetOptions.)
+    if ((row.kind == RowKind::Segmented || row.kind == RowKind::Dropdown) &&
+        row.id != SettingId::Shader)
     {
       EXPECT_GE(row.options.size(), 2u) << row.label;
     }
@@ -1095,6 +1268,9 @@ protected:
     m_folder = File::CreateTempDir();
     UICommon::SetUserDirectory(m_folder);
     UICommon::CreateDirectories();
+    // A shader of the player's own for the Shader row (there is no Sys folder here).
+    File::CreateFullPath(File::GetUserPath(D_SHADERS_IDX));
+    File::WriteStringToFile(File::GetUserPath(D_SHADERS_IDX) + "mine.glsl", "void main() {}\n");
     Config::Init();
     Config::AddLayer(ConfigLoaders::GenerateBaseConfigLoader());
     SConfig::Init();
@@ -1152,8 +1328,14 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
         value = SliderValue(row, 0.25f) != before.game[i] ? SliderValue(row, 0.25f) :
                                                             SliderValue(row, 0.75f);
       else if (!row.options.empty())
-        value = row.options[0].value != before.game[i] ? row.options[0].value :
-                                                         row.options[1].value;
+      {
+        SettingState state;
+        state.values = before;
+        const std::vector<SettingOption> options =
+            row.id == SettingId::Shader ? GetOptions(row, state) : row.options;
+        ASSERT_GE(options.size(), 2u) << row.label;
+        value = options[0].value != before.game[i] ? options[0].value : options[1].value;
+      }
       WriteSetting(row.id, value, scope, true);
       const SettingValues after = ReadSettings();
       EXPECT_NEAR(after.game[i], value, 1e-3f) << row.label;
@@ -1747,18 +1929,27 @@ TEST(VRFrameUI, GrabHintIsInItsRow)
   EXPECT_TRUE(std::any_of(row, canvas.px.end(), is_drawn));
 }
 
-TEST(VRFrameUI, OneWorldScaleForEachDisplay)
+TEST(VRFrameUI, OneDepthForEachDisplay)
 {
   SettingState s;
-  const SettingRow& screen = GetSettingRow(SettingId::ScreenWorldScale);
-  const SettingRow& immersive = GetSettingRow(SettingId::WorldScale);
+  const SettingRow& screen = GetSettingRow(SettingId::ScreenDepth);
+  const SettingRow& immersive = GetSettingRow(SettingId::Strength3D);
+  EXPECT_EQ(screen.label, "3D Depth");
   EXPECT_EQ(screen.label, immersive.label);
   EXPECT_NE(screen.section, immersive.section);
+  // Convergence is Stereoscopic 3D's; World Scale is Immersive's.
+  const SettingRow& convergence = GetSettingRow(SettingId::Convergence);
+  const SettingRow& world = GetSettingRow(SettingId::WorldScale);
+  EXPECT_EQ(convergence.label, "Convergence");
+  EXPECT_EQ(world.label, "World Scale");
+  EXPECT_EQ(GetSettingRow(SettingId::HudLayerSeparation).label, "HUD Layer Separation");
   for (const bool in : {false, true})
   {
     s.immersive = in;
     EXPECT_EQ(GetLock(screen, s) == Lock::None, !in);
     EXPECT_EQ(GetLock(immersive, s) == Lock::None, in);
+    EXPECT_EQ(GetLock(convergence, s) == Lock::None, !in);
+    EXPECT_EQ(GetLock(world, s) == Lock::None, in);
   }
 }
 

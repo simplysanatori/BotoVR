@@ -12,6 +12,7 @@
 
 #include "Common/CommonTypes.h"
 #include "VideoCommon/ConstantManager.h"
+#include "VideoCommon/VR/FrameUI/window_parallax.h"
 
 class DrawDepthSource;
 class PointerWrap;
@@ -122,6 +123,9 @@ public:
   // Detect Skybox's verdict for the next draw (IsSkyboxDraw), set by VertexManagerBase before
   // every draw.
   bool vr_skybox_draw = false;
+  // HUD Depth (Stereoscopic 3D): the next orthographic draw is part of the 2D HUD and moves with
+  // it. Set by VertexManagerBase for one draw, consumed in SetConstants.
+  bool vr_screen_hud_draw = false;
 
   // Apply the original perspective viewport as a pane-to-frame NDC remap for one explicit
   // Screen Pane draw. The matching full-frame GPU viewport is installed by VertexManagerBase.
@@ -181,6 +185,10 @@ public:
   // RenderDrawCall only: the 3D HUD reads their depth when a model's origin is a depth outlier.
   const DrawDepthSource* vr_hud_draw_depth = nullptr;
 
+  // Window Parallax (Stereoscopic 3D): the head's place against the screen for the next game
+  // frame's draws. Video thread, at the XFB copy (a frame's draws all use one value).
+  void LatchWindowParallax();
+
 private:
   // OpenXR projection rows for one world scale, all built from the same pose.
   struct VREyeRows
@@ -204,6 +212,11 @@ private:
 
   bool m_projection_changed = false;
   bool m_viewport_changed = false;
+
+  // Window Parallax: -1 to 1, times one eye's 3D shift; 0 when it is off.
+  VR::UI::WindowParallax m_window_parallax_follow;
+  float m_window_parallax = 0.0f;
+  u64 m_window_parallax_time_us = 0;
 
   // Cached OpenXR projection rows, one entry per world scale in use (the game's, the HUD's,
   // per-draw overrides). Rebuilt at frame boundaries (XFB copy) while the head-pose lock is in

@@ -405,6 +405,8 @@ struct VideoConfig final
   int vr_controllers = 0;  // GFX_VR_CONTROLLERS
   int vr_screen_curve = 0;
   float vr_screen_depth = 100.0f;
+  float vr_screen_hud_depth = 0.0f;  // GFX_VR_SCREEN_HUD_DEPTH: 0 is off
+  bool vr_window_parallax = false;
   bool vr_pointer_beams = true;
   bool vr_toasts = true;
   bool vr_show_stats = false;

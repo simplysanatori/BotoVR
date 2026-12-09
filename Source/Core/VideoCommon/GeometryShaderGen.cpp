@@ -51,6 +51,10 @@ GeometryShaderUid GetGeometryShaderUid(PrimitiveType primitive_type)
   uid_data->code_version = 39;
   uid_data->primitive_type = static_cast<u32>(primitive_type);
   uid_data->numTexGens = xfmem.numTexGen.numTexGens;
+  uid_data->hud_edge = g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
+                       g_ActiveConfig.stereo_mode != StereoMode::Off &&
+                       g_ActiveConfig.stereo_mode != StereoMode::OpenXR &&
+                       xfmem.projection.type == ProjectionType::Orthographic;
 
   return out;
 }
@@ -559,6 +563,10 @@ ShaderCode GenerateGeometryShaderCode(APIType api_type, const ShaderHostConfig& 
       // convergence distance to seemingly appear in front of the screen.
       // This formula is based on page 13 of the "Nvidia 3D Vision Automatic, Best Practices Guide"
       out.Write("\tfloat hoffset = (eye == 0) ? " I_STEREOPARAMS ".x : " I_STEREOPARAMS ".y;\n");
+      // HUD Depth: a 2D vertex on or past the left or right edge keeps its place, so a full-screen
+      // pass still covers the whole picture (Azahar VR's rule, across only).
+      if (uid_data->hud_edge)
+        out.Write("\tif (abs(f.pos.x) >= 0.999 * abs(f.pos.w)) hoffset = 0.0;\n");
       out.Write("\tf.pos.x += hoffset * (f.pos.w - " I_STEREOPARAMS ".z);\n");
     }
   }

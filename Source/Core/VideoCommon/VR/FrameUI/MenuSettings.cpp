@@ -13,8 +13,12 @@
 
 #include <fmt/format.h>
 
+#include "Common/CommonPaths.h"
 #include "Common/Config/Config.h"
 #include "Common/Contains.h"
+#include "Common/FileSearch.h"
+#include "Common/FileUtil.h"
+#include "Common/StringUtil.h"
 
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
@@ -22,6 +26,7 @@
 
 #include "UICommon/GameCovers.h"
 
+#include "VideoCommon/PostProcessing.h"
 #include "VideoCommon/VideoConfig.h"
 
 namespace VR::UI
@@ -90,6 +95,13 @@ std::string FormatCurve(float value)
 std::string FormatHudDepth(float value)
 {
   return value <= 0.001f ? "Off" : fmt::format("{:.2f} m", value);
+}
+
+std::string FormatHudShift(float value)
+{
+  if (std::abs(value) < 0.5f)
+    return "Off";
+  return fmt::format("{:+.0f}", value);
 }
 
 std::string FormatGamma(float value)
@@ -297,11 +309,20 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "How deep the picture is. Lower is easier on the eyes.",
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeSlider(ScreenWorldScale, SECTION, "World Scale",
-                      "Higher makes the world smaller, lower makes it bigger, as Immersive's "
-                      "World Scale.",
+      With(MakeSlider(Convergence, SECTION, "Convergence",
+                      "The game distance that sits at the screen. Higher brings the world nearer.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
+      With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
+                      "Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.",
+                      {Config::GFX_VR_SCREEN_HUD_DEPTH_MIN, Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
+                       Config::GFX_VR_SCREEN_HUD_DEPTH_STEP},
+                      FormatHudShift),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(WindowParallax, SECTION, RowKind::Switch, "Window Parallax",
+                   "Moving your head sideways slides near things against far ones, as through a "
+                   "window."),
+           SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -371,6 +392,11 @@ std::vector<SettingRow> MakeGraphicsRows()
                        Config::GFX_VR_GAMMA_STEP},
                       FormatGamma),
            SettingStore::VRFile),
+      With(MakeChoice(Shader, SECTION, RowKind::Dropdown, "Shader",
+                      "Post-processing over the picture: Dolphin's, or your own from the Shaders "
+                      "folder.",
+                      {{"Off", 0.0f}}),
+           SettingStore::LocalGame),
       MakeHeader(SECTION, "Performance"),
       With(MakeRow(NonBlockingEFBCopies, SECTION, RowKind::Switch, "Non-Blocking EFB Copies",
                    "Does not wait for the GPU when the game copies the picture to memory."),
@@ -430,7 +456,7 @@ std::vector<SettingRow> MakeImmersiveRows()
   world.exponential = true;
   rows.push_back(std::move(world));
   rows.push_back(
-      With(MakeSlider(Strength3D, SECTION, "3D Strength",
+      With(MakeSlider(Strength3D, SECTION, "3D Depth",
                       "How deep the world looks. 100% is natural. Lower is easier on the eyes.",
                       {Config::GFX_VR_STEREO_SEPARATION_MIN, Config::GFX_VR_STEREO_SEPARATION_MAX,
                        Config::GFX_VR_STEREO_SEPARATION_STEP},
@@ -468,7 +494,7 @@ std::vector<SettingRow> MakeImmersiveRows()
                                   {"Off", ToNumber(OpenXRTrackingMode::None)}}),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(
-      MakeSlider(HudDepth, SECTION, "HUD Depth",
+      MakeSlider(HudLayerSeparation, SECTION, "HUD Layer Separation",
                  "Spreads the layers of the HUD apart in depth. Flat menus and videos stay flat.",
                  {Config::GFX_VR_HUD_THICKNESS_MIN, Config::GFX_VR_HUD_THICKNESS_MAX,
                   Config::GFX_VR_HUD_THICKNESS_STEP},
@@ -594,6 +620,89 @@ Binding BindImmersiveMode()
   return binding;
 }
 
+// The shaders in Sys that suit a headset, in the menu's order (no HDR, lens or window-size ones),
+// by file name, with their names in the menu.
+struct BundledShader
+{
+  const char* file;
+  const char* label;
+  const char* tooltip;
+};
+constexpr std::array BUNDLED_SHADERS{
+    BundledShader{"CRT", "CRT", "Scanlines and a light shadow mask, like an old TV."},
+    BundledShader{"FXAA", "FXAA", "Smooths jagged edges."},
+    BundledShader{"32bit", "32-bit Colour", "Larger pixels and fewer colours."},
+    BundledShader{"16bit", "16-bit Colour", "Even larger pixels and fewer colours."},
+    BundledShader{"grayscale", "Grayscale", "Black and white."},
+    BundledShader{"sepia", "Sepia", "Brown tones, like an old photo."},
+};
+
+const BundledShader* FindBundledShader(std::string_view file)
+{
+  const auto it = std::ranges::find_if(
+      BUNDLED_SHADERS, [file](const BundledShader& shader) { return file == shader.file; });
+  return it != BUNDLED_SHADERS.end() ? &*it : nullptr;
+}
+
+// The shader names (no extension) of a folder.
+std::vector<std::string> ShaderNames(const std::string& folder)
+{
+  std::vector<std::string> names;
+  for (const std::string& path : Common::DoFileSearch(folder, ".glsl"))
+  {
+    std::string name;
+    SplitPath(path, nullptr, &name, nullptr);
+    names.push_back(std::move(name));
+  }
+  return names;
+}
+
+// What the Shader row offers now. Host thread: reads the folders.
+std::vector<std::string> ListShaders()
+{
+  const std::vector<std::string> user = ShaderNames(File::GetUserPath(D_SHADERS_IDX));
+  std::vector<std::string> own;
+  std::vector<std::string> bundled;
+  for (const std::string& name : VideoCommon::PostProcessing::GetShaderList())
+    (Common::Contains(user, name) ? own : bundled).push_back(name);
+  return PickShaders(own, bundled,
+                     {Config::Get(Config::GFX_ENHANCE_POST_SHADER),
+                      Config::GetBase(Config::GFX_ENHANCE_POST_SHADER)});
+}
+
+float ShaderNumber(const std::vector<std::string>& shaders, const std::string& name)
+{
+  if (name.empty())
+    return 0.0f;
+  const auto it = std::ranges::find(shaders, name);
+  return it != shaders.end() ? ToNumber(it - shaders.begin() + 1) : -1.0f;
+}
+
+// The post-processing shader: a name in the config, its place in ListShaders in the menu.
+// ReadSettings gives it its numbers.
+Binding BindShader()
+{
+  const Config::Info<std::string>& info = Config::GFX_ENHANCE_POST_SHADER;
+  const SettingStore store = GetSettingRow(SettingId::Shader).store;
+  return {SettingId::Shader,
+          &info.GetLocation(),
+          store,
+          [] { return 0.0f; },
+          [] { return 0.0f; },
+          [&info, store](float number, SettingScope scope, bool save) {
+            const std::vector<std::string> shaders = ListShaders();
+            const auto at = static_cast<std::size_t>(std::lround(number));
+            if (number < 0.0f || at > shaders.size())
+              return;
+            const std::string name = at == 0 ? std::string() : shaders[at - 1];
+            if (store == SettingStore::Global || scope == SettingScope::Global)
+              GameSettingScope::SetGlobal(info, name, store);
+            else
+              GameSettingScope::SetForGame(info, name, store, save);
+          },
+          [&info, store] { GameSettingScope::UseGlobal(info, store); }};
+}
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -618,7 +727,9 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
-      Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
+      Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
+      Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
+      Bind(SettingId::WindowParallax, Config::GFX_VR_WINDOW_PARALLAX),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),
@@ -633,6 +744,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
       Bind(SettingId::Gamma, Config::GFX_VR_GAMMA),
+      BindShader(),
       Bind(SettingId::NonBlockingEFBCopies, Config::GFX_VR_ASYNC_EFB_COPIES),
       Bind(SettingId::NonBlockingPerfQueries, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES),
       Bind(SettingId::SkipOverwrittenClears, Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS),
@@ -650,7 +762,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::CameraHeightOn, Config::GFX_VR_ENABLE_CAMERA_HEIGHT),
       Bind(SettingId::CameraHeight, Config::GFX_VR_CAMERA_HEIGHT),
       Bind(SettingId::HeadTracking, Config::GFX_VR_TRACKING_MODE),
-      Bind(SettingId::HudDepth, Config::GFX_VR_HUD_THICKNESS),
+      Bind(SettingId::HudLayerSeparation, Config::GFX_VR_HUD_THICKNESS),
       Bind(SettingId::RemoveBars, Config::GFX_VR_REMOVE_BARS),
       Bind(SettingId::DolphinXRRenderFixes, Config::GFX_VR_DOLPHINXR_RENDER_FIXES),
       Bind(SettingId::HeadCPUCull, Config::GFX_VR_HEAD_CPU_CULL),
@@ -785,8 +897,80 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
   return {};
 }
 
+std::string ShaderLabel(std::string_view file)
+{
+  if (const BundledShader* const bundled = FindBundledShader(file))
+    return bundled->label;
+  std::string label(file);
+  bool word_start = true;
+  for (char& c : label)
+  {
+    if (c == '_')
+      c = ' ';
+    else if (word_start)
+      c = Common::ToUpper(c);
+    word_start = c == ' ';
+  }
+  return label;
+}
+
+std::vector<std::string> PickShaders(std::vector<std::string> own,
+                                     const std::vector<std::string>& bundled,
+                                     const std::vector<std::string>& in_use)
+{
+  std::ranges::sort(own);
+  std::vector<std::string> shaders;
+  const auto add = [&shaders](const std::string& name) {
+    if (!name.empty() && !Common::Contains(shaders, name))
+      shaders.push_back(name);
+  };
+  for (const std::string& name : own)
+    add(name);
+  for (const BundledShader& shader : BUNDLED_SHADERS)
+  {
+    if (Common::Contains(bundled, shader.file))
+      add(shader.file);
+  }
+  // The ones in use stay in the list, in place of the last ones if it is full.
+  std::vector<std::string> keep;
+  for (const std::string& name : in_use)
+  {
+    if (!name.empty() && !Common::Contains(keep, name))
+      keep.push_back(name);
+  }
+  const std::size_t room = MAX_SHADERS - std::min(keep.size(), MAX_SHADERS);
+  std::vector<std::string> picked;
+  std::size_t others = 0;
+  for (const std::string& name : shaders)
+  {
+    if (Common::Contains(keep, name))
+      picked.push_back(name);
+    else if (others++ < room)
+      picked.push_back(name);
+  }
+  for (const std::string& name : keep)
+  {
+    if (!Common::Contains(picked, name))
+      picked.push_back(name);
+  }
+  shaders = std::move(picked);
+  return shaders;
+}
+
 std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState& state)
 {
+  if (row.id == SettingId::Shader)
+  {
+    std::vector<SettingOption> options = row.options;
+    for (std::size_t i = 0; i < state.values.shaders.size(); ++i)
+    {
+      const std::string& file = state.values.shaders[i];
+      const BundledShader* const bundled = FindBundledShader(file);
+      options.push_back({ShaderLabel(file), ToNumber(i + 1),
+                         bundled ? bundled->tooltip : "Yours, from the Shaders folder."});
+    }
+    return options;
+  }
   if (row.id != SettingId::AntiAliasing)
     return row.options;
   std::vector<SettingOption> options;
@@ -853,6 +1037,18 @@ std::string FormatValue(const SettingRow& row, float value)
   return row.id == SettingId::InternalResolution ? fmt::format("{:.0f}x", value) : "Other";
 }
 
+std::string FormatValue(const SettingRow& row, float value, const SettingState& state)
+{
+  if (!row.format)
+  {
+    const std::vector<SettingOption> options = GetOptions(row, state);
+    const int option = FindOption(options, value);
+    if (option >= 0)
+      return options[static_cast<std::size_t>(option)].label;
+  }
+  return FormatValue(row, value);
+}
+
 const Config::Location& GetSettingLocation(SettingId id)
 {
   return *std::ranges::find(GetBindings(), id, &Binding::id)->location;
@@ -871,6 +1067,11 @@ SettingValues ReadSettings()
         GameSettingScope::HasOwnValue(*binding.location, binding.store);
   }
   values.aa_modes = g_backend_info.AAModes;
+  values.shaders = ListShaders();
+  const std::size_t shader = Index(SettingId::Shader);
+  values.game[shader] = ShaderNumber(values.shaders, Config::Get(Config::GFX_ENHANCE_POST_SHADER));
+  values.global[shader] =
+      ShaderNumber(values.shaders, Config::GetBase(Config::GFX_ENHANCE_POST_SHADER));
   return values;
 }
 

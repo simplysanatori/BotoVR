@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 #include "Common/Config/Config.h"
 #include "Common/StringUtil.h"
@@ -42,6 +43,16 @@ std::string EditVRSettings(std::string_view text, std::string_view key,
                            const std::optional<std::string>& value);
 bool IsVRSectionHeader(std::string_view line);
 
+// A value as the INI files have it.
+template <typename T>
+std::string ValueText(const T& value)
+{
+  if constexpr (std::is_same_v<T, std::string>)
+    return value;
+  else
+    return ValueToString(value);
+}
+
 // A change that was only for this run (hot keys) does not stay in front of it.
 template <typename T>
 void SetGlobal(const Config::Info<T>& info, const T& value, Store store)
@@ -59,13 +70,13 @@ void SetForGame(const Config::Info<T>& info, const T& value, Store store, bool s
     return;
   if (store == Store::LocalGame)
   {
-    SetLocalGame(info.GetLocation(), ValueToString(value), save);
+    SetLocalGame(info.GetLocation(), ValueText(value), save);
     Config::DeleteKey(Config::LayerType::CurrentRun, info);
   }
   else if (store == Store::VRFile)
   {
     Config::SetCurrent(info, value);
-    SetVRFile(info.GetLocation(), ValueToString(value), save);
+    SetVRFile(info.GetLocation(), ValueText(value), save);
   }
 }
 

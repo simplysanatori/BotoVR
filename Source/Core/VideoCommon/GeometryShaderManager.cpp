@@ -13,6 +13,7 @@
 
 #include "Common/ChunkFile.h"
 #include "Common/CommonTypes.h"
+#include "Common/Timer.h"
 #include "Core/System.h"
 #include "VideoCommon/BPMemory.h"
 #include "VideoCommon/DrawDepth.h"
@@ -20,6 +21,7 @@
 #include "VideoCommon/RenderState.h"
 #include "VideoCommon/VertexShaderManager.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/VRFrameRegion.h"
 #include "VideoCommon/XFMemory.h"
 
@@ -166,6 +168,9 @@ void GeometryShaderManager::Init()
   constants = {};
   // New game boot: forget the previous game's XFB display region.
   VR::ResetVRFrameRegion();
+  m_window_parallax_follow.Reset();
+  m_window_parallax = 0.0f;
+  m_window_parallax_time_us = 0;
   m_vr_hud_shared_reference_valid = false;
   m_vr_hud_shared_reference_context = 0;
   m_vr_hud_stable_reference_valid = false;
@@ -212,11 +217,16 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
   {
 #ifdef ENABLE_VR
     const bool openxr_mode = (g_ActiveConfig.stereo_mode == StereoMode::OpenXR);
+    // HUD Depth (Stereoscopic 3D): decided for each draw, so the constants are too.
+    const bool screen_hud_depth =
+        !openxr_mode && g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f;
 #else
     const bool openxr_mode = false;
+    constexpr bool screen_hud_depth = false;
 #endif
+    [[maybe_unused]] const bool screen_hud_draw = std::exchange(vr_screen_hud_draw, false);
 
-    if (m_projection_changed || openxr_mode)
+    if (m_projection_changed || openxr_mode || screen_hud_depth)
     {
       m_projection_changed = false;
 
@@ -670,23 +680,49 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
       if (xfmem.projection.type == ProjectionType::Perspective)
       {
         float offset = g_ActiveConfig.stereo_depth;
+        float window = 0.0f;
 #ifdef ENABLE_VR
         if (g_ActiveConfig.vr_stereo_screen && VR::g_openxr)
+        {
           offset = VR::g_openxr->GetNaturalScreenShift() * g_ActiveConfig.vr_screen_depth * 0.01f;
+          // Window Parallax: the head's move, the same in both eyes (Swap Eyes swaps the eyes'
+          // own shifts, not where the head is).
+          window = m_window_parallax * offset;
+        }
 #endif
-        constants.stereoparams[0] = g_ActiveConfig.bStereoSwapEyes ? offset : -offset;
-        constants.stereoparams[1] = g_ActiveConfig.bStereoSwapEyes ? -offset : offset;
-        constants.stereoparams[2] = g_ActiveConfig.stereo_convergence;
-        constants.stereoparams[3] = 0.0f;
-        dirty = true;
+        float4 params{g_ActiveConfig.bStereoSwapEyes ? offset : -offset,
+                      g_ActiveConfig.bStereoSwapEyes ? -offset : offset,
+                      g_ActiveConfig.stereo_convergence, 0.0f};
+        if (window != 0.0f)
+        {
+          params[0] += window;
+          params[1] += window;
+        }
+        // With HUD Depth this runs for every draw: upload only what changed.
+        if (!screen_hud_depth || constants.stereoparams != params)
+          dirty = true;
+        constants.stereoparams = params;
       }
       else
       {
-        constants.stereoparams[0] = 0.0f;
-        constants.stereoparams[1] = 0.0f;
-        constants.stereoparams[2] = 0.0f;
-        constants.stereoparams[3] = 0.0f;
-        dirty = true;
+        // An orthographic draw is at the screen; with HUD Depth the HUD's is moved by the same
+        // amount in every vertex (its w is 1), apart from the edges (GeometryShaderGen hud_edge).
+        float hud_shift = 0.0f;
+#ifdef ENABLE_VR
+        if (screen_hud_depth && screen_hud_draw && VR::g_openxr)
+        {
+          hud_shift = VR::UI::HudDepthShift(g_ActiveConfig.vr_screen_hud_depth,
+                                            VR::g_openxr->GetNaturalScreenShift());
+        }
+#endif
+        const float4 params =
+            hud_shift != 0.0f ?
+                float4{g_ActiveConfig.bStereoSwapEyes ? hud_shift : -hud_shift,
+                       g_ActiveConfig.bStereoSwapEyes ? -hud_shift : hud_shift, 0.0f, 0.0f} :
+                float4{0.0f, 0.0f, 0.0f, 0.0f};
+        if (!screen_hud_depth || constants.stereoparams != params)
+          dirty = true;
+        constants.stereoparams = params;
       }
     }
   }
@@ -709,6 +745,49 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
     constants.lineptparams[1] = -2.0f * xfmem.viewport.ht;
 
     dirty = true;
+  }
+}
+
+void GeometryShaderManager::LatchWindowParallax()
+{
+  float value = 0.0f;
+#ifdef ENABLE_VR
+  const u64 now = Common::Timer::NowUs();
+  const float dt = m_window_parallax_time_us != 0 ?
+                       static_cast<float>(now - m_window_parallax_time_us) * 1.0e-6f :
+                       0.0f;
+  m_window_parallax_time_us = now;
+  if (g_ActiveConfig.vr_window_parallax && g_ActiveConfig.vr_stereo_screen && VR::g_openxr &&
+      VR::g_openxr->IsSessionRunning())
+  {
+    // The video thread's view: LocateViews refreshes it before a game frame.
+    const auto& views = VR::g_openxr->GetEyeViews();
+    const XrQuaternionf& q = views[0].pose.orientation;
+    if (q.x != 0.0f || q.y != 0.0f || q.z != 0.0f || q.w != 0.0f)
+    {
+      const XrVector3f& a = views[0].pose.position;
+      const XrVector3f& b = views[1].pose.position;
+      const FrameXr::Input::Vec3f head{0.5f * (a.x + b.x), 0.5f * (a.y + b.y),
+                                       0.5f * (a.z + b.z)};
+      const float ipd = std::hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      const float half_ipd = 0.5f * (ipd >= 0.045f && ipd <= 0.085f ? ipd : 0.064f);
+      value = m_window_parallax_follow.Step(
+          VR::UI::HeadAcross(head, VR::g_openxr->GetScreenQuad().pose), half_ipd, dt);
+    }
+    else
+    {
+      value = m_window_parallax_follow.Value();
+    }
+  }
+  else
+  {
+    m_window_parallax_follow.Reset();
+  }
+#endif
+  if (value != m_window_parallax)
+  {
+    m_window_parallax = value;
+    m_projection_changed = true;
   }
 }
 

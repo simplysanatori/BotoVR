@@ -31,6 +31,7 @@ NOTES = {
 DOLPHIN_PAGES = {
     "GFX_ASPECT_RATIO": "Graphics, General",
     "GFX_EFB_SCALE": "Graphics, Enhancements",
+    "GFX_ENHANCE_POST_SHADER": "Graphics, Enhancements",
     "GFX_ENHANCE_FORCE_TEXTURE_FILTERING": "Graphics, Enhancements",
     "GFX_ENHANCE_MAX_ANISOTROPY": "Graphics, Enhancements",
     "GFX_MSAA": "Graphics, Enhancements",
@@ -104,6 +105,7 @@ def parse_menu():
     for kind, sid, key in re.findall(r"(Bind|BindInverted)\(SettingId::(\w+), Config::(\w+)\)", text):
         keys[sid] = key
     keys["Display"] = "GFX_VR_PRESENTATION_MODE"
+    keys["Shader"] = "GFX_ENHANCE_POST_SHADER"
 
     rows = {}
     section = None

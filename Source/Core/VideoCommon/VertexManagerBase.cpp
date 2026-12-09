@@ -2281,6 +2281,30 @@ void VertexManagerBase::Flush()
             }
           }
 #endif
+#ifdef ENABLE_VR
+          // HUD Depth (Stereoscopic 3D): an orthographic draw moves with the 2D HUD, unless it draws
+          // into a render target or reads a picture the game copied from its frame (bloom, blur, a
+          // block drawn back in place). GeometryShaderGen's hud_edge keeps full-screen passes whole.
+          if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f &&
+              g_ActiveConfig.stereo_mode != StereoMode::Off &&
+              g_ActiveConfig.stereo_mode != StereoMode::OpenXR &&
+              xfmem.projection.type == ProjectionType::Orthographic)
+          {
+            const VR::VRViewportClass vp_class =
+                VR::ClassifyVRViewport(xfmem.viewport, VR::GetVRScissor(),
+                                       bpmem.scissorOffset.x << 1, bpmem.scissorOffset.y << 1);
+            bool hud = vp_class != VR::VRViewportClass::RenderToTexture &&
+                       vp_class != VR::VRViewportClass::Offscreen;
+            for (const u32 i : used_textures)
+            {
+              u32 copy_width = 0;
+              u32 copy_height = 0;
+              if (hud && g_texture_cache->IsBoundEfbCopy(i, &copy_width, &copy_height))
+                hud = false;
+            }
+            geometry_shader_manager.vr_screen_hud_draw = hud;
+          }
+#endif
           const AbstractPipeline* pipeline_object = m_current_pipeline_object;
           if (!custom_pixel_shader_contents.shaders.empty())
           {

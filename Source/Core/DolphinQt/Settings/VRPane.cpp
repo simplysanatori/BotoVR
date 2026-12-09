@@ -74,16 +74,20 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Distance"), tr("How far away the screen is.")}},
       {Config::GFX_VR_SCREEN_SIZE.GetLocation(), {tr("Size"), tr("How tall the screen is.")}},
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
-       {tr("HUD Depth"), tr("Spreads the layers of the HUD apart in depth. Flat menus and videos "
-                            "stay flat.")}},
+       {tr("HUD Layer Separation"), tr("Spreads the layers of the HUD apart in depth. Flat menus "
+                                       "and videos stay flat.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
        {tr("3D Depth"),
         tr("How deep the picture is. Natural follows the distance between your eyes and the "
            "screen's size. Lower is easier on the eyes.")}},
+      {Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
+       {tr("HUD Depth"), tr("Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.")}},
+      {Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
+       {tr("Window Parallax"), tr("Moving your head sideways slides near things against far ones, "
+                                  "as through a window.")}},
       {Config::GFX_STEREO_CONVERGENCE.GetLocation(),
-       {tr("World Scale"),
-        tr("Higher makes the world smaller, lower makes it bigger, as Immersive's "
-           "World Scale.")}},
+       {tr("Convergence"),
+        tr("The game distance that sits at the screen. Higher brings the world nearer.")}},
       {Config::GFX_VR_SCREEN_CURVE.GetLocation(),
        {tr("Screen Curve"), tr("Bends the screen around you.")}},
       {Config::GFX_VR_LOCK_SCREEN.GetLocation(),
@@ -93,8 +97,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_UNITS_PER_METER.GetLocation(),
        {tr("World Scale"), tr("Game units per meter. Higher makes the world smaller, lower makes it bigger.")}},
       {Config::GFX_VR_STEREO_SEPARATION.GetLocation(),
-       {tr("3D Strength"), tr("How deep the world looks. 100% is natural. Lower is easier on the "
-                              "eyes.")}},
+       {tr("3D Depth"), tr("How deep the world looks. 100% is natural. Lower is easier on the "
+                           "eyes.")}},
       {Config::GFX_VR_ENABLE_LEAN_BACK_ANGLE.GetLocation(),
        {tr("Lean Back"), tr("Tilts the camera, for games with a tilted view.")}},
       {Config::GFX_VR_LEAN_BACK_ANGLE.GetLocation(),
@@ -534,6 +538,12 @@ QGridLayout* VRSettingsPage::AddScreen()
       return tr("Off");
     return value > 99.5f ? tr("Natural") : QString::asprintf("%.0f%%", value);
   });
+  AddSlider(layout, Screen3D, Config::GFX_VR_SCREEN_HUD_DEPTH, Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
+            Config::GFX_VR_SCREEN_HUD_DEPTH_MAX, Config::GFX_VR_SCREEN_HUD_DEPTH_STEP,
+            [](float value) {
+              return std::abs(value) < 0.5f ? tr("Off") : QString::asprintf("%+.0f", value);
+            });
+  AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX);
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);
@@ -568,9 +578,6 @@ void VRSettingsPage::AddImmersive()
             [](float value) { return QString::asprintf("%.2f", value); });
   AddBool(layout, ALL, Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR);
   AddBool(layout, ALL, Config::GFX_VR_REMOVE_BARS);
-  AddBool(layout, ALL, Config::GFX_VR_WIIMOTE_MOTION_MODEL);
-  AddSlider(layout, ALL, Config::GFX_VR_WIIMOTE_MOTION_PITCH, -45.0f, 45.0f, 1.0f,
-            [](float value) { return QString::asprintf("%.0f°", value); });
 }
 
 void VRSettingsPage::AddHeadset()
@@ -589,6 +596,10 @@ void VRSettingsPage::AddHeadset()
             [](float value) { return QString::asprintf("%.2fx", value); });
   AddChoice<bool>(layout, ALL, Config::GFX_VR_EAGER_HEARTBEAT,
                   {{tr("Every Refresh"), true}, {tr("Match Game"), false}});
+  // The VR controllers are the Wii Remotes in both displays.
+  AddBool(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_MODEL);
+  AddSlider(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_PITCH, -45.0f, 45.0f, 1.0f,
+            [](float value) { return QString::asprintf("%.0f°", value); });
   AddSlider(layout, TWO_EYES, Config::GFX_VR_GAMMA, Config::GFX_VR_GAMMA_MIN,
             Config::GFX_VR_GAMMA_MAX, Config::GFX_VR_GAMMA_STEP, [](float value) {
               return value <= 1.01f ? tr("Off") : QString::asprintf("%.1f", value);
@@ -1002,7 +1013,8 @@ void VRPane::ResetSettings()
   // Screen
   reset(Config::GFX_VR_VIRTUAL_SCREEN, Config::GFX_VR_SCREEN_DISTANCE, Config::GFX_VR_SCREEN_SIZE,
         Config::GFX_VR_SCREEN_YAW, Config::GFX_VR_SCREEN_PITCH, Config::GFX_VR_HUD_THICKNESS,
-        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE, Config::GFX_VR_LOCK_SCREEN);
+        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE, Config::GFX_VR_SCREEN_HUD_DEPTH,
+        Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_LOCK_SCREEN);
 
   // Immersive
   reset(Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_STEREO_SEPARATION,
