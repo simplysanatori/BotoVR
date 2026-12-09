@@ -179,9 +179,18 @@ inline std::vector<std::string> GetStatesToDelete(const std::string& directory, 
     const auto written = file.last_write_time(error);
     if (error)
       continue;
+#ifdef _WIN32
+    // MSVC's file_clock has no to_sys; shift by the difference between the two clocks' "now".
+    const auto written_sys = std::chrono::system_clock::now() -
+                             (std::chrono::file_clock::now() - written);
+    const s64 time = std::chrono::duration_cast<std::chrono::seconds>(
+                         written_sys.time_since_epoch())
+                         .count();
+#else
     const s64 time = std::chrono::duration_cast<std::chrono::seconds>(
                          std::chrono::file_clock::to_sys(written).time_since_epoch())
                          .count();
+#endif
 
     // Of two, the newer one stays, unless it was not written to its end.
     const std::string game_id = name.substr(0, name.size() - suffix.size());
