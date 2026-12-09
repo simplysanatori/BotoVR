@@ -4,9 +4,12 @@
 #include "DolphinQt/Settings/VRPane.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 #include <QCheckBox>
+#include <QDir>
+#include <QFileInfo>
 #include <QEvent>
 #include <QGridLayout>
 #include <QGroupBox>
@@ -29,12 +32,15 @@
 #include "DolphinQt/Config/ToolTipControls/ToolTipComboBox.h"
 #include "DolphinQt/Debugger/CullingCodeFinderWidget.h"
 #include "DolphinQt/Debugger/ShaderHunterWidget.h"
+#include "DolphinQt/QtUtils/DolphinFileDialog.h"
+#include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Settings.h"
 #include "VideoCommon/HideObjectEngine.h"
 #include "VideoCommon/ShaderHunter.h"
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/FrameGen.h"
 #include "VideoCommon/VR/Perf/Optimize.h"
 #endif
 
@@ -82,6 +88,12 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Super Resolution"), tr("Sharpens or upscales the game's picture in the headset.")}},
       {Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS.GetLocation(),
        {tr("Sharpness"), tr("How strongly Super Resolution sharpens edges.")}},
+      {Config::GFX_VR_FRAME_GEN.GetLocation(),
+       {tr("Frame Generation"),
+        tr("Adds in-between frames with Lossless Scaling's frame generation (LSFG), from your own "
+           "Lossless.dll.")}},
+      {Config::GFX_VR_FRAME_GEN_FLOW.GetLocation(),
+       {tr("Flow Scale"), tr("How finely motion is followed. Lower is lighter on the GPU.")}},
       {Config::GFX_VR_MOTION_CLARITY.GetLocation(),
        {tr("Black Frame Insertion"), tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
@@ -326,6 +338,37 @@ QLabel* VRSettingsPage::MakeLabel(const Config::Location& location)
   return new QLabel(GetText(location).label + QLatin1Char(':'));
 }
 
+#ifdef ENABLE_VR
+namespace
+{
+// Import Lossless.dll: the player picks the file; the dialog opens where Steam has it.
+void ImportLossless(QWidget* parent)
+{
+  QString folder = QDir::homePath();
+  const char* home = std::getenv("HOME");
+  for (const std::string& path :
+       VR::FrameGen::CandidatePaths({}, home ? home : "", {},
+                                    VR::FrameGen::SteamLibraries(home ? home : "")))
+  {
+    const QFileInfo file(QString::fromStdString(path));
+    if (file.exists())
+    {
+      folder = file.absolutePath();
+      break;
+    }
+  }
+  const QString chosen = DolphinFileDialog::getOpenFileName(
+      parent, QObject::tr("Import Lossless.dll"), folder,
+      QObject::tr("Lossless.dll (Lossless.dll);;DLL (*.dll)"));
+  if (chosen.isEmpty())
+    return;
+  const VR::FrameGen::Import result = VR::FrameGen::ImportDll(chosen.toStdString());
+  ModalMessageBox::information(parent, QObject::tr("Import Lossless.dll"),
+                               QObject::tr(VR::FrameGen::ImportMessage(result)));
+}
+}  // namespace
+#endif
+
 VRSettingsPage::VRSettingsPage(QWidget* parent, QBoxLayout* layout, Config::Layer* layer,
                                Config::Layer* global_layer)
     : QObject(parent), m_layout(layout), m_layer(layer), m_global_layer(global_layer)
@@ -547,6 +590,27 @@ QGridLayout* VRSettingsPage::AddScreen()
     return value > 99.5f ? tr("Natural") : QString::asprintf("%.0f%%", value);
   });
   AddBool(layout, Screen3D, Config::GFX_VR_MOTION_CLARITY);
+#ifdef ENABLE_VR
+  // Frame Generation waits for Black Frame Insertion to be off, as in the VR menu.
+  auto* const frame_gen =
+      AddChoice<int>(layout, Screen3D, Config::GFX_VR_FRAME_GEN,
+                     {{tr("Off"), 0}, {tr("2x"), 1}, {tr("3x"), 2}, {tr("60"), 3}, {tr("90"), 4},
+                      {tr("120"), 5}});
+  const auto lock_frame_gen = [frame_gen] {
+    frame_gen->setEnabled(!Config::Get(Config::GFX_VR_MOTION_CLARITY));
+  };
+  connect(&Settings::Instance(), &Settings::ConfigChanged, frame_gen, lock_frame_gen);
+  lock_frame_gen();
+  if (!m_layer)  // a file in the user folder, not a setting
+  {
+    auto* const import = new QPushButton(tr("Import Lossless.dll"));
+    import->setToolTip(tr("Copies Lossless.dll from your Lossless Scaling, for Frame Generation."));
+    connect(import, &QPushButton::clicked, this, [import] { ImportLossless(import); });
+    AddRow(layout, Screen3D, nullptr, import);
+  }
+  AddSlider(layout, Screen3D, Config::GFX_VR_FRAME_GEN_FLOW, 25.0f, 100.0f, 5.0f,
+            [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
+#endif
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);
@@ -1084,7 +1148,8 @@ void VRPane::ResetSettings()
         Config::GFX_VR_EAGER_HEARTBEAT, Config::GFX_VR_GAMMA, Config::GFX_VR_FOVEATION_LEVEL,
         Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH, Config::GFX_VR_BACKGROUND,
         Config::GFX_VR_CHROMA_KEY_COLOR, Config::GFX_VR_SUPER_RESOLUTION,
-        Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS);
+        Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, Config::GFX_VR_FRAME_GEN,
+        Config::GFX_VR_FRAME_GEN_FLOW);
 
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_MENU_SOUNDS,

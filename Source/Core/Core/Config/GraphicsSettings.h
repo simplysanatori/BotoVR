@@ -308,6 +308,10 @@ extern const Info<int> GFX_VR_CHROMA_KEY_COLOR;
 // Super Resolution: 0 Off, 1 AMD CAS, 2 SGSR 1 (Data/Sys/Shaders/SuperResolution), and its Sharpness in percent.
 extern const Info<int> GFX_VR_SUPER_RESOLUTION;
 extern const Info<float> GFX_VR_SUPER_RESOLUTION_SHARPNESS;
+// Frame Generation (Lossless Scaling's LSFG, VR/FrameGen.h), Stereoscopic 3D only: 0 Off, 1 2x, 2 3x,
+// 3 60 FPS, 4 90 FPS, 5 120 FPS; and its Flow Scale in percent (25-100).
+extern const Info<int> GFX_VR_FRAME_GEN;
+extern const Info<float> GFX_VR_FRAME_GEN_FLOW;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS;
 extern const Info<float> GFX_VR_PASSTHROUGH_SCENE_OPACITY;

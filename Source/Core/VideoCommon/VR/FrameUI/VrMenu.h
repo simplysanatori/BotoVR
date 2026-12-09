@@ -101,6 +101,7 @@ enum class MenuItem
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
   ReportProblem,  // in Settings, General
   Optimize,       // in Settings, Graphics
+  ImportLossless,  // in Settings, Graphics, under Frame Generation
   Support,
   Scrollbar,
   Popup,

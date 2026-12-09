@@ -103,6 +103,8 @@ const std::vector<VRSetting>& GetVRSettings()
       Entry(Config::GFX_VR_CHROMA_KEY_COLOR, "0 green, 1 blue, 2 magenta"),
       Entry(Config::GFX_VR_SUPER_RESOLUTION, "0 off, 1 AMD CAS, 2 SGSR 1"),
       Entry(Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, "0-100"),
+      Entry(Config::GFX_VR_FRAME_GEN, "0 off, 1 2x, 2 3x, 3 60 FPS, 4 90 FPS, 5 120 FPS"),
+      Entry(Config::GFX_VR_FRAME_GEN_FLOW, "25-100"),
       Entry(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG),
       Entry(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS),
       Entry(Config::GFX_VR_PASSTHROUGH_SCENE_OPACITY),

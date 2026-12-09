@@ -447,6 +447,10 @@ struct VideoConfig final
   // Super Resolution: 0 Off, 1 AMD CAS, 2 SGSR 1; with OpenXR it is the post-processing shader.
   int vr_super_resolution = 0;
   float vr_super_resolution_sharpness = 0.75f;  // 0-1
+  // Frame Generation (VR/FrameGen.h): 0 Off, 1 2x, 2 3x, 3-5 60/90/120 FPS; Stereoscopic 3D only,
+  // and not with Black Frame Insertion. The flow scale is 0.25-1.
+  int vr_frame_gen = 0;
+  float vr_frame_gen_flow = 0.75f;
   bool vr_passthrough = false;  // Show the headset camera feed behind unrendered (transparent) areas
   // Reveal EFB regions untouched by game color draws or clears. Off initializes coverage
   // opaque so only elements marked with Passthrough overrides make holes.

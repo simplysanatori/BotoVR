@@ -313,6 +313,21 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
                    "A black frame after each picture, for clearer motion at 120 Hz."),
            SettingStore::VRFile, RowDisplay::Screen),
+      // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
+      With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
+                      "Adds in-between frames with Lossless Scaling's frame generation (LSFG), "
+                      "from your own Lossless.dll.",
+                      {{"Off", 0.0f, "Only the game's own frames."},
+                       {"2x", 1.0f, "One in-between frame after each of the game's."},
+                       {"3x", 2.0f, "Two in-between frames after each of the game's."},
+                       {"60", 3.0f, "As many in-between frames as make 60 frames a second."},
+                       {"90", 4.0f, "As many in-between frames as make 90 frames a second."},
+                       {"120", 5.0f, "As many in-between frames as make 120 frames a second."}}),
+           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
+      With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
+                      "How finely motion is followed. Lower is lighter on the GPU.",
+                      {25.0f, 100.0f, 5.0f}, FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -691,6 +706,8 @@ const std::vector<Binding>& GetBindings()
       BindBackground(),
       Bind(SettingId::KeyColor, Config::GFX_VR_CHROMA_KEY_COLOR),
       Bind(SettingId::MotionClarity, Config::GFX_VR_MOTION_CLARITY),
+      Bind(SettingId::FrameGen, Config::GFX_VR_FRAME_GEN),
+      Bind(SettingId::FrameGenFlow, Config::GFX_VR_FRAME_GEN_FLOW),
       Bind(SettingId::PointerBeams, Config::GFX_VR_POINTER_BEAMS),
       Bind(SettingId::Messages, Config::GFX_VR_TOASTS),
       Bind(SettingId::FramePacing, Config::GFX_VR_EAGER_HEARTBEAT),
@@ -842,6 +859,10 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::NoChromaKey;
   if (row.id == SettingId::SuperResolutionSharpness && state.Get(SettingId::SuperResolution) == 0.0f)
     return Lock::SuperResolutionOff;
+  if (row.id == SettingId::FrameGen && state.IsOn(SettingId::MotionClarity))
+    return Lock::BlackFrameInsertionOn;
+  if (row.id == SettingId::FrameGenFlow && !state.IsOn(SettingId::FrameGen))
+    return Lock::FrameGenOff;
   if (row.id != SettingId::None && state.scope == SettingScope::Global &&
       state.values.game_value[Index(row.id)])
   {
@@ -872,6 +893,10 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Choose Chroma Key as the Background to change it.";
   case Lock::SuperResolutionOff:
     return "Choose AMD CAS or SGSR 1 as Super Resolution to change it.";
+  case Lock::FrameGenOff:
+    return "Turn on Frame Generation to change it.";
+  case Lock::BlackFrameInsertionOn:
+    return "Turn off Black Frame Insertion to use it.";
   case Lock::None:
     break;
   }

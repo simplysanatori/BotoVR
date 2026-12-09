@@ -57,6 +57,7 @@
 #include "VideoCommon/VR/FrameUI/ui_sound.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/DynamicResolution.h"
+#include "VideoCommon/VR/FrameGen.h"
 #include "VideoCommon/VR/Perf/Optimize.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
@@ -522,6 +523,19 @@ void QueueReport()
     s_last = now;
     const std::string answer = SaveReport();
     VrUi::PostAnswer(answer.empty() ? "The Report Cannot Be Saved" : answer);
+  });
+}
+
+// Import Lossless.dll: file work, as a host job.
+void QueueLosslessImport()
+{
+  Core::QueueHostJob([](Core::System&) {
+    static std::chrono::steady_clock::time_point s_last;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s_last < PRESS_AGAIN)
+      return;
+    s_last = now;
+    VrUi::PostToast(FrameGen::ImportMessage(FrameGen::ImportDll({})), 3000);
   });
 }
 
@@ -2470,6 +2484,9 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     CloseMenu();
     if (!Optimize::Ask())
       PostToast(Optimize::NO_GAME_MESSAGE, 3000);
+    break;
+  case MenuItem::ImportLossless:
+    QueueLosslessImport();
     break;
   case MenuItem::Support:
     QueueSupportPage();

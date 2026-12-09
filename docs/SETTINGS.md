@@ -109,6 +109,9 @@ Changes are for the game's next start.
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
 | **World Scale** | Stereoscopic 3D: higher makes the world smaller |
 | **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
+| **Frame Generation** | Stereoscopic 3D: in-between frames made with Lossless Scaling's frame generation (LSFG), from your own Lossless.dll. **2x** and **3x** add one or two after each of the game's frames; **60**, **90** and **120** add as many as make that many frames a second. Never more than the headset's refresh rate. The picture comes about one game frame later, and fast motion can show smearing at the edges. It starts with the next game, and waits for **Black Frame Insertion** to be off. Off by default, per game too |
+| **Import Lossless.dll** | Copies Lossless.dll from your Lossless Scaling in Steam into Boto VR's user folder (`lsfg/Lossless.dll`). In the VR menu it looks in your Steam libraries; on the settings page you pick the file. Frame Generation also finds it in Steam's libraries by itself. Lossless Scaling is not part of Boto VR: you need your own copy |
+| **Flow Scale** | How finely **Frame Generation** follows motion: 75% by default. Lower is lighter on the GPU |
 | **Internal Resolution** | How sharp the game is drawn |
 | **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales with sharper edges). It takes the place of the post-processing shader while it is on. Off by default |
 | **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
