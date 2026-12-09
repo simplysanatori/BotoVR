@@ -96,6 +96,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Background** | **Black**, **Passthrough** (your room, if the headset can) or **Chroma Key** (one colour for Virtual Desktop or OBS to remove). Per game too |
 | **Key Color** | **Green**, **Blue** or **Magenta**, for Chroma Key |
 | **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
+| **L3 Switches Display** | On by default: holding L3 for 1 second switches between Stereoscopic 3D and Immersive. Off, the game gets L3 as it is |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |

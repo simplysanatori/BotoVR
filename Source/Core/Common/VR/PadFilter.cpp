@@ -84,9 +84,11 @@ void PadFilter::Reset()
 {
   const bool vr_flat_chord = m_vr_flat_chord;
   const bool menu_chords = m_menu_chords;
+  const bool l3_switches_display = m_l3_switches_display;
   *this = PadFilter{};
   m_vr_flat_chord = vr_flat_chord;
   m_menu_chords = menu_chords;
+  m_l3_switches_display = l3_switches_display;
 }
 
 void PadFilter::UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events)
@@ -383,6 +385,12 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
   // ---- L3 and R3: the game sees a click as it is, until it becomes the hold ----
   for (const std::size_t hand : {LEFT, RIGHT})
   {
+    // L3 Switches Display off: L3 is only the game's.
+    if (hand == LEFT && !m_l3_switches_display)
+    {
+      m_stick_holds[hand] = {};
+      continue;
+    }
     const State& state = (*controllers)[hand];
     StickHold& hold = m_stick_holds[hand];
     if (state.thumbstick_button && !hold.down)

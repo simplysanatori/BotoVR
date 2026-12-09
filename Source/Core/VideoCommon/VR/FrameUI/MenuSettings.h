@@ -56,6 +56,7 @@ enum class SettingId : int
   DownloadGameCovers,
   FastForwardAudio,
   MenuSounds,
+  L3SwitchesDisplay,
 
   // Graphics
   ScreenDepth,
@@ -227,6 +228,7 @@ struct SettingState
   bool has_game = false;
   bool immersive = false;
   bool can_switch_mode = true;
+  bool l3_switches_display = true;  // GFX_VR_L3_SWITCHES_DISPLAY, for the controls help
   bool can_curve = true;  // the VR runtime
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
 

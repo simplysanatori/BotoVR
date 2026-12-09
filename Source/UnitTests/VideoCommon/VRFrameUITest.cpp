@@ -489,6 +489,56 @@ TEST(VRFrameUI, SwitchIsAHoldOfL3)
   EXPECT_TRUE(pad.seen[0].thumbstick_button);
 }
 
+// L3 Switches Display off: the hold does nothing and the game keeps L3; R3 still resets.
+TEST(VRFrameUI, L3HoldOffIsTheGames)
+{
+  Pad pad;
+  pad.filter.SetL3SwitchesDisplay(false);
+  pad.raw[0].thumbstick_button = true;
+  pad.Run(3000);
+  EXPECT_EQ(pad.switches, 0);
+  EXPECT_TRUE(pad.seen[0].thumbstick_button);
+  pad.raw = {};
+  pad.Run(50);
+  EXPECT_FALSE(pad.seen[0].thumbstick_button);
+  pad.raw[1].thumbstick_button = true;
+  pad.Run(1300);
+  EXPECT_EQ(pad.resets, 1);
+  EXPECT_FALSE(pad.seen[1].thumbstick_button);
+}
+
+// Kept by Reset, and on again: the hold switches once more.
+TEST(VRFrameUI, L3HoldSettingKeptByReset)
+{
+  Pad pad;
+  pad.filter.SetL3SwitchesDisplay(false);
+  pad.filter.Reset();
+  pad.Run(1100);
+  pad.raw[0].thumbstick_button = true;
+  pad.Run(1500);
+  EXPECT_EQ(pad.switches, 0);
+  EXPECT_TRUE(pad.seen[0].thumbstick_button);
+  pad.raw = {};
+  pad.Run(50);
+  pad.filter.SetL3SwitchesDisplay(true);
+  pad.raw[0].thumbstick_button = true;
+  pad.Run(1200);
+  EXPECT_EQ(pad.switches, 1);
+  EXPECT_FALSE(pad.seen[0].thumbstick_button);
+}
+
+// Turned off mid-hold: no switch, and the click is the game's again.
+TEST(VRFrameUI, L3HoldOffMidHold)
+{
+  Pad pad;
+  pad.raw[0].thumbstick_button = true;
+  pad.Run(500);
+  pad.filter.SetL3SwitchesDisplay(false);
+  pad.Run(1500);
+  EXPECT_EQ(pad.switches, 0);
+  EXPECT_TRUE(pad.seen[0].thumbstick_button);
+}
+
 TEST(VRFrameUI, GrabCarriesTheScreenUnderTheBeam)
 {
   const ScreenAnchor anchor{{0.1f, 1.6f, 0.2f}, 0.3f};

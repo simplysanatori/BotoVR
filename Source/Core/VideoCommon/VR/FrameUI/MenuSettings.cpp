@@ -317,6 +317,10 @@ std::vector<SettingRow> MakeGeneralRows()
                       FormatNumber),
            SettingStore::LocalGame),
   };
+  // The controls, after Background and Key Color (and Controllers, below).
+  rows.insert(rows.begin() + 2,
+              MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Display",
+                      "Holding L3 for 1 second switches between Stereoscopic 3D and Immersive."));
   // As Azahar VR's, after Background and Key Color. The Frame has its own controllers.
   if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
   {
@@ -898,6 +902,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
       Bind(SettingId::FastForwardAudio, Config::MAIN_FAST_FORWARD_AUDIO),
       Bind(SettingId::MenuSounds, Config::GFX_VR_MENU_SOUNDS),
+      Bind(SettingId::L3SwitchesDisplay, Config::GFX_VR_L3_SWITCHES_DISPLAY),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),

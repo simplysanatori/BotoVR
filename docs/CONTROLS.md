@@ -11,7 +11,7 @@
 | **View**, then right bumper | Quick Save | When you let go of the bumper |
 | **View**, then left bumper held for half a second | Quick Load | |
 | **View**, then right trigger | Fast Forward on or off | When you let go of the trigger |
-| Hold **L3** for 1 second | Stereoscopic 3D or Immersive | |
+| Hold **L3** for 1 second | Stereoscopic 3D or Immersive | **L3 Switches Display** turns it off |
 | Both bumpers, then **View** and **Menu** | VR or Flat | As **Switch to Flat**. Once per press: let go of all four first |
 | Hold **R3** for 1 second | Reset the screen or view | |
 | Grip | Move the screen | **Lock Screen** turns it off |

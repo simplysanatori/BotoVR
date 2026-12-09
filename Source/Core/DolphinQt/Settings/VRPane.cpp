@@ -197,6 +197,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Menu Pauses Game"), tr("Pauses the game while the VR menu is open.")}},
       {Config::GFX_VR_CONTROLLERS.GetLocation(),
        {tr("Controllers"), tr("Which controllers the buttons are for.")}},
+      {Config::GFX_VR_L3_SWITCHES_DISPLAY.GetLocation(),
+       {tr("L3 Switches Display"),
+        tr("Holding L3 for 1 second switches between Stereoscopic 3D and Immersive.")}},
       {Config::GFX_VR_MENU_SOUNDS.GetLocation(),
        {tr("Menu Sounds"),
         tr("Plays a sound when you point at, switch or toggle a VR menu control.")}},
@@ -1033,6 +1036,7 @@ void VRPane::AddMenuAndPointers()
     SetChoiceTips(controllers, VR::UI::SettingId::Controllers);
 #endif
   }
+  m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_L3_SWITCHES_DISPLAY);
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_SHOW_STATS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_STATS_POSITION,
                          {{tr("In Front"), 0}, {tr("On Wrist"), 1}});
@@ -1249,7 +1253,8 @@ void VRPane::ResetSettings()
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_MENU_SOUNDS,
         Config::GFX_VR_SHOW_STATS, Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
-        Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS);
+        Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS,
+        Config::GFX_VR_L3_SWITCHES_DISPLAY);
 
   // Advanced
   reset(Config::GFX_VR_REFERENCE_SPACE_MODE, Config::GFX_VR_TRACKING_MODE,
