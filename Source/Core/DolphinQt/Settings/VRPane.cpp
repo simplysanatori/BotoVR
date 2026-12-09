@@ -669,13 +669,13 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
     };
     const std::vector<std::pair<QString, int>> rates = {
         {tr("Full"), 0}, {tr("1/2"), 1}, {tr("1/4"), 2}, {tr("1/8"), 3}, {tr("1/16"), 4}};
-    AddBool(tracking, TWO_EYES, Config::GFX_VR_EYE_TRACKED_FOVEATION);
-    AddChoice<int>(tracking, TWO_EYES, Config::GFX_VR_FOVEATION_INNER_RING,
+    AddBool(tracking, Immersive, Config::GFX_VR_EYE_TRACKED_FOVEATION);
+    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_INNER_RING,
                    ring_sizes(VR::Foveation::MIN_INNER_PCT, VR::Foveation::MAX_INNER_PCT));
-    AddChoice<int>(tracking, TWO_EYES, Config::GFX_VR_FOVEATION_MIDDLE_RING,
+    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RING,
                    ring_sizes(VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT));
-    AddChoice<int>(tracking, TWO_EYES, Config::GFX_VR_FOVEATION_MIDDLE_RATE, rates);
-    AddChoice<int>(tracking, TWO_EYES, Config::GFX_VR_FOVEATION_OUTER_RATE, rates);
+    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_MIDDLE_RATE, rates);
+    AddChoice<int>(tracking, Immersive, Config::GFX_VR_FOVEATION_OUTER_RATE, rates);
   }
 #ifndef BOTOVR_STEAMVR
   AddChoice<OpenXRMirrorView>(tracking, HEADSET, Config::GFX_VR_MIRROR_VIEW,

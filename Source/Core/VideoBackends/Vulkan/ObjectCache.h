@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Common/CommonTypes.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "Common/HookableEvent.h"
 #include "Common/LinearDiskCache.h"
 
@@ -113,7 +114,18 @@ private:
                                            VkAttachmentLoadOp load_op,
                                            u8 additional_attachment_count, bool multiview,
                                            VkFormat additional_color_format);
-  std::vector<u8> MakeEFBShadingRateImage(bool* gaze_used) const;
+  // What the shading rate image is made from: the rings, the frame region and each layer's centre
+  // on the texel grid, so it is made and compared again only when one of them moved.
+  struct EFBRateInputs
+  {
+    VR::Foveation::Rings rings;
+    std::array<float, 4> region{};
+    std::array<std::array<float, 2>, 2> centre{};
+    bool gaze_used = false;
+    std::array<int, 12> key{};
+  };
+  EFBRateInputs GetEFBRateInputs() const;
+  std::vector<u8> MakeEFBShadingRateImage(const EFBRateInputs& inputs) const;
   void UploadEFBShadingRate(const std::vector<u8>& data, bool initial);
   // What the EFB density map contents were computed from.
   struct EFBFoveationKey
@@ -186,7 +198,7 @@ private:
   u32 m_efb_rate_width = 0;
   u32 m_efb_rate_height = 0;
   u32 m_efb_rate_texel = 0;
-  std::vector<u8> m_efb_rate_uploaded;
+  std::optional<std::array<int, 12>> m_efb_rate_key;
   // For the log line every 600 frame ends: frames with a gaze, and uploads.
   u32 m_efb_rate_frames = 0;
   u32 m_efb_rate_gaze_frames = 0;

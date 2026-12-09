@@ -75,6 +75,8 @@ public:
     bool fragmentShadingRateAttachment = false;
     VkExtent2D minShadingRateTexelSize{0, 0};
     VkExtent2D maxShadingRateTexelSize{0, 0};
+    // Without it a rate image view has one layer, which both eyes share.
+    bool layeredShadingRateAttachments = false;
     // Set once the device is created with it: the EFB is foveated by a shading rate image that
     // follows the eyes, and the fragment density map is off (Vulkan allows one or the other).
     bool shadingRateFoveation = false;
@@ -152,6 +154,10 @@ public:
   // VK_KHR_create_renderpass2 for its render passes. The rate image's texel size (square).
   bool SupportsShadingRateFoveation() const { return m_device_info.shadingRateFoveation; }
   u32 GetShadingRateTexelSize() const;
+  bool HasLayeredShadingRateAttachments() const
+  {
+    return m_device_info.layeredShadingRateAttachments;
+  }
 
   // Dumps VK_EXT_device_fault diagnostics after VK_ERROR_DEVICE_LOST when the driver supports it.
   void LogDeviceFaultInfo() const;

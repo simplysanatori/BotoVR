@@ -109,6 +109,7 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     {
       minShadingRateTexelSize = properties_fsr.minFragmentShadingRateAttachmentTexelSize;
       maxShadingRateTexelSize = properties_fsr.maxFragmentShadingRateAttachmentTexelSize;
+      layeredShadingRateAttachments = properties_fsr.layeredShadingRateAttachments == VK_TRUE;
     }
 
     if (apiVersion >= VK_API_VERSION_1_2)

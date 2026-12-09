@@ -1293,7 +1293,8 @@ CreateFramebufferInternal(VKTexture* color_attachment, VKTexture* depth_attachme
   VkImageView rate_view = VK_NULL_HANDLE;
   if (use_rate)
   {
-    rate_view = g_object_cache->GetEFBShadingRateView(width, height, layers);
+    rate_view = g_object_cache->GetEFBShadingRateView(
+        width, height, g_vulkan_context->HasLayeredShadingRateAttachments() ? layers : 1);
     if (rate_view == VK_NULL_HANDLE)
     {
       ERROR_LOG_FMT(VIDEO, "EFB shading rate image creation failed; EFB pipelines expect it, so "

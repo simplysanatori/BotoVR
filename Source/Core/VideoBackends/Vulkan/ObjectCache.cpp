@@ -1173,20 +1173,20 @@ VkImageView ObjectCache::GetEFBShadingRateView(u32 fb_width, u32 fb_height, u32 
   m_efb_rate_width = width;
   m_efb_rate_height = height;
   m_efb_rate_texel = texel;
-  bool gaze_used = false;
-  UploadEFBShadingRate(MakeEFBShadingRateImage(&gaze_used), true);
+  const EFBRateInputs inputs = GetEFBRateInputs();
+  UploadEFBShadingRate(MakeEFBShadingRateImage(inputs), true);
+  m_efb_rate_key = inputs.key;
   INFO_LOG_FMT(VIDEO, "Vulkan: EFB shading rate image ready: {}x{} texels of {} px, x{} layers.",
                width, height, texel, layers);
   return m_efb_rate_view;
 }
 
-std::vector<u8> ObjectCache::MakeEFBShadingRateImage(bool* gaze_used) const
+ObjectCache::EFBRateInputs ObjectCache::GetEFBRateInputs() const
 {
-  const VR::Foveation::Rings rings = VR::Foveation::ClampRings(
+  EFBRateInputs inputs;
+  inputs.rings = VR::Foveation::ClampRings(
       g_ActiveConfig.vr_foveation_inner_ring, g_ActiveConfig.vr_foveation_middle_ring,
       g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate);
-  const std::size_t layer_size = static_cast<std::size_t>(m_efb_rate_width) * m_efb_rate_height;
-  std::vector<u8> data(layer_size * m_efb_rate_layers);
 
   // As the density map of Smart Foveated EFB: the game's 3D view spans the displayed frame region
   // with each eye's whole field of view, so tangents of an eye are a point of that region.
@@ -1219,9 +1219,21 @@ std::vector<u8> ObjectCache::MakeEFBShadingRateImage(bool* gaze_used) const
               frame_region.width * scale_x, frame_region.height * scale_y};
   }
 #endif
-  *gaze_used = gaze.has_value();
+  inputs.gaze_used = gaze.has_value();
+  inputs.region = region;
 
-  for (u32 layer = 0; layer < m_efb_rate_layers; ++layer)
+  const float texel = static_cast<float>(std::max(m_efb_rate_texel, 1u));
+  const float region_w = std::max(region[2], 1.0f);
+  const float region_h = std::max(region[3], 1.0f);
+  inputs.key = {static_cast<int>(inputs.rings.inner_pct),
+                static_cast<int>(inputs.rings.middle_pct),
+                static_cast<int>(inputs.rings.middle_rate),
+                static_cast<int>(inputs.rings.outer_rate),
+                static_cast<int>(std::lround(region[0])),
+                static_cast<int>(std::lround(region[1])),
+                static_cast<int>(std::lround(region[2])),
+                static_cast<int>(std::lround(region[3]))};
+  for (u32 layer = 0; layer < std::min(m_efb_rate_layers, 2u); ++layer)
   {
     // One layer for both eyes: between them.
     std::array<float, 2> centre{};
@@ -1234,9 +1246,29 @@ std::vector<u8> ObjectCache::MakeEFBShadingRateImage(bool* gaze_used) const
       centre[0] += point[0] / static_cast<float>(last - first + 1);
       centre[1] += point[1] / static_cast<float>(last - first + 1);
     }
+    // On the middle of a texel: the image changes only when the centre moves to another one.
+    const int texel_x =
+        static_cast<int>(std::floor((region[0] + centre[0] * region_w) / texel));
+    const int texel_y =
+        static_cast<int>(std::floor((region[1] + centre[1] * region_h) / texel));
+    inputs.centre[layer] = {((static_cast<float>(texel_x) + 0.5f) * texel - region[0]) / region_w,
+                            ((static_cast<float>(texel_y) + 0.5f) * texel - region[1]) / region_h};
+    inputs.key[8 + layer * 2] = texel_x;
+    inputs.key[9 + layer * 2] = texel_y;
+  }
+  return inputs;
+}
+
+std::vector<u8> ObjectCache::MakeEFBShadingRateImage(const EFBRateInputs& inputs) const
+{
+  const std::size_t layer_size = static_cast<std::size_t>(m_efb_rate_width) * m_efb_rate_height;
+  std::vector<u8> data(layer_size * m_efb_rate_layers);
+  for (u32 layer = 0; layer < m_efb_rate_layers; ++layer)
+  {
     VR::Foveation::FillRateLayer(data.data() + layer * layer_size, m_efb_rate_width,
-                                 m_efb_rate_height, m_efb_rate_texel, m_efb_rate_texel, region,
-                                 centre[0], centre[1], rings);
+                                 m_efb_rate_height, m_efb_rate_texel, m_efb_rate_texel,
+                                 inputs.region, inputs.centre[std::min(layer, 1u)][0],
+                                 inputs.centre[std::min(layer, 1u)][1], inputs.rings);
   }
   return data;
 }
@@ -1305,7 +1337,6 @@ void ObjectCache::UploadEFBShadingRate(const std::vector<u8>& data, bool initial
   vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
                        VK_PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR, 0, 0, nullptr,
                        0, nullptr, 1, &image_barrier);
-  m_efb_rate_uploaded = data;
   ++m_efb_rate_uploads;
 }
 
@@ -1313,13 +1344,15 @@ void ObjectCache::UpdateEFBShadingRate()
 {
   if (m_efb_rate_image == VK_NULL_HANDLE)
     return;
-  bool gaze_used = false;
-  std::vector<u8> data = MakeEFBShadingRateImage(&gaze_used);
+  const EFBRateInputs inputs = GetEFBRateInputs();
   ++m_efb_rate_frames;
-  if (gaze_used)
+  if (inputs.gaze_used)
     ++m_efb_rate_gaze_frames;
-  if (data != m_efb_rate_uploaded)
-    UploadEFBShadingRate(data, false);
+  if (inputs.key != m_efb_rate_key)
+  {
+    UploadEFBShadingRate(MakeEFBShadingRateImage(inputs), false);
+    m_efb_rate_key = inputs.key;
+  }
   if (m_efb_rate_frames >= 600)
   {
     INFO_LOG_FMT(VIDEO, "Eye-Tracked Foveation: gaze in {} of {} frames, {} uploads.",
@@ -1352,7 +1385,7 @@ void ObjectCache::DestroyEFBShadingRate()
   m_efb_rate_fb_width = 0;
   m_efb_rate_fb_height = 0;
   m_efb_rate_layers = 0;
-  m_efb_rate_uploaded.clear();
+  m_efb_rate_key.reset();
 }
 
 void ObjectCache::DestroyEFBFragmentDensityMap()
