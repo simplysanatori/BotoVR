@@ -331,6 +331,18 @@ std::string GetNote(Applies applies)
   return {};
 }
 
+// The choices' tooltips, or none when no choice has one.
+std::vector<std::string> ChoiceTooltips(const std::vector<SettingOption>& options)
+{
+  std::vector<std::string> tooltips;
+  if (std::ranges::any_of(options, [](const SettingOption& o) { return !o.tooltip.empty(); }))
+  {
+    for (const SettingOption& option : options)
+      tooltips.push_back(option.tooltip);
+  }
+  return tooltips;
+}
+
 void SetLock(MenuWidget* widget, const SettingRow& row, const SettingState& state)
 {
   const Lock lock = GetLock(row, state);
@@ -371,6 +383,7 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
     const std::vector<SettingOption> options = GetOptions(row, settings);
     for (const SettingOption& option : options)
       w.options.push_back(option.label);
+    w.option_tooltips = ChoiceTooltips(options);
     w.selected = FindOption(options, value);
     break;
   }
@@ -453,8 +466,10 @@ void AddHelp(Builder* builder, const MenuState& state, float y)
 }
 
 // The menu of a drop-down control, under it or over it.
+// `tooltips`: each option's, or `fallback` for an empty one (none at all when there are none).
 void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std::string> options,
-             int selected)
+             int selected, const std::vector<std::string>& tooltips = {},
+             const std::string& fallback = {})
 {
   const float item_h = Kit::MenuItemHeight();
   const float height = item_h * static_cast<float>(options.size()) + MENU_PADDING * 2.0f;
@@ -473,6 +488,8 @@ void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std:
     MenuWidget& w = builder->Add(Kind::Option, MenuItem::PopupOption);
     w.index = i;
     w.rect = {box.x0, y, box.x1, y + item_h};
+    if (static_cast<std::size_t>(i) < tooltips.size())
+      w.tooltip = tooltips[i].empty() ? fallback : tooltips[i];
   }
 }
 
@@ -508,7 +525,7 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
   for (const SettingOption& option : options)
     labels.push_back(option.label);
   AddMenu(builder, anchor, DROPDOWN_W, std::move(labels),
-          FindOption(options, state.settings.Get(row.id)));
+          FindOption(options, state.settings.Get(row.id)), ChoiceTooltips(options), row.tooltip);
 }
 
 // Global or Per-Game, and the menu of the dots (Azahar for Frame's), over a section's list.
@@ -1441,6 +1458,18 @@ float GetScroll(const MenuState& state, const MenuList& list)
   return list.games ? state.games.scroll : state.scroll[static_cast<std::size_t>(list.section)];
 }
 
+const std::string& GetTooltip(const MenuWidget& widget, int option)
+{
+  // A locked row says why.
+  if (widget.disabled || option < 0 ||
+      static_cast<std::size_t>(option) >= widget.option_tooltips.size() ||
+      widget.option_tooltips[option].empty())
+  {
+    return widget.tooltip;
+  }
+  return widget.option_tooltips[option];
+}
+
 std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
 {
   Builder builder;
@@ -2062,10 +2091,10 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
   }
   kit->ClearClip();
 
-  if (!state.show_tooltip || !pointed || pointed->tooltip.empty())
+  if (!state.show_tooltip || !pointed || GetTooltip(*pointed, state.hover_option).empty())
     return;
   // Over the row's label; under the row when it is the first one shown (Azahar for Frame's).
-  const std::string& text = pointed->tooltip;
+  const std::string& text = GetTooltip(*pointed, state.hover_option);
   const float wrap_w = PANE.W() * 0.8f;
   const bool wrap = kit->TextWidth(Type::Tooltip, text) + 20.0f > wrap_w;
   const float half = wrap ? wrap_w * 0.5f : kit->TextWidth(Type::Tooltip, text) * 0.5f + 10.0f;
