@@ -587,8 +587,29 @@ Binding BindImmersiveMode()
   return binding;
 }
 
-// Dolphin's shaders that suit a headset, in the menu's order: no HDR, lens or window-size ones.
-constexpr std::array BUNDLED_SHADERS{"FXAA", "32bit", "16bit", "grayscale", "sepia"};
+// The shaders in Sys that suit a headset, in the menu's order (no HDR, lens or window-size ones),
+// by file name, with their names in the menu.
+struct BundledShader
+{
+  const char* file;
+  const char* label;
+  const char* tooltip;
+};
+constexpr std::array BUNDLED_SHADERS{
+    BundledShader{"CRT", "CRT", "Scanlines and a light shadow mask, like an old TV."},
+    BundledShader{"FXAA", "FXAA", "Smooths jagged edges."},
+    BundledShader{"32bit", "32-bit Colour", "Larger pixels and fewer colours."},
+    BundledShader{"16bit", "16-bit Colour", "Even larger pixels and fewer colours."},
+    BundledShader{"grayscale", "Grayscale", "Black and white."},
+    BundledShader{"sepia", "Sepia", "Brown tones, like an old photo."},
+};
+
+const BundledShader* FindBundledShader(std::string_view file)
+{
+  const auto it = std::ranges::find_if(
+      BUNDLED_SHADERS, [file](const BundledShader& shader) { return file == shader.file; });
+  return it != BUNDLED_SHADERS.end() ? &*it : nullptr;
+}
 
 // The shader names (no extension) of a folder.
 std::vector<std::string> ShaderNames(const std::string& folder)
@@ -839,6 +860,23 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
   return {};
 }
 
+std::string ShaderLabel(std::string_view file)
+{
+  if (const BundledShader* const bundled = FindBundledShader(file))
+    return bundled->label;
+  std::string label(file);
+  bool word_start = true;
+  for (char& c : label)
+  {
+    if (c == '_')
+      c = ' ';
+    else if (word_start)
+      c = Common::ToUpper(c);
+    word_start = c == ' ';
+  }
+  return label;
+}
+
 std::vector<std::string> PickShaders(std::vector<std::string> own,
                                      const std::vector<std::string>& bundled,
                                      const std::vector<std::string>& in_use)
@@ -851,10 +889,10 @@ std::vector<std::string> PickShaders(std::vector<std::string> own,
   };
   for (const std::string& name : own)
     add(name);
-  for (const char* name : BUNDLED_SHADERS)
+  for (const BundledShader& shader : BUNDLED_SHADERS)
   {
-    if (Common::Contains(bundled, name))
-      add(name);
+    if (Common::Contains(bundled, shader.file))
+      add(shader.file);
   }
   // The ones in use stay in the list, in place of the last ones if it is full.
   std::vector<std::string> keep;
@@ -888,7 +926,12 @@ std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState&
   {
     std::vector<SettingOption> options = row.options;
     for (std::size_t i = 0; i < state.values.shaders.size(); ++i)
-      options.push_back({state.values.shaders[i], ToNumber(i + 1)});
+    {
+      const std::string& file = state.values.shaders[i];
+      const BundledShader* const bundled = FindBundledShader(file);
+      options.push_back({ShaderLabel(file), ToNumber(i + 1),
+                         bundled ? bundled->tooltip : "Yours, from the Shaders folder."});
+    }
     return options;
   }
   if (row.id != SettingId::AntiAliasing)

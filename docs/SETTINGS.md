@@ -116,7 +116,7 @@ Changes are for the game's next start.
 | **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Display** in the headset |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
 | **Gamma** | Darkens a picture that is too bright |
-| **Shader** | Dolphin's post-processing shaders, and your own from the `Shaders` folder of the user folder. Each one costs a pass over each eye's picture. **Off** by default |
+| **Shader** | **CRT**, **FXAA**, **32-bit Colour**, **16-bit Colour**, **Grayscale**, **Sepia**, and your own from the `Shaders` folder of the user folder. Each one costs a pass over each eye's picture. **Off** by default |
 
 #### Performance
 

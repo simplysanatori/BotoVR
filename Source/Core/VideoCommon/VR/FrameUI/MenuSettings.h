@@ -250,6 +250,9 @@ std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState&
 // Shaders folder of the user folder) first, then the few of Dolphin's (`bundled`) that suit a
 // headset, and the ones in use (`in_use`, empty for none) always.
 constexpr std::size_t MAX_SHADERS = 9;
+// A shader's name in the menu, from its file name (no extension): Sys's own have theirs, the
+// player's have spaces for underscores and capitals at the start of the words.
+std::string ShaderLabel(std::string_view file);
 std::vector<std::string> PickShaders(std::vector<std::string> own,
                                      const std::vector<std::string>& bundled,
                                      const std::vector<std::string>& in_use);

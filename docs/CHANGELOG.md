@@ -13,7 +13,7 @@ The first Boto VR release, with new art.
 - **Screen Curve**; move and resize the screen with the grips
 - Stereoscopic 3D: **HUD Depth** and **Window Parallax**
 - New names: **3D Depth** (3D Strength), **Convergence** (World Scale), **HUD Layer Separation** (Immersive's HUD Depth)
-- **Shader**: Dolphin's post-processing shaders in the VR menu
+- **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
 - **Edit Controls** for every GameCube and Wii controller, for every game or for one game
 - Mods, cheats, texture packs and **VR Patches** in the app; Riivolution packs can name the options to switch on (Retro Rewind, Deluxe X)
 - **dolphinXR Wii Remote Motion** and dolphinXR's performance options, off until you turn them on

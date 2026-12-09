@@ -31,6 +31,7 @@
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
 #include "VideoCommon/VR/FrameUI/window_parallax.h"
+#include "VideoCommon/PostProcessing.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
 
@@ -581,6 +582,58 @@ TEST(VRFrameUI, ShaderRowFitsItsMenu)
   EXPECT_EQ(options[0].label, "Off");
   EXPECT_EQ(FormatValue(row, 0.0f, state), "Off");
   EXPECT_EQ(FormatValue(row, 2.0f, state), "FXAA");
+}
+
+TEST(VRFrameUI, ShadersHavePlainNames)
+{
+  EXPECT_EQ(ShaderLabel("CRT"), "CRT");
+  EXPECT_EQ(ShaderLabel("32bit"), "32-bit Colour");
+  EXPECT_EQ(ShaderLabel("16bit"), "16-bit Colour");
+  EXPECT_EQ(ShaderLabel("grayscale"), "Grayscale");
+  EXPECT_EQ(ShaderLabel("sepia"), "Sepia");
+  EXPECT_EQ(ShaderLabel("my_soft_crt"), "My Soft Crt");
+  EXPECT_EQ(ShaderLabel("Lottes"), "Lottes");
+  // The config keeps the file name; each choice of Sys's has its own tooltip.
+  SettingState settings;
+  settings.values.shaders = {"my_soft_crt", "CRT", "32bit"};
+  const std::vector<SettingOption> options =
+      GetOptions(GetSettingRow(SettingId::Shader), settings);
+  ASSERT_EQ(options.size(), 4u);
+  EXPECT_EQ(options[1].label, "My Soft Crt");
+  EXPECT_EQ(options[2].label, "CRT");
+  EXPECT_EQ(options[3].label, "32-bit Colour");
+  EXPECT_TRUE(options[0].tooltip.empty());
+  for (std::size_t i = 1; i < options.size(); ++i)
+    EXPECT_FALSE(options[i].tooltip.empty()) << options[i].label;
+  EXPECT_NE(options[2].tooltip, options[3].tooltip);
+
+  // In the open menu: Off has the row's tooltip, the others their own.
+  MenuState s;
+  s.tab = MenuTab::Settings;
+  s.section = MenuSection::Graphics;
+  s.open_setting = SettingId::Shader;
+  s.settings = settings;
+  std::vector<std::string> shown;
+  for (float scroll = 0.0f; scroll < 4000.0f && shown.empty(); scroll += 48.0f)
+  {
+    s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = scroll;
+    for (const MenuWidget& w : VrMenu::Layout(s))
+    {
+      if (w.kind == MenuWidget::Kind::Option)
+        shown.push_back(w.tooltip);
+    }
+  }
+  ASSERT_EQ(shown.size(), 4u);
+  EXPECT_EQ(shown[0], GetSettingRow(SettingId::Shader).tooltip);
+  EXPECT_EQ(shown[2], options[2].tooltip);
+}
+
+// Needs the Sys folder.
+TEST(VRFrameUI, CrtShaderIsListedFirstOfSys)
+{
+  const std::vector<std::string> sys = VideoCommon::PostProcessing::GetShaderList();
+  ASSERT_TRUE(std::ranges::find(sys, "CRT") != sys.end()) << "Sys/Shaders/CRT.glsl is missing";
+  EXPECT_EQ(PickShaders({}, sys, {}).front(), "CRT");
 }
 
 // Azahar VR's test of its HoloFollow, at 90 Hz, then at 30 game frames a second.
