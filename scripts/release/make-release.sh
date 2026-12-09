@@ -11,7 +11,7 @@
 # (portrait, wide, hero, logo, icon, icon-64/128/256) from scripts/release/art/, or the folder BOTOVR_VR_ART names; it is required.
 #   scripts/release/make-release.sh VERSION [stage [out-dir]]      (for example 0.9.0)
 # The stage defaults to <repo>/state/stage-games/home/steamos/botovr (built with INSTALL_PREFIX=/home/steamos/botovr
-# by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Games/BotoVR-release-out
+# by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Documents/Projects/BotoVR/builds/release-out
 # (BOTOVR_OUT names it as well) and must not be inside the repository.
 # It refuses an incomplete stage, and a program with a "/home/" path in its strings other than /home/steamos
 # (the data path); it lists them.  Needs no headset and no network.  Then check it with test-release.sh.
@@ -21,7 +21,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 VERSION=$1
 [ -n "$VERSION" ] || { sed -n '3,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 STAGE_IN=${2:-$REPO/state/stage-games/home/steamos/botovr}
-OUT=${3:-${BOTOVR_OUT:-$HOME/Games/BotoVR-release-out}}
+OUT=${3:-${BOTOVR_OUT:-$HOME/Documents/Projects/BotoVR/builds/release-out}}
 OUT=$(readlink -m "$OUT")
 case "$OUT/" in "$REPO"/*) echo "the output folder $OUT is inside the repository; name one outside it" >&2; exit 1 ;; esac
 

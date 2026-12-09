@@ -361,9 +361,6 @@ public:
   void SetScreenPlacement(const UI::ScreenPlacement& placement);
   void ResetScreenPlacement();
 
-  // A short haptic feedback pulse for the VR UI. XR pacing thread.
-  void PulseHaptics(std::size_t hand);
-
   // ---- Flat mono panel (vr_flat_screen) ----
 
   // Aspect ratio (width / height) of the flat game panel. Set by the presenter each frame

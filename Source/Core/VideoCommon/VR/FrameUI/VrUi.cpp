@@ -971,7 +971,6 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
         m_curve_step = 0;
         m_curve = static_cast<float>(g_ActiveConfig.vr_screen_curve);
         m_grab.Begin(m_manager->GetScreenAnchor(), m_manager->GetScreenPlacement(), ray);
-        m_manager->PulseHaptics(static_cast<std::size_t>(hand));
       }
     }
   }
@@ -1167,7 +1166,6 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
       {
         m_stats_hand = hand;
         m_stats_window.BeginGrab(eye, hit.point_world);
-        m_manager->PulseHaptics(i);
       }
     }
   }
@@ -1338,8 +1336,6 @@ void VrUi::UpdateListening(const Controllers& controllers, float dt, bool on_can
     });
     RequestBindings();
   }
-  if (event != PadEdit::Event::None)
-    m_manager->PulseHaptics(static_cast<std::size_t>(m_menu_hand));
   m_menu.edit = m_edit.GetView();
   // The press was the answer, and is not for the menu.
   m_menu_armed = false;
@@ -1378,7 +1374,6 @@ void VrUi::UpdateMenuGrab(const Frame& frame, const Controllers& controllers)
       {
         m_menu_grab_hand = hand;
         m_menu_grab_local = Transform(Inverse(aim), m_menu_pose.position);
-        m_manager->PulseHaptics(i);
         break;
       }
       // A screen behind the menu: held as in a game (UpdateGrab), the menu away until let go.

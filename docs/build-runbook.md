@@ -58,7 +58,8 @@ VERSION=0.1.0
 STAGE_DIR="$(mktemp -d "$PWD/state/stage-release-$VERSION.XXXXXX")"
 BOTOVR_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/botovr STAGE_DIR="$STAGE_DIR" \
   ./scripts/compile-cross-sdk.sh
-scripts/release/make-release.sh "$VERSION" "$STAGE_DIR/home/steamos/botovr" "$HOME/release-out"
+scripts/release/make-release.sh "$VERSION" "$STAGE_DIR/home/steamos/botovr" \
+  "$HOME/Documents/Projects/BotoVR/builds/release-out"
 scripts/release/test-release.sh "$STAGE_DIR/home/steamos/botovr"
 ```
 

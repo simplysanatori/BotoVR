@@ -3138,24 +3138,6 @@ void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* c
   m_ui->Update(frame, controllers);
 }
 
-void OpenXRManager::PulseHaptics(std::size_t hand)
-{
-  if (m_session == XR_NULL_HANDLE || m_action_haptic == XR_NULL_HANDLE ||
-      hand >= m_input_hand_paths.size())
-  {
-    return;
-  }
-  XrHapticActionInfo action_info{XR_TYPE_HAPTIC_ACTION_INFO};
-  action_info.action = m_action_haptic;
-  action_info.subactionPath = m_input_hand_paths[hand];
-  XrHapticVibration vibration{XR_TYPE_HAPTIC_VIBRATION};
-  vibration.amplitude = 0.3f;
-  vibration.frequency = XR_FREQUENCY_UNSPECIFIED;
-  vibration.duration = 10'000'000;
-  xrApplyHapticFeedback(m_session, &action_info,
-                        reinterpret_cast<const XrHapticBaseHeader*>(&vibration));
-}
-
 void OpenXRManager::UpdateStopConfirmationInput(
     const std::array<Common::VR::OpenXRControllerState, 2>& controllers)
 {

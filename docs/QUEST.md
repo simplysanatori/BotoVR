@@ -76,8 +76,7 @@ With the VR menu open the grips stay grips, as on the Frame (moving the screen, 
 Index has no Menu binding: SteamVR keeps the system button. On Index the VR menu is only both
 stick clicks held 1 s.
 
-The game gets the Frame's layout by position, so on Touch GameCube A is the right B button. I
-still have to try that on the Quest and decide if A should be A there.
+Touch gets the Frame's layout by position, so GameCube A is the upper right button (B).
 
 Stop the Game is in the VR menu; View held 1.5 s can't happen on these controllers.
 
