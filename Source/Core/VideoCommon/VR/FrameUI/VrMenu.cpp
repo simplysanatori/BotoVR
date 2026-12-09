@@ -481,7 +481,7 @@ void AddOptimize(Builder* builder, const MenuState& state, float y)
   w.value = "Start";
   w.disabled = !state.settings.has_game;
   w.tooltip = w.disabled ? "Optimize needs a running game." :
-                           "Watches 10 seconds of play, then sets Internal Resolution and Dynamic "
+                           "Measures 10 seconds of play, then sets Internal Resolution and Dynamic "
                            "Resolution.";
 }
 
@@ -496,7 +496,8 @@ void AddImportLossless(Builder* builder, float y)
   w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
   w.label = "Import Lossless.dll";
   w.value = "Import";
-  w.tooltip = "Copies Lossless.dll from your Lossless Scaling in Steam, for Frame Generation.";
+  w.tooltip = "Copies Lossless.dll from your Lossless Scaling install so Frame Generation can "
+              "use it.";
 }
 
 // The menu of a drop-down control, under it or over it.

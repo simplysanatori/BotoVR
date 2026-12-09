@@ -215,7 +215,7 @@ std::vector<SettingRow> MakeScreenRows()
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::Screen;
   SettingRow curve = MakeSlider(ScreenCurve, SECTION, "Screen Curve",
-                                "Bends the screen around you.", {}, FormatCurve);
+                                "Bends the screen so its sides come toward you.", {}, FormatCurve);
   for (const int degrees : SCREEN_CURVES)
     curve.options.push_back({fmt::format("{}", degrees), ToNumber(degrees)});
   return {
@@ -224,13 +224,13 @@ std::vector<SettingRow> MakeScreenRows()
                        {"Immersive", ToNumber(OpenXRPresentationMode::Immersive)}}),
            SettingStore::VRFile),
       With(MakeSlider(Distance, SECTION, "Distance",
-                      "How far away the screen is. In Immersive, the one for 2D parts.",
+                      "How far away the screen is, or in Immersive the 2D parts' screen.",
                       {Config::GFX_VR_SCREEN_DISTANCE_MIN, Config::GFX_VR_SCREEN_DISTANCE_MAX,
                        Config::GFX_VR_SCREEN_DISTANCE_STEP},
                       FormatMeters),
            SettingStore::VRFile),
       With(MakeSlider(Size, SECTION, "Size",
-                      "How tall the screen is. In Immersive, the one for 2D parts.",
+                      "How tall the screen is, or in Immersive the 2D parts' screen.",
                       {Config::GFX_VR_SCREEN_SIZE_MIN, Config::GFX_VR_SCREEN_SIZE_MAX,
                        Config::GFX_VR_SCREEN_SIZE_STEP},
                       FormatMeters),
@@ -253,7 +253,7 @@ std::vector<SettingRow> MakeGeneralRows()
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::General;
   SettingRow every = MakeSlider(AutosaveEvery, SECTION, AUTOSAVE_EVERY,
-                                "Minutes of play between two autosaves.", {}, FormatMinutes);
+                                "Minutes of play between autosaves.", {}, FormatMinutes);
   for (const int minutes : {1, 2, 5, 10, 15})
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
   std::vector<SettingRow> rows{
@@ -276,22 +276,23 @@ std::vector<SettingRow> MakeGeneralRows()
                       {{"100%", 100.0f}, {"150%", 150.0f}, {"200%", 200.0f}}),
            SettingStore::Global, RowDisplay::Any, Applies::NextStart),
       MakeRow(MenuPausesGame, SECTION, RowKind::Switch, "Menu Pauses Game",
-              "Stops the game while the menu is open."),
+              "Pauses the game while this menu is open."),
       MakeRow(PointerBeams, SECTION, RowKind::Switch, "Pointer Beams",
-              "Shows where the controllers point during a game. The menu always shows them."),
+              "Shows where the controllers point during a game, not only in the menu."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
               "Shows short messages, for example Quick Saved."),
       MakeRow(MenuSounds, SECTION, RowKind::Switch, "Menu Sounds",
               "Plays a sound when you point at, switch or toggle a menu control."),
       With(MakeChoice(FramePacing, SECTION, RowKind::Segmented, "Frame Pacing",
-                      "Every Refresh shows a picture at each refresh of the headset. Match Game "
-                      "shows one for each frame of the game.",
-                      {{"Every Refresh", 1.0f}, {"Match Game", 0.0f}}),
+                      "How often a picture is shown.",
+                      {{"Every Refresh", 1.0f, "A picture at each refresh of the headset."},
+                       {"Match Game", 0.0f, "One picture for each frame of the game."}}),
            SettingStore::VRFile),
       With(MakeChoice(RefreshRate, SECTION, RowKind::Dropdown, "Refresh Rate",
-                      "The headset's refresh rate. Auto leaves it as it is. A multiple of the "
-                      "game's frame rate is smoothest.",
-                      {{"Auto", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO)},
+                      "The headset's refresh rate, smoothest at a multiple of the game's frame "
+                      "rate.",
+                      {{"Auto", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO),
+                        "Leaves the headset's rate as it is."},
                        {"60 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_60)},
                        {"72 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_72)},
                        {"90 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_90)},
@@ -301,18 +302,19 @@ std::vector<SettingRow> MakeGeneralRows()
                  "How fast Fast Forward runs the game.",
                  {{"150%", 150.0f}, {"200%", 200.0f}, {"300%", 300.0f}, {"400%", 400.0f}}),
       With(MakeChoice(FastForwardAudio, SECTION, RowKind::Segmented, "Fast Forward Audio",
-                      "What the game's sound does during Fast Forward.",
+                      "How the sound plays while fast forwarding.",
                       {{"Sped Up", 0.0f, "The sound plays faster and higher."},
                        {"Normal Pitch", 1.0f, "The sound plays faster at its own pitch."},
                        {"Muted", 2.0f, "No sound while fast forwarding."}}),
            SettingStore::LocalGame),
       MakeHeader(SECTION, "Saves"),
       With(MakeRow(Autosave, SECTION, RowKind::Switch, "Autosave",
-                   "Saves a state while you play and when you close the game."),
+                   "Saves on its own as you play and when the game closes."),
            SettingStore::LocalGame),
       With(std::move(every), SettingStore::LocalGame),
-      With(MakeSlider(AutosaveKeep, SECTION, AUTOSAVE_KEEP, "Older ones are deleted.",
-                      {1.0f, 10.0f, 1.0f}, FormatNumber),
+      With(MakeSlider(AutosaveKeep, SECTION, AUTOSAVE_KEEP,
+                      "How many autosaves the game keeps; the oldest go.", {1.0f, 10.0f, 1.0f},
+                      FormatNumber),
            SettingStore::LocalGame),
   };
   // As Azahar VR's, after Background and Key Color. The Frame has its own controllers.
@@ -320,8 +322,7 @@ std::vector<SettingRow> MakeGeneralRows()
   {
     rows.insert(rows.begin() + 2,
                 MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
-                           "Which controllers the buttons are for. Automatic uses the ones SteamVR "
-                           "reports.",
+                           "Which controllers the buttons are for.",
                            {{"Automatic", 0.0f, "The controllers SteamVR reports."},
                             {"Steam Frame", 1.0f, "The Steam Frame's controllers."},
                             {"Meta Quest", 2.0f, "Touch controllers, of a Quest or a Rift."},
@@ -362,39 +363,38 @@ std::vector<SettingRow> MakeGraphicsRows()
   return {
       MakeHeader(SECTION, "Stereoscopic 3D"),
       With(MakeSlider(ScreenDepth, SECTION, "3D Depth",
-                      "How deep the picture is. Lower is easier on the eyes.",
+                      "How strong the 3D is.",
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(Convergence, SECTION, "Convergence",
-                      "The game distance that sits at the screen. Higher brings the world nearer.",
+                      "Moves the whole 3D picture closer or farther.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
-                      "Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.",
+                      "How far in front of or behind the screen the HUD sits.",
                       {Config::GFX_VR_SCREEN_HUD_DEPTH_MIN, Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
                        Config::GFX_VR_SCREEN_HUD_DEPTH_STEP},
                       FormatHudShift),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(WindowParallax, SECTION, RowKind::Switch, "Window Parallax",
-                   "Moving your head sideways slides near things against far ones, as through a "
-                   "window."),
+                   "Move your head sideways to see around objects, like through a window."),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
                    "A black frame after each picture, for clearer motion at 120 Hz."),
            SettingStore::VRFile, RowDisplay::Screen),
       // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
       With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
-                      "Adds in-between frames with Lossless Scaling's frame generation (LSFG), "
-                      "from your own Lossless.dll.",
-                      {{"Off", 0.0f, "Only the game's own frames."},
-                       {"2x", 1.0f, "One in-between frame after each of the game's."},
-                       {"3x", 2.0f, "Two in-between frames after each of the game's."},
-                       {"60", 3.0f, "As many in-between frames as make 60 frames a second."},
-                       {"90", 4.0f, "As many in-between frames as make 90 frames a second."},
-                       {"120", 5.0f, "As many in-between frames as make 120 frames a second."}}),
+                      "Adds frames with Lossless Scaling Frame Generation (LSFG, Performance "
+                      "mode), from your own Lossless.dll.",
+                      {{"Off", 0.0f},
+                       {"2x", 1.0f, "Doubles the frame rate."},
+                       {"3x", 2.0f, "Triples the frame rate."},
+                       {"60", 3.0f, "Adds frames up to 60 FPS."},
+                       {"90", 4.0f, "Adds frames up to 90 FPS."},
+                       {"120", 5.0f, "Adds frames up to 120 FPS."}}),
            SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
       With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
-                      "How finely motion is followed. Lower is lighter on the GPU.",
+                      "How finely LSFG tracks motion; lower uses less GPU.",
                       {25.0f, 100.0f, 5.0f}, FormatPercent),
            SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
@@ -403,25 +403,26 @@ std::vector<SettingRow> MakeGraphicsRows()
                       {{"Auto", 0.0f}, {"1x", 1.0f}, {"2x", 2.0f}, {"3x", 3.0f}, {"4x", 4.0f}}),
            SettingStore::LocalGame),
       With(MakeRow(DynamicResolution, SECTION, RowKind::Switch, "Dynamic Resolution",
-                   "Stereoscopic 3D: up to two steps over Internal Resolution while the GPU has "
-                   "room. Immersive: steps down while the GPU is the limit."),
+                   "Raises or lowers the resolution to suit how busy the GPU is."),
            SettingStore::VRFile),
       // Azahar VR's Super Resolution, without SGSR 2 (it needs the frames before).
       With(MakeChoice(SuperResolution, SECTION, RowKind::Segmented, "Super Resolution",
-                      "Sharpens or upscales the game's picture in the headset.",
-                      {{"Off", 0.0f, "The picture as it is drawn."},
-                       {"AMD CAS", 1.0f, "Sharpens the picture. Light on the GPU."},
-                       {"SGSR 1", 2.0f, "Upscales the picture with sharper edges."}}),
+                      "Sharpens or upscales the game's picture.",
+                      {{"Off", 0.0f},
+                       {"AMD CAS", 1.0f, "Sharpens the picture."},
+                       {"SGSR 1", 2.0f, "Upscales from the current frame."}}),
            SettingStore::VRFile),
       With(MakeSlider(SuperResolutionSharpness, SECTION, "Sharpness",
-                      "How strongly Super Resolution sharpens edges.", {0.0f, 100.0f, 5.0f},
+                      "How strongly edges are sharpened.", {0.0f, 100.0f, 5.0f},
                       FormatPercent),
            SettingStore::VRFile),
       With(MakeChoice(TextureFiltering, SECTION, RowKind::Dropdown, "Texture Filtering",
-                      "Default is the game's own. Nearest shows pixels, Linear smooths.",
-                      {{"Default", ToNumber(TextureFilteringMode::Default)},
-                       {"Nearest", ToNumber(TextureFilteringMode::Nearest)},
-                       {"Linear", ToNumber(TextureFilteringMode::Linear)}}),
+                      "How textures are filtered.",
+                      {{"Default", ToNumber(TextureFilteringMode::Default),
+                        "The game's own filtering."},
+                       {"Nearest", ToNumber(TextureFilteringMode::Nearest), "Shows sharp pixels."},
+                       {"Linear", ToNumber(TextureFilteringMode::Linear),
+                        "Smooths the textures."}}),
            SettingStore::LocalGame),
       With(MakeChoice(AnisotropicFiltering, SECTION, RowKind::Dropdown, "Anisotropic Filtering",
                       "Sharpens textures seen at a slant.",
@@ -433,44 +434,46 @@ std::vector<SettingRow> MakeGraphicsRows()
                        {"16x", ToNumber(AnisotropicFilteringMode::Force16x)}}),
            SettingStore::LocalGame),
       With(MakeChoice(AntiAliasing, SECTION, RowKind::Dropdown, "Anti-Aliasing",
-                      "Smooths edges. Needs more of the GPU.",
+                      "Smooths edges, using more of the GPU.",
                       {{"None", 1.0f}, {"2x", 2.0f}, {"4x", 4.0f}, {"8x", 8.0f}}),
            SettingStore::LocalGame),
       With(MakeChoice(ShaderCompilation, SECTION, RowKind::Dropdown, "Shader Compilation",
-                      "Ubershaders stutter less. Exclusive and Hybrid need more of the GPU.",
-                      {{"Specialized", ToNumber(ShaderCompilationMode::Synchronous)},
+                      "How new effects are built while you play.",
+                      {{"Specialized", ToNumber(ShaderCompilationMode::Synchronous),
+                        "Builds each effect when the game first uses it, which can stutter."},
                        {"Exclusive Ubershaders",
-                        ToNumber(ShaderCompilationMode::SynchronousUberShaders)},
+                        ToNumber(ShaderCompilationMode::SynchronousUberShaders),
+                        "No stutter, but needs much more of the GPU."},
                        {"Hybrid Ubershaders",
-                        ToNumber(ShaderCompilationMode::AsynchronousUberShaders)},
+                        ToNumber(ShaderCompilationMode::AsynchronousUberShaders),
+                        "Less stutter, but needs more of the GPU."},
                        {"Skip Drawing",
-                        ToNumber(ShaderCompilationMode::AsynchronousSkipRendering)}}),
+                        ToNumber(ShaderCompilationMode::AsynchronousSkipRendering),
+                        "No stutter, but skips drawing what is not built yet."}}),
            SettingStore::LocalGame),
       With(MakeRow(WidescreenHack, SECTION, RowKind::Switch, "Widescreen Hack",
-                   "Shows more at the sides in games without widescreen. Objects can be missing "
-                   "there."),
+                   "Shows more at the sides in games without widescreen, where objects can be "
+                   "missing."),
            SettingStore::LocalGame),
       With(MakeRow(SkipEFBAccess, SECTION, RowKind::Switch, "Skip EFB Access from CPU",
-                   "Faster. Some effects and game logic need it off."),
+                   "Faster, but some effects and game logic need it off."),
            SettingStore::LocalGame),
       With(MakeRow(EFBCopiesToTexture, SECTION, RowKind::Switch, "Store EFB Copies to Texture Only",
-                   "Faster. Some effects need it off."),
+                   "Faster, but some effects need it off."),
            SettingStore::LocalGame),
       With(MakeRow(XFBCopiesToTexture, SECTION, RowKind::Switch, "Store XFB Copies to Texture Only",
-                   "Faster. Some videos and loading screens need it off."),
+                   "Faster, but some videos and loading screens need it off."),
            SettingStore::LocalGame),
       With(MakeChoice(FoveatedRendering, SECTION, RowKind::Dropdown, "Foveated Rendering",
-                      "Less detail at the edges of the view, for speed. Has to be off to change "
-                      "Display in the headset.",
+                      "Lowers detail at the edges of the view to save GPU time.",
                       {{"Off", 0.0f}, {"Low", 1.0f}, {"Medium", 2.0f}, {"High", 3.0f}}),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
       With(MakeRow(FoveateEFB, SECTION, RowKind::Switch, "Foveate the Game's Own Picture",
-                   "Uses Foveated Rendering earlier in the picture too. Faster in some games, "
-                   "slower in others."),
+                   "Also foveates the game's own picture, faster in some games and slower in "
+                   "others."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
       With(MakeRow(SmartFoveatedEFB, SECTION, RowKind::Switch, "Smart Foveated EFB",
-                   "With Foveate the Game's Own Picture: foveates only the passes that measure "
-                   "faster on the GPU and caches results per game."),
+                   "Foveates only the parts of the game's picture that get faster with it."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
       With(MakeRow(EyeTrackedFoveation, SECTION, RowKind::Switch, "Eye-Tracked Foveation",
                    "Lowers resolution outside where you look to save GPU time."),
@@ -491,7 +494,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                       FormatGamma),
            SettingStore::VRFile),
       With(MakeChoice(Shader, SECTION, RowKind::Dropdown, "Shader",
-                      "Post-processing over the picture: Dolphin's, or your own from the Shaders "
+                      "A filter over the picture, like CRT or Sepia, or your own from the Shaders "
                       "folder.",
                       {{"Off", 0.0f}}),
            SettingStore::LocalGame),
@@ -545,12 +548,12 @@ std::vector<SettingRow> MakeImmersiveRows()
   constexpr RowDisplay DISPLAY = RowDisplay::Immersive;
   std::vector<SettingRow> rows;
   rows.push_back(With(MakeRow(ImmersiveMode, SECTION, RowKind::Switch, "Immersive Mode",
-                              "Draws a wider view of the game around you. Off is Stereoscopic 3D. "
-                              "The same as Display on Position."),
+                              "Draws a wider view of the game around you, the same as Display on "
+                              "Position."),
                       SettingStore::VRFile));
   SettingRow world = With(
       MakeSlider(WorldScale, SECTION, "World Scale",
-                 "Game units per meter. Higher makes the world smaller, lower makes it bigger.",
+                 "How big the game world feels: higher makes it smaller.",
                  {Config::GFX_VR_UNITS_PER_METER_MIN, Config::GFX_VR_UNITS_PER_METER_MAX,
                   Config::GFX_VR_UNITS_PER_METER_STEP},
                  FormatWorldScale),
@@ -559,7 +562,7 @@ std::vector<SettingRow> MakeImmersiveRows()
   rows.push_back(std::move(world));
   rows.push_back(
       With(MakeSlider(Strength3D, SECTION, "3D Depth",
-                      "How deep the world looks. 100% is natural. Lower is easier on the eyes.",
+                      "How strong the 3D is.",
                       {Config::GFX_VR_STEREO_SEPARATION_MIN, Config::GFX_VR_STEREO_SEPARATION_MAX,
                        Config::GFX_VR_STEREO_SEPARATION_STEP},
                       FormatPercent),
@@ -597,7 +600,7 @@ std::vector<SettingRow> MakeImmersiveRows()
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(
       MakeSlider(HudLayerSeparation, SECTION, "HUD Layer Separation",
-                 "Spreads the layers of the HUD apart in depth. Flat menus and videos stay flat.",
+                 "Spreads the HUD's layers apart in depth, leaving flat menus and videos flat.",
                  {Config::GFX_VR_HUD_THICKNESS_MIN, Config::GFX_VR_HUD_THICKNESS_MAX,
                   Config::GFX_VR_HUD_THICKNESS_STEP},
                  FormatHudDepth),
@@ -607,19 +610,19 @@ std::vector<SettingRow> MakeImmersiveRows()
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(DolphinXRRenderFixes, SECTION, RowKind::Switch,
                               "dolphinXR Rendering Fixes",
-                              "dolphinXR's fixes for upside-down views, far depth, moved scenes "
-                              "and picture copies. For games that need them."),
+                              "dolphinXR's fixes for games drawn upside down, with far depth, a "
+                              "moved scene or picture copies."),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(HeadCPUCull, SECTION, RowKind::Switch, "Head-Cone CPU Culling",
-                              "Culls off-screen triangles against your headset's wider view."),
+                              "Leaves out what is outside your headset's view, so there is "
+                              "less to draw."),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(WiimoteMotionModel, SECTION, RowKind::Switch,
                               "dolphinXR Wii Remote Motion",
                               "The VR controllers' Wii Remote motion and pointer from dolphinXR."),
                       SettingStore::VRFile));
   rows.push_back(With(MakeSlider(WiimoteMotionPitch, SECTION, "Wii Remote Pitch",
-                                 "With dolphinXR Wii Remote Motion: tilts the VR controller's Wii "
-                                 "Remote motion orientation.",
+                                 "How far the controller's Wii Remote is tilted.",
                                  {-45.0f, 45.0f, 1.0f}, FormatDegrees),
                       SettingStore::VRFile));
   rows.push_back(With(MakeRow(PerEyeScreenCopies, SECTION, RowKind::Switch,
@@ -628,7 +631,7 @@ std::vector<SettingRow> MakeImmersiveRows()
                               "charged shots) to match each eye."),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(SkipBackgroundFill, SECTION, RowKind::Switch, "Skip Background Fill",
-                              "Drops opaque untextured full-screen background fill quads."),
+                              "Leaves out flat full-screen fills behind the scene."),
                       SettingStore::VRFile, DISPLAY));
   return rows;
 }

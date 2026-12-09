@@ -39,8 +39,9 @@
 #include "VideoCommon/ShaderHunter.h"
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
-#include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/FrameGen.h"
+#include "VideoCommon/VR/FrameUI/MenuSettings.h"
+#include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/Optimize.h"
 #endif
 
@@ -62,6 +63,21 @@ QString FormatPlain(float value)
 {
   return QString::number(std::round(value * 100.0) / 100.0);
 }
+
+#ifdef ENABLE_VR
+// The VR menu's tooltips of a row's choices (MenuSettings.cpp) on the list's items, which are in
+// the same order (Tools/check-vr-menu.py).
+void SetChoiceTips(QComboBox* box, VR::UI::SettingId id)
+{
+  const auto& options = VR::UI::GetSettingRow(id).options;
+  for (int i = 0; i < box->count() && i < static_cast<int>(options.size()); ++i)
+  {
+    const std::string& tip = options[static_cast<std::size_t>(i)].tooltip;
+    if (!tip.empty())
+      box->setItemData(i, QString::fromStdString(tip), Qt::ToolTipRole);
+  }
+}
+#endif
 }  // namespace
 
 // ---- VRSettingsPage ----------------------------------------------------------------------------
@@ -76,49 +92,45 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       // Screen
       {Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),
        {tr("2D Parts on a Screen"),
-        tr("Puts menus, videos and the HUD on a screen in front of you. Turn it off for games "
-           "that look wrong with it.")}},
+        tr("Puts menus, videos and the HUD on a screen in front of you.")}},
       {Config::GFX_VR_SCREEN_DISTANCE.GetLocation(),
-       {tr("Distance"), tr("How far away the screen is.")}},
-      {Config::GFX_VR_SCREEN_SIZE.GetLocation(), {tr("Size"), tr("How tall the screen is.")}},
+       {tr("Distance"), tr("How far away the screen is, or in Immersive the 2D parts' screen.")}},
+      {Config::GFX_VR_SCREEN_SIZE.GetLocation(),
+       {tr("Size"), tr("How tall the screen is, or in Immersive the 2D parts' screen.")}},
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
-       {tr("HUD Layer Separation"), tr("Spreads the layers of the HUD apart in depth. Flat menus "
-                                       "and videos stay flat.")}},
+       {tr("HUD Layer Separation"),
+        tr("Spreads the HUD's layers apart in depth, leaving flat menus and videos flat.")}},
       {Config::GFX_VR_SUPER_RESOLUTION.GetLocation(),
-       {tr("Super Resolution"), tr("Sharpens or upscales the game's picture in the headset.")}},
+       {tr("Super Resolution"), tr("Sharpens or upscales the game's picture.")}},
       {Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS.GetLocation(),
-       {tr("Sharpness"), tr("How strongly Super Resolution sharpens edges.")}},
+       {tr("Sharpness"), tr("How strongly edges are sharpened.")}},
       {Config::GFX_VR_FRAME_GEN.GetLocation(),
        {tr("Frame Generation"),
-        tr("Adds in-between frames with Lossless Scaling's frame generation (LSFG), from your own "
-           "Lossless.dll.")}},
+        tr("Adds frames with Lossless Scaling Frame Generation (LSFG, Performance mode), from your "
+           "own Lossless.dll.")}},
       {Config::GFX_VR_FRAME_GEN_FLOW.GetLocation(),
-       {tr("Flow Scale"), tr("How finely motion is followed. Lower is lighter on the GPU.")}},
+       {tr("Flow Scale"), tr("How finely LSFG tracks motion; lower uses less GPU.")}},
       {Config::GFX_VR_MOTION_CLARITY.GetLocation(),
-       {tr("Black Frame Insertion"), tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
-      {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
-       {tr("3D Depth"),
-        tr("How deep the picture is. Natural follows the distance between your eyes and the "
-           "screen's size. Lower is easier on the eyes.")}},
+       {tr("Black Frame Insertion"),
+        tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
+      {Config::GFX_VR_SCREEN_DEPTH.GetLocation(), {tr("3D Depth"), tr("How strong the 3D is.")}},
       {Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
-       {tr("HUD Depth"), tr("Moves the 2D HUD off the screen: below 0 nearer, above 0 farther.")}},
+       {tr("HUD Depth"), tr("How far in front of or behind the screen the HUD sits.")}},
       {Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
-       {tr("Window Parallax"), tr("Moving your head sideways slides near things against far ones, "
-                                  "as through a window.")}},
+       {tr("Window Parallax"),
+        tr("Move your head sideways to see around objects, like through a window.")}},
       {Config::GFX_STEREO_CONVERGENCE.GetLocation(),
-       {tr("Convergence"),
-        tr("The game distance that sits at the screen. Higher brings the world nearer.")}},
+       {tr("Convergence"), tr("Moves the whole 3D picture closer or farther.")}},
       {Config::GFX_VR_SCREEN_CURVE.GetLocation(),
-       {tr("Screen Curve"), tr("Bends the screen around you.")}},
+       {tr("Screen Curve"), tr("Bends the screen so its sides come toward you.")}},
       {Config::GFX_VR_LOCK_SCREEN.GetLocation(),
        {tr("Lock Screen"), tr("Keeps the grips from moving the screen.")}},
 
       // Immersive
       {Config::GFX_VR_UNITS_PER_METER.GetLocation(),
-       {tr("World Scale"), tr("Game units per meter. Higher makes the world smaller, lower makes it bigger.")}},
+       {tr("World Scale"), tr("How big the game world feels: higher makes it smaller.")}},
       {Config::GFX_VR_STEREO_SEPARATION.GetLocation(),
-       {tr("3D Depth"), tr("How deep the world looks. 100% is natural. Lower is easier on the "
-                           "eyes.")}},
+       {tr("3D Depth"), tr("How strong the 3D is.")}},
       {Config::GFX_VR_ENABLE_LEAN_BACK_ANGLE.GetLocation(),
        {tr("Lean Back"), tr("Tilts the camera, for games with a tilted view.")}},
       {Config::GFX_VR_LEAN_BACK_ANGLE.GetLocation(),
@@ -148,16 +160,14 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       // Headset
       {Config::GFX_VR_REQUESTED_REFRESH_RATE.GetLocation(),
        {tr("Refresh Rate"),
-        tr("The headset's refresh rate. Auto leaves it as it is. A multiple of the game's frame "
-           "rate is smoothest, for example 120 Hz for 60 FPS. Applies from the next game.")}},
+        tr("The headset's refresh rate, smoothest at a multiple of the game's frame rate. Applies "
+           "from the next game.")}},
       {Config::GFX_VR_RESOLUTION_SCALE.GetLocation(),
        {tr("Resolution Scale"),
         tr("Resolution of the picture in the headset. Higher is sharper and slower. Applies from "
            "the next game.")}},
       {Config::GFX_VR_EAGER_HEARTBEAT.GetLocation(),
-       {tr("Frame Pacing"),
-        tr("Every Refresh shows a picture at each refresh of the headset. Match Game shows one "
-           "for each frame of the game, and lets SteamVR smooth the motion.")}},
+       {tr("Frame Pacing"), tr("How often a picture is shown.")}},
       {Config::GFX_VR_PASSTHROUGH.GetLocation(),
        {tr("Passthrough"), tr("Shows your room around the game, if the headset can.")}},
       {Config::GFX_VR_BACKGROUND.GetLocation(),
@@ -167,48 +177,45 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
-       {tr("Foveated Rendering"),
-        tr("Less detail at the edges of the view, for speed. Has to be off to change Display in "
-           "the headset. Applies from the next game.")}},
+       {tr("Foveated Rendering"), tr("Lowers detail at the edges of the view to save GPU time. "
+                                     "Applies from the next game.")}},
       {Config::GFX_VR_FOVEATION_DYNAMIC.GetLocation(),
        {tr("Dynamic Foveation"), tr("Less detail only when the headset is busy.")}},
 
       // Menu and Pointers
       {Config::MAIN_INTERFACE_WINDOW_SCALE.GetLocation(),
-       {tr("Window Scale"), tr("The size of text and buttons in Boto VR's window. Applies from "
-                               "the next start.")}},
+       {tr("Window Scale"),
+        tr("The size of text and buttons in Boto VR's window. Applies from the next start.")}},
       {Config::GFX_VR_POINTER_BEAMS.GetLocation(),
-       {tr("Pointer Beams"), tr("Shows where the controllers point during a game. The VR menu always shows them.")}},
+       {tr("Pointer Beams"),
+        tr("Shows where the controllers point during a game, not only in the VR menu.")}},
       {Config::GFX_VR_TOASTS.GetLocation(),
        {tr("Messages"), tr("Shows short messages in the headset, for example Quick Saved.")}},
       {Config::MAIN_FAST_FORWARD_SPEED.GetLocation(),
        {tr("Fast Forward Speed"), tr("How fast Fast Forward runs the game.")}},
       {Config::GFX_VR_MENU_PAUSES_GAME.GetLocation(),
-       {tr("Menu Pauses Game"), tr("Stops the game while the menu is open.")}},
+       {tr("Menu Pauses Game"), tr("Pauses the game while the VR menu is open.")}},
       {Config::GFX_VR_CONTROLLERS.GetLocation(),
-       {tr("Controllers"), tr("Which controllers the buttons are for. Automatic uses the ones "
-                              "SteamVR reports.")}},
+       {tr("Controllers"), tr("Which controllers the buttons are for.")}},
       {Config::GFX_VR_MENU_SOUNDS.GetLocation(),
        {tr("Menu Sounds"),
         tr("Plays a sound when you point at, switch or toggle a VR menu control.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
-       {tr("Stats Position"),
-        tr("Where the stats show: in front of you, or on your left wrist.")}},
+       {tr("Stats Position"), tr("Where the stats show: in front of you, or on your left wrist.")}},
 
       // Autosave
       {Config::MAIN_AUTOSAVE_ENABLED.GetLocation(),
-       {tr("Autosave"), tr("Saves a state while you play and when you close the game. Load it in "
-                           "the VR menu.")}},
+       {tr("Autosave"), tr("Saves on its own as you play and when the game closes.")}},
       {Config::MAIN_AUTOSAVE_MINUTES.GetLocation(),
-       {tr("Every"), tr("Minutes of play between two autosaves.")}},
+       {tr("Every"), tr("Minutes of play between autosaves.")}},
       {Config::MAIN_AUTOSAVE_KEEP.GetLocation(),
-       {tr("Keep"), tr("Older ones are deleted.")}},
+       {tr("Keep"), tr("How many autosaves the game keeps; the oldest go.")}},
 
       // Fast Forward
       {Config::MAIN_FAST_FORWARD_AUDIO.GetLocation(),
-       {tr("Fast Forward Audio"), tr("What the game's sound does during Fast Forward.")}},
+       {tr("Fast Forward Audio"), tr("How the sound plays while fast forwarding.")}},
 
       // Advanced
       {Config::GFX_VR_REFERENCE_SPACE_MODE.GetLocation(),
@@ -226,12 +233,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
                                          "from the next game.")}},
       {Config::GFX_VR_EFB_FOVEATION.GetLocation(),
        {tr("Foveate the Game's Own Picture"),
-        tr("Uses Foveated Rendering earlier in the picture too. Faster in some games, slower in "
-           "others.")}},
+        tr("Also foveates the game's own picture, faster in some games and slower in others.")}},
       {Config::GFX_VR_SMART_EFB_FOVEATION.GetLocation(),
        {tr("Smart Foveated EFB"),
-        tr("With Foveate the Game's Own Picture: foveates only the passes that measure faster on "
-           "the GPU and caches results per game.")}},
+        tr("Foveates only the parts of the game's picture that get faster with it.")}},
       {Config::GFX_VR_EYE_TRACKED_FOVEATION.GetLocation(),
        {tr("Eye-Tracked Foveation"),
         tr("Lowers resolution outside where you look to save GPU time. Applies from the next "
@@ -239,8 +244,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_FOVEATION_INNER_RING.GetLocation(),
        {tr("Inner Ring Size"), tr("Full resolution area around where you look.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RING.GetLocation(),
-       {tr("Middle Ring Size"),
-        tr("Outer edge of the middle ring; past it is the outer ring.")}},
+       {tr("Middle Ring Size"), tr("Outer edge of the middle ring; past it is the outer ring.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RATE.GetLocation(),
        {tr("Middle Ring Resolution"),
         tr("Detail in the middle ring; lower fractions save more GPU time.")}},
@@ -254,8 +258,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       // Performance
       {Config::GFX_VR_DYNAMIC_RESOLUTION.GetLocation(),
        {tr("Dynamic Resolution"),
-        tr("Stereoscopic 3D: up to two steps over Internal Resolution while the GPU has room. "
-           "Immersive: steps down while the GPU is the limit.")}},
+        tr("Raises or lowers the resolution to suit how busy the GPU is.")}},
       {Config::GFX_VR_PIN_EMULATION_CORES.GetLocation(),
        {tr("Pin Emulation Threads"),
         tr("Keeps the main emulation threads on the fastest CPU cores. For the next game "
@@ -266,8 +269,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
            "start.")}},
       {Config::GFX_VR_ASYNC_EFB_COPIES.GetLocation(),
        {tr("Non-Blocking EFB Copies"),
-        tr("Does not wait for the GPU when the game copies the picture to memory. Turn it off if "
-           "a game's effects look wrong.")}},
+        tr("Does not wait for the GPU when the game copies the picture to memory.")}},
       {Config::GFX_VR_NON_BLOCKING_PERF_QUERIES.GetLocation(),
        {tr("Non-Blocking Perf Queries"),
         tr("Does not wait for the GPU to answer the game's questions about what was drawn.")}},
@@ -311,18 +313,16 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("Draws objects that are otherwise left out. A little slower.")}},
       {Config::GFX_VR_HEAD_CPU_CULL.GetLocation(),
        {tr("Head-Cone CPU Culling"),
-        tr("Culls off-screen triangles against your headset's wider view.")}},
+        tr("Leaves out what is outside your headset's view, so there is less to draw.")}},
       {Config::GFX_VR_DOLPHINXR_RENDER_FIXES.GetLocation(),
        {tr("dolphinXR Rendering Fixes"),
-        tr("dolphinXR's fixes for upside-down views, far depth, moved scenes and picture copies. "
-           "For games that need them.")}},
+        tr("dolphinXR's fixes for games drawn upside down, with far depth, a moved scene or "
+           "picture copies.")}},
       {Config::GFX_VR_WIIMOTE_MOTION_MODEL.GetLocation(),
        {tr("dolphinXR Wii Remote Motion"),
         tr("The VR controllers' Wii Remote motion and pointer from dolphinXR.")}},
       {Config::GFX_VR_WIIMOTE_MOTION_PITCH.GetLocation(),
-       {tr("Wii Remote Pitch"),
-        tr("With dolphinXR Wii Remote Motion: tilts the VR controller's Wii Remote motion "
-           "orientation.")}},
+       {tr("Wii Remote Pitch"), tr("How far the controller's Wii Remote is tilted.")}},
       {Config::GFX_VR_FRAME_SIZE_FROM_XFB.GetLocation(),
        {tr("Match Shown Picture Size"),
         tr("Takes the size of the picture from what the game shows. Fixes Metroid Prime Trilogy "
@@ -336,14 +336,13 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_DETECT_SKYBOX.GetLocation(),
        {tr("Distant Sky"), tr("Puts a sky that is too close far away.")}},
       {Config::GFX_VR_SKIP_BACKGROUND_FILL.GetLocation(),
-       {tr("Skip Background Fill"),
-        tr("Drops opaque untextured full-screen quads drawn behind the scene.")}},
+       {tr("Skip Background Fill"), tr("Leaves out flat full-screen fills behind the scene.")}},
       {Config::GFX_VR_PER_EYE_SCREEN_COPIES.GetLocation(),
        {tr("Screen Copies Follow Each Eye"),
-        tr("Copies small distorted scene blocks where each eye sees them.")}},
+        tr("Moves small distorted screen-copy effects (like Metroid Prime charged shots) to "
+           "match each eye.")}},
       {Config::GFX_VR_METROID_THERMAL_VISOR_FIX.GetLocation(),
-       {tr("Metroid Prime Thermal Visor Fix"),
-        tr("Shows the thermal visor in 3D in both eyes.")}},
+       {tr("Metroid Prime Thermal Visor Fix"), tr("Shows the thermal visor in 3D in both eyes.")}},
 
       {Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG.GetLocation(),
        {tr("Show Room in Empty Areas"), tr("Shows the room where the game draws nothing.")}},
@@ -632,6 +631,7 @@ QGridLayout* VRSettingsPage::AddScreen()
       AddChoice<int>(layout, Screen3D, Config::GFX_VR_FRAME_GEN,
                      {{tr("Off"), 0}, {tr("2x"), 1}, {tr("3x"), 2}, {tr("60"), 3}, {tr("90"), 4},
                       {tr("120"), 5}});
+  SetChoiceTips(frame_gen, VR::UI::SettingId::FrameGen);
   const auto lock_frame_gen = [frame_gen] {
     frame_gen->setEnabled(!Config::Get(Config::GFX_VR_MOTION_CLARITY));
   };
@@ -640,7 +640,8 @@ QGridLayout* VRSettingsPage::AddScreen()
   if (!m_layer)  // a file in the user folder, not a setting
   {
     auto* const import = new QPushButton(tr("Import Lossless.dll"));
-    import->setToolTip(tr("Copies Lossless.dll from your Lossless Scaling, for Frame Generation."));
+    import->setToolTip(tr("Copies Lossless.dll from your Lossless Scaling install so Frame "
+                          "Generation can use it."));
     connect(import, &QPushButton::clicked, this, [import] { ImportLossless(import); });
     AddRow(layout, Screen3D, nullptr, import);
   }
@@ -694,11 +695,18 @@ void VRSettingsPage::AddHeadset()
                       {tr("72 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_72},
                       {tr("90 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_90},
                       {tr("120 Hz"), Config::GFX_VR_REQUESTED_REFRESH_RATE_120}});
+#ifdef ENABLE_VR
+  SetChoiceTips(m_refresh_rate, VR::UI::SettingId::RefreshRate);
+#endif
   AddSlider(layout, ALL, Config::GFX_VR_RESOLUTION_SCALE, Config::GFX_VR_RESOLUTION_SCALE_MIN,
             Config::GFX_VR_RESOLUTION_SCALE_MAX, Config::GFX_VR_RESOLUTION_SCALE_STEP,
             [](float value) { return QString::asprintf("%.2fx", value); });
-  AddChoice<bool>(layout, ALL, Config::GFX_VR_EAGER_HEARTBEAT,
-                  {{tr("Every Refresh"), true}, {tr("Match Game"), false}});
+  auto* const frame_pacing =
+      AddChoice<bool>(layout, ALL, Config::GFX_VR_EAGER_HEARTBEAT,
+                      {{tr("Every Refresh"), true}, {tr("Match Game"), false}});
+#ifdef ENABLE_VR
+  SetChoiceTips(frame_pacing, VR::UI::SettingId::FramePacing);
+#endif
   // The VR controllers are the Wii Remotes in both displays.
   AddBool(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_MODEL);
   AddSlider(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_PITCH, -45.0f, 45.0f, 1.0f,
@@ -707,8 +715,12 @@ void VRSettingsPage::AddHeadset()
             Config::GFX_VR_GAMMA_MAX, Config::GFX_VR_GAMMA_STEP, [](float value) {
               return value <= 1.01f ? tr("Off") : QString::asprintf("%.1f", value);
             });
-  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION,
-                 {{tr("Off"), 0}, {tr("AMD CAS"), 1}, {tr("SGSR 1"), 2}});
+  auto* const super_resolution =
+      AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION,
+                     {{tr("Off"), 0}, {tr("AMD CAS"), 1}, {tr("SGSR 1"), 2}});
+#ifdef ENABLE_VR
+  SetChoiceTips(super_resolution, VR::UI::SettingId::SuperResolution);
+#endif
   AddSlider(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, 0.0f, 100.0f, 5.0f,
             [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
   AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
@@ -718,12 +730,15 @@ void VRSettingsPage::AddHeadset()
   // only the room around a screen can be seen.
 #if defined(_WIN32)
   AddBackground(layout, TWO_EYES);
-  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_CHROMA_KEY_COLOR,
-                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
+  auto* const key_color = AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_CHROMA_KEY_COLOR,
+                                         {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
 #else
   AddBackground(layout, Screen3D);
-  AddChoice<int>(layout, Screen3D, Config::GFX_VR_CHROMA_KEY_COLOR,
-                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
+  auto* const key_color = AddChoice<int>(layout, Screen3D, Config::GFX_VR_CHROMA_KEY_COLOR,
+                                         {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
+#endif
+#ifdef ENABLE_VR
+  SetChoiceTips(key_color, VR::UI::SettingId::KeyColor);
 #endif
 }
 
@@ -735,6 +750,9 @@ void VRSettingsPage::AddBackground(QGridLayout* layout, unsigned displays)
   auto* const background = new ToolTipComboBox;
   for (const auto& [name, value] : choices)
     background->addItem(name, value);
+#ifdef ENABLE_VR
+  SetChoiceTips(background, VR::UI::SettingId::Background);
+#endif
   const Text text = GetText(Config::GFX_VR_BACKGROUND.GetLocation());
   background->SetTitle(text.label);
   background->SetDescription(text.description);
@@ -901,8 +919,9 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   if (!m_layer)  // it writes the VR menu's scope
   {
     auto* const optimize = new QPushButton(tr("Optimize"));
-    optimize->setToolTip(tr("Watches 10 seconds of play in VR, then sets Internal Resolution and "
-                            "Dynamic Resolution."));
+    optimize->setToolTip(
+        tr("Measures 10 seconds of play, then sets Internal Resolution and Dynamic "
+           "Resolution."));
     connect(optimize, &QPushButton::clicked, this, [] { VR::Optimize::Ask(); });
     AddRow(performance, TWO_EYES, nullptr, optimize);
   }
@@ -1003,12 +1022,16 @@ void VRPane::AddMenuAndPointers()
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_PAUSES_GAME);
   if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
   {
-    m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_CONTROLLERS,
-                           {{tr("Automatic"), 0},
-                            {tr("Steam Frame"), 1},
-                            {tr("Meta Quest"), 2},
-                            {tr("Valve Index"), 3},
-                            {tr("Vive XR Elite / Focus 3"), 4}});
+    auto* const controllers =
+        m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_CONTROLLERS,
+                               {{tr("Automatic"), 0},
+                                {tr("Steam Frame"), 1},
+                                {tr("Meta Quest"), 2},
+                                {tr("Valve Index"), 3},
+                                {tr("Vive XR Elite / Focus 3"), 4}});
+#ifdef ENABLE_VR
+    SetChoiceTips(controllers, VR::UI::SettingId::Controllers);
+#endif
   }
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_SHOW_STATS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_STATS_POSITION,
@@ -1059,10 +1082,12 @@ void VRPane::AddAutosave()
 void VRPane::AddFastForward()
 {
   auto* const layout = m_page->AddGroup(tr("Fast Forward"), VRSettingsPage::ALL);
-  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_AUDIO,
-                         {{tr("Sped Up"), 0},
-                          {tr("Normal Pitch"), 1},
-                          {tr("Muted"), 2}});
+  auto* const fast_forward_audio =
+      m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_AUDIO,
+                             {{tr("Sped Up"), 0}, {tr("Normal Pitch"), 1}, {tr("Muted"), 2}});
+#ifdef ENABLE_VR
+  SetChoiceTips(fast_forward_audio, VR::UI::SettingId::FastForwardAudio);
+#endif
 }
 
 void VRPane::AddTools(QVBoxLayout* layout)

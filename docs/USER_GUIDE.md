@@ -118,7 +118,7 @@ Immersive draws two steps over **Internal Resolution**, up to the size that cove
 
 ### Stats
 
-**Show Stats** keeps the numbers in view. **Stats Position** is **In Front**, a window you can move with a grip, or **On Wrist**, on the left controller while the back of that hand faces you. **Internal Resolution** shows the one in use. With **Dynamic Resolution** on, the row lights for a few seconds when it changes, and **Last Change** says from what to what. The **Stats** tab shows the last second with **Show Stats** off, too.
+**Show Stats** keeps the numbers in view. **Stats Position** is **In Front**, a window you can move with a grip, or **On Wrist**, on the left controller while the back of that hand faces you. **Resolution** shows the Internal Resolution in use. With **Dynamic Resolution** on, the row lights for a few seconds when it changes, and **Last Change** says from what to what. The **Stats** tab shows the last second with **Show Stats** off, too.
 
 ### Edit Controls
 

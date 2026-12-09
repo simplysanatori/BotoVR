@@ -207,7 +207,7 @@ TEST(VRStats, Text)
 
   Perf::Stats stats = MakeStats();
   auto groups = GetStatsGroups(stats);
-  EXPECT_EQ(Find(groups, "Frame Rate"), "59.9 FPS");
+  EXPECT_EQ(Find(groups, "App FPS"), "60");
   EXPECT_EQ(Find(groups, "Speed"), "100%");
   EXPECT_EQ(Find(groups, "Frame Time"), "16.7 ms");
   EXPECT_EQ(Find(groups, "Peak Frame Time"), "21.3 ms");
@@ -218,7 +218,7 @@ TEST(VRStats, Text)
   EXPECT_EQ(Find(groups, "CPU"), "43%");
   EXPECT_EQ(Find(groups, "GPU"), "87%");
   EXPECT_EQ(Find(groups, "GPU Clock"), "1050 MHz");
-  EXPECT_EQ(Find(groups, "Internal Resolution"), "3x (Dynamic)");
+  EXPECT_EQ(Find(groups, "Resolution"), "3x (Dynamic)");
   EXPECT_EQ(Find(groups, "Picture"), "1920 x 1584");
   EXPECT_EQ(Find(groups, "Dynamic Resolution"), "On, 2x to 4x");
   EXPECT_EQ(Find(groups, "Last Change"), "4x to 3x, 5 s ago");
@@ -231,11 +231,11 @@ TEST(VRStats, Text)
             (std::vector<std::string>{"Game", "Display", "Resolution", "System", "Limit"}));
 
   stats.resolution.on = false;
-  EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting 2x)");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Resolution"), "3x (setting 2x)");
   stats.setting = 3;
-  EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Resolution"), "3x");
   stats.setting = 0;
-  EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting Auto)");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Resolution"), "3x (setting Auto)");
   EXPECT_EQ(Find(GetStatsGroups(stats), "Dynamic Resolution"), "Off");
   stats.resolution.on = true;
   stats.resolution.top = 2;
@@ -300,12 +300,11 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   const auto groups = GetStatsGroups(stats);
   for (const char* const label :
        {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Clock", "GPU Time",
-        "Late Frames", "Internal Resolution", "Picture", "Last Change", "CPU Temp", "GPU Temp",
-        "Limit"})
+        "Late Frames", "Resolution", "Picture", "Last Change", "CPU Temp", "GPU Temp", "Limit"})
   {
     EXPECT_EQ(Find(groups, label), "(none)") << label;
   }
-  EXPECT_EQ(Find(groups, "Frame Rate"), "59.9 FPS");
+  EXPECT_EQ(Find(groups, "App FPS"), "60");
   const auto tiles = GetWristStats(stats);
   ASSERT_EQ(tiles.size(), static_cast<std::size_t>(WRIST_COLUMNS * WRIST_ROWS));
   EXPECT_EQ(tiles[3].value, "-");
@@ -320,15 +319,15 @@ TEST(VRStats, AChangeShowsForAFewSeconds)
 {
   Perf::Stats stats = MakeStats();
   stats.resolution.change->ago = 0.3;
-  EXPECT_TRUE(IsChanged(GetStatsGroups(stats), "Internal Resolution"));
+  EXPECT_TRUE(IsChanged(GetStatsGroups(stats), "Resolution"));
   EXPECT_TRUE(IsChanged(GetStatsGroups(stats), "Last Change"));
-  EXPECT_FALSE(IsChanged(GetStatsGroups(stats), "Frame Rate"));
+  EXPECT_FALSE(IsChanged(GetStatsGroups(stats), "App FPS"));
   EXPECT_EQ(GetWristStats(stats)[2].label, "4x to 3x");
   EXPECT_EQ(GetWristStats(stats)[2].value, "3x");
   EXPECT_TRUE(GetWristStats(stats)[2].changed);
 
   stats.resolution.change->ago = STATS_CHANGE_SECONDS;
-  EXPECT_FALSE(IsChanged(GetStatsGroups(stats), "Internal Resolution"));
+  EXPECT_FALSE(IsChanged(GetStatsGroups(stats), "Resolution"));
   EXPECT_FALSE(IsChanged(GetStatsGroups(stats), "Last Change"));
   EXPECT_EQ(GetWristStats(stats)[2].label, "Resolution");
   EXPECT_FALSE(GetWristStats(stats)[2].changed);

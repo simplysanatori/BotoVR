@@ -70,11 +70,11 @@ In Front is beside the VR menu while it is open. The tab shows the last second t
 
 | Number | What it is |
 |---|---|
-| **Frame Rate**, **Speed** | The game's frames a second, and its speed against full speed |
+| **App FPS**, **Speed** | The game's frames a second, and its speed against full speed |
 | **Frame Time**, **Peak Frame Time**, **Slow Frames** | Between two frames of the game: the average, the longest, and how many took half as long again as usual. Only with **Show Stats** on |
 | **Display**, **Late Frames** | Pictures shown a second, and refreshes that got none in time (**Every Refresh** only) |
 | **GPU Time** | What a frame takes on the GPU |
-| **Internal Resolution** | The one in use: **(Dynamic)** with **Dynamic Resolution** on, or else the setting when that is another |
+| **Resolution** | The Internal Resolution in use: **(Dynamic)** with **Dynamic Resolution** on, or else the setting when that is another |
 | **Picture** | The size the game is drawn at |
 | **Dynamic Resolution** | Off, or On with the range it moves in |
 | **Last Change** | From what to what the resolution in use changed, and how long ago |
@@ -116,17 +116,17 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 
 | Setting | What it does |
 |---|---|
-| **Optimize** | Watches 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
+| **Optimize** | Measures 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
-| **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings the world nearer |
-| **HUD Depth** | Stereoscopic 3D: moves the 2D HUD off the screen, below 0 nearer and above 0 farther. **Off** at 0 |
-| **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, as through a window. Off by default |
+| **Convergence** | Stereoscopic 3D: moves the whole 3D picture closer or farther. It is the game distance that sits at the screen, and higher brings the world nearer |
+| **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
+| **Window Parallax** | Stereoscopic 3D: move your head sideways to see around objects, like through a window. Near things slide against far ones. Off by default |
 | **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
 | **Frame Generation** | Stereoscopic 3D: in-between frames made with Lossless Scaling's frame generation (LSFG), from your own Lossless.dll. **2x** and **3x** add one or two after each of the game's frames; **60**, **90** and **120** add as many as make that many frames a second. Never more than the headset's refresh rate. The picture comes about one game frame later, and fast motion can show smearing at the edges. It starts with the next game, and waits for **Black Frame Insertion** to be off. Off by default, per game too |
 | **Import Lossless.dll** | Copies Lossless.dll from your Lossless Scaling in Steam into Boto VR's user folder (`lsfg/Lossless.dll`). In the VR menu it looks in your Steam libraries; on the settings page you pick the file. Frame Generation also finds it in Steam's libraries by itself. Lossless Scaling is not part of Boto VR: you need your own copy |
 | **Flow Scale** | How finely **Frame Generation** follows motion: 75% by default. Lower is lighter on the GPU |
 | **Internal Resolution** | How sharp the game is drawn |
-| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales with sharper edges). It takes the place of the post-processing shader while it is on. Off by default |
+| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales from the current frame). It takes the place of the post-processing shader while it is on. Off by default |
 | **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
@@ -163,7 +163,7 @@ All are off by default. In the window they are under **Advanced**.
 | Setting | What it does |
 |---|---|
 | **Immersive Mode** | Immersive or Stereoscopic 3D. The same as **Display** on **Position** |
-| **World Scale** | Game units per meter. Higher makes the world smaller. In a game, hold a grip and push that hand's stick up or down |
+| **World Scale** | How big the game world feels, in game units per metre. Higher makes the world smaller. In a game, hold a grip and push that hand's stick up or down |
 | **3D Depth** | How deep the world looks. 100% is natural |
 | **Lean Back**, **Camera Forward**, **Camera Height** | Where the camera is |
 | **Head Tracking** | **Turn and Move** (6DoF), **Turn Only** (3DoF) or **Off** |

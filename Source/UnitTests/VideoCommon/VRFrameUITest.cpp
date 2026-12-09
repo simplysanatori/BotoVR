@@ -1119,7 +1119,8 @@ TEST(VRFrameUI, AChoiceCanHaveItsOwnTooltip)
 TEST(VRFrameUI, ChoicesThatNeedItAreExplained)
 {
   for (const SettingId id :
-       {SettingId::Background, SettingId::KeyColor, SettingId::FastForwardAudio})
+       {SettingId::Background, SettingId::KeyColor, SettingId::FastForwardAudio,
+        SettingId::FramePacing, SettingId::TextureFiltering, SettingId::ShaderCompilation})
   {
     for (const SettingOption& option : GetSettingRow(id).options)
       EXPECT_FALSE(option.tooltip.empty()) << GetSettingRow(id).label << ": " << option.label;
@@ -2261,8 +2262,11 @@ TEST(VRFrameUI, SharpnessWaitsForSuperResolution)
   EXPECT_FALSE(ExplainLock(Lock::SuperResolutionOff, sharpness).empty());
   state.Set(SettingId::SuperResolution, 2.0f);
   EXPECT_EQ(GetLock(sharpness, state), Lock::None);
-  for (const SettingOption& option : GetSettingRow(SettingId::SuperResolution).options)
-    EXPECT_FALSE(option.tooltip.empty()) << option.label;
+  // Off shows the row's tooltip, the others their own.
+  const auto& choices = GetSettingRow(SettingId::SuperResolution).options;
+  EXPECT_TRUE(choices[0].tooltip.empty());
+  for (std::size_t i = 1; i < choices.size(); ++i)
+    EXPECT_FALSE(choices[i].tooltip.empty()) << choices[i].label;
 }
 
 TEST(VRFrameUI, FrameGenerationWaitsForBlackFrameInsertion)
@@ -2281,8 +2285,9 @@ TEST(VRFrameUI, FrameGenerationWaitsForBlackFrameInsertion)
   state.immersive = true;
   EXPECT_EQ(GetLock(frame_gen, state), Lock::ScreenOnly);
   EXPECT_EQ(frame_gen.options.size(), 6u);
-  for (const SettingOption& option : frame_gen.options)
-    EXPECT_FALSE(option.tooltip.empty()) << option.label;
+  EXPECT_TRUE(frame_gen.options[0].tooltip.empty());
+  for (std::size_t i = 1; i < frame_gen.options.size(); ++i)
+    EXPECT_FALSE(frame_gen.options[i].tooltip.empty()) << frame_gen.options[i].label;
   EXPECT_NE(frame_gen.tooltip.find("Lossless Scaling"), std::string::npos);
   EXPECT_NE(frame_gen.tooltip.find("LSFG"), std::string::npos);
 }

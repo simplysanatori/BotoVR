@@ -112,7 +112,7 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
   const bool changed = HasJustChanged(stats);
 
   StatsGroup game{"Game", {}};
-  game.rows.push_back({"Frame Rate", fmt::format("{:.1f} FPS", second.fps)});
+  game.rows.push_back({"App FPS", fmt::format("{:.0f}", second.fps)});
   game.rows.push_back({"Speed", fmt::format("{:.0f}%", second.speed * 100.0)});
   if (stats.frames)
   {
@@ -131,7 +131,7 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
   StatsGroup resolution{"Resolution", {}};
   if (second.efb_scale > 0)
   {
-    resolution.rows.push_back({"Internal Resolution", FormatInUse(stats), changed});
+    resolution.rows.push_back({"Resolution", FormatInUse(stats), changed});
     resolution.rows.push_back(
         {"Picture", fmt::format("{} x {}", second.efb_scale * static_cast<int>(EFB_WIDTH),
                                 second.efb_scale * static_cast<int>(EFB_HEIGHT))});
