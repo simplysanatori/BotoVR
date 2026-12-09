@@ -571,9 +571,6 @@ void VRSettingsPage::AddImmersive()
             [](float value) { return QString::asprintf("%.2f", value); });
   AddBool(layout, ALL, Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR);
   AddBool(layout, ALL, Config::GFX_VR_REMOVE_BARS);
-  AddBool(layout, ALL, Config::GFX_VR_WIIMOTE_MOTION_MODEL);
-  AddSlider(layout, ALL, Config::GFX_VR_WIIMOTE_MOTION_PITCH, -45.0f, 45.0f, 1.0f,
-            [](float value) { return QString::asprintf("%.0f°", value); });
 }
 
 void VRSettingsPage::AddHeadset()
@@ -592,6 +589,10 @@ void VRSettingsPage::AddHeadset()
             [](float value) { return QString::asprintf("%.2fx", value); });
   AddChoice<bool>(layout, ALL, Config::GFX_VR_EAGER_HEARTBEAT,
                   {{tr("Every Refresh"), true}, {tr("Match Game"), false}});
+  // The VR controllers are the Wii Remotes in both displays.
+  AddBool(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_MODEL);
+  AddSlider(layout, TWO_EYES, Config::GFX_VR_WIIMOTE_MOTION_PITCH, -45.0f, 45.0f, 1.0f,
+            [](float value) { return QString::asprintf("%.0f°", value); });
   AddSlider(layout, TWO_EYES, Config::GFX_VR_GAMMA, Config::GFX_VR_GAMMA_MIN,
             Config::GFX_VR_GAMMA_MAX, Config::GFX_VR_GAMMA_STEP, [](float value) {
               return value <= 1.01f ? tr("Off") : QString::asprintf("%.1f", value);
