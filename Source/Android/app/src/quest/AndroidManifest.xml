@@ -7,6 +7,9 @@
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
+    <!-- Update in the VR menu: the release's APK goes to Android's installer, which asks the player
+         (vr/UpdateInstaller.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <provider android:authorities="org.khronos.openxr.runtime_broker;org.khronos.openxr.system_runtime_broker" />
@@ -91,6 +94,11 @@
         <meta-data
             android:name="com.oculus.trade_cpu_for_gpu_amount"
             android:value="-1" />
+
+        <!-- Android's installer's answer to an update (vr/UpdateInstaller.kt). -->
+        <receiver
+            android:name=".vr.UpdateInstallResult"
+            android:exported="false" />
 
         <activity
             android:name=".activities.EmulationActivity"

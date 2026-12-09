@@ -24,4 +24,12 @@ object VrHome {
     // The game chosen in the menu, once.
     @JvmStatic
     external fun takeGame(): String?
+
+    // The checked APK of an update, once, for Android's installer (UpdateInstaller).
+    @JvmStatic
+    external fun takeUpdate(): String?
+
+    // Android did not install it.
+    @JvmStatic
+    external fun updateFailed()
 }

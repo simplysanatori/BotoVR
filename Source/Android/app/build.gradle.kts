@@ -85,6 +85,13 @@ android {
                 getDefaultProguardFile("proguard-android.txt"),
                 "proguard-rules.pro"
             )
+            // A build to publish: it checks for updates (Core/SelfUpdate) and its problem reports are
+            // "production". Debug builds do neither.
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DBOTOVR_RELEASE_BUILD=ON"
+                }
+            }
         }
 
         // Signed by debug key disallowing distribution on Play Store.
@@ -105,6 +112,12 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             isShrinkResources = false
+            // Signed with the debug key: no update check (the last -D wins).
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DBOTOVR_RELEASE_BUILD=OFF"
+                }
+            }
         }
 
         create("releaseDebuggable") {

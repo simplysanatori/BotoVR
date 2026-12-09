@@ -24,6 +24,10 @@ compile fmt 11.0.2 from Externals. It runs at nice 19 with four compiles at once
 
 No release key anywhere in the repo or on GitHub.
 
+The release build type checks GitHub for updates (`BOTOVR_RELEASE_BUILD=ON`); debug builds don't. Android only installs an
+update signed with the same key, so every release APK has to be signed with mine, then renamed
+`botovr-<ver>-quest.apk` and summed with `scripts/release/make-sums.sh`. On the XR Elite it only says where to copy the APK.
+
 ## What it does
 
 - The app opens in VR on the VR menu's Games tab (`VrHomeActivity`, `VideoCommon/VR/VRHome.cpp`,

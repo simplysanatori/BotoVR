@@ -31,6 +31,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/UISettings.h"
 #include "Core/Core.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/System.h"
 #include "Core/TimePlayed.h"
 #include "Core/TitleDatabase.h"
@@ -319,6 +320,8 @@ void SetHost()
            },
        .publish = [] { s_games->Publish(); }});
   Scan();
+  // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
+  SelfUpdate::Check();
 }
 
 void ClearHost()
@@ -376,6 +379,19 @@ JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_takeGame(JNIE
     path = std::exchange(s_play, {});
   }
   return path.empty() ? nullptr : ToJString(env, path);
+}
+
+// The downloaded and checked APK of an update, once, for Android's installer; null: none.
+JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_takeUpdate(JNIEnv* env, jclass)
+{
+  const std::string path = SelfUpdate::TakeApk();
+  return path.empty() ? nullptr : ToJString(env, path);
+}
+
+// Android did not install it: the menu offers it again.
+JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_updateFailed(JNIEnv*, jclass)
+{
+  SelfUpdate::InstallFailed();
 }
 }
 

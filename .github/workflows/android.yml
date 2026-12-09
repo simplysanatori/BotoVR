@@ -1,10 +1,14 @@
 # Boto VR for standalone headsets (Meta Quest 3/3S, VIVE XR Elite): one arm64-v8a APK from
 # Source/Android/build-botovr.sh. The APK is not signed: no key is ever on GitHub. I sign
-# releases myself.
+# releases myself and name the signed one botovr-<version>-quest.apk, the README's name.
 name: android
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the file name (e.g. 0.1.0); empty for an unversioned test build
+        default: ''
   push:
     branches: ['ci/**']
     tags: ['v*']
@@ -26,6 +30,17 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0             # the version name is git describe
+      - name: Version
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ] && [ "$GITHUB_REF_TYPE" = tag ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "$V" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || V=""
+          # The update check compares the program's version (CMakeLists.txt) with the release's.
+          if [ -n "$V" ]; then
+            S=$(sed -n 's/^set(BOTOVR_VERSION "\(.*\)")$/\1/p' CMakeLists.txt)
+            [ "$V" = "$S" ] || { echo "::error ::version $V is not CMakeLists.txt's $S"; exit 1; }
+          fi
+          echo "RELEASE_VERSION=${V:-$(git describe --tags --always)}" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -58,9 +73,10 @@ jobs:
           grep -q 'lib/arm64-v8a/libmain.so' list.txt || { echo "::error ::no libmain.so"; exit 1; }
           rm list.txt
           mkdir -p artifacts
-          cp "$APK" "artifacts/boto-vr-$(git describe --tags --always)-quest-unsigned.apk"
+          # Signed and renamed to botovr-<version>-quest.apk for the release (make-sums.sh).
+          cp "$APK" "artifacts/botovr-${RELEASE_VERSION}-quest-unsigned.apk"
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: boto-vr-quest-unsigned
+          name: botovr-quest-unsigned
           path: artifacts/*.apk

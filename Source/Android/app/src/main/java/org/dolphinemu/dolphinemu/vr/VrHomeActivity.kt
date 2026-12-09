@@ -39,6 +39,10 @@ class VrHomeActivity : AppCompatActivity() {
                 EmulationActivity.launch(this@VrHomeActivity, game, false)
                 return
             }
+            // Update in the menu, downloaded and checked: Android's installer asks the player.
+            val update = VrHome.takeUpdate()
+            if (update != null)
+                UpdateInstaller.install(this@VrHomeActivity, File(update))
             if (!VrHome.isRunning()) {
                 // It failed, or the runtime stopped the session while this is still in front (the
                 // headset taken off and put on again): once more, then the app closes.
@@ -88,11 +92,13 @@ class VrHomeActivity : AppCompatActivity() {
         super.onResume()
         resumed = true
         restarted = false
+        UpdateInstaller.onResume(this)
         startHome()
     }
 
     override fun onPause() {
         resumed = false
+        UpdateInstaller.onPause()
         handler.removeCallbacksAndMessages(null)
         stopHome()
         super.onPause()
