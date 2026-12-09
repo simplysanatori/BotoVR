@@ -107,10 +107,16 @@ constexpr s64 NUDGE_FIRST_NS = 400'000'000;
 constexpr s64 NUDGE_REPEAT_NS = 100'000'000;
 
 
-// The VR home: no game, the menu on the Games tab (SetHome). Its jobs run without a game.
+// The VR home: no game, the menu on the Games tab (SetHome).
 std::atomic<bool> s_home{false};
 
 void QueueJob(std::function<void(Core::System&)> job)
+{
+  Core::QueueHostJob(std::move(job));
+}
+
+// The Games tab's: at home they run without a game.
+void QueueGamesJob(std::function<void(Core::System&)> job)
 {
   Core::QueueHostJob(std::move(job), s_home.load(std::memory_order_relaxed));
 }
@@ -1766,7 +1772,7 @@ void VrUi::OpenGames()
   m_menu.games.scroll = 0.0f;
   m_game_pointed.clear();
   ReadGames();
-  QueueJob([](Core::System&) {
+  QueueGamesJob([](Core::System&) {
     if (const GamesHost* const host = GetGamesHost())
       host->publish();
   });
@@ -2030,7 +2036,7 @@ void VrUi::OpenFiles(FilePurpose purpose, std::string game)
   m_menu.files.game = std::move(game);
   m_menu.files.wanted = " ";
   StopScrolling();
-  QueueJob([purpose](Core::System&) {
+  QueueGamesJob([purpose](Core::System&) {
     std::vector<std::string> wanted;
     if (purpose == FilePurpose::Folder)
     {
@@ -2082,7 +2088,7 @@ void VrUi::StartGame()
   const FrameXr::Menu::GameEntry* const game = m_menu.games.FindGame(m_menu.games.game);
   if (!game)
     return;
-  QueueJob([path = game->path, title = game->title](Core::System&) {
+  QueueGamesJob([path = game->path, title = game->title](Core::System&) {
     const GamesHost* const host = GetGamesHost();
     const std::string refusal = host ? host->play(path) : "Games Start in Boto VR's Window";
     if (!refusal.empty())
@@ -2099,7 +2105,7 @@ void VrUi::StartGame()
 
 static void QueueCover(const std::string& path, CoverChoice choice, const std::string& image = {})
 {
-  QueueJob([path, choice, image](Core::System&) {
+  QueueGamesJob([path, choice, image](Core::System&) {
     if (const GamesHost* const host = GetGamesHost())
       host->choose_cover(path, choice, image);
   });
@@ -2124,7 +2130,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     }
     else if (option == MenuGames::Favourite)
     {
-      QueueJob([path = games.game](Core::System&) {
+      QueueGamesJob([path = games.game](Core::System&) {
         if (const GamesHost* const host = GetGamesHost())
           host->toggle_favourite(path);
       });
@@ -2147,7 +2153,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     }
     else if (option == MenuGames::Download)
     {
-      QueueJob([](Core::System&) {
+      QueueGamesJob([](Core::System&) {
         if (const GamesHost* const host = GetGamesHost())
           host->download_thumbnails();
       });
@@ -2229,7 +2235,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     }
     break;
   case MenuItem::FileAdd:
-    QueueJob([path = m_menu.files.listing.path](Core::System&) {
+    QueueGamesJob([path = m_menu.files.listing.path](Core::System&) {
       if (const GamesHost* const host = GetGamesHost())
         host->add_folder(path);
     });

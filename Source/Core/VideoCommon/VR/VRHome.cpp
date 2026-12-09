@@ -308,7 +308,11 @@ void Session::Cleanup()
 {
   m_stop.store(true, std::memory_order_release);
   if (m_host_thread.joinable())
+  {
     m_host_thread.join();
+    // What the menu queued last runs now, not in the game that comes next.
+    m_host_tick();
+  }
   if (Vulkan::g_vulkan_context)
     vkDeviceWaitIdle(Vulkan::g_vulkan_context->GetDevice());
   // The overlays' swapchains go before the session.
