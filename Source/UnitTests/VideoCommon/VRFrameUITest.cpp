@@ -872,6 +872,31 @@ TEST(VRFrameUI, GreyedRowsSayWhy)
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::AutosaveKeep), s.settings), Lock::None);
 }
 
+TEST(VRFrameUI, AChoiceCanHaveItsOwnTooltip)
+{
+  MenuWidget w;
+  w.tooltip = "The row.";
+  EXPECT_EQ(GetTooltip(w, 0), "The row.");
+  w.option_tooltips = {"The first.", ""};
+  EXPECT_EQ(GetTooltip(w, 0), "The first.");
+  EXPECT_EQ(GetTooltip(w, 1), "The row.");
+  EXPECT_EQ(GetTooltip(w, -1), "The row.");
+  EXPECT_EQ(GetTooltip(w, 2), "The row.");
+  // A locked row says why.
+  w.disabled = true;
+  EXPECT_EQ(GetTooltip(w, 0), "The row.");
+  // A drop-down without them: its menu's options have none, as before.
+  MenuState s;
+  s.tab = MenuTab::Settings;
+  s.section = MenuSection::Graphics;
+  s.open_setting = SettingId::InternalResolution;
+  for (const MenuWidget& option : VrMenu::Layout(s))
+  {
+    if (option.kind == MenuWidget::Kind::Option)
+      EXPECT_TRUE(option.tooltip.empty());
+  }
+}
+
 TEST(VRFrameUI, DropDownMenu)
 {
   MenuState s;
