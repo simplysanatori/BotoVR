@@ -2,7 +2,7 @@
 # Builds the Boto VR APK for standalone headsets (Quest 3/3S, XR Elite): one arm64-v8a APK.
 #   Source/Android/build-botovr.sh [debug|release]   (default debug)
 # debug: signed with the Android debug key. release: unsigned (sign it yourself; no key here).
-# ANDROID_SDK_ROOT (default ~/Android/Sdk) needs platforms;android-36 and ndk;28.2.13676358 (r28c).
+# ANDROID_SDK_ROOT (else ANDROID_HOME, else ~/Android/Sdk) needs platforms;android-36 and ndk;28.2.13676358 (r28c).
 # JAVA_HOME (default ~/Android/jdk-21): JDK 17 or 21. NATIVE_JOBS (default 4): compiles at once.
 set -euo pipefail
 
@@ -14,7 +14,7 @@ case "$KIND" in
     *) echo "error: debug or release, not $KIND" >&2; exit 1 ;;
 esac
 
-export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
 export ANDROID_HOME="$ANDROID_SDK_ROOT"
 if [[ -z "${JAVA_HOME:-}" && -d "$HOME/Android/jdk-21" ]]; then
     export JAVA_HOME="$HOME/Android/jdk-21"

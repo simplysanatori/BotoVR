@@ -114,9 +114,9 @@ Vec3f StatsGrab::Direction(const Vec3f& eye, const Input::Ray& ray, float distan
     const float disc = b * b - c;
     float t = distance;
     if (disc >= 0.0f) {
-        const float far = -b + std::sqrt(disc);
-        if (far > 0.0f) {
-            t = far;
+        const float far_hit = -b + std::sqrt(disc);
+        if (far_hit > 0.0f) {
+            t = far_hit;
         }
     }
     const Vec3f point = ray.origin + ray.direction * t;
