@@ -847,6 +847,8 @@ TEST(VRFrameUI, BackgroundIsAChoice)
   EXPECT_EQ(row.options[0].value, 0.0f);
   EXPECT_EQ(row.options[1].label, "Passthrough");
   EXPECT_EQ(row.options[1].value, 1.0f);
+  for (const SettingOption& option : row.options)
+    EXPECT_FALSE(option.tooltip.empty()) << option.label;
 }
 
 TEST(VRFrameUI, SliderWithStops)

@@ -224,7 +224,8 @@ std::vector<SettingRow> MakeGeneralRows()
       // The Passthrough setting: Black is off. A choice, so that more can come.
       With(MakeChoice(Background, SECTION, RowKind::Segmented, "Background",
                       "What shows behind the screen.",
-                      {{"Black", 0.0f}, {"Passthrough", 1.0f}}),
+                      {{"Black", 0.0f, "Black behind the screen."},
+                       {"Passthrough", 1.0f, "Your room behind the screen, if the headset can show it."}}),
            SettingStore::VRFile, PASSTHROUGH_DISPLAY),
       With(MakeChoice(WindowScale, SECTION, RowKind::Segmented, "Window Scale",
                       "The size of text and buttons in Boto VR's window.",
@@ -269,11 +270,12 @@ std::vector<SettingRow> MakeGeneralRows()
                 MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
                            "Which controllers the buttons are for. Automatic uses the ones SteamVR "
                            "reports.",
-                           {{"Automatic", 0.0f},
-                            {"Steam Frame", 1.0f},
-                            {"Meta Quest", 2.0f},
-                            {"Valve Index", 3.0f},
-                            {"Vive XR Elite / Focus 3", 4.0f}}));
+                           {{"Automatic", 0.0f, "The controllers SteamVR reports."},
+                            {"Steam Frame", 1.0f, "The Steam Frame's controllers."},
+                            {"Meta Quest", 2.0f, "Touch controllers, of a Quest or a Rift."},
+                            {"Valve Index", 3.0f, "Index controllers."},
+                            {"Vive XR Elite / Focus 3", 4.0f,
+                             "The controllers of a Vive XR Elite or Focus 3."}}));
   }
   // As Azahar VR's: Download Thumbnails is after it (VrMenu).
   if (UICommon::COVERS_ARE_SHOWN)
