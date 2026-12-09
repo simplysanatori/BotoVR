@@ -152,6 +152,8 @@ struct SettingOption
 {
   std::string label;
   float value = 0.0f;
+  // This choice's own tooltip, when the choices need explaining; empty: the row's.
+  std::string tooltip;
 };
 
 struct SettingRow
