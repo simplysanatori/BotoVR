@@ -70,6 +70,8 @@ struct Item
   std::string link_label;  // its button
   bool add_file = false;   // the player's own zip can be added
   bool update = false;     // installed, and a newer version is there
+  // A game this pack is for is running: no Update, Remove or Add from File over its files.
+  bool in_use = false;
   std::string installed_version;  // when known
   std::string update_version;
 
@@ -104,6 +106,10 @@ Result SetEdition(const std::string& game_id, const std::string& pack_id,
 bool StartAddFromFile(const std::string& game_id, const std::string& pack_id, const std::string& path);
 // Whether Add from File takes a file of this name here (zip; 7z and rar where they can be unpacked).
 bool IsPackFileName(const std::string& name);
+// A pack's files are being read by the running game (Item::in_use, at this moment).
+bool IsPackInUse(const std::string& pack_id);
+// Why Update, Remove and Add from File are refused while it is.
+inline constexpr const char* PACK_IN_USE = "Stop the game first: it reads these files.";
 void CancelInstall();
 
 struct Progress

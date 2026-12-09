@@ -2187,6 +2187,8 @@ void VrUi::ChangeMod(const MenuWidget& widget)
     QueueJob([list, game, id = item.id](Core::System&) {
       if (GameMods::StartInstall(list, game, id))
         s_install_started = true;
+      else if (list == GameMods::List::Mods && GameMods::IsPackInUse(id))
+        VrUi::PostToast(GameMods::PACK_IN_USE, 5000);
     });
     return;
   }

@@ -161,6 +161,7 @@ protected:
     File::SetUserPath(D_USER_IDX, m_dir + DIR_SEP);
     Internal::ResetCatalogCache();
     Internal::SetFeedLatest("");
+    Internal::SetRunningGameForTest("");  // no game running
   }
 
   void TearDown() override
@@ -168,6 +169,7 @@ protected:
     GameMods::Shutdown();
     Internal::ResetCatalogCache();
     Internal::SetFeedLatest("");
+    Internal::SetRunningGameForTest(std::nullopt);
     File::SetUserPath(D_USER_IDX, m_old_user);
     File::DeleteDirRecursively(m_dir);
   }
@@ -510,6 +512,54 @@ TEST_F(GameModsPacksTest, AddFromFile)
   EXPECT_EQ(Read(Internal::RiivolutionDir("b") + "/mkwdx/New.pul"), "new");
   EXPECT_EQ(Read(Internal::RiivolutionDir("b") + "/riivolution/b.xml"), "<wiidisc version=\"2\"/>");
   EXPECT_EQ(ItemOf("dx").state, State::On);
+}
+
+// Mario Kart Wii running: its packs' files are not replaced or removed under it.
+TEST_F(GameModsPacksTest, NothingChangesUnderTheRunningGame)
+{
+  SetCatalog(Catalog({Riiv("a", R"(,"updated":"2026-03-01")"), Riiv("b")}, DELUXE));
+  Install("a", "<wiidisc/>");
+  Write(Internal::RiivolutionDir("a") + "/old.szs", "old");
+  Internal::PackRecord record;
+  record.installed["purple"] = {"2026-02-08", false};
+  ASSERT_TRUE(Internal::SavePackRecord("dx", record));
+  ASSERT_TRUE(GameMods::SetEnabled(List::Mods, GAME, "dx", true).ok);
+
+  for (const char* running : {"RMCP01", "RMCE01"})
+  {
+    Internal::SetRunningGameForTest(running);
+    const GameMods::Item item = ItemOf("dx");
+    EXPECT_TRUE(item.in_use);
+    EXPECT_TRUE(item.update);  // still said; the check is allowed
+    EXPECT_TRUE(GameMods::IsPackInUse("dx"));
+    // Update, Remove and Add from File over the installed edition are refused.
+    EXPECT_FALSE(GameMods::StartInstall(List::Mods, GAME, "dx"));
+    const GameMods::Result removed = GameMods::Remove(List::Mods, GAME, "dx");
+    EXPECT_FALSE(removed.ok);
+    EXPECT_EQ(removed.error, GameMods::PACK_IN_USE);
+    const std::string zip = m_dir + "/purple.zip";
+    Write(zip, MakeZip({{"riivolution/a.xml", "<wiidisc/>"}}));
+    EXPECT_FALSE(GameMods::StartAddFromFile(GAME, "dx", zip));
+    EXPECT_EQ(GameMods::GetProgress().phase, GameMods::Progress::Phase::Idle);
+    EXPECT_EQ(Read(Internal::RiivolutionDir("a") + "/old.szs"), "old");
+    EXPECT_EQ(ItemOf("dx").state, State::On);
+  }
+
+  // An edition that is not installed can still be added: nothing of it is in use.
+  Internal::SetRunningGameForTest("RMCP01");
+  ASSERT_TRUE(GameMods::SetEdition(GAME, "dx", "lite").ok);
+  const std::string lite = m_dir + "/lite.zip";
+  Write(lite, MakeZip({{"riivolution/b.xml", "<wiidisc/>"}}));
+  ASSERT_TRUE(GameMods::StartAddFromFile(GAME, "dx", lite));
+  ASSERT_EQ(WaitForWorker(), GameMods::Progress::Phase::Done) << GameMods::GetProgress().error;
+
+  // Another game: all of it again.
+  Internal::SetRunningGameForTest("GALE01");
+  EXPECT_FALSE(ItemOf("dx").in_use);
+  EXPECT_FALSE(GameMods::IsPackInUse("dx"));
+  ASSERT_TRUE(GameMods::SetEdition(GAME, "dx", "purple").ok);
+  EXPECT_TRUE(GameMods::Remove(List::Mods, GAME, "dx").ok);
+  EXPECT_FALSE(File::Exists(Internal::RiivolutionDir("a")));
 }
 
 TEST(GameModsPacks, ProgressPercent)

@@ -286,9 +286,14 @@ void GameModsWidget::AddRow(const GameMods::Item& item)
     if (item.update)
     {
       auto* const update = new QPushButton(tr("Update"));
-      update->setToolTip(tr("Gets version %1.").arg(QString::fromStdString(item.update_version)));
+      update->setToolTip(item.in_use ?
+                             tr(GameMods::PACK_IN_USE) :
+                             tr("Gets version %1.").arg(QString::fromStdString(item.update_version)));
+      update->setEnabled(!item.in_use);
       connect(update, &QPushButton::clicked, this, [this, id] {
-        if (!GameMods::StartInstall(m_list, m_game_id, id))
+        if (GameMods::IsPackInUse(id))
+          ShowError(tr(GameMods::PACK_IN_USE));
+        else if (!GameMods::StartInstall(m_list, m_game_id, id))
           ShowError(tr("Another download is already running."));
         else
           ShowError({});
@@ -299,6 +304,11 @@ void GameModsWidget::AddRow(const GameMods::Item& item)
     if (item.downloads || !item.editions.empty())
     {
       auto* const remove = new QPushButton(tr("Remove"));
+      if (item.in_use)
+      {
+        remove->setEnabled(false);
+        remove->setToolTip(tr(GameMods::PACK_IN_USE));
+      }
       connect(remove, &QPushButton::clicked, this, [this, id] {
         const auto result = GameMods::Remove(m_list, m_game_id, id);
         if (result.ok)
@@ -352,7 +362,11 @@ void GameModsWidget::AddPackControls(const GameMods::Item& item, QVBoxLayout* te
   if (item.add_file)
   {
     auto* const add = new QPushButton(tr("Add from File..."));
-    add->setToolTip(tr("Installs this edition from a zip you downloaded."));
+    const auto chosen = static_cast<size_t>(std::max(item.edition, 0));
+    const bool over = chosen < item.editions.size() && item.editions[chosen].installed;
+    add->setEnabled(!(item.in_use && over));
+    add->setToolTip(item.in_use && over ? tr(GameMods::PACK_IN_USE) :
+                                          tr("Installs this edition from a zip you downloaded."));
 #if defined(_WIN32)
     const QString filter = tr("Zip Archives (*.zip)");
 #else
@@ -363,7 +377,11 @@ void GameModsWidget::AddPackControls(const GameMods::Item& item, QVBoxLayout* te
       if (path.isEmpty())
         return;
       if (!GameMods::StartAddFromFile(m_game_id, id, path.toStdString()))
-        ShowError(tr("Another install is running, or the file cannot be used."));
+      {
+        ShowError(GameMods::IsPackInUse(id) ?
+                      tr(GameMods::PACK_IN_USE) :
+                      tr("Another install is running, or the file cannot be used."));
+      }
       else
         ShowError({});
       OnTimer();

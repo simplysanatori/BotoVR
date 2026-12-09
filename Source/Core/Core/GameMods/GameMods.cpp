@@ -1496,6 +1496,13 @@ bool StartAddFromFile(const std::string& game_id, const std::string& pack_id, co
   return pack && GameIdOk(game_id) && StartPackFile(*pack, LoadEntries(List::Mods), game_id, path);
 }
 
+bool IsPackInUse(const std::string& pack_id)
+{
+  const std::vector<Pack> packs = LoadPacks();
+  const Pack* pack = FindPack(packs, pack_id);
+  return pack && PackInUse(*pack, LoadEntries(List::Mods));
+}
+
 bool IsPackFileName(const std::string& name)
 {
   return IsPackArchiveName(name);

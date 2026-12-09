@@ -962,8 +962,11 @@ void AddMods(Builder* builder, const MenuState& state)
         add.rect = {right - 176.0f, rect.Cy() - 24.0f, right, rect.Cy() + 24.0f};
         add.icon = Icon::kFolderOpen;
         add.label = "Add from File";
-        add.tooltip = "Installs this edition from a zip you downloaded.";
-        add.disabled = busy;
+        const auto pick = static_cast<std::size_t>(std::max(item.edition, 0));
+        const bool over = pick < item.editions.size() && item.editions[pick].installed;
+        add.disabled = busy || (item.in_use && over);
+        add.tooltip = item.in_use && over ? GameMods::PACK_IN_USE :
+                                            "Installs this edition from a zip you downloaded.";
       }
       continue;
     }
@@ -1013,14 +1016,21 @@ void AddMods(Builder* builder, const MenuState& state)
       MenuWidget& on = control(Kind::Switch, MenuItem::ModSwitch, 60.0f);
       on.active = item.state == GameMods::State::On;
       if (item.downloads || !item.editions.empty())
-        control(Kind::IconButton, MenuItem::ModRemove, 48.0f).icon = Icon::kRemove;
+      {
+        MenuWidget& remove = control(Kind::IconButton, MenuItem::ModRemove, 48.0f);
+        remove.icon = Icon::kRemove;
+        remove.disabled = item.in_use;
+        if (item.in_use)
+          remove.tooltip = GameMods::PACK_IN_USE;
+      }
       if (item.update)
       {
         MenuWidget& update = control(Kind::Button, MenuItem::ModUpdate, 112.0f);
         update.icon = Icon::kDownload;
         update.label = "Update";
-        update.tooltip = fmt::format("Gets version {}.", item.update_version);
-        update.disabled = busy;
+        update.tooltip = item.in_use ? std::string(GameMods::PACK_IN_USE) :
+                                       fmt::format("Gets version {}.", item.update_version);
+        update.disabled = busy || item.in_use;
       }
     }
     // What is left for the text (the references above do not outlive the next Add).

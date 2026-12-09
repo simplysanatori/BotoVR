@@ -127,6 +127,12 @@ const PackEdition& ChosenEdition(const Pack& pack, const PackRecord& record);
 // Add from File takes these here (zip, and 7z and rar where bsdtar unpacks them).
 bool IsPackArchiveName(std::string_view name);
 
+// The ID of the game running now, "" for none. Tests set their own (nullopt: the real one).
+std::string RunningGameId();
+void SetRunningGameForTest(std::optional<std::string> game_id);
+// A game whose disc one of the pack's editions is for is running: its files are in use.
+bool PackInUse(const Pack& pack, const std::vector<Entry>& entries);
+
 // The Retro Rewind version the server has now ("" until a check), and the check itself.
 std::string GetFeedLatest();
 void SetFeedLatest(std::string version);

@@ -1278,6 +1278,24 @@ TEST(VRFrameUI, PackRows)
       EXPECT_GT(w.control.W(), 250.0f);
   }
 
+  // Its game running: Update, Remove and Add from File over the installed edition are greyed, and
+  // say why.
+  dx.in_use = true;
+  dx.editions[0].installed = true;
+  widgets = VrMenu::Layout(s);
+  for (const MenuItem item : {MenuItem::ModUpdate, MenuItem::ModRemove, MenuItem::ModAddFile})
+  {
+    const auto it = std::ranges::find_if(
+        widgets, [&](const MenuWidget& w) { return w.item == item && w.index == 0; });
+    ASSERT_NE(it, widgets.end());
+    EXPECT_TRUE(it->disabled);
+    EXPECT_EQ(it->tooltip, GameMods::PACK_IN_USE);
+  }
+  EXPECT_FALSE(std::ranges::find_if(widgets, [](const MenuWidget& w) {
+                 return w.item == MenuItem::ModSwitch && w.index == 0;
+               })->disabled);
+  dx.in_use = false;
+
   // The drop-down open: one option per edition.
   s.open_mod_edition = 0;
   widgets = VrMenu::Layout(s);

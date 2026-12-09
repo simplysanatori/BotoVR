@@ -25,7 +25,10 @@
 #include "Common/Logging/Log.h"
 #include "Common/StringUtil.h"
 
+#include "Core/ConfigManager.h"
+#include "Core/Core.h"
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/System.h"
 
 namespace fs = std::filesystem;
 
@@ -155,7 +158,27 @@ std::optional<Pack> ParsePack(const picojson::value& value, std::string* why)
 
 std::mutex s_feed_mutex;
 std::string s_feed_latest;
+std::mutex s_running_mutex;
+std::optional<std::string> s_running_for_test;
 }  // namespace
+
+std::string RunningGameId()
+{
+  {
+    std::lock_guard lock{s_running_mutex};
+    if (s_running_for_test)
+      return *s_running_for_test;
+  }
+  if (Core::IsUninitialized(Core::System::GetInstance()))
+    return {};
+  return SConfig::GetInstance().GetGameID();
+}
+
+void SetRunningGameForTest(std::optional<std::string> game_id)
+{
+  std::lock_guard lock{s_running_mutex};
+  s_running_for_test = std::move(game_id);
+}
 
 const PackEdition* Pack::Find(std::string_view edition) const
 {
@@ -600,6 +623,12 @@ const Pack* FindPack(const std::vector<Pack>& packs, std::string_view id)
   return it == packs.end() ? nullptr : &*it;
 }
 
+bool PackInUse(const Pack& pack, const std::vector<Entry>& entries)
+{
+  const std::string running = RunningGameId();
+  return !running.empty() && PackForGame(pack, entries, running, std::nullopt);
+}
+
 bool InPack(const std::vector<Pack>& packs, std::string_view entry_id)
 {
   return std::ranges::any_of(packs, [&](const Pack& p) { return p.FindEntry(entry_id) != nullptr; });
@@ -673,6 +702,7 @@ std::vector<Item> PackItemsLocked(const std::vector<Pack>& packs, const std::vec
       std::tie(item.installed_version, item.update_version) = Versions(pack, record, chosen, *about);
       item.update = !item.update_version.empty();
     }
+    item.in_use = PackInUse(pack, entries);
     items.push_back(std::move(item));
   }
   return items;
@@ -727,6 +757,8 @@ Result RemovePackLocked(const Pack& pack, const std::vector<Entry>& entries,
   const Chosen c = Choose(pack, entries);
   if (!c.entry)
     return {false, "This edition is not installed."};
+  if (Installed(*c.edition) && PackInUse(pack, entries))
+    return {false, PACK_IN_USE};
   if (const Result r = SetEnabledLocked(List::Mods, game_id, *c.entry, false); !r.ok)
     return r;
   std::error_code ec;
@@ -749,6 +781,9 @@ bool StartPackInstall(const Pack& pack, const std::vector<Entry>& entries,
   job.kind = Job::Kind::Install;
   if (Installed(*c.edition))
   {
+    // Not under the running game's feet; the check for a newer version still runs.
+    if (PackInUse(pack, entries))
+      return false;
     const auto [have, newer] = Versions(pack, LoadPackRecord(pack.id), *c.edition, *c.entry);
     if (newer.empty())
       return false;
@@ -768,7 +803,7 @@ bool StartPackFile(const Pack& pack, const std::vector<Entry>& entries, const st
   const Chosen c = Choose(pack, entries);
   std::error_code ec;
   if (!c.entry || !IsPackArchiveName(PathToString(StringToPath(path).filename())) ||
-      !fs::is_regular_file(StringToPath(path), ec))
+      !fs::is_regular_file(StringToPath(path), ec) || (Installed(*c.edition) && PackInUse(pack, entries)))
   {
     return false;
   }
