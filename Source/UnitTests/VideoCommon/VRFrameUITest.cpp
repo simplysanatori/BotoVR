@@ -1243,6 +1243,83 @@ TEST(VRFrameUI, ModRows)
   }
 }
 
+TEST(VRFrameUI, PackRows)
+{
+  MenuState s;
+  s.tab = MenuTab::Mods;
+  s.mods.resize(2);
+  GameMods::Item& dx = s.mods[0];
+  dx.state = GameMods::State::On;
+  dx.downloads = true;
+  dx.add_file = true;
+  dx.update = true;
+  dx.update_version = "2026-03-01";
+  dx.link = "https://example.com/x";
+  dx.link_label = "Get It";
+  dx.editions.resize(3);
+  dx.editions[2].disc = true;
+  s.mods[1].state = GameMods::State::Off;
+  const auto count = [](const std::vector<MenuWidget>& widgets, MenuItem item, int index) {
+    return std::ranges::count_if(
+        widgets, [&](const MenuWidget& w) { return w.item == item && w.index == index; });
+  };
+  auto widgets = VrMenu::Layout(s);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModUpdate, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModRemove, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModEdition, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFile, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModLink, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 1), 1);  // after the pack's two rows
+  EXPECT_EQ(count(widgets, MenuItem::PopupOption, 0), 0);
+  for (const MenuWidget& w : widgets)
+  {
+    if (w.kind == MenuWidget::Kind::Mod)
+      EXPECT_GT(w.control.W(), 250.0f);
+  }
+
+  // Its game running: Update, Remove and Add from File over the installed edition are greyed, and
+  // say why.
+  dx.in_use = true;
+  dx.editions[0].installed = true;
+  widgets = VrMenu::Layout(s);
+  for (const MenuItem item : {MenuItem::ModUpdate, MenuItem::ModRemove, MenuItem::ModAddFile})
+  {
+    const auto it = std::ranges::find_if(
+        widgets, [&](const MenuWidget& w) { return w.item == item && w.index == 0; });
+    ASSERT_NE(it, widgets.end());
+    EXPECT_TRUE(it->disabled);
+    EXPECT_EQ(it->tooltip, GameMods::PACK_IN_USE);
+  }
+  EXPECT_FALSE(std::ranges::find_if(widgets, [](const MenuWidget& w) {
+                 return w.item == MenuItem::ModSwitch && w.index == 0;
+               })->disabled);
+  dx.in_use = false;
+
+  // The drop-down open: one option per edition.
+  s.open_mod_edition = 0;
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::PopupOption, &MenuWidget::item), 3);
+
+  // A disc image: Add Folder instead of the switch, no Add from File.
+  s.open_mod_edition = -1;
+  dx.edition = 2;
+  dx.add_file = false;
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFolder, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 0), 0);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFile, 0), 0);
+
+  // Add from File's page on the Mods tab.
+  s.page = MenuPage::Files;
+  s.files.purpose = FilePurpose::Archive;
+  s.files.listing.readable = true;
+  s.files.listing.rows = {{"pack.zip", "/x/pack.zip", false, 0}};
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::FileRow, &MenuWidget::item), 1);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::FileAdd, &MenuWidget::item), 0);
+}
+
 TEST(VRFrameUI, FrameNames)
 {
   using namespace ciface::OpenXR;

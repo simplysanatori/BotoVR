@@ -130,6 +130,8 @@ add_library(core
   GameMods/GameMods.h
   GameMods/GameModsInternal.h
   GameMods/Install.cpp
+  GameMods/Packs.cpp
+  GameMods/Packs.h
   SelfUpdate/Release.cpp
   SelfUpdate/Release.h
   SelfUpdate/SelfUpdate.cpp
@@ -879,6 +881,9 @@ configure_file(SelfUpdate/botovr_update_config.h.in
                "${CMAKE_CURRENT_BINARY_DIR}/SelfUpdate/botovr_update_config.h" @ONLY)
 set_source_files_properties(SelfUpdate/SelfUpdate.cpp PROPERTIES
   INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/SelfUpdate")
+# The same for GameMods: a test build may point Retro Rewind's feed at a local server.
+set_source_files_properties(GameMods/Install.cpp PROPERTIES
+  COMPILE_DEFINITIONS "BOTOVR_MODS_TEST_HOOKS=${BOTOVR_UPDATE_TEST_HOOKS_VALUE}")
 
 if(USE_RETRO_ACHIEVEMENTS)
   target_link_libraries(core PUBLIC rcheevos)

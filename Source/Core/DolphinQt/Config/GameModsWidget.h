@@ -31,6 +31,8 @@ private:
   void SetList(GameMods::List list);
   void Reload();
   void AddRow(const GameMods::Item& item);
+  // A pack's: its edition, Add from File, where to get it.
+  void AddPackControls(const GameMods::Item& item, QVBoxLayout* text);
   void OnTimer();
   void ShowError(const QString& text);
   void MarkChanged();
@@ -39,6 +41,7 @@ private:
   u16 m_revision;
   GameMods::List m_list = GameMods::List::Mods;
   GameMods::Progress::Phase m_last_phase;
+  u32 m_serial = 0;  // GameMods::GetSerial at the last Reload
 
   QPushButton* m_mods_button;
   QPushButton* m_textures_button;

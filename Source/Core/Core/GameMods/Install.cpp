@@ -2,7 +2,9 @@
 // Licensed under GPLv3 or any later version
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Downloads, unpacking and the one worker thread of GameMods.
+// Downloads, unpacking and the one worker thread of GameMods. Retro Rewind's feed and Add from File
+// follow KartFrame's kartframe-mods (github.com/simplysanatori/KartFrame,
+// runtime/tools/mods/mods_tool.cpp: GetRetroRewind, RunJob), ported to this worker.
 
 #include <algorithm>
 #include <array>
@@ -11,6 +13,7 @@
 #include <fstream>
 #include <functional>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -44,6 +47,7 @@ extern char** environ;
 #include "Common/StringUtil.h"
 
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/GameMods/Packs.h"
 
 namespace fs = std::filesystem;
 
@@ -57,10 +61,28 @@ constexpr const char* CATALOG_URL =
 
 std::atomic_bool s_cancel;     // the player cancelled the install
 std::atomic_bool s_shutdown;   // the program is closing
-std::mutex s_thread_mutex;     // the two threads below and s_busy
+std::mutex s_thread_mutex;     // the three threads below and s_busy
 std::thread s_worker;
 std::thread s_refresh;
+std::thread s_check;  // Retro Rewind's newest version
 bool s_busy = false;
+std::atomic<u32> s_serial{0};
+
+// A test build may point the feed and the downloads at a local server; nothing else is fetched then.
+std::string TestUrl()
+{
+#if BOTOVR_MODS_TEST_HOOKS
+  if (const char* url = std::getenv("BOTOVR_MODS_TEST_URL"); url && *url)
+    return url;
+#endif
+  return {};
+}
+
+std::string FeedBase()
+{
+  const std::string test = TestUrl();
+  return test.empty() ? std::string(RR_FEED) : test + "RetroRewind/";
+}
 
 std::mutex s_progress_mutex;
 Progress s_progress;
@@ -114,10 +136,20 @@ bool KnownHost(const std::string& host)
          host.ends_with(".gamebanana.com");
 }
 
-bool UrlAllowed(const std::string& url, const std::string& from_host, const std::string& entry_host)
+// Retro Rewind's server and its file host, for a pack from its feed only.
+bool FeedHost(const std::string& host)
 {
+  return host == "update.rwfc.net" || host == "cdn.update.rwfc.net";
+}
+
+bool UrlAllowed(const std::string& url, const std::string& from_host, const std::string& entry_host,
+                bool feed = false)
+{
+  if (const std::string test = TestUrl(); !test.empty() && url.starts_with(test))
+    return true;
   const std::string host = HostOf(url);
-  return !host.empty() && (host == from_host || host == entry_host || KnownHost(host));
+  return !host.empty() &&
+         (host == from_host || host == entry_host || KnownHost(host) || (feed && FeedHost(host)));
 }
 
 std::string UrlEncode(std::string_view s)
@@ -281,17 +313,28 @@ struct Resolved
 struct Fetcher
 {
   std::string entry_host;
+  bool feed = false;   // Retro Rewind's hosts too
+  bool quiet = false;  // the update check: no progress, only the program's end stops it
   u64 base_done = 0;   // bytes of the earlier parts
   u64 total_hint = 0;  // all parts, when known
+  // A job of several steps: this download is percent span_from to span_to of it.
+  int span_from = -1, span_to = -1;
 
   Common::HttpRequest::ProgressCallback Callback()
   {
     return [this](s64 total, s64 now, s64, s64) {
+      if (quiet)
+        return !s_shutdown.load();
       if (Stopped())
         return false;
       SetProgress([&](GameMods::Progress& p) {
         p.bytes_done = base_done + static_cast<u64>(std::max<s64>(now, 0));
         p.bytes_total = total_hint ? total_hint : (total > 0 ? base_done + static_cast<u64>(total) : 0);
+        if (span_from >= 0 && total > 0)
+        {
+          p.percent = span_from + static_cast<int>((span_to - span_from) *
+                                                   std::clamp<s64>(now, 0, total) / total);
+        }
       });
       return true;
     };
@@ -299,13 +342,14 @@ struct Fetcher
 
   std::string NoReply() const
   {
-    return Stopped() ? "Cancelled." : "There is no connection to the site, or it stopped answering.";
+    return Stopped() && !quiet ? "Cancelled." :
+                                 "There is no connection to the site, or it stopped answering.";
   }
 
   // A small page (JSON or HTML). "" or a sentence.
   std::string GetPage(const std::string& url, std::string* body, int* code = nullptr)
   {
-    if (!UrlAllowed(url, "", entry_host))
+    if (!UrlAllowed(url, "", entry_host, feed))
       return "The address is not one this list may use.";
     Common::HttpRequest http{std::chrono::seconds{15}, Callback()};
     const auto response = http.Get(url, {{"User-Agent", USER_AGENT}, {"Accept", "*/*"}},
@@ -464,7 +508,7 @@ struct Fetcher
   {
     int confirms = 0;
     std::string from_host = HostOf(url);
-    if (!UrlAllowed(url, from_host, entry_host))
+    if (!UrlAllowed(url, from_host, entry_host, feed))
       return "The download address is not one this list may use.";
     for (int hop = 0; hop < 12; ++hop)
     {
@@ -480,7 +524,7 @@ struct Fetcher
       if (code >= 300 && code < 400 && !redirect.empty())
       {
         const std::string host = HostOf(redirect);
-        if (!UrlAllowed(redirect, HostOf(url), entry_host))
+        if (!UrlAllowed(redirect, HostOf(url), entry_host, feed))
           return "The download was sent to a site this list may not use.";
         url = redirect;
         from_host = host;
@@ -560,8 +604,11 @@ bool AppendFile(const std::string& from, const std::string& to)
   return in.good() || in.eof() ? out.good() : false;
 }
 
-// The whole install of one entry, up to switching it on. "" or a sentence.
-std::string Install(const Entry& entry, const std::string& game_id)
+void RemoveJunk(const std::string& dir);
+std::vector<fs::path> Children(const fs::path& dir);
+
+// The whole install of one entry, up to its files in place. "" or a sentence.
+std::string Install(const Entry& entry, const std::string&)
 {
   const std::string work = WorkDir(entry.list, entry.id);
   const std::string part = work + ".part";
@@ -599,9 +646,14 @@ std::string Install(const Entry& entry, const std::string& game_id)
       if (!Common::CaseInsensitiveEquals(hash, entry.sha256))
         return "The download is not the file the list expects.";
     }
-    SetProgress([](Progress& p) { p.phase = Progress::Phase::Unpacking; });
+    SetProgress([](Progress& p) {
+      p.phase = Progress::Phase::Unpacking;
+      p.percent = 0;
+    });
     const std::string dir = work + "/p" + std::to_string(dirs.size());
-    const std::string error = ExtractArchive(pending, dir, s_cancel);
+    const std::string error = ExtractArchive(pending, dir, s_cancel, [](u64 done, u64 total) {
+      SetProgress([&](Progress& p) { p.percent = total ? static_cast<int>(done * 100 / total) : 0; });
+    });
     fs::remove(pending, ec);
     pending.clear();
     if (error.empty())
@@ -616,6 +668,7 @@ std::string Install(const Entry& entry, const std::string& game_id)
     SetProgress([&](Progress& p) {
       p.phase = Progress::Phase::Downloading;
       p.bytes_done = done;
+      p.percent = -1;
     });
     Resolved resolved;
     if (const std::string error = fetcher.Resolve(entry.parts[i], &resolved); !error.empty())
@@ -661,22 +714,218 @@ std::string Install(const Entry& entry, const std::string& game_id)
   const std::string merged = work + "/merged";
   if (const std::string error = MergeParts(dirs, merged, entry.list == List::Textures); !error.empty())
     return error;
-  const std::string error = entry.list == List::Textures ? FinishTexturePack(merged, entry) :
-                                                           FinishRiivolution(merged, entry);
-  if (!error.empty())
-    return error;
+  return entry.list == List::Textures ? FinishTexturePack(merged, entry) :
+                                        FinishRiivolution(merged, entry);
+}
 
+void SetPercent(int percent)
+{
+  SetProgress([&](Progress& p) { p.percent = std::clamp(percent, 0, 100); });
+}
+
+std::function<void(u64, u64)> UnpackProgress(int from, int to)
+{
+  return [from, to](u64 done, u64 total) {
+    SetProgress([&](Progress& p) {
+      p.phase = Progress::Phase::Unpacking;
+      p.percent = from + (total ? static_cast<int>((to - from) * std::min(done, total) / total) : 0);
+    });
+  };
+}
+
+// Downloads one file of a job of several steps into path; percent from..to while it comes.
+std::string FetchStep(Fetcher& fetcher, const std::string& url, const std::string& path, int from, int to)
+{
+  SetProgress([&](Progress& p) {
+    p.phase = Progress::Phase::Downloading;
+    p.percent = from;
+  });
+  fetcher.span_from = from;
+  fetcher.span_to = to;
+  fetcher.base_done = 0;
+  fetcher.total_hint = 0;
+  File::IOFile file(path, "wb");
+  if (!file)
+    return "The download file could not be created.";
+  if (const std::string error = fetcher.Download(url, &file); !error.empty())
+    return error;
+  file.Flush();
+  if (!file.Close())
+    return "The download file could not be written.";
+  return {};
+}
+
+// Retro Rewind's three lists.
+std::string FetchFeed(Fetcher& fetcher, RrFeed* feed)
+{
+  std::array<std::string, 3> texts;
+  static constexpr std::array<const char*, 3> NAMES = {
+      "RetroRewindInstall.txt", "RetroRewindVersion.txt", "RetroRewindDelete.txt"};
+  for (size_t i = 0; i < NAMES.size(); ++i)
+  {
+    int code = 0;
+    if (const std::string error = fetcher.GetPage(FeedBase() + NAMES[i], &texts[i], &code);
+        !error.empty())
+    {
+      return error;
+    }
+    if (code != 200)
+      return "Retro Rewind's server did not answer.";
+  }
+  auto parsed = ParseRrFeed(texts[0], texts[1], texts[2]);
+  if (!parsed)
+    return "Retro Rewind's server did not name a download.";
+  *feed = std::move(*parsed);
+  return {};
+}
+
+// Retro Rewind from its own server (upstream's RetroRewindPack.kt, by way of KartFrame): the full zip
+// when nothing is installed, then every newer update in order, each with the deletions of its
+// version. An installed pack only gets the updates.
+std::string InstallFeed(const Job& job)
+{
+  const Entry& entry = job.entry;
+  const std::string dir = RiivolutionDir(entry.id);
+  const std::string work = WorkDir(entry.list, entry.id);
+  const std::string part = work + ".part";
+  std::error_code ec;
+  File::CreateFullPath(work + "/");
+  fs::remove_all(work, ec);
+  fs::create_directories(work, ec);
+  Common::ScopeGuard cleanup{[&] {
+    fs::remove(part, ec);
+    fs::remove_all(work, ec);
+  }};
+
+  Fetcher fetcher;
+  fetcher.feed = true;
+  SetPercent(0);
+  RrFeed feed;
+  if (const std::string error = FetchFeed(fetcher, &feed); !error.empty())
+    return error;
+  SetFeedLatest(feed.Latest());
+
+  std::string have = job.kind == Job::Kind::Update ? ReadRrVersion(dir) : "";
+  std::string target = dir;
+  int from = 0;
+  if (have.empty())
+  {
+    const auto space = fs::space(fs::path(File::GetUserPath(D_LOAD_IDX)), ec);
+    const u64 needed = entry.size * 2 + (64ULL << 20);
+    if (!ec && space.available < needed)
+      return SpaceError(needed);
+    if (const std::string error = FetchStep(fetcher, feed.install, part, 0, 70); !error.empty())
+      return error;
+    target = work + "/full";
+    const std::string error = ExtractArchive(part, target, s_cancel, UnpackProgress(70, 85));
+    fs::remove(part, ec);
+    if (!error.empty())
+      return error;
+    have = ReadRrVersion(target);
+    if (have.empty())
+      return "The Retro Rewind download has no version.";
+    from = 85;
+  }
+
+  const std::vector<RrStep> steps = PlanRrUpdate(feed, have);
+  for (size_t i = 0; i < steps.size(); ++i)
+  {
+    const int a = from + static_cast<int>((99 - from) * i / steps.size());
+    const int b = from + static_cast<int>((99 - from) * (i + 1) / steps.size());
+    if (const std::string error = FetchStep(fetcher, steps[i].url, part, a, a + (b - a) * 3 / 4);
+        !error.empty())
+    {
+      return error;
+    }
+    const std::string unpacked = work + "/update";
+    fs::remove_all(unpacked, ec);
+    std::string error = ExtractArchive(part, unpacked, s_cancel, UnpackProgress(a + (b - a) * 3 / 4, b));
+    fs::remove(part, ec);
+    if (error.empty())
+      error = ApplyRrStep(target, unpacked, steps[i]);
+    fs::remove_all(unpacked, ec);
+    if (!error.empty())
+      return error;
+  }
+  if (target != dir)
+    return FinishRiivolution(target, entry);
+  return {};
+}
+
+// The player's own archive: unpacked next to the pack (the file itself stays where it is), wrapper
+// folders dropped until the entry's XML is found.
+std::string InstallFile(const Job& job)
+{
+  const Entry& entry = job.entry;
+  const std::string work = WorkDir(entry.list, entry.id);
+  std::error_code ec;
+  File::CreateFullPath(work + "/");
+  fs::remove_all(work, ec);
+  Common::ScopeGuard cleanup{[&] { fs::remove_all(work, ec); }};
+
+  const u64 size = File::GetSize(job.file);
+  const auto space = fs::space(fs::path(File::GetUserPath(D_LOAD_IDX)), ec);
+  const u64 needed = size * 2 + (64ULL << 20);
+  if (!ec && space.available < needed)
+    return SpaceError(needed);
+  SetProgress([](Progress& p) {
+    p.phase = Progress::Phase::Unpacking;
+    p.percent = 0;
+  });
+  const std::string unpacked = work + "/file";
+  if (const std::string error = ExtractArchive(job.file, unpacked, s_cancel, UnpackProgress(0, 99));
+      !error.empty())
+  {
+    return error;
+  }
+  RemoveJunk(unpacked);
+  fs::path root(unpacked);
+  while (FindXml(root.string(), entry.xml).empty())
+  {
+    const auto kids = Children(root);
+    if (kids.size() != 1 || !fs::is_directory(kids[0], ec))
+      return "The file has no Riivolution file for this pack.";
+    root = kids[0];
+  }
+  return FinishRiivolution(root.string(), entry);
+}
+
+// What is installed, and the switch: a new install is switched on (its pack's other editions off),
+// an update keeps what the game had.
+std::string Finish(const Job& job)
+{
   std::lock_guard lock{StateMutex()};
-  const Result on = SetEnabledLocked(entry.list, game_id, entry, true);
+  RecordPackInstall(job);
+  if (job.kind == Job::Kind::Update)
+  {
+    if (!RiivolutionOnLocked(job.game_id, job.entry.id))
+      return {};
+    // The XML may be another one now.
+    const Result on = SetEnabledLocked(job.entry.list, job.game_id, job.entry, true);
+    return on.ok ? "" : on.error;
+  }
+  const Result on = job.pack_id.empty() ?
+                        SetEnabledLocked(job.entry.list, job.game_id, job.entry, true) :
+                        SetEditionEnabledLocked(job.entry, job.siblings, job.game_id, true);
   return on.ok ? "" : on.error;
 }
 
-void Run(Entry entry, std::string game_id)
+void Run(Job job)
 {
-  const std::string error = Install(entry, game_id);
+  const Entry& entry = job.entry;
+  const bool feed = !entry.parts.empty() && entry.parts[0].type == "retro_rewind_feed";
+  std::string error = job.kind == Job::Kind::AddFile ? InstallFile(job) :
+                      feed                           ? InstallFeed(job) :
+                                                       Install(entry, job.game_id);
+  if (error.empty())
+    error = Finish(job);
   SetProgress([&](Progress& p) {
     if (error.empty())
+    {
       p.phase = Progress::Phase::Done;
+      if (p.percent >= 0)
+        p.percent = 100;
+    }
     else if (Stopped())
       p.phase = Progress::Phase::Cancelled;
     else
@@ -685,6 +934,7 @@ void Run(Entry entry, std::string game_id)
   });
   if (!error.empty() && !Stopped())
     WARN_LOG_FMT(COMMON, "GameMods: install of {} failed: {}", entry.id, error);
+  ++s_serial;
   std::lock_guard lock{s_thread_mutex};
   s_busy = false;
 }
@@ -803,7 +1053,8 @@ std::vector<fs::path> Children(const fs::path& dir)
 }
 }  // namespace
 
-std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel)
+std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel,
+                       const std::function<void(u64, u64)>& progress)
 {
   void* reader = mz_zip_reader_create();
   Common::ScopeGuard delete_guard{[&] { mz_zip_reader_delete(&reader); }};
@@ -835,6 +1086,9 @@ std::string ExtractZip(const std::string& zip, const std::string& dir, const std
   const fs::path root(dir);
   fs::create_directories(root, ec);
   size_t index = 0;
+  u64 written = 0;
+  if (progress)
+    progress(0, total);
   std::vector<u8> buffer(1 << 16);
   for (int32_t rc = mz_zip_reader_goto_first_entry(reader); rc == MZ_OK;
        rc = mz_zip_reader_goto_next_entry(reader), ++index)
@@ -863,6 +1117,9 @@ std::string ExtractZip(const std::string& zip, const std::string& dir, const std
         break;
       if (!out.WriteBytes(buffer.data(), static_cast<size_t>(n)))
         return "A file could not be written (is the disk full?).";
+      written += static_cast<u64>(n);
+      if (progress && (written & ~u64{0xFFFFF}) != ((written - static_cast<u64>(n)) & ~u64{0xFFFFF}))
+        progress(written, total);
       if (cancel || s_shutdown)
         return "Cancelled.";
     }
@@ -870,7 +1127,8 @@ std::string ExtractZip(const std::string& zip, const std::string& dir, const std
   return CheckTree(dir);
 }
 
-std::string ExtractArchive(const std::string& archive, const std::string& dir, const std::atomic_bool& cancel)
+std::string ExtractArchive(const std::string& archive, const std::string& dir, const std::atomic_bool& cancel,
+                           const std::function<void(u64, u64)>& progress)
 {
   std::array<char, 6> magic{};
   {
@@ -879,7 +1137,7 @@ std::string ExtractArchive(const std::string& archive, const std::string& dir, c
       return "The download is empty.";
   }
   if (std::memcmp(magic.data(), "PK", 2) == 0)
-    return ExtractZip(archive, dir, cancel);
+    return ExtractZip(archive, dir, cancel, progress);
   static constexpr char SEVEN_ZIP[] = {'7', 'z', '\xBC', '\xAF', '\x27', '\x1C'};
   if (std::memcmp(magic.data(), SEVEN_ZIP, 6) != 0 && std::memcmp(magic.data(), "Rar!", 4) != 0)
     return "The download is not a zip, 7z or rar file.";
@@ -922,6 +1180,11 @@ void MergeInto(const fs::path& from, const fs::path& to)
   }
 }
 }  // namespace
+
+void MergeTree(const std::string& from, const std::string& to)
+{
+  MergeInto(from, to);
+}
 
 std::string MergeParts(const std::vector<std::string>& dirs, const std::string& out, bool drop_wrappers)
 {
@@ -988,6 +1251,14 @@ std::string FinishRiivolution(const std::string& unpacked, const Entry& entry)
 
 bool StartWorker(const Entry& entry, const std::string& game_id)
 {
+  Job job;
+  job.entry = entry;
+  job.game_id = game_id;
+  return StartWorker(job);
+}
+
+bool StartWorker(const Job& job)
+{
   std::lock_guard lock{s_thread_mutex};
   if (s_busy || s_shutdown)
     return false;
@@ -997,28 +1268,42 @@ bool StartWorker(const Entry& entry, const std::string& game_id)
   s_cancel = false;
   SetProgress([&](Progress& p) {
     p = {};
-    p.phase = Progress::Phase::Downloading;
-    p.id = entry.id;
-    p.name = entry.name;
-    p.bytes_total = entry.size;
+    p.phase = job.kind == Job::Kind::AddFile ? Progress::Phase::Unpacking :
+                                                Progress::Phase::Downloading;
+    // The list's row: the pack's.
+    p.id = job.pack_id.empty() ? job.entry.id : job.pack_id;
+    p.name = job.entry.name;
+    p.bytes_total = job.kind == Job::Kind::Install ? job.entry.size : 0;
+    if (job.kind != Job::Kind::Install || !job.pack_id.empty())
+      p.percent = 0;
   });
-  s_worker = std::thread(Run, entry, game_id);
+  s_worker = std::thread(Run, job);
   return true;
+}
+
+void BumpSerial()
+{
+  ++s_serial;
 }
 
 void StopWorkers()
 {
   s_shutdown = true;
-  std::thread worker, refresh;
+  std::thread worker, refresh, check;
   {
     std::lock_guard lock{s_thread_mutex};
     worker = std::move(s_worker);
     refresh = std::move(s_refresh);
+    check = std::move(s_check);
   }
   if (worker.joinable())
     worker.join();
   if (refresh.joinable())
     refresh.join();
+  if (check.joinable())
+    check.join();
+  // Nothing runs now (tests run one after another in one process).
+  SetProgress([](Progress& p) { p = {}; });
   s_shutdown = false;
 }
 }  // namespace GameMods::Internal
@@ -1048,6 +1333,8 @@ void RefreshCatalogAsync()
   last = now;
   if (s_refresh.joinable())
     s_refresh.join();
+  if (!TestUrl().empty())
+    return;
   s_refresh = std::thread([] {
     for (const List list : {List::Mods, List::Textures})
     {
@@ -1063,10 +1350,51 @@ void RefreshCatalogAsync()
         continue;
       const std::string path = CatalogCachePath(list);
       File::CreateFullPath(path);
-      if (File::WriteStringToFile(path + ".new", text))
-        File::Rename(path + ".new", path);
+      if (File::WriteStringToFile(path + ".new", text) && File::Rename(path + ".new", path))
+        ++s_serial;
     }
   });
+}
+
+void CheckUpdatesAsync()
+{
+  static std::chrono::steady_clock::time_point last{};
+  std::lock_guard lock{s_thread_mutex};
+  const auto now = std::chrono::steady_clock::now();
+  if (s_shutdown || (last != std::chrono::steady_clock::time_point{} && now - last < std::chrono::minutes(10)))
+    return;
+  // Only a pack from the feed asks the feed; nothing is sent without one.
+  bool installed = false;
+  for (const Pack& pack : LoadPacks())
+  {
+    std::error_code ec;
+    installed |= pack.feed && !pack.editions.empty() &&
+                 fs::is_directory(RiivolutionDir(pack.editions.front().entry), ec);
+  }
+  if (!installed)
+    return;
+  last = now;
+  if (s_check.joinable())
+    s_check.join();
+  s_check = std::thread([] {
+    Fetcher fetcher;
+    fetcher.feed = true;
+    fetcher.quiet = true;
+    std::string body;
+    int code = 0;
+    if (!fetcher.GetPage(FeedBase() + "RetroRewindVersion.txt", &body, &code).empty() || code != 200)
+      return;
+    if (const std::string latest = RrLatest(body); !latest.empty() && latest != GetFeedLatest())
+    {
+      SetFeedLatest(latest);
+      ++s_serial;
+    }
+  });
+}
+
+u32 GetSerial()
+{
+  return s_serial;
 }
 }  // namespace GameMods
 
