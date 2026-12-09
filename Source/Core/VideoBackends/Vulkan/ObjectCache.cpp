@@ -23,6 +23,7 @@
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
+#include "VideoCommon/VR/eye_foveation.h"
 
 #ifdef ENABLE_VR
 #include "VideoCommon/VR/OpenXRManager.h"
@@ -38,6 +39,7 @@ ObjectCache::ObjectCache() = default;
 ObjectCache::~ObjectCache()
 {
   DestroyEFBFragmentDensityMap();
+  DestroyEFBShadingRate();
   DestroyPipelineCache();
   DestroySamplers();
   DestroyPipelineLayouts();
@@ -433,7 +435,7 @@ VkRenderPass ObjectCache::GetRenderPass(VkFormat color_format, VkFormat depth_fo
                                         u32 multisamples, VkAttachmentLoadOp load_op,
                                         u8 additional_attachment_count, bool multiview,
                                         VkFormat additional_color_format,
-                                        bool fragment_density_map)
+                                        bool fragment_density_map, bool shading_rate)
 {
   if (additional_color_format == VK_FORMAT_UNDEFINED)
     additional_color_format = color_format;
@@ -442,12 +444,29 @@ VkRenderPass ObjectCache::GetRenderPass(VkFormat color_format, VkFormat depth_fo
     ERROR_LOG_FMT(VIDEO, "Fragment density map render pass requested without device support.");
     fragment_density_map = false;
   }
+  if (shading_rate && (!g_vulkan_context->SupportsShadingRateFoveation() ||
+                       multisamples != 1 || fragment_density_map))
+  {
+    ERROR_LOG_FMT(VIDEO, "Shading rate render pass requested without device support.");
+    shading_rate = false;
+  }
   auto key = std::tie(color_format, depth_format, multisamples, load_op,
                       additional_attachment_count, multiview, additional_color_format,
-                      fragment_density_map);
+                      fragment_density_map, shading_rate);
   auto it = m_render_pass_cache.find(key);
   if (it != m_render_pass_cache.end())
     return it->second;
+
+  if (shading_rate)
+  {
+    const VkRenderPass rate_pass =
+        CreateShadingRateRenderPass(color_format, depth_format, load_op,
+                                    additional_attachment_count, multiview,
+                                    additional_color_format);
+    if (rate_pass != VK_NULL_HANDLE)
+      m_render_pass_cache.emplace(key, rate_pass);
+    return rate_pass;
+  }
 
   VkAttachmentReference depth_reference;
   VkAttachmentReference* depth_reference_ptr = nullptr;
@@ -559,6 +578,110 @@ VkRenderPass ObjectCache::GetRenderPass(VkFormat color_format, VkFormat depth_fo
   }
 
   m_render_pass_cache.emplace(key, pass);
+  return pass;
+}
+
+// The render pass of GetRenderPass with a fragment shading rate attachment last, which needs
+// vkCreateRenderPass2. Single sample (the multiview EFB).
+VkRenderPass ObjectCache::CreateShadingRateRenderPass(VkFormat color_format, VkFormat depth_format,
+                                                      VkAttachmentLoadOp load_op,
+                                                      u8 additional_attachment_count,
+                                                      bool multiview,
+                                                      VkFormat additional_color_format)
+{
+  if (!vkCreateRenderPass2KHR)
+  {
+    ERROR_LOG_FMT(VIDEO, "vkCreateRenderPass2KHR is missing.");
+    return VK_NULL_HANDLE;
+  }
+  const auto attachment = [](VkFormat format, VkAttachmentLoadOp load, VkAttachmentStoreOp store,
+                             VkImageLayout layout) {
+    VkAttachmentDescription2 description = {VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2};
+    description.format = format;
+    description.samples = VK_SAMPLE_COUNT_1_BIT;
+    description.loadOp = load;
+    description.storeOp = store;
+    description.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    description.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    description.initialLayout = layout;
+    description.finalLayout = layout;
+    return description;
+  };
+  const auto reference = [](u32 index, VkImageLayout layout, VkImageAspectFlags aspect) {
+    VkAttachmentReference2 ref = {VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2};
+    ref.attachment = index;
+    ref.layout = layout;
+    ref.aspectMask = aspect;
+    return ref;
+  };
+
+  std::vector<VkAttachmentDescription2> attachments;
+  std::vector<VkAttachmentReference2> color_references;
+  VkAttachmentReference2 depth_reference = {};
+  bool has_depth = false;
+  if (color_format != VK_FORMAT_UNDEFINED)
+  {
+    color_references.push_back(reference(static_cast<u32>(attachments.size()),
+                                         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                         VK_IMAGE_ASPECT_COLOR_BIT));
+    attachments.push_back(attachment(color_format, load_op, VK_ATTACHMENT_STORE_OP_STORE,
+                                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
+  }
+  if (depth_format != VK_FORMAT_UNDEFINED)
+  {
+    depth_reference =
+        reference(static_cast<u32>(attachments.size()),
+                  VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_ASPECT_DEPTH_BIT);
+    has_depth = true;
+    attachments.push_back(attachment(depth_format, load_op, VK_ATTACHMENT_STORE_OP_STORE,
+                                     VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL));
+  }
+  for (u8 i = 0; i < additional_attachment_count; i++)
+  {
+    color_references.push_back(reference(static_cast<u32>(attachments.size()),
+                                         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                         VK_IMAGE_ASPECT_COLOR_BIT));
+    attachments.push_back(attachment(additional_color_format, load_op,
+                                     VK_ATTACHMENT_STORE_OP_STORE,
+                                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL));
+  }
+  // The shading rate image: read only, and always the last attachment (VKFramebuffer).
+  const VkAttachmentReference2 rate_reference =
+      reference(static_cast<u32>(attachments.size()),
+                VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR, 0);
+  attachments.push_back(attachment(VK_FORMAT_R8_UINT, VK_ATTACHMENT_LOAD_OP_LOAD,
+                                   VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                                   VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR));
+
+  const u32 texel = g_vulkan_context->GetShadingRateTexelSize();
+  VkFragmentShadingRateAttachmentInfoKHR rate_info = {
+      VK_STRUCTURE_TYPE_FRAGMENT_SHADING_RATE_ATTACHMENT_INFO_KHR};
+  rate_info.pFragmentShadingRateAttachment = &rate_reference;
+  rate_info.shadingRateAttachmentTexelSize = {texel, texel};
+
+  VkSubpassDescription2 subpass = {VK_STRUCTURE_TYPE_SUBPASS_DESCRIPTION_2};
+  subpass.pNext = &rate_info;
+  subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  // As the multiview render passes of GetRenderPass: both eyes, no correlation mask.
+  subpass.viewMask = multiview ? 0x3u : 0u;
+  subpass.colorAttachmentCount = static_cast<u32>(color_references.size());
+  subpass.pColorAttachments = color_references.empty() ? nullptr : color_references.data();
+  subpass.pDepthStencilAttachment = has_depth ? &depth_reference : nullptr;
+
+  VkRenderPassCreateInfo2 pass_info = {VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO_2};
+  pass_info.attachmentCount = static_cast<u32>(attachments.size());
+  pass_info.pAttachments = attachments.data();
+  pass_info.subpassCount = 1;
+  pass_info.pSubpasses = &subpass;
+
+  VkRenderPass pass = VK_NULL_HANDLE;
+  const VkResult res =
+      vkCreateRenderPass2KHR(g_vulkan_context->GetDevice(), &pass_info, nullptr, &pass);
+  if (res != VK_SUCCESS)
+  {
+    LOG_VULKAN_ERROR(res, "vkCreateRenderPass2KHR (shading rate) failed: ");
+    return VK_NULL_HANDLE;
+  }
   return pass;
 }
 
@@ -956,6 +1079,313 @@ void ObjectCache::UpdateEFBFragmentDensityMap()
                key.level, key.eye_tangents[0][0], key.eye_tangents[0][1], key.eye_tangents[0][2],
                key.eye_tangents[0][3], key.region[2], key.region[3], key.region[0], key.region[1],
                counts[0] * 100 / total, counts[1] * 100 / total, counts[2] * 100 / total);
+}
+
+VkImageView ObjectCache::GetEFBShadingRateView(u32 fb_width, u32 fb_height, u32 layers)
+{
+  if (!g_vulkan_context->SupportsShadingRateFoveation())
+    return VK_NULL_HANDLE;
+  if (m_efb_rate_view != VK_NULL_HANDLE && m_efb_rate_fb_width == fb_width &&
+      m_efb_rate_fb_height == fb_height && m_efb_rate_layers == layers)
+  {
+    return m_efb_rate_view;
+  }
+
+  DestroyEFBShadingRate();
+  const u32 texel = g_vulkan_context->GetShadingRateTexelSize();
+  const u32 width = (fb_width + texel - 1) / texel;
+  const u32 height = (fb_height + texel - 1) / texel;
+
+  const VkImageCreateInfo image_info = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+                                        nullptr,
+                                        0,
+                                        VK_IMAGE_TYPE_2D,
+                                        VK_FORMAT_R8_UINT,
+                                        {width, height, 1},
+                                        1,
+                                        layers,
+                                        VK_SAMPLE_COUNT_1_BIT,
+                                        VK_IMAGE_TILING_OPTIMAL,
+                                        VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR |
+                                            VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                                        VK_SHARING_MODE_EXCLUSIVE,
+                                        0,
+                                        nullptr,
+                                        VK_IMAGE_LAYOUT_UNDEFINED};
+  VmaAllocationCreateInfo alloc_info = {};
+  alloc_info.flags = VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT;
+  alloc_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+  VkResult res = vmaCreateImage(g_vulkan_context->GetMemoryAllocator(), &image_info, &alloc_info,
+                                &m_efb_rate_image, &m_efb_rate_alloc, nullptr);
+  if (res != VK_SUCCESS)
+  {
+    LOG_VULKAN_ERROR(res, "vmaCreateImage (EFB shading rate) failed: ");
+    m_efb_rate_image = VK_NULL_HANDLE;
+    m_efb_rate_alloc = VK_NULL_HANDLE;
+    return VK_NULL_HANDLE;
+  }
+
+  // vkCmdUpdateBuffer works in whole words.
+  const VkDeviceSize buffer_size =
+      (static_cast<VkDeviceSize>(width) * height * layers + 3) & ~VkDeviceSize{3};
+  const VkBufferCreateInfo buffer_info = {
+      VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+      nullptr,
+      0,
+      buffer_size,
+      VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+      VK_SHARING_MODE_EXCLUSIVE,
+      0,
+      nullptr};
+  res = vmaCreateBuffer(g_vulkan_context->GetMemoryAllocator(), &buffer_info, &alloc_info,
+                        &m_efb_rate_buffer, &m_efb_rate_buffer_alloc, nullptr);
+  if (res != VK_SUCCESS)
+  {
+    LOG_VULKAN_ERROR(res, "vmaCreateBuffer (EFB shading rate) failed: ");
+    m_efb_rate_buffer = VK_NULL_HANDLE;
+    m_efb_rate_buffer_alloc = VK_NULL_HANDLE;
+    DestroyEFBShadingRate();
+    return VK_NULL_HANDLE;
+  }
+
+  const VkImageViewCreateInfo view_info = {
+      VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+      nullptr,
+      0,
+      m_efb_rate_image,
+      layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
+      VK_FORMAT_R8_UINT,
+      {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+       VK_COMPONENT_SWIZZLE_IDENTITY},
+      {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers}};
+  res = vkCreateImageView(g_vulkan_context->GetDevice(), &view_info, nullptr, &m_efb_rate_view);
+  if (res != VK_SUCCESS)
+  {
+    LOG_VULKAN_ERROR(res, "vkCreateImageView (EFB shading rate) failed: ");
+    m_efb_rate_view = VK_NULL_HANDLE;
+    DestroyEFBShadingRate();
+    return VK_NULL_HANDLE;
+  }
+
+  m_efb_rate_fb_width = fb_width;
+  m_efb_rate_fb_height = fb_height;
+  m_efb_rate_layers = layers;
+  m_efb_rate_width = width;
+  m_efb_rate_height = height;
+  m_efb_rate_texel = texel;
+  const EFBRateInputs inputs = GetEFBRateInputs();
+  UploadEFBShadingRate(MakeEFBShadingRateImage(inputs), true);
+  m_efb_rate_key = inputs.key;
+  INFO_LOG_FMT(VIDEO, "Vulkan: EFB shading rate image ready: {}x{} texels of {} px, x{} layers.",
+               width, height, texel, layers);
+  return m_efb_rate_view;
+}
+
+ObjectCache::EFBRateInputs ObjectCache::GetEFBRateInputs() const
+{
+  EFBRateInputs inputs;
+  inputs.rings = VR::Foveation::ClampRings(
+      g_ActiveConfig.vr_foveation_inner_ring, g_ActiveConfig.vr_foveation_middle_ring,
+      g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate);
+
+  // As the density map of Smart Foveated EFB: the game's 3D view spans the displayed frame region
+  // with each eye's whole field of view, so tangents of an eye are a point of that region.
+  const float scale_x = static_cast<float>(m_efb_rate_fb_width) / EFB_WIDTH;
+  const float scale_y = static_cast<float>(m_efb_rate_fb_height) / EFB_HEIGHT;
+  std::array<float, 4> region = {0.f, 0.f, static_cast<float>(m_efb_rate_fb_width),
+                                 static_cast<float>(m_efb_rate_fb_height)};
+  std::array<VR::Foveation::Fov, 2> fovs{};
+  fovs.fill({-1.f, 1.f, 1.f, -1.f});
+  std::optional<std::array<std::array<float, 2>, 2>> gaze;
+#ifdef ENABLE_VR
+  if (VR::g_openxr)
+  {
+    const auto& views = VR::g_openxr->GetEyeViews();
+    for (u32 eye = 0; eye < 2; ++eye)
+    {
+      const XrFovf& fov = views[eye].fov;
+      if (fov.angleRight - fov.angleLeft > 0.0f && fov.angleUp - fov.angleDown > 0.0f)
+      {
+        fovs[eye] = {std::tan(fov.angleLeft), std::tan(fov.angleRight), std::tan(fov.angleUp),
+                     std::tan(fov.angleDown)};
+      }
+    }
+    gaze = VR::g_openxr->GetEyeGaze();
+  }
+  const VR::VRFrameRegion frame_region = VR::GetVRFrameRegion();
+  if (frame_region.valid && frame_region.width > 0 && frame_region.height > 0)
+  {
+    region = {frame_region.left * scale_x, frame_region.top * scale_y,
+              frame_region.width * scale_x, frame_region.height * scale_y};
+  }
+#endif
+  inputs.gaze_used = gaze.has_value();
+  inputs.region = region;
+
+  const float texel = static_cast<float>(std::max(m_efb_rate_texel, 1u));
+  const float region_w = std::max(region[2], 1.0f);
+  const float region_h = std::max(region[3], 1.0f);
+  inputs.key = {static_cast<int>(inputs.rings.inner_pct),
+                static_cast<int>(inputs.rings.middle_pct),
+                static_cast<int>(inputs.rings.middle_rate),
+                static_cast<int>(inputs.rings.outer_rate),
+                static_cast<int>(std::lround(region[0])),
+                static_cast<int>(std::lround(region[1])),
+                static_cast<int>(std::lround(region[2])),
+                static_cast<int>(std::lround(region[3]))};
+  for (u32 layer = 0; layer < std::min(m_efb_rate_layers, 2u); ++layer)
+  {
+    // One layer for both eyes: between them.
+    std::array<float, 2> centre{};
+    const u32 first = m_efb_rate_layers > 1 ? layer : 0;
+    const u32 last = m_efb_rate_layers > 1 ? layer : 1;
+    for (u32 eye = first; eye <= last; ++eye)
+    {
+      const auto point = VR::Foveation::PicturePoint(
+          fovs[eye], gaze ? (*gaze)[eye] : std::array<float, 2>{0.f, 0.f});
+      centre[0] += point[0] / static_cast<float>(last - first + 1);
+      centre[1] += point[1] / static_cast<float>(last - first + 1);
+    }
+    // On the middle of a texel: the image changes only when the centre moves to another one.
+    const int texel_x =
+        static_cast<int>(std::floor((region[0] + centre[0] * region_w) / texel));
+    const int texel_y =
+        static_cast<int>(std::floor((region[1] + centre[1] * region_h) / texel));
+    inputs.centre[layer] = {((static_cast<float>(texel_x) + 0.5f) * texel - region[0]) / region_w,
+                            ((static_cast<float>(texel_y) + 0.5f) * texel - region[1]) / region_h};
+    inputs.key[8 + layer * 2] = texel_x;
+    inputs.key[9 + layer * 2] = texel_y;
+  }
+  return inputs;
+}
+
+std::vector<u8> ObjectCache::MakeEFBShadingRateImage(const EFBRateInputs& inputs) const
+{
+  const std::size_t layer_size = static_cast<std::size_t>(m_efb_rate_width) * m_efb_rate_height;
+  std::vector<u8> data(layer_size * m_efb_rate_layers);
+  for (u32 layer = 0; layer < m_efb_rate_layers; ++layer)
+  {
+    VR::Foveation::FillRateLayer(data.data() + layer * layer_size, m_efb_rate_width,
+                                 m_efb_rate_height, m_efb_rate_texel, m_efb_rate_texel,
+                                 inputs.region, inputs.centre[std::min(layer, 1u)][0],
+                                 inputs.centre[std::min(layer, 1u)][1], inputs.rings);
+  }
+  return data;
+}
+
+void ObjectCache::UploadEFBShadingRate(const std::vector<u8>& data, bool initial)
+{
+  DrainRecordingWorkerForDirectAccess();
+  // The init command buffer runs before the frame's own in the same submit; the barriers order it
+  // after the render passes of earlier submits that read the image.
+  VkCommandBuffer cmd = g_command_buffer_mgr->GetCurrentInitCommandBuffer();
+  const u32 layers = m_efb_rate_layers;
+
+  VkMemoryBarrier buffer_barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr,
+                                    VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                                    VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT};
+  VkImageMemoryBarrier image_barrier = {
+      VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+      nullptr,
+      initial ? VkAccessFlags{0} :
+                VkAccessFlags{VK_ACCESS_FRAGMENT_SHADING_RATE_ATTACHMENT_READ_BIT_KHR},
+      VK_ACCESS_TRANSFER_WRITE_BIT,
+      initial ? VK_IMAGE_LAYOUT_UNDEFINED :
+                VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR,
+      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+      VK_QUEUE_FAMILY_IGNORED,
+      VK_QUEUE_FAMILY_IGNORED,
+      m_efb_rate_image,
+      {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layers}};
+  vkCmdPipelineBarrier(cmd,
+                       VK_PIPELINE_STAGE_TRANSFER_BIT |
+                           (initial ? VkPipelineStageFlags{VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT} :
+                                      VkPipelineStageFlags{
+                                          VK_PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR}),
+                       VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &buffer_barrier, 0, nullptr, 1,
+                       &image_barrier);
+
+  // At most 65536 bytes a call, in whole words.
+  constexpr std::size_t MAX_UPDATE = 65536;
+  const std::size_t total = (data.size() + 3) & ~std::size_t{3};
+  std::vector<u8> padded;
+  const u8* bytes = data.data();
+  if (total != data.size())
+  {
+    padded = data;
+    padded.resize(total, 0);
+    bytes = padded.data();
+  }
+  for (std::size_t offset = 0; offset < total; offset += MAX_UPDATE)
+  {
+    vkCmdUpdateBuffer(cmd, m_efb_rate_buffer, offset, std::min(MAX_UPDATE, total - offset),
+                      bytes + offset);
+  }
+  vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
+                       &buffer_barrier, 0, nullptr, 0, nullptr);
+
+  const VkBufferImageCopy copy = {0,         0,
+                                  0,         {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, layers},
+                                  {0, 0, 0}, {m_efb_rate_width, m_efb_rate_height, 1}};
+  vkCmdCopyBufferToImage(cmd, m_efb_rate_buffer, m_efb_rate_image,
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+
+  image_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  image_barrier.dstAccessMask = VK_ACCESS_FRAGMENT_SHADING_RATE_ATTACHMENT_READ_BIT_KHR;
+  image_barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  image_barrier.newLayout = VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR;
+  vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                       VK_PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR, 0, 0, nullptr,
+                       0, nullptr, 1, &image_barrier);
+  ++m_efb_rate_uploads;
+}
+
+void ObjectCache::UpdateEFBShadingRate()
+{
+  if (m_efb_rate_image == VK_NULL_HANDLE)
+    return;
+  const EFBRateInputs inputs = GetEFBRateInputs();
+  ++m_efb_rate_frames;
+  if (inputs.gaze_used)
+    ++m_efb_rate_gaze_frames;
+  if (inputs.key != m_efb_rate_key)
+  {
+    UploadEFBShadingRate(MakeEFBShadingRateImage(inputs), false);
+    m_efb_rate_key = inputs.key;
+  }
+  if (m_efb_rate_frames >= 600)
+  {
+    INFO_LOG_FMT(VIDEO, "Eye-Tracked Foveation: gaze in {} of {} frames, {} uploads.",
+                 m_efb_rate_gaze_frames, m_efb_rate_frames, m_efb_rate_uploads);
+    m_efb_rate_frames = 0;
+    m_efb_rate_gaze_frames = 0;
+    m_efb_rate_uploads = 0;
+  }
+}
+
+void ObjectCache::DestroyEFBShadingRate()
+{
+  if (m_efb_rate_view != VK_NULL_HANDLE)
+  {
+    g_command_buffer_mgr->DeferImageViewDestruction(m_efb_rate_view);
+    m_efb_rate_view = VK_NULL_HANDLE;
+  }
+  if (m_efb_rate_image != VK_NULL_HANDLE)
+  {
+    g_command_buffer_mgr->DeferImageDestruction(m_efb_rate_image, m_efb_rate_alloc);
+    m_efb_rate_image = VK_NULL_HANDLE;
+    m_efb_rate_alloc = VK_NULL_HANDLE;
+  }
+  if (m_efb_rate_buffer != VK_NULL_HANDLE)
+  {
+    g_command_buffer_mgr->DeferBufferDestruction(m_efb_rate_buffer, m_efb_rate_buffer_alloc);
+    m_efb_rate_buffer = VK_NULL_HANDLE;
+    m_efb_rate_buffer_alloc = VK_NULL_HANDLE;
+  }
+  m_efb_rate_fb_width = 0;
+  m_efb_rate_fb_height = 0;
+  m_efb_rate_layers = 0;
+  m_efb_rate_key.reset();
 }
 
 void ObjectCache::DestroyEFBFragmentDensityMap()

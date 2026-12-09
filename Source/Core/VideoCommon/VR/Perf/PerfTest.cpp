@@ -54,6 +54,7 @@ constexpr KeySpec KEYS[] = {
     {"AsyncEFBCopies", Kind::Bool, false},
     {"NonBlockingPerfQueries", Kind::Bool, false},
     {"SkipOverwrittenClears", Kind::Bool, false},
+    {"SplitGpuWork", Kind::Bool, false},
     {"InternalResolution", Kind::Int, false},
     {"ShaderCompilationMode", Kind::ShaderMode, false},
     {"EagerHeartbeat", Kind::Bool, false},
@@ -196,6 +197,8 @@ void ApplySetting(std::string_view key_name, std::string_view value)
     SetKey(Config::GFX_VR_NON_BLOCKING_PERF_QUERIES, b);
   else if (n == "SkipOverwrittenClears")
     SetKey(Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS, b);
+  else if (n == "SplitGpuWork")
+    SetKey(Config::GFX_VR_SPLIT_GPU_WORK, b);
   else if (n == "InternalResolution")
     SetKey(Config::GFX_EFB_SCALE, i);
   else if (n == "ShaderCompilationMode")

@@ -22,6 +22,8 @@ The first Boto VR release, with new art.
 - **Optimize**: 10 seconds of play set **Internal Resolution** and **Dynamic Resolution**
 - **Super Resolution**: AMD CAS or SGSR 1, with **Sharpness**, off by default
 - **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or 60, 90 or 120 FPS, with **Flow Scale** and **Import Lossless.dll**, off by default
+- **Split GPU Work** in the performance settings, for a headset that freezes at a high Internal Resolution
+- **Eye-Tracked Foveation**: less detail away from where you look, with Azahar VR's ring settings
 - **Report a Problem** in the Help menu and in the VR menu's settings, with **Controls Page** and **About Boto VR**
 - **Download Game Covers** and **Download Thumbnails** in the VR menu's settings
 - Azahar VR's names and order: **Reset Position**, the rail and the Main tab

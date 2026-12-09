@@ -8,7 +8,7 @@
 # for all of it; the headset has to be on (only seconds with the game running count).
 #
 # Keys: DynamicResolution, AsyncEFBCopies, NonBlockingPerfQueries, SkipOverwrittenClears,
-#       InternalResolution (0 is Auto), ShaderCompilationMode, EagerHeartbeat
+#       SplitGpuWork, InternalResolution (0 is Auto), ShaderCompilationMode, EagerHeartbeat
 # Pin Emulation Threads and Performance Hint only apply at a game start: set them in the
 # settings, not here.
 # ShaderCompilationMode: 0 Specialized (default), 1 Exclusive Ubershaders, 2 Hybrid Ubershaders,

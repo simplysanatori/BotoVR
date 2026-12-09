@@ -271,6 +271,7 @@ const Info<bool> GFX_VR_ASYNC_EFB_COPIES{{System::GFX, "VR", "AsyncEFBCopies"}, 
 const Info<bool> GFX_VR_EFB_COPY_DIAGNOSTICS{{System::GFX, "VR", "EFBCopyDiagnostics"}, false};
 const Info<bool> GFX_VR_NON_BLOCKING_PERF_QUERIES{{System::GFX, "VR", "NonBlockingPerfQueries"}, false};
 const Info<bool> GFX_VR_SKIP_OVERWRITTEN_CLEARS{{System::GFX, "VR", "SkipOverwrittenClears"}, false};
+const Info<bool> GFX_VR_SPLIT_GPU_WORK{{System::GFX, "VR", "SplitGpuWork"}, false};
 const Info<bool> GFX_VR_PERF_LOG{{System::GFX, "VR", "PerfLog"}, false};
 #if defined(__ANDROID__) && defined(ENABLE_VR)
 constexpr bool DEFAULT_VR_ANDROID_DIRECT_TO_HMD = true;
@@ -349,6 +350,11 @@ const Info<bool> GFX_VR_FOVEATION_DYNAMIC{{System::GFX, "VR", "DynamicFoveation"
 // per-game where the EFB pass runs long and uninterrupted.
 const Info<bool> GFX_VR_EFB_FOVEATION{{System::GFX, "VR", "FoveateEFB"}, false};
 const Info<bool> GFX_VR_SMART_EFB_FOVEATION{{System::GFX, "VR", "SmartFoveateEFB"}, false};
+const Info<bool> GFX_VR_EYE_TRACKED_FOVEATION{{System::GFX, "VR", "EyeTrackedFoveation"}, false};
+const Info<int> GFX_VR_FOVEATION_INNER_RING{{System::GFX, "VR", "FoveationInnerRing"}, 40};
+const Info<int> GFX_VR_FOVEATION_MIDDLE_RING{{System::GFX, "VR", "FoveationMiddleRing"}, 70};
+const Info<int> GFX_VR_FOVEATION_MIDDLE_RATE{{System::GFX, "VR", "FoveationMiddleRate"}, 2};
+const Info<int> GFX_VR_FOVEATION_OUTER_RATE{{System::GFX, "VR", "FoveationOuterRate"}, 4};
 // Graphics.Hacks
 
 const Info<bool> GFX_HACK_EFB_ACCESS_ENABLE{{System::GFX, "Hacks", "EFBAccessEnable"}, false};

@@ -614,6 +614,10 @@ void HotkeyScheduler::Run()
         {
           OSD::AddMessage("Stereoscopic 3D or Immersive: turn Foveated Rendering off to switch");
         }
+        else if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
+        {
+          OSD::AddMessage("Stereoscopic 3D or Immersive: turn Eye-Tracked Foveation off to switch");
+        }
         else
         {
           const bool to_stereo_screen = mode == OpenXRPresentationMode::Immersive;

@@ -233,6 +233,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("AsyncEFBCopies", Config::GFX_VR_ASYNC_EFB_COPIES);
   ClearAppliedVRSetting("NonBlockingPerfQueries", Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   ClearAppliedVRSetting("SkipOverwrittenClears", Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  ClearAppliedVRSetting("SplitGpuWork", Config::GFX_VR_SPLIT_GPU_WORK);
   ClearAppliedVRSetting("ForcedVBIFrequency", Config::GFX_VR_FORCED_VBI_FREQUENCY);
   ClearAppliedVRSetting("AutoVBIFromHMD", Config::GFX_VR_AUTO_VBI_FROM_HMD);
   ClearAppliedVRSetting("ExactScreenDepth", Config::GFX_VR_EXACT_SCREEN_DEPTH);
@@ -258,6 +259,11 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("DynamicFoveation", Config::GFX_VR_FOVEATION_DYNAMIC);
   ClearAppliedVRSetting("FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ClearAppliedVRSetting("SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
+  ClearAppliedVRSetting("EyeTrackedFoveation", Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  ClearAppliedVRSetting("FoveationInnerRing", Config::GFX_VR_FOVEATION_INNER_RING);
+  ClearAppliedVRSetting("FoveationMiddleRing", Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  ClearAppliedVRSetting("FoveationMiddleRate", Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  ClearAppliedVRSetting("FoveationOuterRate", Config::GFX_VR_FOVEATION_OUTER_RATE);
   ClearAppliedVRSetting("Passthrough", Config::GFX_VR_PASSTHROUGH);
   ClearAppliedVRSetting("Background", Config::GFX_VR_BACKGROUND);
   ClearAppliedVRSetting("ChromaKeyColor", Config::GFX_VR_CHROMA_KEY_COLOR);
@@ -341,6 +347,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "AsyncEFBCopies", Config::GFX_VR_ASYNC_EFB_COPIES);
   ApplyVRSetting(values, "NonBlockingPerfQueries", Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   ApplyVRSetting(values, "SkipOverwrittenClears", Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  ApplyVRSetting(values, "SplitGpuWork", Config::GFX_VR_SPLIT_GPU_WORK);
   const bool has_forced_vbi_frequency = values.find("ForcedVBIFrequency") != values.end();
   ApplyVRSetting(values, "ForcedVBIFrequency", Config::GFX_VR_FORCED_VBI_FREQUENCY);
   if (!has_forced_vbi_frequency)
@@ -394,6 +401,11 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "DynamicFoveation", Config::GFX_VR_FOVEATION_DYNAMIC);
   ApplyVRSetting(values, "FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ApplyVRSetting(values, "SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
+  ApplyVRSetting(values, "EyeTrackedFoveation", Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  ApplyVRSetting(values, "FoveationInnerRing", Config::GFX_VR_FOVEATION_INNER_RING);
+  ApplyVRSetting(values, "FoveationMiddleRing", Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  ApplyVRSetting(values, "FoveationMiddleRate", Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  ApplyVRSetting(values, "FoveationOuterRate", Config::GFX_VR_FOVEATION_OUTER_RATE);
   const bool has_passthrough = values.find("Passthrough") != values.end();
   ApplyVRSetting(values, "Passthrough", Config::GFX_VR_PASSTHROUGH);
   ApplyVRSetting(values, "Background", Config::GFX_VR_BACKGROUND);

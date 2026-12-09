@@ -1286,6 +1286,23 @@ CreateFramebufferInternal(VKTexture* color_attachment, VKTexture* depth_attachme
   }
   const bool use_fdm = fdm_view != VK_NULL_HANDLE;
 
+  // Eye-Tracked Foveation: the EFB family takes the shading rate image instead, matching the
+  // shading_rate bit of the GX pipelines' framebuffer state.
+  const bool use_rate = !use_fdm && is_current_efb && use_multiview &&
+                        g_framebuffer_manager->IsEFBShadingRate();
+  VkImageView rate_view = VK_NULL_HANDLE;
+  if (use_rate)
+  {
+    rate_view = g_object_cache->GetEFBShadingRateView(
+        width, height, g_vulkan_context->HasLayeredShadingRateAttachments() ? layers : 1);
+    if (rate_view == VK_NULL_HANDLE)
+    {
+      ERROR_LOG_FMT(VIDEO, "EFB shading rate image creation failed; EFB pipelines expect it, so "
+                           "framebuffer creation cannot continue.");
+      return nullptr;
+    }
+  }
+
   // The plain twin of a foveated EFB framebuffer (EFBFoveationScheduler) has the same
   // attachments minus the density map.
   VkFramebuffer plain_fb = VK_NULL_HANDLE;
@@ -1331,19 +1348,22 @@ CreateFramebufferInternal(VKTexture* color_attachment, VKTexture* depth_attachme
   // GetRenderPass() reference it at the same index (after color/depth/additional).
   if (use_fdm)
     attachment_views.push_back(fdm_view);
+  // The same for the shading rate image.
+  if (use_rate)
+    attachment_views.push_back(rate_view);
 
   VkRenderPass load_render_pass = g_object_cache->GetRenderPass(
       vk_color_format, vk_depth_format, samples, VK_ATTACHMENT_LOAD_OP_LOAD,
       static_cast<u8>(additional_color_attachments.size()), use_multiview,
-      additional_color_format, use_fdm);
+      additional_color_format, use_fdm, use_rate);
   VkRenderPass discard_render_pass = g_object_cache->GetRenderPass(
       vk_color_format, vk_depth_format, samples, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
       static_cast<u8>(additional_color_attachments.size()), use_multiview,
-      additional_color_format, use_fdm);
+      additional_color_format, use_fdm, use_rate);
   VkRenderPass clear_render_pass = g_object_cache->GetRenderPass(
       vk_color_format, vk_depth_format, samples, VK_ATTACHMENT_LOAD_OP_CLEAR,
       static_cast<u8>(additional_color_attachments.size()), use_multiview,
-      additional_color_format, use_fdm);
+      additional_color_format, use_fdm, use_rate);
   if (load_render_pass == VK_NULL_HANDLE || discard_render_pass == VK_NULL_HANDLE ||
       clear_render_pass == VK_NULL_HANDLE)
   {

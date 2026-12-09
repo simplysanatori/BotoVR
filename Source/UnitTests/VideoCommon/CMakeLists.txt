@@ -9,6 +9,7 @@ add_dolphin_test(VulkanSamplerDescriptorSetCacheTest VulkanSamplerDescriptorSetC
 if(ENABLE_VR)
   add_dolphin_test(CameraAnchorMathTest CameraAnchorMathTest.cpp)
   add_dolphin_test(DrawDepthTest DrawDepthTest.cpp)
+  add_dolphin_test(EyeFoveationTest EyeFoveationTest.cpp)
   add_dolphin_test(ElementsOverrideKeysTest ElementsOverrideKeysTest.cpp)
   add_dolphin_test(OverrideSuppressionTest OverrideSuppressionTest.cpp)
   add_dolphin_test(PatchFlagsTest PatchFlagsTest.cpp)

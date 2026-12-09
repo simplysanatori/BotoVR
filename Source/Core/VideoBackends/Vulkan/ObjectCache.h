@@ -10,8 +10,10 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <vector>
 
 #include "Common/CommonTypes.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "Common/HookableEvent.h"
 #include "Common/LinearDiskCache.h"
 
@@ -64,7 +66,14 @@ public:
                              VkAttachmentLoadOp load_op, u8 additional_attachment_count = 0,
                              bool multiview = false,
                              VkFormat additional_color_format = VK_FORMAT_UNDEFINED,
-                             bool fragment_density_map = false);
+                             bool fragment_density_map = false, bool shading_rate = false);
+
+  // Eye-Tracked Foveation: view of the EFB's shading rate image (R8_UINT, a layer per eye),
+  // (re)created when the EFB size or layer count changes. UpdateEFBShadingRate, at each frame
+  // end, centres each eye's rings on where it looks (VR/eye_foveation.h) and uploads the image
+  // when it changed, in the command stream: no wait for the GPU.
+  VkImageView GetEFBShadingRateView(u32 fb_width, u32 fb_height, u32 layers);
+  void UpdateEFBShadingRate();
 
   // VR foveation: view of Dolphin's own fragment density map for the EFB render pass
   // (as opposed to the runtime-owned maps attached to the OpenXR swapchains). Lazily
@@ -100,6 +109,24 @@ private:
   bool ValidatePipelineCache(const u8* data, size_t data_length);
   void DestroyPipelineCache();
   void DestroyEFBFragmentDensityMap();
+  void DestroyEFBShadingRate();
+  VkRenderPass CreateShadingRateRenderPass(VkFormat color_format, VkFormat depth_format,
+                                           VkAttachmentLoadOp load_op,
+                                           u8 additional_attachment_count, bool multiview,
+                                           VkFormat additional_color_format);
+  // What the shading rate image is made from: the rings, the frame region and each layer's centre
+  // on the texel grid, so it is made and compared again only when one of them moved.
+  struct EFBRateInputs
+  {
+    VR::Foveation::Rings rings;
+    std::array<float, 4> region{};
+    std::array<std::array<float, 2>, 2> centre{};
+    bool gaze_used = false;
+    std::array<int, 12> key{};
+  };
+  EFBRateInputs GetEFBRateInputs() const;
+  std::vector<u8> MakeEFBShadingRateImage(const EFBRateInputs& inputs) const;
+  void UploadEFBShadingRate(const std::vector<u8>& data, bool initial);
   // What the EFB density map contents were computed from.
   struct EFBFoveationKey
   {
@@ -129,7 +156,8 @@ private:
 
   // Render pass cache
   using RenderPassCacheKey =
-      std::tuple<VkFormat, VkFormat, u32, VkAttachmentLoadOp, std::size_t, bool, VkFormat, bool>;
+      std::tuple<VkFormat, VkFormat, u32, VkAttachmentLoadOp, std::size_t, bool, VkFormat, bool,
+                 bool>;
   std::map<RenderPassCacheKey, VkRenderPass> m_render_pass_cache;
 
   // pipeline cache
@@ -155,6 +183,26 @@ private:
   EFBFoveationKey m_efb_fdm_pending_key;
   u32 m_efb_fdm_pending_frames = 0;
   Common::EventHook m_frame_end_event;
+
+  // Eye-Tracked Foveation's shading rate image, and the buffer its contents go through (filled
+  // by vkCmdUpdateBuffer, so the data travels in the command buffer). Old objects are
+  // defer-destroyed.
+  VkImage m_efb_rate_image = VK_NULL_HANDLE;
+  VmaAllocation m_efb_rate_alloc = VK_NULL_HANDLE;
+  VkImageView m_efb_rate_view = VK_NULL_HANDLE;
+  VkBuffer m_efb_rate_buffer = VK_NULL_HANDLE;
+  VmaAllocation m_efb_rate_buffer_alloc = VK_NULL_HANDLE;
+  u32 m_efb_rate_fb_width = 0;
+  u32 m_efb_rate_fb_height = 0;
+  u32 m_efb_rate_layers = 0;
+  u32 m_efb_rate_width = 0;
+  u32 m_efb_rate_height = 0;
+  u32 m_efb_rate_texel = 0;
+  std::optional<std::array<int, 12>> m_efb_rate_key;
+  // For the log line every 600 frame ends: frames with a gaze, and uploads.
+  u32 m_efb_rate_frames = 0;
+  u32 m_efb_rate_gaze_frames = 0;
+  u32 m_efb_rate_uploads = 0;
 };
 
 extern std::unique_ptr<ObjectCache> g_object_cache;

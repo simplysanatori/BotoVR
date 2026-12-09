@@ -163,6 +163,11 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
   // device extension this runtime requires: the OpenXR runtime can differ from the one the device
   // was created for (SteamVR/VDXR/Meta Link), and extensions cannot be added to an existing device.
   bool reuse_vr_context = false;
+  // Eye-Tracked Foveation: the switch, and a headset that gives the gaze. The device has the
+  // shading rate image or the density map, never both.
+  const bool want_shading_rate_foveation = vr_extensions_queried &&
+                                           g_Config.vr_eye_tracked_foveation && VR::g_openxr &&
+                                           VR::g_openxr->SystemHasEyeGaze();
   if (s_persisted_vr_context && vr_extensions_queried)
   {
     reuse_vr_context = std::ranges::all_of(
@@ -173,6 +178,13 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
     {
       WARN_LOG_FMT(VIDEO, "OpenXR Vulkan: persisted device lacks an extension this runtime "
                           "requires; recreating it.");
+    }
+    else if (s_persisted_vr_context->SupportsShadingRateFoveation() !=
+                 want_shading_rate_foveation &&
+             s_persisted_vr_context->GetDeviceInfo().fragmentShadingRateAttachment)
+    {
+      reuse_vr_context = false;
+      INFO_LOG_FMT(VIDEO, "OpenXR Vulkan: Eye-Tracked Foveation changed; recreating the device.");
     }
   }
 
@@ -305,7 +317,8 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
         enable_validation_layer, vk_api_version
 #ifdef ENABLE_VR
         ,
-        vr_extensions_queried ? vr_ext_requirements.device_extensions : std::vector<std::string>{}
+        vr_extensions_queried ? vr_ext_requirements.device_extensions : std::vector<std::string>{},
+        want_shading_rate_foveation
 #endif
     );
     if (!g_vulkan_context)

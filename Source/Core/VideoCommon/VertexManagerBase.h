@@ -193,6 +193,11 @@ public:
   // Call after an EFB copy to RAM. If true, the current command buffer should be executed.
   void OnEFBCopyToRAM();
 
+  // Split GPU Work: call after an EFB copy (not an XFB copy) with the switch on. At 3x and above,
+  // submits the work so far (without waiting) when it has enough draws, a few times a frame at
+  // most. One huge submit per frame at a high Internal Resolution can hang a mobile GPU (Turnip).
+  void OnEFBCopyForSplit();
+
   // Call at the end of a frame.
   void OnEndFrame();
 
@@ -317,6 +322,13 @@ private:
   // CPU access tracking
   u32 m_draw_counter = 0;
   u32 m_last_efb_copy_draw_counter = 0;
+  // Split GPU Work: the draw counter at the last submit of the frame, the splits in it, and the
+  // splits and frames since the last log line.
+  u32 m_split_draw_counter = 0;
+  u32 m_splits_this_frame = 0;
+  u64 m_split_log_splits = 0;
+  u64 m_split_log_frames = 0;
+  u64 m_split_log_time_us = 0;
   bool m_metroid_prime1_combat_context_seen = false;
   bool m_metroid_prime1_menu_context_seen = false;
   MetroidElementProfile m_metroid_profile{};  // == MetroidElementProfile::None until resolved

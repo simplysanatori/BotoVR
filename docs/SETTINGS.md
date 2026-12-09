@@ -136,6 +136,9 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Store XFB Copies to Texture Only** | Faster. Some videos and loading screens need it off |
 | **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Display** in the headset |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
+| **Eye-Tracked Foveation** | Immersive: less detail away from where you look. Off by default. Only shown with a headset that has eye tracking. From the next game |
+| **Inner Ring Size**, **Middle Ring Size** | Eye-Tracked Foveation's rings, in percent of half the picture. Default 40% and 70% |
+| **Middle Ring Resolution**, **Outer Ring Resolution** | How much detail the rings keep. Default 1/4 and 1/16 |
 | **Gamma** | Darkens a picture that is too bright |
 | **Shader** | **CRT**, **FXAA**, **32-bit Colour**, **16-bit Colour**, **Grayscale**, **Sepia**, and your own from the `Shaders` folder of the user folder. Each one costs a pass over each eye's picture. **Off** by default |
 
@@ -151,6 +154,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Non-Blocking EFB Copies** | Does not wait for the GPU when the game copies the picture to memory | both |
 | **Non-Blocking Perf Queries** | Does not wait for the GPU's answers about what was drawn | both |
 | **Skip Overwritten Clears** | Leaves out clears that are drawn over anyway | Immersive |
+| **Split GPU Work** | At 3x and above, sends each frame to the GPU in parts at the game's copies of the picture. For a headset that freezes at a high Internal Resolution | both |
 | **Vulkan Recording Worker** | Records the GPU's commands on another thread. From the next game start | both |
 | **Performance Log** | Writes a line a second to `perf.csv` in the Logs folder | both |
 

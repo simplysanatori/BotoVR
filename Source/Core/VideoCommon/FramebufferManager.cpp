@@ -218,6 +218,7 @@ FramebufferState FramebufferManager::GetEFBFramebufferState(bool with_coverage) 
   // EFB foveation (Vulkan VR): pipelines must target the fragment-density-map render
   // pass the backend gave the EFB framebuffer. Latched, so always consistent with it.
   ret.fragment_density_map = IsEFBFoveated() ? 1u : 0u;
+  ret.shading_rate = IsEFBShadingRate() ? 1u : 0u;
   if (with_coverage && HasEFBCoverage())
   {
     ret.additional_color_attachment_count = 1;
@@ -304,8 +305,17 @@ bool FramebufferManager::CreateEFBFramebuffer(int efb_scale)
         CalculateEFBLayers() == 2 && g_ActiveConfig.iMultisamples == 1 &&
         g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
         g_ActiveConfig.vr_use_vulkan_multiview && g_backend_info.bSupportsMultiview;
-    m_efb_foveated = multiview_efb && g_backend_info.bSupportsVRFoveatedEFB &&
+    m_efb_shading_rate = multiview_efb && g_backend_info.bSupportsVRShadingRateEFB &&
+                         g_ActiveConfig.vr_eye_tracked_foveation;
+    m_efb_foveated = !*m_efb_shading_rate && multiview_efb &&
+                     g_backend_info.bSupportsVRFoveatedEFB &&
                      g_ActiveConfig.vr_foveation_level > 0 && g_ActiveConfig.vr_efb_foveation;
+    if (g_ActiveConfig.vr_eye_tracked_foveation)
+    {
+      INFO_LOG_FMT(VIDEO, "Eye-Tracked Foveation of the EFB: {} (multiview_efb={} backend={})",
+                   *m_efb_shading_rate ? "ENABLED" : "disabled", multiview_efb,
+                   g_backend_info.bSupportsVRShadingRateEFB);
+    }
     if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
         g_ActiveConfig.vr_foveation_level > 0)
     {

@@ -39,6 +39,7 @@
 #include "VideoCommon/VideoBackendBase.h"
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoEvents.h"
 #include "VideoCommon/VR/VRFrameRegion.h"
 #include "VideoCommon/XFStateManager.h"
@@ -322,6 +323,8 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
           srcRect, PE_copy.intensity_fmt && PE_copy.auto_conv, PE_copy.half_scale, 1.0f,
           s_gammaLUT[PE_copy.gamma], bpmem.triggerEFBCopy.clamp_top,
           bpmem.triggerEFBCopy.clamp_bottom, bpmem.copyfilter.GetCoefficients());
+      if (g_ActiveConfig.vr_split_gpu_work)
+        g_vertex_manager->OnEFBCopyForSplit();
     }
     else
     {

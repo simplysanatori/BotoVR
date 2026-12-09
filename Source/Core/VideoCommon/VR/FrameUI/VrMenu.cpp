@@ -309,12 +309,12 @@ std::optional<MenuSection> GetSection(const MenuState& state)
 }
 
 // The switches at the end of other settings' rows have none of their own.
-std::vector<const SettingRow*> GetRows(MenuSection section)
+std::vector<const SettingRow*> GetRows(MenuSection section, const SettingState& settings)
 {
   std::vector<const SettingRow*> rows;
   for (const SettingRow& row : GetSettingRows())
   {
-    if (row.section == section && !row.in_next_row)
+    if (row.section == section && !row.in_next_row && IsRowShown(row, settings))
       rows.push_back(&row);
   }
   return rows;
@@ -536,7 +536,7 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     AddOptimize(builder, state, y);
     y += ROW_H * OPTIMIZE_ROWS;
   }
-  for (const SettingRow* const row : GetRows(section))
+  for (const SettingRow* const row : GetRows(section, state.settings))
   {
     if (y + ROW_H > LIST.y0 && y < LIST.y1)
       AddRow(builder, state, *row, y);
@@ -955,7 +955,7 @@ void AddStats(Builder* builder, const MenuState& state)
   constexpr float STAT_H = 28.0f;
   constexpr float GROUP_GAP = 12.0f;
   float top = TOP - 8.0f;
-  for (const SettingRow* const row : GetRows(MenuSection::Stats))
+  for (const SettingRow* const row : GetRows(MenuSection::Stats, state.settings))
   {
     AddRow(builder, state, *row, top);
     top += ROW_H;
@@ -1620,7 +1620,8 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   const int help = *section == MenuSection::General  ? HELP_ROWS :
                    *section == MenuSection::Graphics ? OPTIMIZE_ROWS + IMPORT_ROWS :
                                                        0;
-  const float height = ROW_H * static_cast<float>(static_cast<int>(GetRows(*section).size()) + help);
+  const float height =
+      ROW_H * static_cast<float>(static_cast<int>(GetRows(*section, state.settings).size()) + help);
   return MenuList{{LIST, PANE.x1, height, std::max(0.0f, height - LIST.H())}, *section, ROW_H};
 }
 

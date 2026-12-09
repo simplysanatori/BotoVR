@@ -78,6 +78,9 @@ public:
   // pass layout, so it must not flip mid-session (setting changes need a restart).
   // The backend consults this when creating the EFB framebuffer to attach the map.
   bool IsEFBFoveated() const { return m_efb_foveated.value_or(false); }
+  // Eye-Tracked Foveation: the EFB render passes take a shading rate image whose rings follow the
+  // eyes (Vulkan), in place of the density map. Latched with IsEFBFoveated, which it excludes.
+  bool IsEFBShadingRate() const { return m_efb_shading_rate.value_or(false); }
 
   // EFB coordinate conversion functions
   // Use this to convert a whole native EFB rect to backbuffer coordinates
@@ -217,6 +220,7 @@ protected:
 
   // See IsEFBFoveated(). Latched by the first CreateEFBFramebuffer of the session.
   std::optional<bool> m_efb_foveated;
+  std::optional<bool> m_efb_shading_rate;
 
   std::unique_ptr<AbstractTexture> m_efb_color_texture;
   std::unique_ptr<AbstractTexture> m_efb_convert_color_texture;

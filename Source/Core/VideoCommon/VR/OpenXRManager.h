@@ -32,6 +32,7 @@
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/ipd_smoother.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/AbstractFramebuffer.h"
 
 // OpenXRManager owns the XrInstance, XrSystemId, XrSession, and reference XrSpace.
@@ -417,6 +418,18 @@ public:
   bool ShouldRender() const { return m_should_render_snapshot.load(std::memory_order_acquire); }
 
   const std::array<XREyeView, 2>& GetEyeViews() const { return m_eye_views; }
+  // Eye-Tracked Foveation: whether the headset gives the gaze (from the session start), and where
+  // the eyes look with GetEyeViews (video thread): for each eye, tangents across and up of that
+  // eye (as its field of view), nothing while it is not tracked.
+  bool HasEyeGaze() const { return m_eye_gaze_ready.load(std::memory_order_acquire); }
+  // From xrGetSystemProperties, before the graphics device is made.
+  bool SystemHasEyeGaze() const { return m_system_has_eye_gaze; }
+  // Whether Eye-Tracked Foveation can be offered: the OpenXR runtime of this run listed
+  // XR_EXT_eye_gaze_interaction (known once a VR game started) and the GPU has shading rate
+  // images. Its settings are hidden otherwise.
+  static bool CanOfferEyeTrackedFoveation();
+  using EyeGazeTangents = std::array<std::array<float, 2>, 2>;
+  const std::optional<EyeGazeTangents>& GetEyeGaze() const { return m_gaze_snapshot; }
   // The pose actually used by the GS cache to render the current game frame.
   const std::array<XREyeView, 2>& GetRenderedEyeViews() const { return m_rendered_eye_views; }
   // The pose submitted to OpenXR for the current game frame. Usually this matches
@@ -891,6 +904,24 @@ private:
   XrAction m_action_aim_pose = XR_NULL_HANDLE;
   XrAction m_action_grip_pose = XR_NULL_HANDLE;
   XrAction m_action_haptic = XR_NULL_HANDLE;
+  // Eye-Tracked Foveation (XR_EXT_eye_gaze_interaction). The pacing thread locates the gaze after
+  // xrSyncActions, filters it (Foveation::GazeFilter), turns it into each eye's tangents and
+  // leaves it in m_gaze_published; LocateViews copies it beside the views it locates for the
+  // video thread. m_gaze_mutex guards only m_gaze_published and is never held with another lock.
+  void UpdateEyeGaze();
+  struct GazeOfEyes
+  {
+    EyeGazeTangents tangents;
+    s64 time_ns;
+  };
+  bool m_system_has_eye_gaze = false;
+  XrAction m_action_eye_gaze = XR_NULL_HANDLE;
+  XrSpace m_eye_gaze_space = XR_NULL_HANDLE;
+  std::atomic<bool> m_eye_gaze_ready{false};
+  Foveation::GazeFilter m_gaze_filter;  // pacing thread
+  std::mutex m_gaze_mutex;
+  std::optional<GazeOfEyes> m_gaze_published;
+  std::optional<EyeGazeTangents> m_gaze_snapshot;  // video thread
   std::array<XrSpace, 2> m_aim_spaces{XR_NULL_HANDLE, XR_NULL_HANDLE};
   std::array<XrSpace, 2> m_grip_spaces{XR_NULL_HANDLE, XR_NULL_HANDLE};
   std::array<bool, 2> m_haptics_active{false, false};

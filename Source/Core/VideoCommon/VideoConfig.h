@@ -226,6 +226,12 @@ struct BackendInfo
   // EFB render pass foveation: Vulkan with VK_EXT_fragment_density_map incl. the
   // nonSubsampledImages feature, multiview EFB only.
   bool bSupportsVRFoveatedEFB = false;
+  // Eye-Tracked Foveation: the EFB render passes take a shading rate image (Vulkan with
+  // VK_KHR_fragment_shading_rate, multiview EFB only, a headset with eye tracking).
+  bool bSupportsVRShadingRateEFB = false;
+  // The GPU could: VK_KHR_fragment_shading_rate with attachment rates and multiview, whether or
+  // not the device was made with it.
+  bool bCanVRShadingRateEFB = false;
   // Dedicated passthrough coverage: Vulkan on Windows desktop and Quest standalone.
   bool bSupportsVRPassthroughCoverage = false;
   u32 vr_passthrough_coverage_sample_counts = 0;
@@ -430,6 +436,7 @@ struct VideoConfig final
   bool vr_efb_copy_diagnostics = false;
   bool vr_non_blocking_perf_queries = false;
   bool vr_skip_overwritten_clears = false;
+  bool vr_split_gpu_work = false;  // GFX_VR_SPLIT_GPU_WORK
   bool vr_perf_log = false;
   bool vr_motion_clarity = false;  // Black Frame Insertion, Stereoscopic 3D only
   bool vr_eager_heartbeat = true;  // Fill every HMD slot vs pace to game (PC SSW/ASW)
@@ -475,6 +482,12 @@ struct VideoConfig final
   bool vr_foveation_dynamic = true;  // Let the runtime drop the foveation level when GPU load allows
   bool vr_efb_foveation = false;  // Also foveate the EFB pass (hurts EFB-copy-heavy games)
   bool vr_smart_efb_foveation = false;  // GFX_VR_SMART_EFB_FOVEATION
+  bool vr_eye_tracked_foveation = false;  // GFX_VR_EYE_TRACKED_FOVEATION
+  // GFX_VR_FOVEATION_INNER_RING .. OUTER_RATE (VR/eye_foveation.h Rings)
+  int vr_foveation_inner_ring = 40;
+  int vr_foveation_middle_ring = 70;
+  int vr_foveation_middle_rate = 2;
+  int vr_foveation_outer_rate = 4;
   // D3D only config, mostly to be merged into the above
   int iAdapter = 0;
 

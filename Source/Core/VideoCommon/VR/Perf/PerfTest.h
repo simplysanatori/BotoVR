@@ -21,7 +21,7 @@
 //   rounds = 3        (round 1 goes A B C, round 2 C B A, round 3 A B C, to even out the heat)
 //   name: Key=Value; Key=Value
 //
-// Keys: DynamicResolution, AsyncEFBCopies, NonBlockingPerfQueries, SkipOverwrittenClears,
+// Keys: DynamicResolution, AsyncEFBCopies, NonBlockingPerfQueries, SkipOverwrittenClears, SplitGpuWork,
 // InternalResolution, ShaderCompilationMode, EagerHeartbeat. PinEmulationCores and
 // PerformanceHint only apply at a game start, so a step with them is refused.
 // The test starts 15 running seconds into the game. Its steps are set on the run's config layer and

@@ -3,6 +3,8 @@
 
 #include "VideoCommon/VR/FrameUI/MenuSettings.h"
 
+#include "VideoCommon/VR/eye_foveation.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -341,6 +343,22 @@ std::vector<SettingRow> MakeGraphicsRows()
 {
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::Graphics;
+  // Eye-Tracked Foveation's rings, as Azahar VR's.
+  SettingRow inner_ring = MakeSlider(FoveationInnerRing, SECTION, "Inner Ring Size",
+                                     "Full resolution area around where you look.", {},
+                                     FormatPercent);
+  SettingRow middle_ring =
+      MakeSlider(FoveationMiddleRing, SECTION, "Middle Ring Size",
+                 "Outer edge of the middle ring; past it is the outer ring.", {},
+                 FormatPercent);
+  const auto add_sizes = [](SettingRow* row, u32 low, u32 high) {
+    for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
+      row->options.push_back({fmt::format("{}%", pct), ToNumber(static_cast<int>(pct))});
+  };
+  add_sizes(&inner_ring, VR::Foveation::MIN_INNER_PCT, VR::Foveation::MAX_INNER_PCT);
+  add_sizes(&middle_ring, VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT);
+  const std::vector<SettingOption> RING_RATES = {
+      {"Full", 0.0f}, {"1/2", 1.0f}, {"1/4", 2.0f}, {"1/8", 3.0f}, {"1/16", 4.0f}};
   return {
       MakeHeader(SECTION, "Stereoscopic 3D"),
       With(MakeSlider(ScreenDepth, SECTION, "3D Depth",
@@ -454,6 +472,19 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "With Foveate the Game's Own Picture: foveates only the passes that measure "
                    "faster on the GPU and caches results per game."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
+      With(MakeRow(EyeTrackedFoveation, SECTION, RowKind::Switch, "Eye-Tracked Foveation",
+                   "Lowers resolution outside where you look to save GPU time."),
+           SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
+      With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
+                      "Detail in the middle ring; lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
+                      "Detail past the middle ring; lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeSlider(Gamma, SECTION, "Gamma", "Darkens a picture that is too bright.",
                       {Config::GFX_VR_GAMMA_MIN, Config::GFX_VR_GAMMA_MAX,
                        Config::GFX_VR_GAMMA_STEP},
@@ -475,6 +506,10 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(SkipOverwrittenClears, SECTION, RowKind::Switch, "Skip Overwritten Clears",
                    "Leaves out clears of the picture that are drawn over anyway."),
            SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeRow(SplitGpuWork, SECTION, RowKind::Switch, "Split GPU Work",
+                   "At 3x and above, sends each frame to the GPU in parts, for a headset that "
+                   "freezes at a high Internal Resolution."),
+           SettingStore::VRFile),
       With(MakeRow(VulkanRecordingWorker, SECTION, RowKind::Switch, "Vulkan Recording Worker",
                    "Records Vulkan draws on a helper thread to take work off the video thread."),
            SettingStore::Global, RowDisplay::Any, Applies::NextGame),
@@ -879,11 +914,17 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL),
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
+      Bind(SettingId::EyeTrackedFoveation, Config::GFX_VR_EYE_TRACKED_FOVEATION),
+      Bind(SettingId::FoveationInnerRing, Config::GFX_VR_FOVEATION_INNER_RING),
+      Bind(SettingId::FoveationMiddleRing, Config::GFX_VR_FOVEATION_MIDDLE_RING),
+      Bind(SettingId::FoveationMiddleRate, Config::GFX_VR_FOVEATION_MIDDLE_RATE),
+      Bind(SettingId::FoveationOuterRate, Config::GFX_VR_FOVEATION_OUTER_RATE),
       Bind(SettingId::Gamma, Config::GFX_VR_GAMMA),
       BindShader(),
       Bind(SettingId::NonBlockingEFBCopies, Config::GFX_VR_ASYNC_EFB_COPIES),
       Bind(SettingId::NonBlockingPerfQueries, Config::GFX_VR_NON_BLOCKING_PERF_QUERIES),
       Bind(SettingId::SkipOverwrittenClears, Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS),
+      Bind(SettingId::SplitGpuWork, Config::GFX_VR_SPLIT_GPU_WORK),
       Bind(SettingId::VulkanRecordingWorker, Config::GFX_VULKAN_RECORDING_WORKER),
       Bind(SettingId::PinEmulationThreads, Config::GFX_VR_PIN_EMULATION_CORES),
       Bind(SettingId::PerformanceHint, Config::GFX_VR_PERFORMANCE_HINT),
@@ -981,6 +1022,21 @@ float StepScreenCurve(float degrees, int steps)
     stepped = next;
   }
   return stepped;
+}
+
+bool IsRowShown(const SettingRow& row, const SettingState& state)
+{
+  switch (row.id)
+  {
+  case SettingId::EyeTrackedFoveation:
+  case SettingId::FoveationInnerRing:
+  case SettingId::FoveationMiddleRing:
+  case SettingId::FoveationMiddleRate:
+  case SettingId::FoveationOuterRate:
+    return state.can_eye_track;
+  default:
+    return true;
+  }
 }
 
 Lock GetLock(const SettingRow& row, const SettingState& state)

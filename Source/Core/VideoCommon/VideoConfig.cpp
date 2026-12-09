@@ -335,6 +335,7 @@ void VideoConfig::Refresh()
   vr_efb_copy_diagnostics = Config::Get(Config::GFX_VR_EFB_COPY_DIAGNOSTICS);
   vr_non_blocking_perf_queries = Config::Get(Config::GFX_VR_NON_BLOCKING_PERF_QUERIES);
   vr_skip_overwritten_clears = Config::Get(Config::GFX_VR_SKIP_OVERWRITTEN_CLEARS);
+  vr_split_gpu_work = Config::Get(Config::GFX_VR_SPLIT_GPU_WORK);
   vr_perf_log = Config::Get(Config::GFX_VR_PERF_LOG);
   vr_requested_refresh_rate = Config::Get(Config::GFX_VR_REQUESTED_REFRESH_RATE);
   if (!Config::GetAsString(Config::GFX_VR_REFERENCE_SPACE_MODE.GetLocation()) &&
@@ -385,6 +386,11 @@ void VideoConfig::Refresh()
   vr_foveation_dynamic = Config::Get(Config::GFX_VR_FOVEATION_DYNAMIC);
   vr_efb_foveation = Config::Get(Config::GFX_VR_EFB_FOVEATION);
   vr_smart_efb_foveation = Config::Get(Config::GFX_VR_SMART_EFB_FOVEATION);
+  vr_eye_tracked_foveation = Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  vr_foveation_inner_ring = Config::Get(Config::GFX_VR_FOVEATION_INNER_RING);
+  vr_foveation_middle_ring = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RING);
+  vr_foveation_middle_rate = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RATE);
+  vr_foveation_outer_rate = Config::Get(Config::GFX_VR_FOVEATION_OUTER_RATE);
   bEFBAccessEnable = Config::Get(Config::GFX_HACK_EFB_ACCESS_ENABLE);
   bEFBAccessDeferInvalidation = Config::Get(Config::GFX_HACK_EFB_DEFER_INVALIDATION);
   bBBoxEnable = Config::Get(Config::GFX_HACK_BBOX_ENABLE);

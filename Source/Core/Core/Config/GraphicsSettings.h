@@ -290,6 +290,9 @@ extern const Info<bool> GFX_VR_ASYNC_EFB_COPIES;
 extern const Info<bool> GFX_VR_EFB_COPY_DIAGNOSTICS;
 extern const Info<bool> GFX_VR_NON_BLOCKING_PERF_QUERIES;
 extern const Info<bool> GFX_VR_SKIP_OVERWRITTEN_CLEARS;
+// At 3x Internal Resolution and above: the frame's GPU work is submitted in parts, at the game's
+// EFB copies, instead of in one command buffer (VertexManagerBase::OnEFBCopyForSplit).
+extern const Info<bool> GFX_VR_SPLIT_GPU_WORK;
 extern const Info<bool> GFX_VR_PERF_LOG;
 extern const Info<bool> GFX_VR_AUTO_VBI_FROM_HMD;
 extern const Info<bool> GFX_VR_EXACT_SCREEN_DEPTH;
@@ -350,6 +353,15 @@ extern const Info<bool> GFX_VR_EFB_FOVEATION;
 // With FoveateEFB: the density map from the eyes' fields of view, and foveation only for the EFB
 // passes that measure faster (EFBFoveationScheduler).
 extern const Info<bool> GFX_VR_SMART_EFB_FOVEATION;
+// With a headset with eye tracking (XR_EXT_eye_gaze_interaction) and a GPU with shading rate images
+// (VK_KHR_fragment_shading_rate): the game's own picture is foveated by rings that follow the
+// eyes, in place of FoveateEFB's fixed ones. Read at a game start.
+extern const Info<bool> GFX_VR_EYE_TRACKED_FOVEATION;
+// Its rings: percent of half the picture, and rates (0 Full .. 4 1/16, VR/eye_foveation.h).
+extern const Info<int> GFX_VR_FOVEATION_INNER_RING;
+extern const Info<int> GFX_VR_FOVEATION_MIDDLE_RING;
+extern const Info<int> GFX_VR_FOVEATION_MIDDLE_RATE;
+extern const Info<int> GFX_VR_FOVEATION_OUTER_RATE;
 static constexpr float GFX_VR_RESOLUTION_SCALE_MIN = 0.5f;
 static constexpr float GFX_VR_RESOLUTION_SCALE_MAX = 2.0f;
 static constexpr float GFX_VR_RESOLUTION_SCALE_STEP = 0.05f;
