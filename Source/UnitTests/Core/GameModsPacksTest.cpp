@@ -498,6 +498,18 @@ TEST_F(GameModsPacksTest, AddFromFile)
   EXPECT_FALSE(GameMods::GetProgress().error.empty());
   EXPECT_FALSE(File::Exists(Internal::RiivolutionDir("a")));
   EXPECT_EQ(GameMods::GetEnabledRiivolutionXmls(GAME).size(), 1u);
+
+  // A newer zip over the installed edition: its files replace the old ones, and it stays on.
+  ASSERT_TRUE(GameMods::SetEdition(GAME, "dx", "lite").ok);
+  const std::string newer = m_dir + "/Downloads/newer.zip";
+  Write(newer, MakeZip({{"riivolution/b.xml", "<wiidisc version=\"2\"/>"},
+                        {"mkwdx/New.pul", "new"}}));
+  ASSERT_TRUE(GameMods::StartAddFromFile(GAME, "dx", newer));
+  ASSERT_EQ(WaitForWorker(), GameMods::Progress::Phase::Done) << GameMods::GetProgress().error;
+  EXPECT_FALSE(File::Exists(Internal::RiivolutionDir("b") + "/mkwdx/Code.pul"));
+  EXPECT_EQ(Read(Internal::RiivolutionDir("b") + "/mkwdx/New.pul"), "new");
+  EXPECT_EQ(Read(Internal::RiivolutionDir("b") + "/riivolution/b.xml"), "<wiidisc version=\"2\"/>");
+  EXPECT_EQ(ItemOf("dx").state, State::On);
 }
 
 TEST(GameModsPacks, ProgressPercent)
