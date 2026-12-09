@@ -120,18 +120,17 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 
 | Setting | What it does |
 |---|---|
-| **Optimize** | Measures 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size. **Off** at 0: plain 2D, the same picture in both eyes, with **Convergence**, **HUD Depth** and **Window Parallax** greyed out |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings more of the world out of it |
 | **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
 | **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, like looking through a window. Off by default |
-| **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
+| **Internal Resolution** | How sharp the game is drawn |
+| **Optimize** | Measures 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
+| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales from the current frame). It takes the place of the post-processing shader while it is on. Off by default |
+| **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
 | **Frame Generation** | Stereoscopic 3D: in-between frames made with Lossless Scaling's frame generation (LSFG), from your own Lossless.dll. **2x** and **3x** add one or two after each of the game's frames; **60**, **90** and **120** add as many as make that many frames a second. Never more than the headset's refresh rate. The picture comes about one game frame later, and fast motion can show smearing at the edges. It starts with the next game, and waits for **Black Frame Insertion** to be off. Off by default, per game too |
 | **Import Lossless.dll** | Copies Lossless.dll from your Lossless Scaling in Steam into Boto VR's user folder (`lsfg/Lossless.dll`). In the VR menu it looks in your Steam libraries; on the settings page you pick the file. Frame Generation also finds it in Steam's libraries by itself. Lossless Scaling is not part of Boto VR: you need your own copy |
 | **Flow Scale** | How finely **Frame Generation** follows motion: 75% by default. Lower is lighter on the GPU |
-| **Internal Resolution** | How sharp the game is drawn |
-| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales from the current frame). It takes the place of the post-processing shader while it is on. Off by default |
-| **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
 | **Widescreen Hack** | More at the sides in games without widescreen. Objects can be missing there |
@@ -161,6 +160,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Split GPU Work** | At 3x and above, sends each frame to the GPU in parts at the game's copies of the picture. For a headset that freezes at a high Internal Resolution | both |
 | **Vulkan Recording Worker** | Records the GPU's commands on another thread. From the next game start | both |
 | **Performance Log** | Writes a line a second to `perf.csv` in the Logs folder | both |
+| **Black Frame Insertion** | At 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too | Stereoscopic 3D |
 
 ### Immersive
 

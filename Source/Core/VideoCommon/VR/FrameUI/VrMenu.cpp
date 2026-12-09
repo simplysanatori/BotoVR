@@ -468,7 +468,7 @@ void AddHelp(Builder* builder, const MenuState& state, float y)
   }
 }
 
-// Graphics' first row: Optimize (Optimize.h).
+// Under Dynamic Resolution, as in Azahar VR: Optimize (Optimize.h).
 constexpr int OPTIMIZE_ROWS = 1;
 
 void AddOptimize(Builder* builder, const MenuState& state, float y)
@@ -532,16 +532,16 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
 {
   const std::size_t first = builder->GetCount();
   float y = LIST.y0 - state.scroll[static_cast<std::size_t>(section)];
-  if (section == MenuSection::Graphics)
-  {
-    AddOptimize(builder, state, y);
-    y += ROW_H * OPTIMIZE_ROWS;
-  }
   for (const SettingRow* const row : GetRows(section, state.settings))
   {
     if (y + ROW_H > LIST.y0 && y < LIST.y1)
       AddRow(builder, state, *row, y);
     y += ROW_H;
+    if (row->id == SettingId::DynamicResolution)
+    {
+      AddOptimize(builder, state, y);
+      y += ROW_H * OPTIMIZE_ROWS;
+    }
     if (row->id == SettingId::FrameGen)
     {
       AddImportLossless(builder, y);

@@ -674,30 +674,6 @@ QGridLayout* VRSettingsPage::AddScreen()
                                                                  QString::asprintf("%+.0f", value);
                                }));
   NeedsDepth(layout, AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX));
-  AddBool(layout, Screen3D, Config::GFX_VR_MOTION_CLARITY);
-#ifdef ENABLE_VR
-  // Frame Generation waits for Black Frame Insertion to be off, as in the VR menu.
-  auto* const frame_gen =
-      AddChoice<int>(layout, Screen3D, Config::GFX_VR_FRAME_GEN,
-                     {{tr("Off"), 0}, {tr("2x"), 1}, {tr("3x"), 2}, {tr("60"), 3}, {tr("90"), 4},
-                      {tr("120"), 5}});
-  SetChoiceTips(frame_gen, VR::UI::SettingId::FrameGen);
-  const auto lock_frame_gen = [frame_gen] {
-    frame_gen->setEnabled(!Config::Get(Config::GFX_VR_MOTION_CLARITY));
-  };
-  connect(&Settings::Instance(), &Settings::ConfigChanged, frame_gen, lock_frame_gen);
-  lock_frame_gen();
-  if (!m_layer)  // a file in the user folder, not a setting
-  {
-    auto* const import = new QPushButton(tr("Import Lossless.dll"));
-    import->setToolTip(tr("Copies Lossless.dll from your Lossless Scaling install so Frame "
-                          "Generation can use it."));
-    connect(import, &QPushButton::clicked, this, [import] { ImportLossless(import); });
-    AddRow(layout, Screen3D, nullptr, import);
-  }
-  AddSlider(layout, Screen3D, Config::GFX_VR_FRAME_GEN_FLOW, 25.0f, 100.0f, 5.0f,
-            [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
-#endif
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);
@@ -782,6 +758,30 @@ void VRSettingsPage::AddHeadset()
 #endif
   AddSlider(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, 0.0f, 100.0f, 5.0f,
             [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
+#ifdef ENABLE_VR
+  // Under Super Resolution, as in the VR menu and Azahar VR. Frame Generation waits for Black
+  // Frame Insertion (Performance) to be off.
+  auto* const frame_gen =
+      AddChoice<int>(layout, Screen3D, Config::GFX_VR_FRAME_GEN,
+                     {{tr("Off"), 0}, {tr("2x"), 1}, {tr("3x"), 2}, {tr("60"), 3}, {tr("90"), 4},
+                      {tr("120"), 5}});
+  SetChoiceTips(frame_gen, VR::UI::SettingId::FrameGen);
+  const auto lock_frame_gen = [frame_gen] {
+    frame_gen->setEnabled(!Config::Get(Config::GFX_VR_MOTION_CLARITY));
+  };
+  connect(&Settings::Instance(), &Settings::ConfigChanged, frame_gen, lock_frame_gen);
+  lock_frame_gen();
+  if (!m_layer)  // a file in the user folder, not a setting
+  {
+    auto* const import = new QPushButton(tr("Import Lossless.dll"));
+    import->setToolTip(tr("Copies Lossless.dll from your Lossless Scaling install so Frame "
+                          "Generation can use it."));
+    connect(import, &QPushButton::clicked, this, [import] { ImportLossless(import); });
+    AddRow(layout, Screen3D, nullptr, import);
+  }
+  AddSlider(layout, Screen3D, Config::GFX_VR_FRAME_GEN_FLOW, 25.0f, 100.0f, 5.0f,
+            [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
+#endif
   AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
   AddBool(layout, Immersive, Config::GFX_VR_FOVEATION_DYNAMIC);
@@ -996,6 +996,8 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   AddBool(performance, TWO_EYES, Config::GFX_VR_SPLIT_GPU_WORK);
   if (!m_layer)
     AddBool(performance, TWO_EYES, Config::GFX_VR_PERF_LOG);
+  // Last, as in the VR menu's Graphics and Azahar VR's.
+  AddBool(performance, Screen3D, Config::GFX_VR_MOTION_CLARITY);
   return box_layout;
 }
 

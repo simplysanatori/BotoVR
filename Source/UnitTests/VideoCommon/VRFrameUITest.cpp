@@ -720,6 +720,46 @@ TEST(VRFrameUI, LayoutIsAzaharVRs)
   EXPECT_EQ(graphics[2]->id, SettingId::Convergence);
   EXPECT_EQ(graphics[3]->id, SettingId::ScreenHudDepth);
   EXPECT_EQ(graphics[4]->id, SettingId::WindowParallax);
+  // Azahar VR's order for the rows both have: Super Resolution, Sharpness, then Frame Generation
+  // and Flow Scale in Picture; Black Frame Insertion last.
+  EXPECT_EQ(graphics[5]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[5]->label, "Picture");
+  const auto at = [&graphics](SettingId id) {
+    return std::ranges::find(graphics, id, &SettingRow::id) - graphics.begin();
+  };
+  EXPECT_EQ(at(SettingId::DynamicResolution), at(SettingId::InternalResolution) + 1);
+  EXPECT_EQ(at(SettingId::SuperResolution), at(SettingId::DynamicResolution) + 1);
+  EXPECT_EQ(at(SettingId::FrameGen), at(SettingId::SuperResolutionSharpness) + 1);
+  EXPECT_EQ(at(SettingId::FrameGenFlow), at(SettingId::FrameGen) + 1);
+  EXPECT_LT(at(SettingId::FrameGen), at(SettingId::FoveatedRendering));
+  EXPECT_LT(at(SettingId::FoveatedRendering), at(SettingId::Shader));
+  EXPECT_EQ(graphics.back()->id, SettingId::MotionClarity);
+  EXPECT_GT(at(SettingId::MotionClarity), at(SettingId::PerformanceLog));
+  // Optimize, not a setting, is drawn under Dynamic Resolution (Azahar VR's is under its
+  // resolution rows), not over the Stereoscopic 3D header.
+  {
+    MenuState s;
+    s.tab = MenuTab::Settings;
+    s.section = MenuSection::Graphics;
+    s.settings.has_game = true;
+    const MenuWidget* dynamic = nullptr;
+    const MenuWidget* optimize = nullptr;
+    std::vector<MenuWidget> widgets;
+    for (float scroll = 0.0f; scroll < 4000.0f && !(dynamic && optimize); scroll += 32.0f)
+    {
+      s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = scroll;
+      widgets = VrMenu::Layout(s);
+      dynamic = FindSetting(widgets, SettingId::DynamicResolution);
+      const auto it = std::ranges::find(widgets, MenuItem::Optimize, &MenuWidget::item);
+      optimize = it != widgets.end() ? &*it : nullptr;
+    }
+    ASSERT_NE(dynamic, nullptr);
+    ASSERT_NE(optimize, nullptr);
+    EXPECT_GT(optimize->rect.y0, dynamic->rect.y0);
+    const MenuWidget* const super = FindSetting(widgets, SettingId::SuperResolution);
+    if (super)
+      EXPECT_LT(optimize->rect.y0, super->rect.y0);
+  }
 
   const SettingRow& immersive_mode = *section(MenuSection::Immersive).front();
   EXPECT_EQ(immersive_mode.id, SettingId::ImmersiveMode);
@@ -1397,7 +1437,7 @@ TEST(VRFrameUI, DropDownMenu)
   s.section = MenuSection::Graphics;
   s.open_setting = SettingId::InternalResolution;
   s.settings.Set(SettingId::InternalResolution, 2.0f);
-  // Past Convergence, HUD Depth, Window Parallax and Frame Generation's three rows.
+  // Past the Stereoscopic 3D rows and Picture's header: Internal Resolution at the top.
   s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 6 * 64.0f;
   const auto widgets = VrMenu::Layout(s);
   const auto menu = std::ranges::find(widgets, MenuWidget::Kind::Menu, &MenuWidget::kind);
@@ -2752,8 +2792,9 @@ TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
   MenuState state;
   state.tab = MenuTab::Settings;
   state.section = MenuSection::Graphics;
-  // Past Convergence, HUD Depth and Window Parallax.
-  state.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 3 * 64.0f;
+  // Under Super Resolution and Sharpness in Picture (as Azahar VR's): past the 3D rows, Picture's
+  // header, Internal and Dynamic Resolution and Optimize.
+  state.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 9 * 64.0f;
   const std::vector<MenuWidget> widgets = VrMenu::Layout(state);
   const auto import = std::ranges::find(widgets, MenuItem::ImportLossless, &MenuWidget::item);
   ASSERT_NE(import, widgets.end());

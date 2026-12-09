@@ -397,24 +397,8 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "Moving your head sideways slides near things against far ones, like looking through a "
                    "window."),
            SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
-                   "A black frame after each picture, for clearer motion at 120 Hz."),
-           SettingStore::VRFile, RowDisplay::Screen),
-      // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
-      With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
-                      "Adds frames with Lossless Scaling Frame Generation (LSFG, Performance "
-                      "mode), from your own Lossless.dll.",
-                      {{"Off", 0.0f},
-                       {"2x", 1.0f, "Doubles the frame rate."},
-                       {"3x", 2.0f, "Triples the frame rate."},
-                       {"60", 3.0f, "Adds frames up to 60 FPS."},
-                       {"90", 4.0f, "Adds frames up to 90 FPS."},
-                       {"120", 5.0f, "Adds frames up to 120 FPS."}}),
-           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
-      With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
-                      "How finely LSFG tracks motion; lower uses less GPU.",
-                      {25.0f, 100.0f, 5.0f}, FormatPercent),
-           SettingStore::VRFile, RowDisplay::Screen),
+      // Then Azahar VR's order: Internal Resolution, Dynamic Resolution, Optimize (VrMenu puts it
+      // under Dynamic Resolution), Super Resolution, Frame Generation.
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -434,6 +418,21 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "How strongly edges are sharpened.", {0.0f, 100.0f, 5.0f},
                       FormatPercent),
            SettingStore::VRFile),
+      // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
+      With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
+                      "Adds frames with Lossless Scaling Frame Generation (LSFG, Performance "
+                      "mode), from your own Lossless.dll.",
+                      {{"Off", 0.0f},
+                       {"2x", 1.0f, "Doubles the frame rate."},
+                       {"3x", 2.0f, "Triples the frame rate."},
+                       {"60", 3.0f, "Adds frames up to 60 FPS."},
+                       {"90", 4.0f, "Adds frames up to 90 FPS."},
+                       {"120", 5.0f, "Adds frames up to 120 FPS."}}),
+           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
+      With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
+                      "How finely LSFG tracks motion; lower uses less GPU.",
+                      {25.0f, 100.0f, 5.0f}, FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeChoice(TextureFiltering, SECTION, RowKind::Dropdown, "Texture Filtering",
                       "How textures are filtered.",
                       {{"Default", ToNumber(TextureFilteringMode::Default),
@@ -542,6 +541,10 @@ std::vector<SettingRow> MakeGraphicsRows()
            SettingStore::Global, RowDisplay::Any, Applies::NextGame),
       MakeRow(PerformanceLog, SECTION, RowKind::Switch, "Performance Log",
               "Writes a line a second to perf.csv in the Logs folder."),
+      // Last, as in Azahar VR's Graphics.
+      With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
+                   "A black frame after each picture, for clearer motion at 120 Hz."),
+           SettingStore::VRFile, RowDisplay::Screen),
   };
 }
 
