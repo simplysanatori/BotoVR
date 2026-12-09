@@ -137,6 +137,8 @@ public:
   bool SupportsTimelineSemaphores() const { return m_timeline_semaphore_enabled; }
   // True when VK_EXT_fragment_density_map was enabled at device creation (VR foveation).
   bool SupportsFragmentDensityMap() const { return m_fragment_density_map_enabled; }
+  // Frame Generation (VKFrameGen): its features, enabled only when it was on at the game's start.
+  bool SupportsFrameGen() const { return m_frame_gen_enabled; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
   bool SupportsNonSubsampledFragmentDensityMap() const { return m_fdm_non_subsampled_enabled; }
@@ -246,6 +248,7 @@ private:
   bool m_multiview_enabled = false;
   bool m_timeline_semaphore_enabled = false;
   bool m_fragment_density_map_enabled = false;
+  bool m_frame_gen_enabled = false;
   bool m_fdm_non_subsampled_enabled = false;
   bool m_device_fault_enabled = false;
 

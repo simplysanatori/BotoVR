@@ -276,8 +276,17 @@ public:
                     XrCompositionLayerFlags layer_flags);
   // Flat mono panel variant: a fully built world-locked quad layer.
   void PublishQuadFrame(const XrCompositionLayerQuad& quad);
+  // Frame Generation (FrameGen.h): the in-between frames that come with a pair, each eye's in a
+  // swapchain of its own, and the game's frame interval they are spread over.
+  struct GeneratedFrames
+  {
+    std::array<std::array<XrSwapchain, 3>, 2> swapchains{};
+    int count = 0;
+    int64_t interval_ns = 0;
+  };
   // Stereoscopic virtual screen variant: two world-locked quad layers, one per eye.
-  void PublishStereoQuadFrame(const std::array<XrCompositionLayerQuad, 2>& quads);
+  void PublishStereoQuadFrame(const std::array<XrCompositionLayerQuad, 2>& quads,
+                              const GeneratedFrames* generated = nullptr);
 
   // Brackets the video thread's release-swapchain-images → publish-poses sequence.
   // Releasing an eye image flips the compositor's front image immediately, but the
@@ -372,7 +381,7 @@ public:
   // eye swapchain images and submit them via EndFrame(). Backends call this from
   // SubmitStereoFlatFrame(); passthrough layers are prepended centrally in EndFrameDetached.
   bool SubmitStereoQuadFrame(std::array<XrSwapchain, 2> swapchains, uint32_t width,
-                             uint32_t height);
+                             uint32_t height, const GeneratedFrames* generated = nullptr);
 
   // ---- Accessors ----
 
@@ -813,6 +822,8 @@ private:
     XrCompositionLayerQuad quad{XR_TYPE_COMPOSITION_LAYER_QUAD};
     std::array<XrCompositionLayerQuad, 2> stereo_quads{};
     uint32_t stereo_quad_count = 0;
+    // Frame Generation: shown before the game's own picture (FrameGen::SlotPicker).
+    GeneratedFrames generated;
 
     // The virtual screen's quads, when it is one of those.
     std::span<XrCompositionLayerQuad> ScreenQuads()

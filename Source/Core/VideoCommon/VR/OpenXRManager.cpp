@@ -67,6 +67,7 @@
 #include "VideoCommon/VR/CameraPitch.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
 #include "VideoCommon/VR/FrameUI/VrUi.h"
+#include "VideoCommon/VR/FrameGen.h"
 #include "VideoCommon/VR/FrameUI/motion_clarity.h"
 #include "VideoCommon/VR/FrameUI/cylinder_layer.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
@@ -1380,7 +1381,8 @@ void OpenXRManager::PublishQuadFrame(const XrCompositionLayerQuad& quad)
   m_publish_cv.notify_all();
 }
 
-void OpenXRManager::PublishStereoQuadFrame(const std::array<XrCompositionLayerQuad, 2>& quads)
+void OpenXRManager::PublishStereoQuadFrame(const std::array<XrCompositionLayerQuad, 2>& quads,
+                                           const GeneratedFrames* generated)
 {
   std::lock_guard<std::mutex> lock(m_publish_mutex);
   m_published_frame = {};
@@ -1389,6 +1391,8 @@ void OpenXRManager::PublishStereoQuadFrame(const std::array<XrCompositionLayerQu
   m_published_frame.is_stereo_quad = true;
   m_published_frame.stereo_quads = quads;
   m_published_frame.stereo_quad_count = static_cast<uint32_t>(quads.size());
+  if (generated)
+    m_published_frame.generated = *generated;
   m_publish_serial++;
   m_publish_cv.notify_all();
 }
@@ -1468,6 +1472,9 @@ void OpenXRManager::FrameThreadLoop()
   // Black Frame Insertion: which refreshes show the picture (FrameUI/motion_clarity.h).
   FrameXr::MotionClarity::Scheduler clarity;
   FrameXr::MotionClarity::RateGate clarity_gate;
+  // Frame Generation: which of a frame's pictures each refresh shows (FrameGen.h).
+  FrameGen::SlotPicker generated_picker;
+  u32 stat_generated = 0;
 
   // A running game that shows nothing new: its state goes to the log.
   constexpr u64 STALL_LOG_US = 5'000'000;
@@ -1505,8 +1512,10 @@ void OpenXRManager::FrameThreadLoop()
     // The VR UI follows the head and the hands, so it needs every refresh.
     // Black Frame Insertion: Stereoscopic 3D's screen, on every refresh.
     const bool clarity_asked = g_ActiveConfig.vr_motion_clarity && g_ActiveConfig.vr_stereo_screen;
-    const bool eager_heartbeat =
-        g_ActiveConfig.vr_eager_heartbeat || (m_ui && m_ui->IsActive()) || clarity_asked;
+    // Frame Generation shows its in-between frames on refreshes without a new game frame.
+    const bool frame_gen_asked = g_ActiveConfig.vr_frame_gen != 0 && g_ActiveConfig.vr_stereo_screen;
+    const bool eager_heartbeat = g_ActiveConfig.vr_eager_heartbeat || (m_ui && m_ui->IsActive()) ||
+                                 clarity_asked || frame_gen_asked;
     const u64 cycle_start_us = Common::Timer::NowUs();
     if (!PollEvents())
       break;
@@ -1594,6 +1603,8 @@ void OpenXRManager::FrameThreadLoop()
         consumed_serial = m_publish_serial;
         have_frame = true;
         fresh = true;
+        generated_picker.Start(static_cast<int64_t>(m_frame_state.predictedDisplayTime),
+                               last_frame.generated.count, last_frame.generated.interval_ns);
       }
     }
 
@@ -1643,6 +1654,8 @@ void OpenXRManager::FrameThreadLoop()
         consumed_serial = m_publish_serial;
         have_frame = true;
         fresh = true;
+        generated_picker.Start(static_cast<int64_t>(m_frame_state.predictedDisplayTime),
+                               last_frame.generated.count, last_frame.generated.interval_ns);
       }
     }
     const u64 t3 = Common::Timer::NowUs();
@@ -1699,8 +1712,28 @@ void OpenXRManager::FrameThreadLoop()
             quad.subImage.imageArrayIndex = 0;
           }
         }
-        AddScreenLayers((dark ? dark_frame : last_frame).ScreenQuads(), screen.curve_radius,
-                        &cylinder_layers, &layers);
+        // Frame Generation: an in-between frame in the game's place until its own is due.
+        PublishedXRFrame generated_frame;
+        bool generated = false;
+        if (!dark && last_frame.is_stereo_quad && last_frame.generated.count > 0)
+        {
+          const int slot =
+              generated_picker.Pick(static_cast<int64_t>(m_frame_state.predictedDisplayTime));
+          if (slot < last_frame.generated.count)
+          {
+            generated_frame = last_frame;
+            for (uint32_t eye = 0; eye < generated_frame.stereo_quad_count; ++eye)
+            {
+              generated_frame.stereo_quads[eye].subImage.swapchain =
+                  last_frame.generated.swapchains[eye][slot];
+            }
+            generated = true;
+            stat_generated++;
+          }
+        }
+        AddScreenLayers(
+            (dark ? dark_frame : generated ? generated_frame : last_frame).ScreenQuads(),
+            screen.curve_radius, &cylinder_layers, &layers);
       }
       else
       {
@@ -1755,14 +1788,15 @@ void OpenXRManager::FrameThreadLoop()
       INFO_LOG_FMT(OPENXR,
                    "XRPacing: {:.1f} cycles/s (fresh={} repeat={} empty={}) | per cycle: "
                    "xrWaitFrame={:.2f}ms content_wait={:.2f}ms xrEndFrame={:.2f}ms | "
-                   "handoff_waits={} (x50us)",
+                   "handoff_waits={} (x50us) generated={}",
                    stat_cycles / ((now_us - stats_start_us) / 1'000'000.0), stat_fresh,
                    stat_repeat, stat_empty, stat_wait_ms / stat_cycles,
                    stat_content_wait_ms / stat_cycles, stat_end_ms / stat_cycles,
-                   stat_handoff_waited);
+                   stat_handoff_waited, stat_generated);
       stats_start_us = now_us;
       stat_cycles = stat_fresh = stat_repeat = stat_empty = 0;
       stat_handoff_waited = 0;
+      stat_generated = 0;
       stat_wait_ms = stat_end_ms = stat_content_wait_ms = 0.0;
     }
   }
@@ -3874,7 +3908,7 @@ bool OpenXRManager::SubmitFlatQuadFrame(XrSwapchain swapchain, uint32_t width, u
 }
 
 bool OpenXRManager::SubmitStereoQuadFrame(std::array<XrSwapchain, 2> swapchains, uint32_t width,
-                                          uint32_t height)
+                                          uint32_t height, const GeneratedFrames* generated)
 {
   if (swapchains[0] == XR_NULL_HANDLE || swapchains[1] == XR_NULL_HANDLE || width == 0 ||
       height == 0)
@@ -3901,7 +3935,7 @@ bool OpenXRManager::SubmitStereoQuadFrame(std::array<XrSwapchain, 2> swapchains,
 
   if (IsFrameThreadActive())
   {
-    PublishStereoQuadFrame(quad_layers);
+    PublishStereoQuadFrame(quad_layers, generated);
     return true;
   }
 

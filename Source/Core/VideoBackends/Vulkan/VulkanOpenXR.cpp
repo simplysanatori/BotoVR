@@ -39,6 +39,7 @@
 #include "Core/Config/GraphicsSettings.h"
 #include "VideoBackends/Vulkan/CommandBufferManager.h"
 #include "VideoBackends/Vulkan/StateTracker.h"
+#include "VideoBackends/Vulkan/VKFrameGen.h"
 #include "VideoBackends/Vulkan/VKRecordingWorker.h"
 #include "VideoBackends/Vulkan/VKTexture.h"
 #include "VideoBackends/Vulkan/VulkanContext.h"
@@ -1837,6 +1838,10 @@ bool VulkanOpenXR::CreateEyeSwapchains(int64_t swapchain_format)
     info.sampleCount = 1;
     info.usageFlags =
         XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
+    // Frame Generation copies the eye images into its chain.
+    if (g_vulkan_context->SupportsFrameGen())
+      info.usageFlags |= XR_SWAPCHAIN_USAGE_TRANSFER_SRC_BIT;
+    m_eye_swapchain_format = swapchain_format;
 
     const VkFormat vk_sc_format = static_cast<VkFormat>(swapchain_format);
     const VkFormat vk_view_format = VKTexture::GetLinearFormat(vk_sc_format);
@@ -2005,11 +2010,19 @@ void VulkanOpenXR::DestroySwapchains()
     }
   }
 
+  {
+    auto queue_lock = AcquireGraphicsQueueLock();
+    ReleaseGeneratedImages();
+  }
+  m_frame_gen.reset();
+
   // The compositor may still be consuming the last submitted layers while the session is
   // FOCUSED. Complete the requested STOPPING -> xrEndSession -> EXITING transition before
   // destroying the swapchains referenced by those layers.
   if (VR::g_openxr)
     VR::g_openxr->ShutdownSession();
+
+  DestroyGeneratedSwapchains();
 
   // Stop the compositor's references before destroying the prompt's runtime-owned images.
   m_stop_confirmation_overlay.reset();
@@ -2047,6 +2060,175 @@ void VulkanOpenXR::DestroySwapchains()
                      static_cast<int>(destroy_result));
       }
       sc.swapchain = XR_NULL_HANDLE;
+    }
+  }
+}
+
+bool VulkanOpenXR::EnsureGeneratedSwapchains(int count)
+{
+  for (uint32_t eye = 0; eye < 2; ++eye)
+  {
+    for (int slot = 0; slot < count; ++slot)
+    {
+      XRVkGeneratedSwapchain& sc = m_generated[eye][slot];
+      if (sc.swapchain != XR_NULL_HANDLE)
+        continue;
+      XrSwapchainCreateInfo info{XR_TYPE_SWAPCHAIN_CREATE_INFO};
+      info.usageFlags =
+          XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT;
+      info.format = m_eye_swapchain_format;
+      info.sampleCount = 1;
+      info.width = m_eye_swapchains[eye].width;
+      info.height = m_eye_swapchains[eye].height;
+      info.faceCount = 1;
+      info.arraySize = 1;
+      info.mipCount = 1;
+      XrResult result;
+      {
+        auto queue_lock = AcquireGraphicsQueueLock();
+        result = xrCreateSwapchain(VR::g_openxr->GetSession(), &info, &sc.swapchain);
+      }
+      if (XR_FAILED(result))
+      {
+        ERROR_LOG_FMT(VIDEO, "Frame Generation: xrCreateSwapchain failed ({}).",
+                      static_cast<int>(result));
+        sc.swapchain = XR_NULL_HANDLE;
+        return false;
+      }
+      uint32_t image_count = 0;
+      xrEnumerateSwapchainImages(sc.swapchain, 0, &image_count, nullptr);
+      std::vector<XrSwapchainImageVulkanKHR> images(image_count,
+                                                     {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
+      xrEnumerateSwapchainImages(sc.swapchain, image_count, &image_count,
+                                 reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()));
+      sc.images.clear();
+      for (const XrSwapchainImageVulkanKHR& image : images)
+        sc.images.push_back(image.image);
+      INFO_LOG_FMT(VIDEO, "Frame Generation: eye {} swapchain {} ready ({} images).", eye, slot,
+                   image_count);
+    }
+  }
+  return true;
+}
+
+int VulkanOpenXR::RecordFrameGeneration()
+{
+  const int mode = g_ActiveConfig.vr_frame_gen;
+  if (mode == 0 || !g_vulkan_context->SupportsFrameGen() || m_use_layered_swapchain)
+  {
+    m_frame_gen.reset();
+    return 0;
+  }
+  const VkFormat format = static_cast<VkFormat>(m_eye_swapchain_format);
+  if (!FrameGenerator::CanCopy(format))
+  {
+    if (!m_frame_gen_format_logged)
+    {
+      WARN_LOG_FMT(VIDEO, "Frame Generation: off, the eye images' format {} is not 8-bit RGBA.",
+                   static_cast<int>(format));
+    }
+    m_frame_gen_format_logged = true;
+    return 0;
+  }
+  if (!m_frame_gen)
+    m_frame_gen = std::make_unique<FrameGenerator>();
+  const uint32_t width = m_eye_swapchains[0].width;
+  const uint32_t height = m_eye_swapchains[0].height;
+  if (m_eye_swapchains[1].width != width || m_eye_swapchains[1].height != height ||
+      !m_frame_gen->Prepare(width, height, g_ActiveConfig.vr_frame_gen_flow, format))
+  {
+    return 0;
+  }
+  const double period_ms = VR::g_openxr->GetNativeDisplayPeriodMs();
+  int count =
+      m_frame_gen->Plan(mode, period_ms > 0.0 ? static_cast<float>(1000.0 / period_ms) : 0.0f);
+  if (count > 0 && !EnsureGeneratedSwapchains(count))
+    count = 0;
+
+  // The swapchain images the in-between frames go into: as many as both eyes could have.
+  for (int slot = 0; slot < count; ++slot)
+  {
+    for (uint32_t eye = 0; eye < 2 && slot < count; ++eye)
+    {
+      XRVkGeneratedSwapchain& sc = m_generated[eye][slot];
+      XrSwapchainImageAcquireInfo acquire_info{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+      XrResult result;
+      {
+        auto queue_lock = AcquireGraphicsQueueLock();
+        result = xrAcquireSwapchainImage(sc.swapchain, &acquire_info, &sc.index);
+      }
+      if (XR_SUCCEEDED(result))
+      {
+        sc.acquired = true;
+        XrSwapchainImageWaitInfo wait_info{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+        wait_info.timeout = XR_INFINITE_DURATION;
+        result = xrWaitSwapchainImage(sc.swapchain, &wait_info);
+      }
+      if (XR_FAILED(result) || sc.index >= sc.images.size())
+      {
+        WARN_LOG_FMT(VIDEO, "Frame Generation: eye {} swapchain {} has no image ({}).", eye, slot,
+                     static_cast<int>(result));
+        count = slot;
+      }
+    }
+  }
+
+  const VkCommandBuffer cb = g_command_buffer_mgr->GetCurrentCommandBuffer();
+  m_frame_gen->Begin(cb);
+  for (uint32_t eye = 0; eye < 2; ++eye)
+  {
+    VKTexture* const image = m_eye_swapchains[eye].textures[m_acquired_image_index[eye]].get();
+    m_frame_gen->Record(cb, eye, image, count);
+    for (int slot = 0; slot < count; ++slot)
+    {
+      const XRVkGeneratedSwapchain& sc = m_generated[eye][slot];
+      m_frame_gen->CopyOut(cb, eye, slot, sc.images[sc.index]);
+    }
+  }
+  m_frame_gen->End(cb);
+  return count;
+}
+
+bool VulkanOpenXR::ReleaseGeneratedImages()
+{
+  bool released = true;
+  XrSwapchainImageReleaseInfo release_info{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+  for (auto& eye : m_generated)
+  {
+    for (XRVkGeneratedSwapchain& sc : eye)
+    {
+      if (!sc.acquired)
+        continue;
+      if (XR_FAILED(xrReleaseSwapchainImage(sc.swapchain, &release_info)))
+        released = false;
+      sc.acquired = false;
+    }
+  }
+  return released;
+}
+
+VR::OpenXRManager::GeneratedFrames VulkanOpenXR::GetGeneratedFrames(int count) const
+{
+  VR::OpenXRManager::GeneratedFrames frames;
+  frames.count = count;
+  frames.interval_ns = m_frame_gen ? m_frame_gen->GetInterval() : 0;
+  for (uint32_t eye = 0; eye < 2; ++eye)
+  {
+    for (std::size_t slot = 0; slot < m_generated[eye].size(); ++slot)
+      frames.swapchains[eye][slot] = m_generated[eye][slot].swapchain;
+  }
+  return frames;
+}
+
+void VulkanOpenXR::DestroyGeneratedSwapchains()
+{
+  for (auto& eye : m_generated)
+  {
+    for (XRVkGeneratedSwapchain& sc : eye)
+    {
+      if (sc.swapchain != XR_NULL_HANDLE)
+        xrDestroySwapchain(sc.swapchain);
+      sc = {};
     }
   }
 }
@@ -2531,7 +2713,7 @@ bool VulkanOpenXR::SubmitFlatFrame()
                                            m_eye_swapchains[0].width, m_eye_swapchains[0].height);
 }
 
-void VulkanOpenXR::FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair,
+void VulkanOpenXR::FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair, int generated,
                                                     VkResult submit_result)
 {
   Common::ScopeGuard completion_guard([this] {
@@ -2550,6 +2732,8 @@ void VulkanOpenXR::FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair
       m_async_frame_finalization_failed.store(true, std::memory_order_release);
       return;
     }
+    if (m_frame_gen)
+      m_frame_gen->AfterGpu();
   }
   else
   {
@@ -2590,6 +2774,9 @@ void VulkanOpenXR::FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair
           m_image_acquired[eye] = false;
         }
       }
+      // Frame Generation's in-between frames go back with the pair.
+      if (!ReleaseGeneratedImages())
+        generated = 0;
     }
 
     if (!released || submit_result != VK_SUCCESS)
@@ -2600,10 +2787,11 @@ void VulkanOpenXR::FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair
 
     if (have_pair && VR::g_openxr->IsFrameThreadActive())
     {
+      const VR::OpenXRManager::GeneratedFrames frames = GetGeneratedFrames(generated);
       if (!VR::g_openxr->SubmitStereoQuadFrame({m_eye_swapchains[0].swapchain,
                                                  m_eye_swapchains[1].swapchain},
                                                 m_eye_swapchains[0].width,
-                                                m_eye_swapchains[0].height))
+                                                m_eye_swapchains[0].height, &frames))
       {
         m_async_frame_finalization_failed.store(true, std::memory_order_release);
       }
@@ -2629,6 +2817,8 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
   {
     const bool have_pair = m_image_acquired[0] && m_image_acquired[1];
     StateTracker::GetInstance()->EndRenderPass();
+    // Frame Generation: its in-between frames, in this pair's command buffer (Off: nothing).
+    const int generated = have_pair ? RecordFrameGeneration() : 0;
 
     if (VR::g_openxr->IsFrameThreadActive() && g_command_buffer_mgr->UsesThreadedSubmission())
     {
@@ -2637,14 +2827,24 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
       // emulation; AcquireEyeFramebuffer skips another XR pair while finalization is pending.
       const VkFence completion_fence = g_command_buffer_mgr->GetCurrentFence();
       m_stereo_finalization_in_flight.store(true, std::memory_order_release);
+      // Before the submit: the worker's finalization reads it once the fence signals.
+      if (m_frame_gen)
+        m_frame_gen->Submitted(true);
       const bool queued = g_command_buffer_mgr->SubmitCommandBuffer(
           true, false, false, VK_NULL_HANDLE, 0xFFFFFFFF,
-           [this, completion_fence, have_pair](VkResult submit_result) {
-             FinalizeStereoFlatFrameAfterGPU(completion_fence, have_pair, submit_result);
+           [this, completion_fence, have_pair, generated](VkResult submit_result) {
+             FinalizeStereoFlatFrameAfterGPU(completion_fence, have_pair, generated,
+                                             submit_result);
            });
       StateTracker::GetInstance()->InvalidateCachedState();
       if (!queued)
       {
+        if (m_frame_gen)
+          m_frame_gen->Submitted(false);
+        {
+          auto queue_lock = AcquireGraphicsQueueLock();
+          ReleaseGeneratedImages();
+        }
         m_stereo_finalization_in_flight.store(false, std::memory_order_release);
         return false;
       }
@@ -2659,12 +2859,25 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
     // a second time here.
     const bool submitted = g_command_buffer_mgr->SubmitCommandBuffer(false, true);
     StateTracker::GetInstance()->InvalidateCachedState();
+    if (m_frame_gen)
+    {
+      m_frame_gen->Submitted(submitted);
+      if (submitted)
+        m_frame_gen->AfterGpu();
+    }
     if (!submitted)
-      return false;
-
-    bool released = true;
     {
       auto queue_lock = AcquireGraphicsQueueLock();
+      ReleaseGeneratedImages();
+      return false;
+    }
+
+    bool released = true;
+    int shown_generated = generated;
+    {
+      auto queue_lock = AcquireGraphicsQueueLock();
+      if (!ReleaseGeneratedImages())
+        shown_generated = 0;
       XrSwapchainImageReleaseInfo release_info{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
       for (uint32_t eye = 0; eye < 2; ++eye)
       {
@@ -2684,6 +2897,13 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
     if (!have_pair || !released)
       return false;
     m_stereo_pair_released.store(true, std::memory_order_release);
+    if (shown_generated > 0)
+    {
+      const VR::OpenXRManager::GeneratedFrames frames = GetGeneratedFrames(shown_generated);
+      return VR::g_openxr->SubmitStereoQuadFrame(
+          {m_eye_swapchains[0].swapchain, m_eye_swapchains[1].swapchain},
+          m_eye_swapchains[0].width, m_eye_swapchains[0].height, &frames);
+    }
   }
 
   // Nothing has been drawn yet (no XFB, or the runtime is not asking for frames).

@@ -33,6 +33,7 @@ class VKTexture;
 class VKFramebuffer;
 class VulkanOpenXRConfirmationOverlay;
 class VulkanGpuTimer;
+class FrameGenerator;
 
 // Holds the swapchain images for one eye.
 // The VkImage objects are owned by the OpenXR runtime; VKTexture wraps them
@@ -201,7 +202,24 @@ private:
 
   void DestroySwapchains();
   void FinalizePendingXRFrame(PendingXRFrame frame, VkResult submit_result);
-  void FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair, VkResult submit_result);
+  void FinalizeStereoFlatFrameAfterGPU(VkFence fence, bool have_pair, int generated,
+                                       VkResult submit_result);
+
+  // Frame Generation (VKFrameGen): its in-between frames, each eye's in swapchains of their own.
+  struct XRVkGeneratedSwapchain
+  {
+    XrSwapchain swapchain = XR_NULL_HANDLE;
+    std::vector<VkImage> images;
+    uint32_t index = 0;
+    bool acquired = false;
+  };
+  bool EnsureGeneratedSwapchains(int count);
+  // Video thread, after the eye blits of a pair: how many in-between frames it recorded.
+  int RecordFrameGeneration();
+  // With the graphics queue lock held. False: one could not be given back.
+  bool ReleaseGeneratedImages();
+  VR::OpenXRManager::GeneratedFrames GetGeneratedFrames(int count) const;
+  void DestroyGeneratedSwapchains();
 
   std::array<XRVkEyeSwapchain, 2> m_eye_swapchains{};
   XRVkLayeredSwapchain m_layered_swapchain{};
@@ -209,6 +227,11 @@ private:
 
   // Made when it is first wanted. The video thread's.
   std::unique_ptr<VulkanGpuTimer> m_gpu_timer;
+
+  std::unique_ptr<FrameGenerator> m_frame_gen;
+  std::array<std::array<XRVkGeneratedSwapchain, 3>, 2> m_generated{};
+  int64_t m_eye_swapchain_format = 0;
+  bool m_frame_gen_format_logged = false;
 
   // Image index selected by xrAcquireSwapchainImage for the current frame.
   std::array<uint32_t, 2> m_acquired_image_index{0, 0};
