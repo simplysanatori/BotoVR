@@ -75,9 +75,12 @@ In Front is beside the VR menu while it is open. The tab shows the last second t
 | **Display**, **Late Frames** | Pictures shown a second, and refreshes that got none in time (**Every Refresh** only) |
 | **GPU Time** | What a frame takes on the GPU |
 | **Resolution** | The Internal Resolution in use: **(Dynamic)** with **Dynamic Resolution** on, or else the setting when that is another |
+| **Upscaling** | **Super Resolution** in use: **Off**, **AMD CAS** or **SGSR 1** |
 | **Picture** | The size the game is drawn at |
 | **Dynamic Resolution** | Off, or On with the range it moves in |
 | **Last Change** | From what to what the resolution in use changed, and how long ago |
+| **Frame Gen** | While **Frame Generation** is chosen: the choice, or what stops it (**No Lossless.dll**, **Unsupported**, **Error**, or **Next Game** when it was chosen during the game) |
+| **Frame Gen FPS** | All the frames shown a second, and the in-between ones among them: **120 (+60)**. **(bypass)** when it adds none |
 | **CPU**, **GPU**, **GPU Clock** | Their load and the GPU's speed, where the system says it. Only with **Show Stats** on |
 | **CPU Temp**, **GPU Temp** | The hottest sensor of each, where the system has them. Only with **Show Stats** on |
 | **Limit** | What holds the game back: **GPU**, **CPU**, **Thermal** (85 °C or more), **FPS Cap** (full speed, nothing late) or **None**. Only with **Show Stats** on |

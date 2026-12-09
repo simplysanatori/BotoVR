@@ -140,6 +140,7 @@ bool FrameGenerator::LoadModules()
   const std::string path = VR::FrameGen::FindDll();
   if (path.empty())
   {
+    VR::FrameGen::SetState(VR::FrameGen::State::NoDll);
     if (!m_missing_logged)
       WARN_LOG_FMT(VIDEO, "Frame Generation: no Lossless.dll (Import Lossless.dll in Graphics).");
     m_missing_logged = true;
@@ -148,6 +149,7 @@ bool FrameGenerator::LoadModules()
   const int status = lsfg_dll_load(path.c_str(), Modules(m_modules));
   if (status != LSFG_OK)
   {
+    VR::FrameGen::SetState(VR::FrameGen::State::Error);
     WARN_LOG_FMT(VIDEO, "Frame Generation: {}", lsfg_status_name(status));
     return false;
   }
@@ -255,11 +257,13 @@ bool FrameGenerator::Build(uint32_t width, uint32_t height, float flow)
 
 bool FrameGenerator::Prepare(uint32_t width, uint32_t height, float flow, VkFormat eye_format)
 {
-  if (m_failed || !g_vulkan_context->SupportsFrameGen() || width < 32 || height < 32 ||
-      !CanCopy(eye_format))
+  if (m_failed)
   {
+    VR::FrameGen::SetState(VR::FrameGen::State::Error);
     return false;
   }
+  if (!g_vulkan_context->SupportsFrameGen() || width < 32 || height < 32 || !CanCopy(eye_format))
+    return false;
   if (m_width == width && m_height == height && m_flow == flow && m_eyes[0].chain)
     return true;
   if (!LoadModules())

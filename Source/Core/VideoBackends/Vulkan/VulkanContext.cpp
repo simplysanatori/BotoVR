@@ -1080,6 +1080,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
   bool use_frame_gen = false;
 #ifdef ENABLE_VR
+  m_frame_gen_asked = g_Config.vr_frame_gen != 0;
   if (g_Config.vr_frame_gen != 0 && m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
       vkGetPhysicalDeviceFeatures2 &&
       Common::Contains(m_device_extensions, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME) &&

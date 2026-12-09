@@ -6,6 +6,7 @@
 #ifdef ENABLE_VR
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -24,6 +25,9 @@ using namespace FrameXr::Input;
 namespace Vis = FrameXr::Vis;
 
 constexpr float ASPECT = STATS_HEIGHT / STATS_WIDTH;
+
+// Super Resolution's choices as the menu names them (MenuSettings.cpp).
+constexpr std::array<const char*, 3> UPSCALING{"Off", "AMD CAS", "SGSR 1"};
 
 std::string FormatMs(double ms)
 {
@@ -130,8 +134,12 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
 
   StatsGroup resolution{"Resolution", {}};
   if (second.efb_scale > 0)
-  {
     resolution.rows.push_back({"Resolution", FormatInUse(stats), changed});
+  const int upscaling =
+      std::clamp(stats.super_resolution, 0, static_cast<int>(UPSCALING.size()) - 1);
+  resolution.rows.push_back({"Upscaling", UPSCALING[static_cast<std::size_t>(upscaling)]});
+  if (second.efb_scale > 0)
+  {
     resolution.rows.push_back(
         {"Picture", fmt::format("{} x {}", second.efb_scale * static_cast<int>(EFB_WIDTH),
                                 second.efb_scale * static_cast<int>(EFB_HEIGHT))});
@@ -144,7 +152,21 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
          changed});
   }
 
-  // Azahar VR's order. Upscaling goes in Resolution and Frame Gen after it, when they come.
+  // While it is chosen: every frame shown a second, and the in-between ones among them.
+  StatsGroup frame_gen{"Frame Gen", {}};
+  if (FrameGen::Enabled(stats.frame_gen))
+  {
+    const double seconds = second.seconds > 0.0 ? second.seconds : 1.0;
+    const int total = static_cast<int>(std::lround((second.fresh + second.generated) / seconds));
+    const int generated = static_cast<int>(std::lround(second.generated / seconds));
+    frame_gen.rows.push_back(
+        {"Frame Gen", FrameGen::StateText(stats.frame_gen, stats.frame_gen_state)});
+    frame_gen.rows.push_back(
+        {"Frame Gen FPS",
+         FrameGen::FpsText(stats.frame_gen, stats.frame_gen_state, total, generated)});
+  }
+
+  // Azahar VR's order.
   StatsGroup system{"System", {}};
   if (stats.cpu)
     system.rows.push_back({"CPU", fmt::format("{:.0f}%", *stats.cpu)});
@@ -169,7 +191,7 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
   }
 
   std::vector<StatsGroup> groups;
-  for (StatsGroup* const group : {&game, &display, &resolution, &system, &limit})
+  for (StatsGroup* const group : {&game, &display, &resolution, &frame_gen, &system, &limit})
   {
     if (!group->rows.empty())
       groups.push_back(std::move(*group));

@@ -4,11 +4,15 @@
 
 #include "VideoCommon/VR/FrameGen.h"
 
+#include <array>
+#include <atomic>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <system_error>
+
+#include <fmt/format.h>
 
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
@@ -20,6 +24,16 @@ namespace VR::FrameGen
 namespace
 {
 constexpr const char* LOSSLESS_IN_LIBRARY = "steamapps/common/Lossless Scaling/Lossless.dll";
+
+std::atomic<int> s_state{static_cast<int>(State::Off)};
+
+// The menu's names of the choices (MenuSettings.cpp).
+constexpr std::array<const char*, MAX_MODE + 1> MODE_NAMES{"Off", "2x", "3x", "60", "90", "120"};
+
+bool Runs(int mode, State state)
+{
+  return Enabled(mode) && state == State::Running;
+}
 
 std::string Join(const std::string& base, std::string_view rel)
 {
@@ -201,6 +215,45 @@ Import ImportDll(const std::string& from_)
   }
   INFO_LOG_FMT(VIDEO, "Frame Generation: Lossless.dll imported into the user folder");
   return Import::Imported;
+}
+
+void SetState(State state)
+{
+  s_state.store(static_cast<int>(state), std::memory_order_relaxed);
+}
+
+State GetState()
+{
+  return static_cast<State>(s_state.load(std::memory_order_relaxed));
+}
+
+std::string StateText(int mode, State state)
+{
+  if (!Enabled(mode))
+    return MODE_NAMES[0];
+  switch (state)
+  {
+  case State::NextGame:
+    return "Next Game";
+  case State::NoDll:
+    return "No Lossless.dll";
+  case State::Unsupported:
+    return "Unsupported";
+  case State::Error:
+    return "Error";
+  case State::Off:
+  case State::Running:
+    break;
+  }
+  return MODE_NAMES[static_cast<std::size_t>(mode)];
+}
+
+std::string FpsText(int mode, State state, int total_fps, int generated_fps)
+{
+  if (!Runs(mode, state) || total_fps <= 0)
+    return "-";
+  return generated_fps > 0 ? fmt::format("{} (+{})", total_fps, generated_fps) :
+                             fmt::format("{} (bypass)", total_fps);
 }
 
 const char* ImportMessage(Import result)

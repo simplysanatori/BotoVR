@@ -305,7 +305,7 @@ struct MenuWidget
     Chip,
     Choice,  // one of a row of chips: the chosen one is filled
     Guide,   // what to do, in two lines
-    StatsTitle,
+    StatsRule,  // between two groups of the stats
     Stat,
     GameTile,
     GameOptions,  // drawn with its tile

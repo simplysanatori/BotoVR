@@ -333,6 +333,80 @@ TEST(VRStats, AChangeShowsForAFewSeconds)
   EXPECT_FALSE(GetWristStats(stats)[2].changed);
 }
 
+TEST(VRStats, UpscalingAndFrameGeneration)
+{
+  Perf::Stats stats = MakeStats();
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Upscaling"), "Off");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "(none)");
+  stats.super_resolution = 1;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Upscaling"), "AMD CAS");
+  stats.super_resolution = 2;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Upscaling"), "SGSR 1");
+
+  // 2x at 120 Hz with a 60 FPS game: 60 of the game's frames and 60 in-between ones a second.
+  stats.frame_gen = 1;
+  stats.frame_gen_state = VR::FrameGen::State::Running;
+  stats.second.fresh = 60;
+  stats.second.generated = 60;
+  const auto groups = GetStatsGroups(stats);
+  EXPECT_EQ(Find(groups, "Frame Gen"), "2x");
+  EXPECT_EQ(Find(groups, "Frame Gen FPS"), "120 (+60)");
+  std::vector<std::string> titles;
+  for (const StatsGroup& group : groups)
+    titles.push_back(group.title);
+  EXPECT_EQ(titles, (std::vector<std::string>{"Game", "Display", "Resolution", "Frame Gen",
+                                              "System", "Limit"}));
+
+  // 120 with the game at 120 already: none to add.
+  stats.frame_gen = 5;
+  stats.second.fresh = 120;
+  stats.second.generated = 0;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "120");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen FPS"), "120 (bypass)");
+
+  // What stops it.
+  stats.frame_gen_state = VR::FrameGen::State::NoDll;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "No Lossless.dll");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen FPS"), "-");
+  stats.frame_gen_state = VR::FrameGen::State::Unsupported;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "Unsupported");
+  stats.frame_gen_state = VR::FrameGen::State::Error;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "Error");
+  stats.frame_gen_state = VR::FrameGen::State::NextGame;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen"), "Next Game");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Frame Gen FPS"), "-");
+}
+
+TEST(VRStats, TabWithEveryRow)
+{
+  // The most rows there are fit in two columns without a scrollbar.
+  Perf::Stats stats = MakeStats();
+  stats.cpu_temp = 88.0f;
+  stats.gpu_temp = 91.0f;
+  stats.frame_gen = 1;
+  stats.frame_gen_state = VR::FrameGen::State::Running;
+  stats.second.fresh = 60;
+  stats.second.generated = 60;
+  MenuState state;
+  state.tab = MenuTab::Stats;
+  state.stats = GetStatsGroups(stats);
+  const auto widgets = VrMenu::Layout(state);
+  std::size_t rows = 0;
+  std::size_t rules = 0;
+  for (const MenuWidget& w : widgets)
+  {
+    rows += w.kind == MenuWidget::Kind::Stat;
+    rules += w.kind == MenuWidget::Kind::StatsRule;
+    EXPECT_LE(w.rect.y1, VrMenu::HEIGHT - 16.0f - 8.0f) << w.label;
+    EXPECT_NE(w.kind, MenuWidget::Kind::Scrollbar);
+    if (w.kind == MenuWidget::Kind::Stat)
+      EXPECT_GE(w.rect.H(), 24.0f) << w.label;
+  }
+  EXPECT_EQ(rows, 21u);
+  // Six groups in two columns: four rules.
+  EXPECT_EQ(rules, 4u);
+}
+
 TEST(VRStats, EverythingFits)
 {
   Perf::Stats longest = MakeStats();
@@ -341,6 +415,14 @@ TEST(VRStats, EverythingFits)
   longest.second.speed = 10.0;
   longest.resolution.change->ago = 3500.0;
   longest.frames->peak_ms = 1234.5;
+  // The most rows there are: the temperatures, and Frame Gen.
+  longest.cpu_temp = 88.0f;
+  longest.gpu_temp = 91.0f;
+  longest.super_resolution = 2;
+  longest.frame_gen = 5;
+  longest.frame_gen_state = VR::FrameGen::State::Running;
+  longest.second.fresh = 60;
+  longest.second.generated = 60;
   Perf::Stats changed = MakeStats();
   changed.resolution.change->ago = 1.0;
   Perf::Stats least = MakeStats();
@@ -412,7 +494,7 @@ TEST(VRStats, Tab)
       EXPECT_NE(w.kind, MenuWidget::Kind::Scrollbar);
     }
     EXPECT_EQ(settings, (std::vector{SettingId::ShowStats, SettingId::StatsPosition}));
-    EXPECT_EQ(rows, has_stats ? 16u : 0u);
+    EXPECT_EQ(rows, has_stats ? 17u : 0u);
     EXPECT_EQ(std::ranges::find(widgets, "No Stats Yet", &MenuWidget::label) != widgets.end(),
               !has_stats);
 

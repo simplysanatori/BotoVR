@@ -21,6 +21,8 @@ struct Second
   u32 refreshes = 0;
   u32 fresh = 0;
   u32 empty = 0;
+  // Frame Generation's in-between frames shown, each new one once.
+  u32 generated = 0;
   double period_ms = 0.0;
   double wait_frame_ms = 0.0;  // average xrWaitFrame
   double end_frame_ms = 0.0;   // average xrEndFrame
@@ -66,7 +68,8 @@ void CountSkippedPair();
 void AddGpuWait(u64 us);
 
 // Every refresh. About once a second the numbers go to a host job, which does Consume.
-void Tick(bool fresh, bool empty, bool running, s64 period_ns, u64 wait_frame_us, u64 end_frame_us);
+void Tick(bool fresh, bool generated, bool empty, bool running, s64 period_ns, u64 wait_frame_us,
+          u64 end_frame_us);
 
 // On the host thread: the log line, then DynamicResolution::OnSecond, the stats and Test::OnSecond.
 void Consume(const Second& second);

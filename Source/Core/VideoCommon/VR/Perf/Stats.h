@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "VideoCommon/VR/FrameGen.h"
 #include "VideoCommon/VR/Perf/DynamicResolution.h"
 #include "VideoCommon/VR/Perf/StatsCounters.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
@@ -32,6 +33,11 @@ struct Stats
   int setting = 0;
   bool every_refresh = true;
   DynamicResolution::Status resolution;
+  // Super Resolution in use (0 Off, 1 AMD CAS, 2 SGSR 1); Frame Generation's choice in use (0 Off)
+  // and what it is doing.
+  int super_resolution = 0;
+  int frame_gen = 0;
+  FrameGen::State frame_gen_state = FrameGen::State::Off;
 };
 
 // Host thread. What is measured only for the stats: off, nothing of it runs.

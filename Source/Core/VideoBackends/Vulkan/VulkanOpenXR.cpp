@@ -2116,12 +2116,17 @@ int VulkanOpenXR::RecordFrameGeneration()
   const int mode = g_ActiveConfig.vr_frame_gen;
   if (mode == 0 || !g_vulkan_context->SupportsFrameGen() || m_use_layered_swapchain)
   {
+    using VR::FrameGen::State;
+    VR::FrameGen::SetState(mode == 0                             ? State::Off :
+                           !g_vulkan_context->AskedForFrameGen() ? State::NextGame :
+                                                                   State::Unsupported);
     m_frame_gen.reset();
     return 0;
   }
   const VkFormat format = static_cast<VkFormat>(m_eye_swapchain_format);
   if (!FrameGenerator::CanCopy(format))
   {
+    VR::FrameGen::SetState(VR::FrameGen::State::Unsupported);
     if (!m_frame_gen_format_logged)
     {
       WARN_LOG_FMT(VIDEO, "Frame Generation: off, the eye images' format {} is not 8-bit RGBA.",
@@ -2139,6 +2144,7 @@ int VulkanOpenXR::RecordFrameGeneration()
   {
     return 0;
   }
+  VR::FrameGen::SetState(VR::FrameGen::State::Running);
   const double period_ms = VR::g_openxr->GetNativeDisplayPeriodMs();
   int count =
       m_frame_gen->Plan(mode, period_ms > 0.0 ? static_cast<float>(1000.0 / period_ms) : 0.0f);

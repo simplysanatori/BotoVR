@@ -1522,6 +1522,8 @@ void OpenXRManager::FrameThreadLoop()
   FrameXr::MotionClarity::RateGate clarity_gate;
   // Frame Generation: which of a frame's pictures each refresh shows (FrameGen.h).
   FrameGen::SlotPicker generated_picker;
+  // The in-between frame shown last for the game's frame now (for the stats: each counts once).
+  int shown_generated = -1;
   u32 stat_generated = 0;
 
   // A running game that shows nothing new: its state goes to the log.
@@ -1618,6 +1620,7 @@ void OpenXRManager::FrameThreadLoop()
     // 1–5 ms, vs ~0.5 ms on Quest).
     const u64 t2 = Common::Timer::NowUs();
     bool fresh = false;
+    bool new_generated = false;
     if (should_render)
     {
       const int64_t since_wait_ns = static_cast<int64_t>(t2 - t1) * 1000;
@@ -1765,6 +1768,8 @@ void OpenXRManager::FrameThreadLoop()
         // Frame Generation: an in-between frame in the game's place until its own is due.
         PublishedXRFrame generated_frame;
         bool generated = false;
+        if (fresh)
+          shown_generated = -1;
         if (!dark && last_frame.is_stereo_quad && last_frame.generated.count > 0)
         {
           const int slot =
@@ -1779,6 +1784,8 @@ void OpenXRManager::FrameThreadLoop()
             }
             generated = true;
             stat_generated++;
+            new_generated = slot != shown_generated;
+            shown_generated = slot;
           }
         }
         AddScreenLayers(
@@ -1816,7 +1823,7 @@ void OpenXRManager::FrameThreadLoop()
     stat_wait_ms += (t1 - t0) / 1000.0;
     stat_content_wait_ms += (t3 - t2) / 1000.0;
     stat_end_ms += (t4 - t3) / 1000.0;
-    Perf::Tick(fresh, !submit_content,
+    Perf::Tick(fresh, new_generated, !submit_content,
                !(m_ui && m_ui->IsMenuOpen()) &&
                    Core::GetState(Core::System::GetInstance()) == Core::State::Running,
                period_ns, t1 - t0, t4 - t3);

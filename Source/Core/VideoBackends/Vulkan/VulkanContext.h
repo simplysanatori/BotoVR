@@ -149,6 +149,8 @@ public:
   bool SupportsFragmentDensityMap() const { return m_fragment_density_map_enabled; }
   // Frame Generation (VKFrameGen): its features, enabled only when it was on at the game's start.
   bool SupportsFrameGen() const { return m_frame_gen_enabled; }
+  // It was on at the game's start (SupportsFrameGen: and the GPU has what it needs).
+  bool AskedForFrameGen() const { return m_frame_gen_asked; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
   bool SupportsNonSubsampledFragmentDensityMap() const { return m_fdm_non_subsampled_enabled; }
@@ -267,6 +269,7 @@ private:
   bool m_timeline_semaphore_enabled = false;
   bool m_fragment_density_map_enabled = false;
   bool m_frame_gen_enabled = false;
+  bool m_frame_gen_asked = false;
   bool m_fdm_non_subsampled_enabled = false;
   bool m_want_shading_rate_foveation = false;
   bool m_device_fault_enabled = false;

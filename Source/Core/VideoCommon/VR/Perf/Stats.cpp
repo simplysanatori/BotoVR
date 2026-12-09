@@ -196,6 +196,9 @@ void Publish(const Second& second)
   stats.setting = Config::Get(Config::GFX_EFB_SCALE);
   stats.every_refresh = g_ActiveConfig.vr_eager_heartbeat;
   stats.resolution = DynamicResolution::GetStatus();
+  stats.super_resolution = g_ActiveConfig.vr_super_resolution;
+  stats.frame_gen = g_ActiveConfig.vr_frame_gen;
+  stats.frame_gen_state = FrameGen::GetState();
 
   std::lock_guard lock(s_stats_mutex);
   stats.serial = s_serial.load(std::memory_order_relaxed) + 1;

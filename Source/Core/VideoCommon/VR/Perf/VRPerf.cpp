@@ -47,6 +47,7 @@ struct Window
   u32 refreshes = 0;
   u32 fresh = 0;
   u32 empty = 0;
+  u32 generated = 0;
   u64 wait_frame_us = 0;
   u64 end_frame_us = 0;
   bool running = true;
@@ -115,7 +116,8 @@ void AddGpuWait(u64 us)
   s_gpu_wait_us.fetch_add(us, std::memory_order_relaxed);
 }
 
-void Tick(bool fresh, bool empty, bool running, s64 period_ns, u64 wait_frame_us, u64 end_frame_us)
+void Tick(bool fresh, bool generated, bool empty, bool running, s64 period_ns, u64 wait_frame_us,
+          u64 end_frame_us)
 {
   const u64 now = Common::Timer::NowUs();
   if (s_window.start_us == 0)
@@ -123,6 +125,7 @@ void Tick(bool fresh, bool empty, bool running, s64 period_ns, u64 wait_frame_us
   ++s_window.refreshes;
   s_window.fresh += fresh;
   s_window.empty += empty;
+  s_window.generated += generated;
   s_window.wait_frame_us += wait_frame_us;
   s_window.end_frame_us += end_frame_us;
   s_window.running &= running;
@@ -137,6 +140,7 @@ void Tick(bool fresh, bool empty, bool running, s64 period_ns, u64 wait_frame_us
   s.refreshes = w.refreshes;
   s.fresh = w.fresh;
   s.empty = w.empty;
+  s.generated = w.generated;
   s.period_ms = static_cast<double>(period_ns) * 1e-6;
   s.wait_frame_ms = w.wait_frame_us * 1e-3 / w.refreshes;
   s.end_frame_ms = w.end_frame_us * 1e-3 / w.refreshes;

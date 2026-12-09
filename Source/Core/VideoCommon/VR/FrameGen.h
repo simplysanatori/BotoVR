@@ -194,4 +194,24 @@ const char* ImportMessage(Import result);
 
 // The Lossless.dll to use, or "" (searches the candidates; the first one with the LSFG shaders).
 std::string FindDll();
+
+// What Frame Generation is doing, for the stats. The Vulkan side sets it each game frame; any
+// thread reads it (an atomic, no lock).
+enum class State : int
+{
+  Off,          // not chosen, or not in Stereoscopic 3D
+  Running,      // makes in-between frames
+  NextGame,     // chosen during a game: the GPU's features for it come with the next start
+  NoDll,        // no Lossless.dll found
+  Unsupported,  // this GPU or this headset's pictures cannot have it
+  Error,        // Lossless.dll could not be read, or the shaders could not be made
+};
+void SetState(State state);
+State GetState();
+
+// The stats' Frame Gen row (as Azahar VR's): the choice as the menu names it, or what stops it.
+std::string StateText(int mode, State state);
+// The Frame Gen FPS row: "120 (+60)", all the frames a second and the in-between ones among them;
+// "60 (bypass)" while it adds none; "-" while it does not run.
+std::string FpsText(int mode, State state, int total_fps, int generated_fps);
 }  // namespace VR::FrameGen

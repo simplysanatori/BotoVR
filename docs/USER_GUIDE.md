@@ -228,7 +228,7 @@ A completely redesigned VR menu (following Material Design). Supports global and
 - **Main**: save states, autosaves, screenshots and Fast Forward
 - **Games**: your games list, with search, sorting and favourites
 - **Position**: screen distance, size, curve and aspect ratio
-- **Stats**: frame rate, game speed, internal resolution, Dynamic Resolution, late frames and GPU time
+- **Stats**: frame rate, game speed, resolution, Dynamic Resolution, upscaling, Frame Generation, late frames and GPU time
 - **Controls**: custom controls for each controller, and the profiles to switch between
 - **Mods**: mods, cheats and texture packs from public repositories, many downloadable in the app
 - **Settings**, with **Report a Problem** and a support link

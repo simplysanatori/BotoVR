@@ -947,12 +947,13 @@ void AddMods(Builder* builder, const MenuState& state)
   }
 }
 
-// Azahar for Frame's page: the settings, and under them the numbers in two columns.
+// Azahar for Frame's page: the settings, and under them the numbers in two columns. As Azahar
+// VR's: the groups in their order down the left column and on down the right, a thin rule between
+// two, the rows as tall as fits.
 void AddStats(Builder* builder, const MenuState& state)
 {
   constexpr float COLUMN_GAP = 40.0f;
   constexpr float COLUMN_W = (RIGHT - LEFT - COLUMN_GAP) * 0.5f;
-  constexpr float TITLE_H = 30.0f;
   constexpr float STAT_H = 28.0f;
   constexpr float GROUP_GAP = 12.0f;
   float top = TOP - 8.0f;
@@ -969,26 +970,58 @@ void AddStats(Builder* builder, const MenuState& state)
     none.label = "No Stats Yet";
     return;
   }
-  // The game and the display on the left, the rest on the right.
-  std::array<float, 2> y{top, top};
-  for (std::size_t i = 0; i < state.stats.size(); ++i)
+  const std::vector<StatsGroup>& groups = state.stats;
+  const auto height = [&groups](std::size_t from, std::size_t to, float row_h) {
+    float h = 0.0f;
+    for (std::size_t i = from; i < to; ++i)
+      h += (i > from ? GROUP_GAP : 0.0f) + row_h * static_cast<float>(groups[i].rows.size());
+    return h;
+  };
+  // Where the right column starts: the split that leaves the taller column the shortest.
+  std::size_t split = 0;
+  for (std::size_t i = 1; i <= groups.size(); ++i)
   {
-    const std::size_t column = i < 2 ? 0 : 1;
-    const float x = LEFT + (COLUMN_W + COLUMN_GAP) * static_cast<float>(column);
-    MenuWidget& title = builder->Add(Kind::StatsTitle, MenuItem::None);
-    title.rect = {x, y[column], x + COLUMN_W, y[column] + TITLE_H};
-    title.label = state.stats[i].title;
-    y[column] += TITLE_H;
-    for (const StatsRow& row : state.stats[i].rows)
+    if (std::max(height(0, i, STAT_H), height(i, groups.size(), STAT_H)) <
+        std::max(height(0, split, STAT_H), height(split, groups.size(), STAT_H)))
     {
-      MenuWidget& w = builder->Add(Kind::Stat, MenuItem::None);
-      w.rect = {x, y[column], x + COLUMN_W, y[column] + STAT_H};
-      w.label = row.label;
-      w.value = row.value;
-      w.active = row.changed;
-      y[column] += STAT_H;
+      split = i;
     }
-    y[column] += GROUP_GAP;
+  }
+  const std::array<std::pair<std::size_t, std::size_t>, 2> columns{std::pair{std::size_t{0}, split},
+                                                                   std::pair{split, groups.size()}};
+  // As tall as fits, STAT_H at most.
+  float row_h = STAT_H;
+  for (const auto& [from, to] : columns)
+  {
+    std::size_t rows = 0;
+    for (std::size_t i = from; i < to; ++i)
+      rows += groups[i].rows.size();
+    if (rows > 0)
+      row_h = std::min(row_h, (LIST.y1 - top - height(from, to, 0.0f)) / static_cast<float>(rows));
+  }
+  for (std::size_t column = 0; column < columns.size(); ++column)
+  {
+    const auto& [from, to] = columns[column];
+    const float x = LEFT + (COLUMN_W + COLUMN_GAP) * static_cast<float>(column);
+    float y = top;
+    for (std::size_t i = from; i < to; ++i)
+    {
+      if (i > from)
+      {
+        MenuWidget& rule = builder->Add(Kind::StatsRule, MenuItem::None);
+        rule.rect = {x, y, x + COLUMN_W, y + GROUP_GAP};
+        y += GROUP_GAP;
+      }
+      for (const StatsRow& row : groups[i].rows)
+      {
+        MenuWidget& w = builder->Add(Kind::Stat, MenuItem::None);
+        w.rect = {x, y, x + COLUMN_W, y + row_h};
+        w.label = row.label;
+        w.value = row.value;
+        w.active = row.changed;
+        y += row_h;
+      }
+    }
   }
 }
 
@@ -1926,8 +1959,8 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
                 Tok::kOutlineVariant);
       kit->TextMid(w.rect.x0, w.rect.y0 + 44.0f, Type::RailLabel, Tok::kPrimary, w.label);
       break;
-    case Kind::StatsTitle:
-      kit->TextMid(w.rect.x0, w.rect.Cy(), Type::RailLabel, Tok::kPrimary, w.label);
+    case Kind::StatsRule:
+      kit->Line(w.rect.x0, w.rect.Cy(), w.rect.x1, w.rect.Cy(), 1.0f, Tok::kOutlineVariant);
       break;
     case Kind::Stat:
     {
