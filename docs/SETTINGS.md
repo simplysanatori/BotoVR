@@ -79,6 +79,8 @@ In Front is beside the VR menu while it is open. The tab shows the last second t
 | **Dynamic Resolution** | Off, or On with the range it moves in |
 | **Last Change** | From what to what the resolution in use changed, and how long ago |
 | **CPU**, **GPU**, **GPU Clock** | Their load and the GPU's speed, where the system says it. Only with **Show Stats** on |
+| **CPU Temp**, **GPU Temp** | The hottest sensor of each, where the system has them. Only with **Show Stats** on |
+| **Limit** | What holds the game back: **GPU**, **CPU**, **Thermal** (85 °C or more), **FPS Cap** (full speed, nothing late) or **None**. Only with **Show Stats** on |
 
 The **Stats** tab of the VR menu shows the last second the game ran, with **Show Stats** off too.
 
@@ -89,6 +91,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | Setting | What it does |
 |---|---|
 | **Background** | **Black** or **Passthrough**: your room around the screen, if the headset can |
+| **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
 | **Fast Forward Speed** | 150%, 200%, 300% or 400%: 200% by default. Also in Flat |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |

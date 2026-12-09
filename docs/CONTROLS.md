@@ -38,7 +38,7 @@ In Flat, these work the same way: stopping the game, Quick Save, Quick Load and 
 
 Point at it with either controller. The trigger or **A** chooses, **B** goes back, **Menu** closes it. A stick scrolls a list. Point at a row for a moment and it says what it does, or why it is greyed.
 
-A grip on the menu holds it: it follows that hand, 0.6 to 3 m away, until you let go. It opens in front of you again next time. A grip on the screen behind the menu moves the screen as in a game, and the menu comes back when you let go.
+It opens 1.2 m ahead, or just before the screen when that is nearer. A grip on the menu holds it: it follows that hand, 0.6 to 3 m away, until you let go. It opens in front of you again next time. A grip on the screen behind the menu moves the screen as in a game, and the menu comes back when you let go.
 
 | Tab | What is on it |
 |---|---|
@@ -54,7 +54,7 @@ The game is paused behind the menu. On **Position**, and on **Graphics** and **I
 
 ### Move Screens
 
-Touch, Focus 3 and Index controllers have their grips as the bumpers in a game, so they can't hold the screen there. **Move Screens** on **Position** pauses the game and puts the menu away. A grip on the screen moves it as the Frame's grip does in a game, and the other hand's stick is the D-Pad. In Immersive, a grip and its stick up or down change **World Scale**. **B** or **Menu** brings the menu back.
+**Controllers** in **Settings** > **General** says which controllers you have, when SteamVR does not. Touch, Focus 3 and Index controllers have their grips as the bumpers in a game, so they can't hold the screen there. **Move Screens** on **Position** pauses the game and puts the menu away. A grip on the screen moves it as the Frame's grip does in a game, and the other hand's stick is the D-Pad. In Immersive, a grip and its stick up or down change **World Scale**. **B** or **Menu** brings the menu back.
 
 **Global** and **Per-Game** at the top right say whose settings the page shows and changes: every game's, or only this game's. A game's own value is in front of the global one. The three dots have **Use Global Values for All**, which removes this game's values on that page.
 
