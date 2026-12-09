@@ -30,7 +30,7 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 #endif
-#ifdef BAIJI_TEST_HOOKS
+#ifdef BOTOVR_TEST_HOOKS
 #include <thread>
 #endif
 
@@ -290,8 +290,7 @@ bool IsOtherInstance([[maybe_unused]] int pid)
     return false;
   std::error_code ec;
   const std::string exe = fs::read_symlink(fmt::format("/proc/{}/exe", pid), ec).filename().string();
-  // "baiji" is the program of Baiji VR 0.9.x, before the rename.
-  return exe.starts_with("botovr") || exe.starts_with("baiji");
+  return exe.starts_with("botovr");
 #else
   return false;
 #endif
@@ -669,7 +668,7 @@ std::string DebugId(std::string_view build_id)
 std::vector<std::string> FindLogs(const std::string& dir, s64 started)
 {
   std::vector<std::string> found;
-  for (const char* const name : {"baiji-launcher.log", MAIN_LOG})
+  for (const char* const name : {"boto-vr-launcher.log", MAIN_LOG})
   {
     // Newest first, as scripts/boto-vr turns them over.
     std::vector<std::string> files;
@@ -1023,13 +1022,13 @@ std::string GetSaveDir()
 
 std::string GetVersionText()
 {
-  return fmt::format("{} ({}, {})", BAIJI_VERSION, Common::GetScmDescStr(),
+  return fmt::format("{} ({}, {})", BOTOVR_VERSION, Common::GetScmDescStr(),
                      Common::GetScmBranchStr());
 }
 
 std::string GetReleaseName()
 {
-  return "baijivr@" BAIJI_VERSION;
+  return "botovr@" BOTOVR_VERSION;
 }
 
 std::vector<std::string> GetSettings()
@@ -1173,15 +1172,15 @@ Report MakeCrash(const LastRun& run)
 static std::optional<LastRun> s_pending;
 static Common::EventHook s_state_hook;
 
-#ifdef BAIJI_TEST_HOOKS
-// BAIJI_TEST_CRASH=segv|abort|trap|throw, after BAIJI_TEST_CRASH_SECONDS (5). Not in a build without
+#ifdef BOTOVR_TEST_HOOKS
+// BOTOVR_TEST_CRASH=segv|abort|trap|throw, after BOTOVR_TEST_CRASH_SECONDS (5). Not in a build without
 // the unit tests.
 static void StartTestCrash()
 {
-  const char* const kind = std::getenv("BAIJI_TEST_CRASH");
+  const char* const kind = std::getenv("BOTOVR_TEST_CRASH");
   if (!kind)
     return;
-  const char* const seconds = std::getenv("BAIJI_TEST_CRASH_SECONDS");
+  const char* const seconds = std::getenv("BOTOVR_TEST_CRASH_SECONDS");
   std::thread([kind = std::string(kind), delay = seconds ? std::atoi(seconds) : 5]() mutable {
     std::this_thread::sleep_for(std::chrono::seconds(delay));
     if (kind == "abort")
@@ -1216,7 +1215,7 @@ void StartRun(bool can_show)
     // (The same again, after a pause, changes nothing.)
     Core::QueueHostJob([](Core::System&) { CrashRecord::NoteGame(DescribeGame()); }, true);
   });
-#ifdef BAIJI_TEST_HOOKS
+#ifdef BOTOVR_TEST_HOOKS
   StartTestCrash();
 #endif
 }

@@ -239,7 +239,7 @@ const Info<int> GFX_VR_GAZE_RAM_COPIES{{System::GFX, "VR", "GazeRamCopies"},
                                        GFX_VR_GAZE_RAM_COPIES_OFF};
 const Info<bool> GFX_VR_PER_EYE_SCREEN_COPIES{{System::GFX, "VR", "PerEyeScreenCopies"}, false};
 const Info<OpenXRMirrorView> GFX_VR_MIRROR_VIEW{{System::GFX, "VR", "MirrorView"},
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
                                                 OpenXRMirrorView::None};
 #else
                                                  OpenXRMirrorView::BothEyes};

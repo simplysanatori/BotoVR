@@ -19,6 +19,7 @@
 #include <QPointer>
 
 #include "Common/Config/Config.h"
+#include "Common/VR/ChordLatch.h"
 #include "Common/HookableEvent.h"
 #include "Core/Boot/Boot.h"
 #include "Core/ModeSwitch.h"
@@ -145,6 +146,7 @@ private:
   QPointer<QToolButton> m_button;
   QTimer* m_timer = nullptr;
   ModeSwitch::MenuHold m_menu_hold;
+  Common::VR::ChordLatch m_chord;
   ModeSwitch::Answer m_answer;
   QPointer<QMessageBox> m_question;
 };

@@ -248,9 +248,9 @@ int main(int argc, char* argv[])
   ApplyWindowScale(argc, argv);
 #endif
 
-  QCoreApplication::setOrganizationName(QStringLiteral("BaijiSteamVR"));
+  QCoreApplication::setOrganizationName(QStringLiteral("BotoVR"));
   QCoreApplication::setOrganizationDomain(QStringLiteral("github.com"));
-  QCoreApplication::setApplicationName(QStringLiteral("baiji"));
+  QCoreApplication::setApplicationName(QStringLiteral("botovr"));
 
   // QApplication will parse arguments and remove any it recognizes as targeting Qt
   QApplication app(argc, argv);

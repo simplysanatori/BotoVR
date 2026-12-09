@@ -84,6 +84,8 @@ public:
   bool IsMenuOpen() const { return m_menu_open; }
   // Controllers without View: its combinations on Menu (PadFilter::SetMenuChords).
   void SetMenuChords(bool on) { m_filter.SetMenuChords(on); }
+  // Both bumpers, View and Menu: VR or Flat. The Frame's controllers only (PadFilter::SetVrFlatChord).
+  void SetVrFlatChord(bool on) { m_filter.SetVrFlatChord(on); }
 
   // Any thread: a message in the headset for `ms`. A newer one replaces it.
   static void PostToast(std::string text, u32 ms);

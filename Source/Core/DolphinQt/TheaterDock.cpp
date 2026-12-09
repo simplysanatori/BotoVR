@@ -55,7 +55,7 @@ TheaterDock* TheaterDock::Install(QWidget* main)
 
   const int mode = Config::Get(Config::MAIN_INTERFACE_THEATER_DOCK);
   // For tests.
-  QString vrcmd = qEnvironmentVariable("BAIJI_VRCMD");
+  QString vrcmd = qEnvironmentVariable("BOTOVR_VRCMD");
   if (vrcmd.isEmpty())
     vrcmd = QStringLiteral("/opt/steamvr/bin/linuxarm64/vrcmd");
   std::string key =

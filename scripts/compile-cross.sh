@@ -6,10 +6,13 @@ ENGINE="${ENGINE:-podman}"
 
 mkdir -p state/build-cross state/ccache-cross dist
 
-# Build the cross toolchain image if it doesn't exist.
-if ! "$ENGINE" image exists localhost/baijisteamvr-cross:latest; then
+# Build the cross toolchain image if it doesn't exist (one from before the rename gets the new name).
+if ! "$ENGINE" image exists localhost/botovr-cross:latest && "$ENGINE" image exists localhost/baijisteamvr-cross:latest; then
+  "$ENGINE" tag localhost/baijisteamvr-cross:latest localhost/botovr-cross:latest
+fi
+if ! "$ENGINE" image exists localhost/botovr-cross:latest; then
   echo "==> Building cross toolchain image..."
-  "$ENGINE" build --platform linux/amd64 -t localhost/baijisteamvr-cross:latest -f Containerfile.cross .
+  "$ENGINE" build --platform linux/amd64 -t localhost/botovr-cross:latest -f Containerfile.cross .
 fi
 
 # Sysroot must have been exported from the arm64 build image first.
@@ -30,7 +33,7 @@ mkdir -p "$CCACHE_DIR"
   -v "$PWD/scripts/cross-toolchain.cmake:/work/cross-toolchain.cmake:Z" \
   -v /usr/bin/qemu-aarch64-static:/usr/bin/qemu-aarch64-static:ro \
   -e CCACHE_DIR=/run/ccache \
-  localhost/baijisteamvr-cross:latest \
+  localhost/botovr-cross:latest \
   bash -c '
     export PATH="/usr/lib/ccache:$PATH"
     cd /work/build

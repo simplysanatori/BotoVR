@@ -233,7 +233,7 @@ void GeneralWidget::AddDescriptions()
   static const char TR_AUTOSIZE_DESCRIPTION[] =
       QT_TR_NOOP("Automatically adjusts the window size to the internal resolution.<br><br>"
                  "<dolphin_emphasis>If unsure, leave this unchecked.</dolphin_emphasis>");
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   static const char TR_RENDER_TO_MAINWINDOW_DESCRIPTION[] =
       QT_TR_NOOP("Uses the main Boto VR window for rendering rather than "
                  "a separate render window.<br><br>In Steam's Game Mode the game always "

@@ -661,7 +661,7 @@ VertexManagerBase::CpuCullPlan VertexManagerBase::GetCpuCullPlan()
   // Show Missing Objects: no CPU culling in VR at all.
   if (g_ActiveConfig.vr_disable_cpu_cull)
     return CpuCullPlan::None;
-  // Head-cone culling off: the CPU Cull setting against the game's view, as in Baiji 0.9.1.
+  // Head-cone culling off: the CPU Cull setting against the game's view, as in 0.9.1.
   if (!g_ActiveConfig.vr_head_cpu_cull)
     return g_ActiveConfig.bCPUCull ? CpuCullPlan::Stock : CpuCullPlan::None;
 

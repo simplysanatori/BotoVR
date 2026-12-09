@@ -56,7 +56,7 @@ struct Game
 struct Program
 {
   std::string version;
-  std::string release;  // "baijivr@0.9.0"
+  std::string release;  // "botovr@0.9.0"
   // Its file, and the build ID of that: the file may be replaced while it runs.
   std::string exe;
   std::string build_id;

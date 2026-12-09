@@ -16,8 +16,8 @@
 #include "Common/Version.h"
 
 #include "UICommon/ProblemReport.h"
-// Made by CMake, never committed: BAIJI_REPORT_DSN and BAIJI_REPORT_ENVIRONMENT.
-#include "baiji_report_config.h"
+// Made by CMake, never committed: BOTOVR_REPORT_DSN and BOTOVR_REPORT_ENVIRONMENT.
+#include "botovr_report_config.h"
 
 namespace ProblemReport
 {
@@ -47,7 +47,7 @@ std::optional<Dsn> ParseDsn(std::string_view dsn)
 
 std::string GetBuiltInDsn()
 {
-  return BAIJI_REPORT_DSN;
+  return BOTOVR_REPORT_DSN;
 }
 
 bool CanSend()
@@ -179,7 +179,7 @@ std::string MakeEvent(const Report& report, const std::string& event_id, s64 tim
   event["platform"] = Text("native");
   event["level"] = Text(manual ? "warning" : "fatal");
   event["release"] = Text(report.release.empty() ? GetReleaseName() : report.release);
-  event["environment"] = Text(BAIJI_REPORT_ENVIRONMENT);
+  event["environment"] = Text(BOTOVR_REPORT_ENVIRONMENT);
   event["server_name"] = Text("");
   picojson::object message;
   message["formatted"] = Text(MakeTitle(report));
@@ -223,7 +223,7 @@ std::string MakeEvent(const Report& report, const std::string& event_id, s64 tim
   picojson::object sdk_settings;
   sdk_settings["infer_ip"] = Text("never");
   picojson::object sdk;
-  sdk["name"] = Text("baijivr");
+  sdk["name"] = Text("botovr");
   sdk["version"] = Text("1");
   sdk["settings"] = picojson::value(sdk_settings);
   event["sdk"] = picojson::value(sdk);
@@ -272,8 +272,8 @@ SendResult Send(const Report& report, std::string_view dsn_text, const std::atom
   const auto reply = http.Post(
       dsn->url, envelope,
       {{"Content-Type", "application/x-sentry-envelope"},
-       {"X-Sentry-Auth", "Sentry sentry_version=7, sentry_client=baijivr/1, sentry_key=" + dsn->key},
-       {"User-Agent", "baijivr/1"},
+       {"X-Sentry-Auth", "Sentry sentry_version=7, sentry_client=botovr/1, sentry_key=" + dsn->key},
+       {"User-Agent", "botovr/1"},
        {"Expect", std::nullopt}},
       Common::HttpRequest::AllowedReturnCodes::All);
   if (!reply)

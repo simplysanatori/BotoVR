@@ -155,8 +155,8 @@ void ClearCurrentRunLayer()
 }
 
 static const std::map<System, std::string> system_to_name = {
-#ifdef BAIJI_STEAMVR
-    {System::Main, "BaijiSteamVR"},
+#ifdef BOTOVR_STEAMVR
+    {System::Main, "BotoVR"},
 #else
     {System::Main, "Dolphin"},
 #endif

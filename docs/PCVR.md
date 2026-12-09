@@ -92,6 +92,7 @@ What it showed (Metroid Prime, Stereoscopic 3D, 2026-12-08):
   projection layer every frame.
 - Touch: the left Menu pressed starts the game (title to Main Menu).
 - Index: both stick clicks held a second open the VR menu. Focus 3: the left Menu held does too.
+  A short press (Start) on these two isn't tested yet.
 - Stop with the session running or after the runtime ended it: closes in a second or two.
 
 Run it under Xvfb with a scratch user folder, and turn Confirm on Stop off, or a stop waits on the

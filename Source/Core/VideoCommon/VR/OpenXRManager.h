@@ -295,7 +295,7 @@ public:
     {
       if (m_mgr)
       {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
         m_handoff_lock = std::unique_lock<std::mutex>(m_mgr->m_video_handoff_mutex);
 #endif
         m_mgr->BeginVideoFrameHandoff();
@@ -311,7 +311,7 @@ public:
 
   private:
     OpenXRManager* m_mgr;
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
     std::unique_lock<std::mutex> m_handoff_lock;
 #endif
   };

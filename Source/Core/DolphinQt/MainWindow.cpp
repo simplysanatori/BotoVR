@@ -1450,7 +1450,7 @@ void MainWindow::BootGame(std::unique_ptr<BootParameters>&& parameters)
       m_theater_dock->Show();
   }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   const OpenXRPresentationMode presentation_mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   // In the theater the controllers are the game's.
   if (!m_theater_dock &&

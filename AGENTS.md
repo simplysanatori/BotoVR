@@ -112,9 +112,8 @@
   global setting for Boto VR; leave the UI-position spatialization documented as a quirk
   unless Frame exposes a supported per-stream opt-out.
 - Boto VR is a Steam Frame-only Dolphin cut; changes may be intentionally more
-  aggressive than upstream Dolphin. It is a standalone project that started from
-  thejerf's Baiji; fixes may still be shared both ways. Inspect its data only under
-  `~/.config/baiji` and `~/.local/share/baiji` (Baiji VR's folder names, kept); ignore
+  aggressive than upstream Dolphin. It is a standalone project. Inspect its data only under
+  `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`; ignore
   the separate Dolphin installation/config. Legacy INI filenames may remain, but Dolphin
   installation or user-data paths inside its config are suspicious and must not be followed.
 - Never modify Frame/SteamOS/SteamVR system or runtime settings as part of Boto VR
@@ -127,7 +126,7 @@
   into ignored `state/` via Flatpak when missing, rebuilds the image when
   `Containerfile.cross` changes, and stages to
   `state/stage-frame/`. Its persistent build/cache are
-  `state/build-baiji/` and `state/ccache-cross-sdk/`. It configures
+  `state/build-botovr/` and `state/ccache-cross-sdk/`. It configures
   `ENABLE_TESTS=OFF`; this is not a test build.
 - Release files use a fresh `STAGE_DIR` with the same Frame cross-SDK build, packaged by
   `scripts/release/make-release.sh` (`botovr-<version>-linux-arm64.tar.gz`, the FrameDrop zip and
@@ -135,7 +134,7 @@
   `docs/build-runbook.md`; do not upload or publish without an explicit request.
 - `scripts/compile.sh [native|aarch64] [target...]` is the general container build
   helper; it defaults to `native` and `dolphin-emu`. It uses cached local Podman
-  images `baijisteamvr-build:amd64` and `baijisteamvr-build:arm64` and does not rebuild
+  images `botovr-build:amd64` and `botovr-build:arm64` and does not rebuild
   the container environment for each code build. Run `scripts/build-env.sh` for a
   missing image or after changing `Containerfile.build`; normal `compile.sh` builds
   reuse the tagged images and ignored `state/build-*` CMake build directories.
@@ -154,16 +153,15 @@
   libraries/assets also changed.
   The user promoted the current Frame build to known-good on 2026-10-04 despite
   uncertainty about intermittent controller input and reported performance improvement.
-  Preserve `~/botovr/bin/botovr-known-good` (the installer carries it over from Baiji VR's
-  `~/baiji/bin/baiji-known-good`); only replace it on explicit user promotion. A Baiji VR
-  build has `/home/steamos/baiji/share/baiji` built in as its data folder, which the upgrade
-  removes. To restore the Big Picture shortcut to that build, copy it back to `~/botovr/bin/botovr`.
+  Preserve `~/botovr/bin/botovr-known-good`; only replace it on explicit user promotion. A
+  known-good is only ever made from a Boto VR build: the upgrade from 0.9 drops its
+  `~/baiji/bin/baiji-known-good` (it would recreate the old folders) and says so. To restore the Big Picture shortcut to that build, copy it back to `~/botovr/bin/botovr`.
   We cannot test headset controls directly from the development host: collaborate with
   the user on debug runs and retrieve logs over SSH.
-- On the Frame, creating `~/.config/baiji/debug-logging` makes the existing
+- On the Frame, creating `~/.config/botovr/debug-logging` makes the existing
   `boto-vr` shortcut enable verbose Video/OpenXR/Controller Interface (`CI`) logging.
-  Retrieve `~/.local/share/baiji/Logs/dolphin.log` and
-  `~/.local/share/baiji/Logs/baiji-launcher.log` over SSH; remove the marker to
+  Retrieve `~/.local/share/botovr/Logs/dolphin.log` and
+  `~/.local/share/botovr/Logs/boto-vr-launcher.log` over SSH; remove the marker to
   return to normal logging. Collaborate with the user for headset input tests, then
   inspect the resulting logs.
 - The configured SSH alias is `frame`. If it is absent on a development machine,
@@ -182,7 +180,7 @@
   `cmake --build <build-dir> --target unittests`; to run a focused GoogleTest,
   build `tests` and invoke `<build-dir>/Binaries/Tests/tests --gtest_filter=<filter>`.
 - `Tools/lint.sh` checks changed/staged source files and requires clang-format
-  19.1. See `Contributing.md` for formatting details.
+  19.1.
 - Before changing submodules, inspect their worktrees and preserve local edits.
   `scripts/fix-submodules.sh` force-checks out fmt and OpenXR revisions; the
   runbook marks it for reviewed use on a fresh checkout only.
@@ -224,31 +222,40 @@
 ## Boto VR
 
 Technical detail moved out of the README. The README is for players and stays short, in Azahar for Frame's layout; the
-rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `docs/CHANGELOG.md`. `README.upstream.md`
-is Baiji's README as it was at 75d194fd95 and is not edited.
+rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `docs/CHANGELOG.md`.
 
-- Boto VR started from Baiji's 75d194fd95 (`develop`) and is now its own project; fixes may still be shared
-  with Baiji both ways.
-- Boto VR (2026-12-08): renamed from Baiji VR; program in ~/botovr, user data still ~/.config/baiji and ~/.local/share/baiji.
-  Kept on purpose: the `BaijiSteamVR` config system and Qt settings names, `baiji-launcher.log`, the Sentry
-  identifiers (`baijivr@<version>`, `sdk.name` and client `baijivr`), the OpenXR action set `baiji_input`, the
-  desktop/DBus id `org.baijisteamvr.BaijiSteamVR`, the `BAIJI_*` build and environment variables, Podman images
-  and `state/` paths.
+- thejerf's Baiji (github.com/thejerf/baijiSteamVR) inspired me to start this; Boto VR is my own project, kept
+  maintained, with features shared with Azahar VR.
+- Boto VR (2026-12-08): renamed; program in ~/botovr (binaries `botovr`, `botovr-nogui`, `botovr-tool`, launcher
+  `boto-vr`, uninstaller `boto-vr-uninstall`), user data in ~/.config/botovr, ~/.local/share/botovr and
+  ~/.cache/botovr. Version 0.9's ~/baiji, ~/.config/baiji, ~/.local/share/baiji and ~/.cache/baiji are moved once by
+  `scripts/boto-vr-move-data`, which `scripts/release/install.sh` and `scripts/boto-vr` both run, never over a
+  folder that is there (then the old one stays and it is logged). After a move it renames the old main-settings
+  sections of the INI files to `[BotoVR.*]` (merging, never over a value) and rewrites path values with an exact
+  old-folder prefix; `test-release.sh` covers it. The program itself (Source/ and the built binaries) never names
+  the old project; only the migration scripts know the old names. Build and environment variables are `BOTOVR_*`, Podman images
+  `botovr-build`/`botovr-cross` (the scripts tag an image under its old name), the Sentry release `botovr@<version>`,
+  the developer's DSN `~/.config/botovr-dev/sentry-dsn`.
 - Path of Radiance had three causes: a dual-core FIFO reset beside the GPU thread (`ProcessorInterface` waits for
   it), the game's own GPU-hang watchdog (patched off for `GFEE01` only, in `Data/Sys/GameSettings/GFEE01.ini`), and
   CTRL turning the reads off while the GPU thread was mid-command (`FlushGpu` in `CommandProcessor`). Stopping the
   race costs a wait at those two places; it was timed in Path of Radiance only.
+- VR / Flat chord (both bumpers, View, Menu; Azahar VR's): `PadFilter` in VR (`vr_flat`, the menu's Switch to Flat),
+  `VRModeSwitch::Poll` in Flat (Game Mode), both through `Common/VR/ChordLatch.h` (once per press; after a switch the
+  four stay away until all are up, a second into the new mode). Frame controllers only: `PadFilter::SetVrFlatChord(false)`
+  for controllers made into the Frame's. 3D/Immersive is L3 held 1 s and the menu. The VR menu does not vibrate on
+  hover (as Azahar VR); grabbing the screen or stats and Edit Controls still pulse.
 - The two screen options of Immersive are defaults, not locks, and bundled game profiles do not replace them.
 - Report a Problem is `UICommon/ProblemReport*` (no Qt; the report, the scrubbing, the zip, the sending),
   `Common/CrashRecord` (run marker and fatal signals, in `CrashReports/` of the user folder; installed at program
   start so `MemTools` stays over it) and `DolphinQt/ProblemReportDialog`. The address for **Send Report** is never
   committed: `Tools/report-dsn.sh`, used only by `scripts/compile-cross-sdk.sh`; a build without one has no **Send
-  Report**. A release is built with `BAIJI_RELEASE_BUILD=ON`, and its version is `BAIJI_VERSION` in `CMakeLists.txt`.
-  `BAIJI_TEST_CRASH=segv|abort|trap|throw` crashes a build with the unit tests (and no release), after `BAIJI_TEST_CRASH_SECONDS`.
+  Report**. A release is built with `BOTOVR_RELEASE_BUILD=ON`, and its version is `BOTOVR_VERSION` in `CMakeLists.txt`.
+  `BOTOVR_TEST_CRASH=segv|abort|trap|throw` crashes a build with the unit tests (and no release), after `BOTOVR_TEST_CRASH_SECONDS`.
 - Licences: Dolphin's files are GPL-2.0-or-later. Files that follow Azahar for Frame's say GPL-3.0-or-later in their
   first lines (`DynamicResolutionController.h`, `WindowFit.h`, `GameModeWindows.*`, `GameMods/Install.cpp`, `VrMenu.*`, `VrUi.cpp`,
   `games_snapshot.*`, `games_tab.*`, `grid_focus.h`, `cover_art.*`, `PadEdit.*`, `GrabHint.h`, `list_scroll.*`, `ipd_smoother.h`, `cylinder_layer.h`, `ListNav.h`, `GamepadNavigation.*`,
-  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
+  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
 - Testing: unit tests (`VRFrameUITest`, `GameModsTest`, `DynamicResolutionTest`), and games on a desktop with a
   simulated headset. Headset results are the owner's to confirm.
 

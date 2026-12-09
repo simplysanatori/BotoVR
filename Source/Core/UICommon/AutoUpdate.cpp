@@ -167,7 +167,7 @@ static std::string GetPlatformID()
 
 static std::string GetUpdateServerUrl()
 {
-  auto server_url = std::getenv("BAIJI_UPDATE_SERVER_URL");
+  auto server_url = std::getenv("BOTOVR_UPDATE_SERVER_URL");
   if (server_url)
     return server_url;
   return {};

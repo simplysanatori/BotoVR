@@ -9,7 +9,7 @@
 
 namespace Common
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
 #define EMULATOR_NAME "Boto VR"
 #define USER_AGENT_NAME "BotoVR"
 #else

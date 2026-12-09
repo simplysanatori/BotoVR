@@ -5,10 +5,10 @@
   steam-entry.py --exe ~/botovr/bin/boto-vr [--old-exe ~/baiji/bin/baiji-vr ...] --art DIR [--icon FILE]
                  [--name "Boto VR"] [--dry-run]
 
-Finds the entry whose program is --exe or an --old-exe, or whose name is --name or one of Baiji VR's ("Baiji VR",
-"Baiji"), and updates its name, program, start folder, icon and art (so its appid and play time stay); adds one
+Finds the entry whose program is --exe or an --old-exe, or whose name is --name or one of the names 0.9.x had
+(OLD_NAMES), and updates its name, program, start folder, icon and art (so its appid and play time stay); adds one
 when there is none; with more than one it leaves them all and says so.  Every string goes into the JavaScript JSON-encoded.  --dry-run prints the calls and does
-not connect.  The port is BAIJI_VR_CEF_PORT (default 8080).  Standard library only.
+not connect.  The port is BOTOVR_VR_CEF_PORT (default 8080).  Standard library only.
 Exit status: 0 done (or a dry run), 10 Steam could not be reached or refused (nothing is wrong with the files), 11 more
 than one entry matched (none was changed), 2 a bad call (no program, no art).
 """
@@ -18,6 +18,8 @@ APP_TYPE_SHORTCUT = 1073741824
 # file -> Steam asset type (0 portrait capsule, 1 hero, 2 logo, 3 wide capsule)
 ART = [("portrait.png", 0), ("hero.png", 1), ("logo.png", 2), ("wide.png", 3)]
 q = json.dumps
+# The names 0.9.x's entry had (by install.sh, by hand, by steamos-add-to-steam): it is renamed in place.
+OLD_NAMES = {"Baiji VR", "Baiji", "baiji-vr"}
 
 
 class WS:
@@ -129,13 +131,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--exe", required=True)
     ap.add_argument("--art", required=True)
-    ap.add_argument("--old-exe", action="append", default=[], help="an older program of the entry (Baiji VR's)")
+    ap.add_argument("--old-exe", action="append", default=[], help="an older program of the entry (0.9.x's)")
     ap.add_argument("--icon", default="")
     ap.add_argument("--name", default="Boto VR")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    # Baiji VR's names: its entry is renamed in place.
-    names = {a.name, "Baiji VR", "Baiji"}
+    names = {a.name} | OLD_NAMES
     exes = {a.exe} | set(a.old_exe)
     start = os.path.dirname(a.exe)
     art = []
@@ -158,11 +159,11 @@ def main():
             print("[dry run]   " + art_js(0, "<%s: %d bytes of base64>" % (f, len(b64)), kind))
         return 0
     try:
-        st = Steam(int(os.environ.get("BAIJI_VR_CEF_PORT", "8080")))
+        st = Steam(int(os.environ.get("BOTOVR_VR_CEF_PORT", "8080")))
         rows = st.js(LIST_JS) or []
         mine = [r for r in rows if r[1] in names or (r[2] or "").strip('"') in exes]
         if len(mine) > 1:
-            print("steam-entry: Steam has %d Boto VR or Baiji VR entries (%s); none was changed. Remove the extras and run install.sh again."
+            print("steam-entry: Steam has %d entries for it (%s); none was changed. Remove the extras and run install.sh again."
                   % (len(mine), ", ".join("%s (%s)" % (r[1], r[0]) for r in mine)))
             return 11
         if mine:

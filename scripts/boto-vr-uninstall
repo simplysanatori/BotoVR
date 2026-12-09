@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Uninstall Boto VR from a Steam Frame (or any Linux install made by deploy-frame.sh or the
 # release tarball), optionally copying the GameCube and Wii saves into a Dolphin install first.
-# A program folder ~/baiji left by Baiji VR 0.9.x goes too. The saves and settings keep their
-# Baiji VR folders (~/.local/share/baiji, ~/.config/baiji, ~/.cache/baiji).
+# The program folder of 0.9.x (~/baiji) goes too, and --purge also takes its saves, settings and cache
+# when they were never moved.
 #
 #   boto-vr-uninstall                 remove the program (~/botovr); keep saves and settings
 #   boto-vr-uninstall --migrate [DIR] copy saves into Dolphin's user folder first (never overwrites)
@@ -12,16 +12,20 @@
 set -euo pipefail
 
 main() {
-  local baiji_root="${BAIJI_ROOT:-$HOME/botovr}"
-  # Baiji VR 0.9.x was installed here; only a folder with its programs in it is removed.
+  local program_root="${BOTOVR_ROOT:-$HOME/botovr}"
+  # 0.9.x was installed in ~/baiji; only a folder with its programs in it is removed.
   local old_root="$HOME/baiji"
   if [[ ! -e "$old_root/bin/baiji-vr" && ! -e "$old_root/bin/baiji" ]] || [[ -L "$old_root" ]] ||
-     [[ "$(readlink -f "$old_root")" == "$(readlink -f "$baiji_root")" ]]; then
+     [[ "$(readlink -f "$old_root")" == "$(readlink -f "$program_root")" ]]; then
     old_root=""
   fi
-  local data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/baiji"
-  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/baiji"
-  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/baiji"
+  local data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/botovr"
+  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/botovr"
+  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/botovr"
+  # The same of 0.9.x, if they were never moved.
+  local old_data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/baiji"
+  local old_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/baiji"
+  local old_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/baiji"
   local migrate=0 migrate_dir="" purge=0 dry_run=0 assume_yes=0
 
   while [[ $# -gt 0 ]]; do
@@ -64,8 +68,11 @@ main() {
     fi
   fi
 
-  echo "Program:  $baiji_root"
-  [[ -z "$old_root" ]] || echo "Old program (Baiji VR): $old_root"
+  if [[ ! -d "$data_dir" && -d "$old_data_dir" ]]; then
+    data_dir="$old_data_dir"
+  fi
+  echo "Program:  $program_root"
+  [[ -z "$old_root" ]] || echo "Program of 0.9.x: $old_root"
   echo "Saves:    $data_dir"
   echo "Settings: $config_dir"
   echo "Cache:    $cache_dir"
@@ -107,10 +114,10 @@ main() {
     [[ $copied -eq 1 ]] || echo "No GameCube or Wii saves found in $data_dir."
   fi
 
-  if [[ -d "$baiji_root" ]]; then
-    run rm -rf -- "$baiji_root"
+  if [[ -d "$program_root" ]]; then
+    run rm -rf -- "$program_root"
   else
-    echo "No program folder at $baiji_root."
+    echo "No program folder at $program_root."
   fi
   if [[ -n "$old_root" ]]; then
     run rm -rf -- "$old_root"
@@ -118,7 +125,7 @@ main() {
 
   if [[ $purge -eq 1 ]]; then
     local dir
-    for dir in "$data_dir" "$config_dir" "$cache_dir"; do
+    for dir in "$data_dir" "$config_dir" "$cache_dir" "$old_data_dir" "$old_config_dir" "$old_cache_dir"; do
       [[ -d "$dir" ]] && run rm -rf -- "$dir"
     done
   fi

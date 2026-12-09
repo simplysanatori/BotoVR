@@ -298,7 +298,7 @@ void VideoConfig::Refresh()
   vr_head_cpu_cull = Config::Get(Config::GFX_VR_HEAD_CPU_CULL);
   vr_gaze_ram_copies = Config::Get(Config::GFX_VR_GAZE_RAM_COPIES);
   vr_per_eye_screen_copies = Config::Get(Config::GFX_VR_PER_EYE_SCREEN_COPIES);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   vr_mirror_view = OpenXRMirrorView::None;
 #else
   vr_mirror_view = Config::Get(Config::GFX_VR_MIRROR_VIEW);
