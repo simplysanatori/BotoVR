@@ -276,6 +276,8 @@ void Session::Run()
       },
       layers);
   m_ui->SetHome(true);
+  // No game to switch to Flat.
+  m_ui->SetVrFlatChord(false);
   m_manager->SetMenuAlwaysOpen(true);
   m_host_thread = std::thread(&Session::HostThread, this);
 

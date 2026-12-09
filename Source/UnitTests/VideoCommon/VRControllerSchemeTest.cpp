@@ -213,9 +213,11 @@ struct MenuChords
   ControllerSchemeAdapter adapter;
   Controllers raw{};
   ControllerScheme scheme;
+  // As OpenXRManager::UpdateUI sets it for a controller that is not the Frame's.
   explicit MenuChords(ControllerScheme s = ControllerScheme::Touch) : scheme(s)
   {
     filter.SetMenuChords(true);
+    filter.SetVrFlatChord(false);
   }
   VR::UI::PadEvents Step(s64 now, Controllers* out = nullptr)
   {

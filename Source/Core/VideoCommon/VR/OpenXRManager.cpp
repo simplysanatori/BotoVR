@@ -2891,6 +2891,7 @@ void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* c
   }
 
   m_ui->SetMenuChords(m_active_scheme != ControllerScheme::Frame);
+  m_ui->SetVrFlatChord(m_active_scheme == ControllerScheme::Frame);
   m_ui->Update(frame, controllers);
 }
 
