@@ -27,6 +27,7 @@
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
 #include "VideoCommon/VR/FrameUI/beam.h"
 #include "VideoCommon/VR/FrameUI/geometry.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/FrameUI/grid_focus.h"
 #include "VideoCommon/VR/FrameUI/layer_slots.h"
 #include "VideoCommon/VR/FrameUI/list_scroll.h"
@@ -82,6 +83,14 @@ public:
   // Something is moving or can be pointed at: every refresh counts, whatever the game's pacing.
   bool IsActive() const;
   bool IsMenuOpen() const { return m_menu_open; }
+  // Controllers without View: its combinations on Menu (PadFilter::SetMenuChords), and no VR / Flat
+  // chord (PadFilter::SetVrFlatChord).
+  void SetMenuChords(bool on)
+  {
+    m_filter.SetMenuChords(on);
+    m_filter.SetVrFlatChord(!on);
+    m_other_controllers = on;
+  }
 
   // Any thread: a message in the headset for `ms`. A newer one replaces it.
   static void PostToast(std::string text, u32 ms);
@@ -118,8 +127,20 @@ private:
   // ---- Update ----
   void UpdateGrips(const Controllers& controllers);
   void UpdateStats(const Frame& frame, const Controllers& controllers, float dt);
+  // Where the In Front window is now: in the room, or beside the menu.
+  FrameXr::Input::PanelQuad GetStatsQuad() const;
   void UpdateGrab(const Frame& frame, const Controllers& controllers, float dt);
+  // Immersive: a grip held anywhere, then that hand's stick up or down, is World Scale.
+  void UpdateWorldScale(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateMenu(const Frame& frame, const Controllers& controllers, float dt);
+  // A grip on the menu holds it; on a screen behind it, the menu steps aside while it is held.
+  void UpdateMenuGrab(const Frame& frame, const Controllers& controllers);
+  // The menu is open but away: a grip holds a screen.
+  void UpdateAside(const Controllers& controllers);
+  void EndAside();
+  void StartMoveScreens();
+  // Open and not away.
+  bool MenuShown() const { return m_menu_open && m_aside == Aside::None; }
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
   void UpdateToasts(const Frame& frame);
   void HandleEvents(const PadEvents& events);
@@ -219,6 +240,13 @@ private:
   float m_curve = 0.0f;
   s64 m_nudge_at_ns = 0;
   ScreenGrab m_grab;
+  GrabRules::ToastGate<int> m_size_toast;
+  // World Scale in Immersive: the hand, its value, and when the config last had it.
+  int m_scale_hand = -1;
+  float m_world_scale = 1.0f;
+  bool m_world_changed = false;
+  s64 m_world_written_ns = 0;
+  GrabRules::ToastGate<std::string> m_world_toast;
 
   // The stats.
   enum class StatsPicture
@@ -231,6 +259,7 @@ private:
   bool m_stats_on_wrist = false;
   bool m_stats_to_place = true;
   bool m_stats_front = false;  // In Front, to be shown now
+  bool m_stats_beside = false;  // In Front, beside the menu while it is open
   bool m_stats_wrist = false;  // the wrist is turned to the face
   bool m_stats_shown = false;  // In Front, as drawn last
   int m_stats_hand = -1;
@@ -246,6 +275,21 @@ private:
 
   // The menu.
   bool m_menu_open = false;
+  // Open, but away while a screen is held.
+  enum class Aside
+  {
+    None,
+    ByGrip,  // a grip on a screen behind it, until let go
+    ByRow,   // Move Screens (controllers whose grips are bumpers in a game), until B or Menu
+  };
+  Aside m_aside = Aside::None;
+  // The hand that holds the menu (-1: none), and where the menu is in its aim space.
+  int m_menu_grab_hand = -1;
+  FrameXr::Input::Vec3f m_menu_grab_local;
+  // Both grips let go since it opened: one held then grabs nothing.
+  bool m_menu_grips_free = false;
+  // Not the Frame's: their grips are the bumpers in a game (ControllerScheme.h).
+  bool m_other_controllers = false;
   bool m_menu_armed = false;  // everything let go since it opened
   MenuState m_menu;
   std::vector<MenuWidget> m_widgets;

@@ -223,6 +223,15 @@ extern const Info<int> GFX_VR_SCREEN_CURVE;
 extern const Info<float> GFX_VR_SCREEN_DEPTH;
 extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
+extern const Info<bool> GFX_VR_MENU_PAUSES_GAME;
+// Which controllers the VR controls are for: 0 Automatic (what the runtime reports), 1 Steam Frame,
+// 2 Meta Quest, 3 Valve Index, 4 Vive XR Elite / Focus 3. Not on the Frame: it has its own.
+extern const Info<int> GFX_VR_CONTROLLERS;
+#if defined(__linux__) && !defined(__ANDROID__) && defined(_M_ARM_64)
+constexpr bool VR_CONTROLLERS_CAN_BE_CHOSEN = false;
+#else
+constexpr bool VR_CONTROLLERS_CAN_BE_CHOSEN = true;
+#endif
 extern const Info<bool> GFX_VR_SHOW_STATS;
 // 0: in front of you, 1: on the left wrist.
 extern const Info<int> GFX_VR_STATS_POSITION;

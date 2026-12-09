@@ -12,6 +12,7 @@
 
 #include "VideoCommon/VR/FrameUI/Stats.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
+#include "VideoCommon/VR/Perf/Thermal.h"
 
 using namespace VR::UI;
 using namespace FrameXr::Input;
@@ -211,21 +212,30 @@ TEST(VRStats, Text)
   EXPECT_EQ(Find(groups, "Frame Time"), "16.7 ms");
   EXPECT_EQ(Find(groups, "Peak Frame Time"), "21.3 ms");
   EXPECT_EQ(Find(groups, "Slow Frames"), "2");
-  EXPECT_EQ(Find(groups, "Headset Frame Rate"), "118 Hz");
+  EXPECT_EQ(Find(groups, "Display"), "118 Hz");
   EXPECT_EQ(Find(groups, "Late Frames"), "2");
   EXPECT_EQ(Find(groups, "GPU Time"), "6.2 ms");
   EXPECT_EQ(Find(groups, "CPU"), "43%");
-  EXPECT_EQ(Find(groups, "GPU"), "87%, 1050 MHz");
-  EXPECT_EQ(Find(groups, "Internal Resolution"), "3x (setting 2x)");
+  EXPECT_EQ(Find(groups, "GPU"), "87%");
+  EXPECT_EQ(Find(groups, "GPU Clock"), "1050 MHz");
+  EXPECT_EQ(Find(groups, "Internal Resolution"), "3x (Dynamic)");
   EXPECT_EQ(Find(groups, "Picture"), "1920 x 1584");
   EXPECT_EQ(Find(groups, "Dynamic Resolution"), "On, 2x to 4x");
   EXPECT_EQ(Find(groups, "Last Change"), "4x to 3x, 5 s ago");
 
+  // In Azahar VR's order.
+  std::vector<std::string> titles;
+  for (const StatsGroup& group : groups)
+    titles.push_back(group.title);
+  EXPECT_EQ(titles,
+            (std::vector<std::string>{"Game", "Display", "Resolution", "System", "Limit"}));
+
+  stats.resolution.on = false;
+  EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting 2x)");
   stats.setting = 3;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x");
   stats.setting = 0;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting Auto)");
-  stats.resolution.on = false;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Dynamic Resolution"), "Off");
   stats.resolution.on = true;
   stats.resolution.top = 2;
@@ -234,6 +244,45 @@ TEST(VRStats, Text)
   EXPECT_EQ(Find(GetStatsGroups(stats), "Last Change"), "4x to 3x, 2 min ago");
   stats.resolution.change->ago = 7300.0;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Last Change"), "4x to 3x, 2 h ago");
+}
+
+TEST(VRStats, TemperaturesAndLimit)
+{
+  using namespace VR::Perf;
+  EXPECT_EQ(ClassifyThermalZone("cpu-0-0"), ThermalZone::Cpu);
+  EXPECT_EQ(ClassifyThermalZone("x86_pkg_temp"), ThermalZone::Cpu);
+  EXPECT_EQ(ClassifyThermalZone("gpuss-0"), ThermalZone::Gpu);
+  EXPECT_EQ(ClassifyThermalZone("amdgpu"), ThermalZone::Gpu);
+  EXPECT_EQ(ClassifyThermalZone("battery"), ThermalZone::Other);
+  EXPECT_EQ(ParseThermalMilliC("54300\n"), 54.3f);
+  EXPECT_FALSE(ParseThermalMilliC("0\n").has_value());
+  EXPECT_FALSE(ParseThermalMilliC("200000").has_value());
+  EXPECT_FALSE(ParseThermalMilliC("hot").has_value());
+
+  LimitInput in;
+  in.speed = 1.0;
+  in.fps = 60.0;
+  EXPECT_STREQ(GetLimit(in), "FPS Cap");
+  in.gpu = 95.0f;
+  EXPECT_STREQ(GetLimit(in), "GPU");
+  in.gpu_temp = 90.0f;
+  EXPECT_STREQ(GetLimit(in), "GPU + Thermal");
+  in = {};
+  in.speed = 0.8;
+  in.fps = 48.0;
+  EXPECT_STREQ(GetLimit(in), "CPU");
+  in.late_frames = 3;
+  in.speed = 1.0;
+  EXPECT_STREQ(GetLimit(in), "None");
+
+  Perf::Stats stats = MakeStats();
+  stats.cpu_temp = 61.4f;
+  stats.gpu_temp = 58.0f;
+  const auto groups = GetStatsGroups(stats);
+  EXPECT_EQ(Find(groups, "CPU Temp"), "61 \u00b0C");
+  EXPECT_EQ(Find(groups, "GPU Temp"), "58 \u00b0C");
+  EXPECT_NE(Find(groups, "Limit"), "(none)");
+  EXPECT_EQ(groups.back().title, "Limit");
 }
 
 TEST(VRStats, WhatIsNotKnownHasNoRow)
@@ -250,8 +299,9 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   stats.every_refresh = false;
   const auto groups = GetStatsGroups(stats);
   for (const char* const label :
-       {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Time", "Late Frames",
-        "Internal Resolution", "Picture", "Last Change"})
+       {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Clock", "GPU Time",
+        "Late Frames", "Internal Resolution", "Picture", "Last Change", "CPU Temp", "GPU Temp",
+        "Limit"})
   {
     EXPECT_EQ(Find(groups, label), "(none)") << label;
   }
@@ -262,7 +312,8 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   EXPECT_EQ(tiles[7].value, "-");
 
   stats.gpu_mhz = 900;
-  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU"), "900 MHz");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU Clock"), "900 MHz");
+  EXPECT_EQ(Find(GetStatsGroups(stats), "GPU"), "(none)");
 }
 
 TEST(VRStats, AChangeShowsForAFewSeconds)
@@ -362,7 +413,7 @@ TEST(VRStats, Tab)
       EXPECT_NE(w.kind, MenuWidget::Kind::Scrollbar);
     }
     EXPECT_EQ(settings, (std::vector{SettingId::ShowStats, SettingId::StatsPosition}));
-    EXPECT_EQ(rows, has_stats ? 14u : 0u);
+    EXPECT_EQ(rows, has_stats ? 16u : 0u);
     EXPECT_EQ(std::ranges::find(widgets, "No Stats Yet", &MenuWidget::label) != widgets.end(),
               !has_stats);
 

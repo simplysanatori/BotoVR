@@ -12,6 +12,7 @@
 
 #include "Common/StringUtil.h"
 #include "Core/VRWiiController.h"
+#include "UICommon/GameCovers.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
 #include "VideoCommon/VR/FrameUI/md3_fonts.h"
 #include "VideoCommon/VR/FrameUI/ui_ttf.h"
@@ -129,9 +130,9 @@ void AddRail(Builder* builder, const MenuState& state)
       // Its icon is drawn (DrawGamesIcon).
       {MenuTab::Games, MenuItem::TabGames, 0, "Games"},
       {MenuTab::Position, MenuItem::TabPosition, Icon::kOpenWith, "Position"},
-      {MenuTab::Stats, MenuItem::TabStats, Icon::kMonitoring, "Stats"},
       {MenuTab::Controls, MenuItem::TabControls, Icon::kStadiaController, "Controls"},
       {MenuTab::Mods, MenuItem::TabMods, Icon::kExtension, "Mods"},
+      {MenuTab::Stats, MenuItem::TabStats, Icon::kMonitoring, "Stats"},
       {MenuTab::Settings, MenuItem::TabSettings, Icon::kSettings, "Settings"},
   };
   float y = (VrMenu::HEIGHT - RAIL_ITEM_H * std::size(ITEMS)) * 0.5f;
@@ -179,9 +180,9 @@ void AddMain(Builder* builder, const MenuState& state)
   const std::array<TileItem, 8> tiles{{
       {MenuItem::QuickSave, Icon::kSave, "Quick Save"},
       {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false, !state.saves.has_quick_save},
+      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::SaveState, Icon::kSaveAs, "Save State"},
       {MenuItem::LoadState, Icon::kFolderOpen, "Load State"},
-      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
       state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} :
                   TileItem{MenuItem::FastForward, Icon::kSpeed, "Fast Forward", state.fast_forward},
@@ -330,6 +331,18 @@ std::string GetNote(Applies applies)
   return {};
 }
 
+// The choices' tooltips, or none when no choice has one.
+std::vector<std::string> ChoiceTooltips(const std::vector<SettingOption>& options)
+{
+  std::vector<std::string> tooltips;
+  if (std::ranges::any_of(options, [](const SettingOption& o) { return !o.tooltip.empty(); }))
+  {
+    for (const SettingOption& option : options)
+      tooltips.push_back(option.tooltip);
+  }
+  return tooltips;
+}
+
 void SetLock(MenuWidget* widget, const SettingRow& row, const SettingState& state)
 {
   const Lock lock = GetLock(row, state);
@@ -370,6 +383,7 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
     const std::vector<SettingOption> options = GetOptions(row, settings);
     for (const SettingOption& option : options)
       w.options.push_back(option.label);
+    w.option_tooltips = ChoiceTooltips(options);
     w.selected = FindOption(options, value);
     break;
   }
@@ -401,9 +415,11 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
 }
 
 // What is after General's settings: a heading, and rows that do something.
-constexpr int HELP_ROWS = 3;
+// Download Thumbnails, under the Games header of the settings, then Help.
+constexpr int GAMES_ROWS = UICommon::COVERS_ARE_SHOWN ? 1 : 0;
+constexpr int HELP_ROWS = GAMES_ROWS + 5;
 
-void AddHelp(Builder* builder, float y)
+void AddHelp(Builder* builder, const MenuState& state, float y)
 {
   const auto add = [&](Kind kind, MenuItem item, int row, const char* label) -> MenuWidget* {
     const float y0 = y + ROW_H * static_cast<float>(row);
@@ -415,13 +431,34 @@ void AddHelp(Builder* builder, float y)
     w.label = label;
     return &w;
   };
-  add(Kind::Header, MenuItem::None, 0, "Help");
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::ReportProblem, 1, "Report a Problem"))
+  if (GAMES_ROWS != 0)
+  {
+    if (MenuWidget* const w = add(Kind::Action, MenuItem::DownloadThumbnails, 0,
+                                  "Download Thumbnails"))
+    {
+      w->value = "Download";
+      w->tooltip = "Downloads covers for the games that have none.";
+    }
+  }
+  add(Kind::Header, MenuItem::None, GAMES_ROWS, "Help");
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::ReportProblem, GAMES_ROWS + 1,
+                                "Report a Problem"))
   {
     w->value = "Save Report";
     w->tooltip = "Saves a report to your Downloads folder. Nothing is sent.";
   }
-  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, 2, "Support simplysanatori"))
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::ControlsLink, GAMES_ROWS + 2, "Controls Page"))
+  {
+    w->value = "Open Page";
+    w->tooltip = "Opens the list of controls on GitHub.";
+  }
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::About, GAMES_ROWS + 3, "About Boto VR"))
+  {
+    w->value = state.version.empty() ? "Boto VR" : state.version;
+    w->tooltip = "Shows the version and the build.";
+  }
+  if (MenuWidget* const w = add(Kind::Action, MenuItem::Support, GAMES_ROWS + 4,
+                                "Support simplysanatori"))
   {
     w->value = "ko-fi.com/sana748653";
     w->tooltip = "Opens the page.";
@@ -429,8 +466,10 @@ void AddHelp(Builder* builder, float y)
 }
 
 // The menu of a drop-down control, under it or over it.
+// `tooltips`: each option's, or `fallback` for an empty one (none at all when there are none).
 void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std::string> options,
-             int selected)
+             int selected, const std::vector<std::string>& tooltips = {},
+             const std::string& fallback = {})
 {
   const float item_h = Kit::MenuItemHeight();
   const float height = item_h * static_cast<float>(options.size()) + MENU_PADDING * 2.0f;
@@ -449,6 +488,8 @@ void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std:
     MenuWidget& w = builder->Add(Kind::Option, MenuItem::PopupOption);
     w.index = i;
     w.rect = {box.x0, y, box.x1, y + item_h};
+    if (static_cast<std::size_t>(i) < tooltips.size())
+      w.tooltip = tooltips[i].empty() ? fallback : tooltips[i];
   }
 }
 
@@ -463,7 +504,7 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     y += ROW_H;
   }
   if (section == MenuSection::General)
-    AddHelp(builder, y);
+    AddHelp(builder, state, y);
   builder->Clip(first, LIST);
 
   const std::optional<MenuList> list = VrMenu::GetList(state);
@@ -484,7 +525,7 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
   for (const SettingOption& option : options)
     labels.push_back(option.label);
   AddMenu(builder, anchor, DROPDOWN_W, std::move(labels),
-          FindOption(options, state.settings.Get(row.id)));
+          FindOption(options, state.settings.Get(row.id)), ChoiceTooltips(options), row.tooltip);
 }
 
 // Global or Per-Game, and the menu of the dots (Azahar for Frame's), over a section's list.
@@ -526,7 +567,26 @@ void AddScreen(Builder* builder, const MenuState& state)
   MenuWidget& reset = builder->Add(Kind::Button, MenuItem::ResetScreen);
   reset.rect = {LEFT, TOP, LEFT + 200.0f, TOP + CONTROL_H};
   reset.icon = Icon::kRecenter;
-  reset.label = state.settings.immersive ? "Reset View" : "Reset Screen";
+  reset.label = state.settings.immersive ? "Reset View" : "Reset Position";
+  if (state.other_controllers)
+  {
+    // Their grips are the bumpers in a game (Azahar VR's).
+    MenuWidget& move = builder->Add(Kind::Button, MenuItem::MoveScreens);
+    move.rect = {LEFT + 208.0f, TOP, LEFT + 392.0f, TOP + CONTROL_H};
+    move.icon = Icon::kOpenWith;
+    move.label = "Move Screens";
+    if (state.lock_screen && !state.settings.immersive)
+    {
+      move.disabled = true;
+      move.tooltip = "Turn off Lock Screen to move the screen.";
+    }
+    else
+    {
+      move.tooltip = state.settings.immersive ?
+                         "Pauses the game while a grip and its stick change World Scale." :
+                         "Pauses the game while the grips move the screen.";
+    }
+  }
   AddScope(builder, state, MenuSection::Screen);
   AddList(builder, state, MenuSection::Screen);
   AddScopeMenu(builder, state);
@@ -715,7 +775,7 @@ void AddControls(Builder* builder, const MenuState& state)
   builder->Text("Quick Save", "View, then Right Bumper");
   builder->Text("Quick Load", "View, then Hold Left Bumper");
   builder->Text("Fast Forward", "View, then Right Trigger");
-  builder->Text("Reset Screen or View", "Hold R3 for 1 Second");
+  builder->Text("Reset Position or View", "Hold R3 for 1 Second");
   builder->Text("Stereoscopic 3D or Immersive", "Hold L3 for 1 Second");
   builder->Gap(12.0f);
   builder->Text("Move Screen", "Grip");
@@ -864,11 +924,11 @@ void AddStats(Builder* builder, const MenuState& state)
     none.label = "No Stats Yet";
     return;
   }
-  // The first group is alone on the left.
+  // The game and the display on the left, the rest on the right.
   std::array<float, 2> y{top, top};
   for (std::size_t i = 0; i < state.stats.size(); ++i)
   {
-    const std::size_t column = i == 0 ? 0 : 1;
+    const std::size_t column = i < 2 ? 0 : 1;
     const float x = LEFT + (COLUMN_W + COLUMN_GAP) * static_cast<float>(column);
     MenuWidget& title = builder->Add(Kind::StatsTitle, MenuItem::None);
     title.rect = {x, y[column], x + COLUMN_W, y[column] + TITLE_H};
@@ -1148,7 +1208,7 @@ void AddGames(Builder* builder, const MenuState& state)
     }
     AddMenu(builder, anchor, kGamesOptionsMenuW,
             {game->path == games.running ? "Continue" : "Play", "Favourite", "Choose Another Cover",
-             "No Cover", "Use My Own Image", "Reset Cover", "Download Thumbnails"},
+             "No Cover", "Use My Own Image", "Reset Cover"},
             game->favorite ? MenuGames::Favourite : -1);
     break;
   }
@@ -1396,6 +1456,18 @@ float GetScroll(const MenuState& state, const MenuList& list)
   if (list.files)
     return state.files.scroll;
   return list.games ? state.games.scroll : state.scroll[static_cast<std::size_t>(list.section)];
+}
+
+const std::string& GetTooltip(const MenuWidget& widget, int option)
+{
+  // A locked row says why.
+  if (widget.disabled || option < 0 ||
+      static_cast<std::size_t>(option) >= widget.option_tooltips.size() ||
+      widget.option_tooltips[option].empty())
+  {
+    return widget.tooltip;
+  }
+  return widget.option_tooltips[option];
 }
 
 std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
@@ -2019,10 +2091,10 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
   }
   kit->ClearClip();
 
-  if (!state.show_tooltip || !pointed || pointed->tooltip.empty())
+  if (!state.show_tooltip || !pointed || GetTooltip(*pointed, state.hover_option).empty())
     return;
   // Over the row's label; under the row when it is the first one shown (Azahar for Frame's).
-  const std::string& text = pointed->tooltip;
+  const std::string& text = GetTooltip(*pointed, state.hover_option);
   const float wrap_w = PANE.W() * 0.8f;
   const bool wrap = kit->TextWidth(Type::Tooltip, text) + 20.0f > wrap_w;
   const float half = wrap ? wrap_w * 0.5f : kit->TextWidth(Type::Tooltip, text) * 0.5f + 10.0f;

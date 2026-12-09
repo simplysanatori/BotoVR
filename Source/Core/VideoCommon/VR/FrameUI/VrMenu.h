@@ -78,6 +78,7 @@ enum class MenuItem
   ModsPrevious,
   ModsNext,
   ResetScreen,
+  MoveScreens,
   QuickSave,
   QuickLoad,
   FastForward,
@@ -100,6 +101,9 @@ enum class MenuItem
   FileAdd,
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
   ReportProblem,  // in Settings, General
+  DownloadThumbnails,
+  ControlsLink,
+  About,
   Support,
   Scrollbar,
   Popup,
@@ -160,7 +164,6 @@ struct MenuGames
     NoCover,
     OwnImage,
     ResetCover,
-    Download,
     NUM_OPTIONS,
   };
   // Of the question.
@@ -237,8 +240,12 @@ struct MenuState
   std::vector<StatsGroup> stats;
 
   std::string title;
+  std::string version;  // of Boto VR
   bool wii = false;
   bool fast_forward = false;
+  // Not the Frame's controllers: Position has Move Screens.
+  bool other_controllers = false;
+  bool lock_screen = false;
 
   MenuGames games;
   MenuFiles files;
@@ -328,6 +335,8 @@ struct MenuWidget
   std::vector<std::string> options;
   std::string note;     // under the label
   std::string tooltip;  // what it does, or why it cannot be changed
+  // A row of choices: each one's tooltip (empty: `tooltip`).
+  std::vector<std::string> option_tooltips;
   // In a list: nothing of it is past this.
   bool clipped = false;
   FrameXr::Menu::Rect clip;
@@ -345,6 +354,10 @@ constexpr const char* NO_PAD_PROFILE = "Default";
 constexpr const char* MORE_PAD_PROFILES = "More Profiles";
 constexpr std::size_t MAX_PAD_PROFILES = 9;
 std::vector<std::string> GetPadProfileOptions(const MenuState& state);
+
+// What a widget's tooltip says with the pointer on its choice `option` (-1: none): the choice's
+// own, or the widget's.
+const std::string& GetTooltip(const MenuWidget& widget, int option);
 
 // The list of a page that scrolls.
 struct MenuList

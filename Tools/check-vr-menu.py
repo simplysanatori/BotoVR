@@ -40,6 +40,10 @@ DOLPHIN_PAGES = {
     "GFX_HACK_SKIP_EFB_COPY_TO_RAM": "Graphics, Hacks",
     "GFX_HACK_SKIP_XFB_COPY_TO_RAM": "Graphics, Hacks",
 }
+# Settings of every game on Dolphin's Settings pages (DolphinQt/Settings), by the same name.
+SETTINGS_PAGES = {
+    "MAIN_USE_GAME_COVERS": ("Interface", "InterfacePane.cpp", "Download Game Covers"),
+}
 # Qt pages that are per game too (a game's Properties, VR): VRSettingsPage's own groups.
 PER_GAME_GROUPS = {"AddDisplay", "AddScreen", "AddImmersive", "AddHeadset", "AddAdvanced"}
 QT_DISPLAYS = {
@@ -122,7 +126,8 @@ def parse_menu():
         row = {"id": sid, "maker": maker, "section": section, "label": name[1:-1],
                "store": "Global", "display": "Any", "choices": [], "range": None}
         if maker == "MakeChoice":
-            row["choices"] = [(s, norm(v)) for s, v in
+            # A choice's own tooltip, after its value, is not compared.
+            row["choices"] = [(s, norm(v.split(",")[0])) for s, v in
                               re.findall(r'\{"((?:[^"\\]|\\.)*)", ([^{}]+?)\}', body)]
         if maker == "MakeSlider":
             r = re.search(r"\{([^{}\"]*)\}", body)
@@ -282,6 +287,16 @@ def main():
                 problems.append("%s: not a VR key, but in the VR file" % key)
             scope = {"VRFile": "Global, or GameSettingsVR/<ID>.ini", "Global": "Global only",
                      "LocalGame": "Global, or GameSettings/<ID>.ini"}[row["store"]]
+        elif key in SETTINGS_PAGES:
+            where, page, label = SETTINGS_PAGES[key]
+            text = read(os.path.join(CORE, "DolphinQt", "Settings", page))
+            if ("Config::" + key) not in text or ('tr("%s")' % label) not in text:
+                problems.append("%s: not on the %s page as %s" % (key, where, label))
+            if row["label"] != label:
+                problems.append("%s: %s in the menu and %s in Qt" % (key, row["label"], label))
+            if row["store"] != "Global":
+                problems.append("%s: the menu keeps it per game" % key)
+            scope = "Global only"
         elif key in DOLPHIN_PAGES:
             where = DOLPHIN_PAGES[key]
             if not qt_uses(key):

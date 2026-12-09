@@ -62,9 +62,10 @@ public:
   // One frame. `controllers` comes in as read and goes out as the game may see it. `blocked`: the
   // VR menu has the controllers and the game gets nothing. `grab_hand`: that hand holds the
   // screen (-1: neither), and its grip and stick, and the D-Pad, stay away from the game.
-  // `stats_hand`: that hand holds the stats, and its grip and stick do.
+  // `stats_hand`: that hand holds the stats, and its grip and stick do. `scale_hand`: the same for
+  // the hand whose grip and stick change World Scale in Immersive.
   PadEvents Update(Controllers* controllers, s64 now_ns, bool blocked, int grab_hand,
-                   int stats_hand = -1);
+                   int stats_hand = -1, int scale_hand = -1);
 
   // The session lost focus: nothing held counts any more.
   void Reset();
@@ -72,6 +73,11 @@ public:
   // The VR / Flat chord. On for the Frame's controllers; off where they are made from other ones,
   // and in Flat's shortcuts (VRModeSwitch reads it there). Kept by Reset.
   void SetVrFlatChord(bool on) { m_vr_flat_chord = on; }
+
+  // Controllers without View (ControllerScheme.h): the View combinations are on Menu as well,
+  // Quick Save, Quick Load and Fast Forward with the grips (as the bumpers) and the right trigger.
+  // A Menu that did one of these is neither Start nor the VR menu. Off: as above. Kept by Reset.
+  void SetMenuChords(bool on) { m_menu_chords = on; }
 
 private:
   static constexpr std::size_t NUM_BUTTONS = 15;
@@ -86,6 +92,7 @@ private:
 
   void Swallow(Controllers* controllers, const Controllers& raw);
   void SwallowHeld(const Controllers& controllers);
+  void UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events);
 
   MenuState m_menu = MenuState::Idle;
   s64 m_menu_since = 0;
@@ -117,6 +124,23 @@ private:
   std::array<StickHold, 2> m_stick_holds{};
 
   bool m_blocked = false;
+
+  // Menu with the bumpers or the right trigger (SetMenuChords).
+  struct MenuChords
+  {
+    bool down = false;
+    bool used = false;
+    bool right_bumper_down = false;
+    bool left_bumper_down = false;
+    bool left_bumper_done = false;
+    bool right_trigger_down = false;
+    bool right_bumper_ignored = false;
+    bool left_bumper_ignored = false;
+    bool right_trigger_ignored = false;
+    s64 left_bumper_since = 0;
+  };
+  bool m_menu_chords = false;
+  MenuChords m_chords;
 
   // Away from the game until let go.
   std::array<std::array<bool, NUM_BUTTONS>, 2> m_swallowed{};

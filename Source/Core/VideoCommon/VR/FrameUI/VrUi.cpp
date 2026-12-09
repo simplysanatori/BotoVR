@@ -52,6 +52,7 @@
 #include "VideoCommon/VR/FrameUI/PadBindings.h"
 #include "VideoCommon/VR/FrameUI/cover_art.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
@@ -442,17 +443,20 @@ void QueueFastForward(bool on)
 {
   Core::QueueHostJob([on](Core::System&) {
     const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
-    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
+    const float fast = static_cast<float>(Config::Get(Config::MAIN_FAST_FORWARD_SPEED)) / 100.0f;
+    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? fast : normal);
   });
 }
 
 // What the pacing thread needs of the config, read where the config may be read. Host thread.
 std::atomic<bool> s_autosave_on{false};
 std::atomic<bool> s_can_switch_mode{true};
+std::atomic<bool> s_menu_pauses{true};
 
 void ReadFlags()
 {
   s_autosave_on = Config::Get(Config::MAIN_AUTOSAVE_ENABLED);
+  s_menu_pauses = Config::Get(Config::GFX_VR_MENU_PAUSES_GAME);
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   s_can_switch_mode =
       mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
@@ -538,6 +542,29 @@ void QueueSupportPage()
       break;
     case Common::OpenPage::Opener::Nothing:
       VrUi::PostAnswer("ko-fi.com/sana748653");
+      break;
+    }
+  });
+}
+void QueueControlsPage()
+{
+  Core::QueueHostJob([](Core::System&) {
+    static std::chrono::steady_clock::time_point s_last;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s_last < PRESS_AGAIN)
+      return;
+    s_last = now;
+    constexpr const char* PAGE = "https://github.com/simplysanatori/BotoVR/blob/main/docs/CONTROLS.md";
+    switch (Common::OpenPage::Open(PAGE))
+    {
+    case Common::OpenPage::Opener::Steam:
+      VrUi::PostAnswer("Opening the Controls Page in Steam");
+      break;
+    case Common::OpenPage::Opener::Xdg:
+      VrUi::PostAnswer("Opening the Controls Page");
+      break;
+    case Common::OpenPage::Opener::Nothing:
+      VrUi::PostAnswer("github.com/simplysanatori/BotoVR, docs/CONTROLS.md");
       break;
     }
   });
@@ -628,7 +655,7 @@ void VrUi::PostEmulatorMessage(std::string_view message, u32 ms)
 
 bool VrUi::IsActive() const
 {
-  return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
+  return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_scale_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
          m_beams[0].visible || m_beams[1].visible;
 }
 
@@ -643,14 +670,15 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
 
   const Controllers raw = *controllers;
   WatchInstall();
-  UpdateMenu(frame, raw, dt);
   UpdateGrips(raw);
+  UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
   UpdateGrab(frame, raw, dt);
+  UpdateWorldScale(frame, raw, dt);
 
   // With the menu on its Position tab the game runs, but it does not get the controllers.
-  const PadEvents events =
-      m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand, m_stats_hand);
+  const PadEvents events = m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand,
+                                           m_stats_hand, m_scale_hand);
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
@@ -676,6 +704,19 @@ void VrUi::OnFocusLost()
     SaveScreenPlacement();
   }
   m_grip_down = {};
+  m_menu_grab_hand = -1;
+  m_menu_grips_free = false;
+  if (m_scale_hand >= 0)
+  {
+    m_scale_hand = -1;
+    if (std::exchange(m_world_changed, false))
+    {
+      QueueConfig([value = m_world_scale] {
+        GameSettingScope::SetWhereItIs(Config::GFX_VR_UNITS_PER_METER, value,
+                                       GameSettingScope::Store::VRFile);
+      });
+    }
+  }
   m_stats_hand = -1;
   m_stats_wrist = false;
   EndDrag();
@@ -716,7 +757,7 @@ void VrUi::HandleEvents(const PadEvents& events)
     m_manager->ResetScreenPlacement();
     SaveScreenPlacement();
     m_manager->RequestFlatScreenReanchor();
-    ShowBriefToast("Screen Reset");
+    ShowBriefToast("Position Reset");
   }
   if (events.stop)
   {
@@ -843,19 +884,22 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
     const bool down = m_grip_down[static_cast<std::size_t>(hand)];
     const bool pressed = m_grip_pressed[static_cast<std::size_t>(hand)];
 
-    if (m_grab_hand == hand && (!down || !frame.has_screen || !c.aim_pose.valid || m_menu_open))
+    // With the menu open, only while it is away for a screen.
+    const bool can_move = !m_menu_open || m_aside != Aside::None;
+    if (m_grab_hand == hand && (!down || !frame.has_screen || !c.aim_pose.valid || !can_move))
     {
       m_grab_hand = -1;
       SaveScreenPlacement();
     }
     if (m_grab_hand < 0 && pressed && m_stats_hand != hand && frame.has_screen &&
-        c.aim_pose.valid && !m_menu_open && !g_ActiveConfig.vr_lock_screen)
+        c.aim_pose.valid && can_move && !g_ActiveConfig.vr_lock_screen)
     {
       const PanelQuad screen = m_manager->GetScreenQuad();
       const Ray ray = RayFromPose(ToPose(c.aim_pose));
       if (screen.visible && IntersectQuad(ray, screen).in_bounds)
       {
         m_grab_hand = hand;
+        m_size_toast.Reset();
         m_nudge = 0;
         m_curve_step = 0;
         m_curve = static_cast<float>(g_ActiveConfig.vr_screen_curve);
@@ -870,12 +914,29 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
 
   const auto& c = controllers[static_cast<std::size_t>(m_grab_hand)];
   ScreenPlacement placement = m_manager->GetScreenPlacement();
+  const float height = placement.height;
   placement = MoveWithStick(placement, c.thumbstick_x, c.thumbstick_y, dt);
+  if (placement.height != height)
+  {
+    const int percent = GrabRules::ScreenSizePercent(placement.height, ScreenPlacement{}.height);
+    if (m_size_toast.Due(percent, frame.time_ns))
+      ShowToast(fmt::format("Screen Size: {}%", percent), ToastFit::kShortNs);
+  }
   placement = m_grab.Update(m_manager->GetScreenAnchor(), placement,
                             RayFromPose(ToPose(c.aim_pose)));
 
-  // The D-Pad moves it half a degree at a time, for an edge just out of view.
-  const int nudge = controllers[0].dpad_left ? 1 : controllers[0].dpad_right ? -1 : 0;
+  // The D-Pad moves it half a degree at a time, for an edge just out of view. Controllers without
+  // one have the other hand's stick in Move Screens.
+  GrabRules::StickDpad dpad{controllers[0].dpad_up, controllers[0].dpad_down,
+                            controllers[0].dpad_left, controllers[0].dpad_right};
+  if (m_aside == Aside::ByRow && m_other_controllers)
+  {
+    const auto& other = controllers[static_cast<std::size_t>(1 - m_grab_hand)];
+    const GrabRules::StickDpad stick = GrabRules::DpadOfStick(other.thumbstick_x, other.thumbstick_y);
+    dpad = {dpad.up || stick.up, dpad.down || stick.down, dpad.left || stick.left,
+            dpad.right || stick.right};
+  }
+  const int nudge = dpad.left ? 1 : dpad.right ? -1 : 0;
   if (nudge != m_nudge || (nudge && frame.time_ns >= m_nudge_at_ns))
   {
     m_nudge_at_ns = frame.time_ns + (nudge != m_nudge ? NUDGE_FIRST_NS : NUDGE_REPEAT_NS);
@@ -890,7 +951,7 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
   m_manager->SetScreenPlacement(placement);
 
   // Up or down bends it, a step a press.
-  const int step = controllers[0].dpad_up ? 1 : controllers[0].dpad_down ? -1 : 0;
+  const int step = dpad.up ? 1 : dpad.down ? -1 : 0;
   if (step != std::exchange(m_curve_step, step) && step)
   {
     if (!m_manager->CanCurveScreen())
@@ -912,6 +973,73 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
   }
 }
 
+void VrUi::UpdateWorldScale(const Frame& frame, const Controllers& controllers, float dt)
+{
+  // As a screen's grab: in a game, or in Move Screens.
+  const bool can = !frame.has_screen && frame.head_valid &&
+                   (!m_menu_open || m_aside == Aside::ByRow);
+  const auto write = [this](bool save) {
+    QueueConfig(
+        [value = m_world_scale, save] {
+          if (save)
+          {
+            GameSettingScope::SetWhereItIs(Config::GFX_VR_UNITS_PER_METER, value,
+                                           GameSettingScope::Store::VRFile);
+          }
+          else
+          {
+            Config::SetCurrent(Config::GFX_VR_UNITS_PER_METER, value);
+          }
+        },
+        save);
+    m_world_written_ns = m_frame.time_ns;
+  };
+  if (m_scale_hand >= 0 && (!m_grip_down[static_cast<std::size_t>(m_scale_hand)] || !can))
+  {
+    m_scale_hand = -1;
+    if (std::exchange(m_world_changed, false))
+    {
+      write(true);
+      QueueReadSettings(++m_settings_serial);
+    }
+  }
+  if (m_scale_hand < 0)
+  {
+    if (!can || m_grab_hand >= 0)
+      return;
+    for (int hand = 0; hand < 2; ++hand)
+    {
+      const auto i = static_cast<std::size_t>(hand);
+      if (m_grip_pressed[i] && m_stats_hand != hand && controllers[i].connected)
+      {
+        m_scale_hand = hand;
+        m_world_scale = g_ActiveConfig.vr_units_per_meter;
+        m_world_changed = false;
+        m_world_toast.Reset();
+        break;
+      }
+    }
+    if (m_scale_hand < 0)
+      return;
+  }
+
+  const auto& c = controllers[static_cast<std::size_t>(m_scale_hand)];
+  const float value = GrabRules::WorldScaleAfterStick(
+      m_world_scale, c.thumbstick_y, dt, Config::GFX_VR_UNITS_PER_METER_MIN,
+      Config::GFX_VR_UNITS_PER_METER_MAX);
+  if (value == m_world_scale)
+    return;
+  m_world_scale = value;
+  m_world_changed = true;
+  if (frame.time_ns - m_world_written_ns >= GrabRules::TOAST_INTERVAL_NS)
+    write(false);
+  // The menu's words for it.
+  const SettingRow& row = GetSettingRow(SettingId::WorldScale);
+  const std::string text = fmt::format("{}: {}", row.label, FormatValue(row, value));
+  if (m_world_toast.Due(text, frame.time_ns))
+    ShowToast(text, ToastFit::kShortNs);
+}
+
 // ---- The stats ----------------------------------------------------------------------------------
 
 void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float dt)
@@ -931,7 +1059,9 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
 
   const bool live = on && frame.head_valid && !m_menu_open;
   const auto& left = controllers[0];
-  m_stats_front = live && !on_wrist;
+  // With the menu open, In Front is beside it, as in Azahar VR. Its place in the room stays.
+  m_stats_beside = on && !on_wrist && frame.head_valid && MenuShown();
+  m_stats_front = (live && !on_wrist) || m_stats_beside;
   if (live && on_wrist && left.connected && left.aim_pose.valid)
   {
     m_wrist_pose = Vis::WristStatsPose(ToPose(left.aim_pose));
@@ -942,7 +1072,7 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
   {
     m_stats_wrist = false;
   }
-  if (!m_stats_front)
+  if (!m_stats_front || m_stats_beside)
   {
     m_stats_hand = -1;
     return;
@@ -984,6 +1114,25 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
                       screens);
 }
 
+PanelQuad VrUi::GetStatsQuad() const
+{
+  if (!m_stats_beside)
+    return m_stats_window.GetQuad();
+  // To the right of the menu, its top at the menu's top, at the menu's scale.
+  const PanelQuad menu = GetMenuQuad();
+  const float metres = VrMenu::METRES_PER_DP * m_menu_scale;
+  PanelQuad quad;
+  quad.width_m = STATS_WIDTH * metres;
+  quad.height_m = STATS_HEIGHT * metres;
+  quad.pose = menu.pose;
+  quad.pose.position =
+      menu.pose.position + Rotate(menu.pose.orientation,
+                                  {menu.width_m * 0.5f + 24.0f * metres + quad.width_m * 0.5f,
+                                   (menu.height_m - quad.height_m) * 0.5f, 0.0f});
+  quad.visible = true;
+  return quad;
+}
+
 // ---- The menu -----------------------------------------------------------------------------------
 
 Posef VrUi::PlaceAhead(float distance, float drop) const
@@ -1017,7 +1166,7 @@ PanelQuad VrUi::GetMenuQuad() const
   quad.pose = m_menu_pose;
   quad.width_m = VrMenu::WIDTH * VrMenu::METRES_PER_DP * m_menu_scale;
   quad.height_m = VrMenu::HEIGHT * VrMenu::METRES_PER_DP * m_menu_scale;
-  quad.visible = m_menu_open;
+  quad.visible = MenuShown();
   return quad;
 }
 
@@ -1025,11 +1174,17 @@ void VrUi::OpenMenu(const Frame& frame)
 {
   if (m_menu_open || !frame.head_valid)
     return;
-  const float distance = NearerThanScreen(MENU_DISTANCE);
+  std::optional<float> screen;
+  if (frame.has_screen)
+    screen = Length(m_manager->GetScreenQuad().pose.position - frame.head.position);
+  const float distance = GrabRules::MenuOpenDistance(screen);
   m_menu_scale = distance / MENU_DISTANCE;
   m_menu_pose = PlaceAhead(distance, MENU_DROP * m_menu_scale);
   m_menu_open = true;
   m_menu_armed = false;
+  m_aside = Aside::None;
+  m_menu_grab_hand = -1;
+  m_menu_grips_free = false;
   m_press_down = false;
   m_press_item = MenuItem::None;
   EndDrag();
@@ -1132,12 +1287,109 @@ void VrUi::StopScrolling()
   m_list_drag.Cancel();
 }
 
+void VrUi::UpdateMenuGrab(const Frame& frame, const Controllers& controllers)
+{
+  if (m_menu_grab_hand >= 0)
+  {
+    const auto i = static_cast<std::size_t>(m_menu_grab_hand);
+    if (!m_grip_down[i] || !controllers[i].aim_pose.valid)
+      m_menu_grab_hand = -1;
+  }
+  if (m_menu_grab_hand < 0 && m_menu_grips_free)
+  {
+    const PanelQuad menu = GetMenuQuad();
+    for (int hand = 0; hand < 2; ++hand)
+    {
+      const auto i = static_cast<std::size_t>(hand);
+      const auto& c = controllers[i];
+      if (!m_grip_pressed[i] || !c.aim_pose.valid)
+        continue;
+      const Posef aim = ToPose(c.aim_pose);
+      const Ray ray = RayFromPose(aim);
+      if (IntersectQuad(ray, menu).in_bounds)
+      {
+        m_menu_grab_hand = hand;
+        m_menu_grab_local = Transform(Inverse(aim), m_menu_pose.position);
+        m_manager->PulseHaptics(i);
+        break;
+      }
+      // A screen behind the menu: held as in a game (UpdateGrab), the menu away until let go.
+      if (!frame.has_screen || g_ActiveConfig.vr_lock_screen)
+        continue;
+      const PanelQuad screen = m_manager->GetScreenQuad();
+      if (screen.visible && IntersectQuad(ray, screen).in_bounds)
+      {
+        m_aside = Aside::ByGrip;
+        EndDrag();
+        StopScrolling();
+        m_press_down = false;
+        m_press_item = MenuItem::None;
+        m_menu.hover = MenuItem::None;
+        m_menu.show_tooltip = false;
+        return;
+      }
+    }
+  }
+  m_menu_grips_free |= !m_grip_down[0] && !m_grip_down[1];
+  if (m_menu_grab_hand >= 0 && frame.head_valid)
+  {
+    const auto& c = controllers[static_cast<std::size_t>(m_menu_grab_hand)];
+    m_menu_pose = GrabRules::HeldMenuPose(ToPose(c.aim_pose), m_menu_grab_local,
+                                          frame.head.position);
+  }
+}
+
+void VrUi::UpdateAside(const Controllers& controllers)
+{
+  const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
+                    controllers[0].menu_button;
+  const bool back_pressed = back && !m_back_down;
+  m_back_down = back;
+  // Let go: the menu again.
+  if (m_aside == Aside::ByGrip && m_grab_hand < 0)
+    EndAside();
+  // B or Menu: the menu again, as Azahar VR's Move Screens.
+  if (m_aside == Aside::ByRow && back_pressed)
+    EndAside();
+}
+
+void VrUi::StartMoveScreens()
+{
+  m_aside = Aside::ByRow;
+  m_menu_grab_hand = -1;
+  EndDrag();
+  StopScrolling();
+  ClosePopup();
+  m_press_down = false;
+  m_press_item = MenuItem::None;
+  m_menu.hover = MenuItem::None;
+  m_menu.show_tooltip = false;
+  ShowToast(m_frame.has_screen ? "Grip a Screen to Move It \u00b7 B to Finish" :
+                                "Grip, Then Stick Up or Down for World Scale \u00b7 B to Finish",
+            ToastFit::kLongNs);
+  UpdatePause();
+}
+
+void VrUi::EndAside()
+{
+  if (m_aside == Aside::ByRow)
+    m_toast_until_ns = 0;
+  m_aside = Aside::None;
+  // What is held now was for the screen.
+  m_menu_armed = false;
+  m_press_down = false;
+  m_press_item = MenuItem::None;
+  m_menu_grips_free = false;
+}
+
 void VrUi::CloseMenu()
 {
   if (!m_menu_open)
     return;
   m_edit.Cancel();
   m_menu_open = false;
+  m_aside = Aside::None;
+  m_menu_grab_hand = -1;
   EndDrag();
   m_press_item = MenuItem::None;
   UpdatePause();
@@ -1145,7 +1397,9 @@ void VrUi::CloseMenu()
 
 void VrUi::UpdatePause()
 {
-  const bool wanted = m_menu_open && !ShowsGame(m_menu.tab, m_menu.section) &&
+  const bool wanted = m_menu_open &&
+                      (m_aside == Aside::ByRow ||
+                       (s_menu_pauses && !ShowsGame(m_menu.tab, m_menu.section))) &&
                       m_frame.time_ns >= m_pause_after_ns;
   if (wanted == m_pause_wanted)
     return;
@@ -1172,7 +1426,10 @@ void VrUi::RefreshMenuState()
   if (m_menu.title.empty())
     m_menu.title = game_id;
   m_menu.wii = Core::System::GetInstance().IsWii();
+  m_menu.version = GetAppVersion().first;
   m_menu.fast_forward = m_fast_forward;
+  m_menu.other_controllers = m_other_controllers;
+  m_menu.lock_screen = g_ActiveConfig.vr_lock_screen;
 
   SettingState& settings = m_menu.settings;
   settings.has_game = !game_id.empty() && game_id != DEFAULT_GAME_ID;
@@ -1216,6 +1473,9 @@ void VrUi::ChangeSetting(SettingId id, float value, bool save)
   QueueConfig(
       [id, value, save, scope = m_menu.settings.scope] { WriteSetting(id, value, scope, save); },
       save);
+  // Fast Forward goes on at the new speed.
+  if (id == SettingId::FastForwardSpeed && m_fast_forward)
+    QueueFastForward(true);
   QueueReadSettings(++m_settings_serial);
 }
 
@@ -1372,6 +1632,18 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
     m_draw_mutex.unlock();
   }
   m_menu.autosave_list &= m_menu.saves.autosaves.size() > 1;
+
+  if (m_aside != Aside::None)
+  {
+    UpdateAside(controllers);
+    return;
+  }
+  if (!m_edit.IsListening())
+  {
+    UpdateMenuGrab(frame, controllers);
+    if (m_aside != Aside::None)
+      return;
+  }
 
   const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
                     controllers[0].menu_button;
@@ -2116,13 +2388,6 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
     {
       QueueCover(games.game, CoverChoice::Default);
     }
-    else if (option == MenuGames::Download)
-    {
-      Core::QueueHostJob([](Core::System&) {
-        if (const GamesHost* const host = GetGamesHost())
-          host->download_thumbnails();
-      });
-    }
     break;
   case MenuGames::Popup::Covers:
     QueueCover(games.game, option == 0 ? CoverChoice::Box :
@@ -2282,6 +2547,9 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     events.reset_screen = true;
     HandleEvents(events);
     break;
+  case MenuItem::MoveScreens:
+    StartMoveScreens();
+    break;
   case MenuItem::QuickSave:
     events.quick_save = true;
     HandleEvents(events);
@@ -2400,6 +2668,23 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::Support:
     QueueSupportPage();
     break;
+  case MenuItem::ControlsLink:
+    QueueControlsPage();
+    break;
+  case MenuItem::DownloadThumbnails:
+    Core::QueueHostJob([](Core::System&) {
+      if (const GamesHost* const host = GetGamesHost())
+        host->download_thumbnails();
+      else
+        VrUi::PostAnswer("Download Thumbnails Needs Boto VR's Window");
+    });
+    break;
+  case MenuItem::About:
+  {
+    const std::string full = GetAppVersion().second;
+    ShowToast(full.empty() ? "Boto VR" : fmt::format("Boto VR {}", full), ToastFit::kLongNs);
+    break;
+  }
   case MenuItem::Section:
     if (option >= 0)
       m_menu.section = static_cast<MenuSection>(static_cast<int>(MenuSection::General) + option);
@@ -2462,7 +2747,7 @@ void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
     const Posef aim = beam.activity.Pose();
     const Ray ray = RayFromPose(aim);
     beam.start = aim.position;
-    if (m_menu_open)
+    if (MenuShown())
     {
       const QuadHit hit = IntersectQuad(ray, menu);
       beam.visible = true;
@@ -2618,7 +2903,7 @@ void VrUi::ShowBriefToast(std::string text)
     return;
   }
   ShowToast(std::move(text), ToastFit::kBriefNs);
-  if (!m_frame.head_valid || m_toast_until_ns == 0 || m_menu_open)
+  if (!m_frame.head_valid || m_toast_until_ns == 0 || MenuShown())
     return;
   const auto eyes = m_manager->LocateEyes();
   m_toast_corner = eyes && FrameXr::Vis::Toast::InView(*eyes, GetToastCorner());
@@ -2630,7 +2915,7 @@ void VrUi::UpdateToasts(const Frame& frame)
   {
     std::lock_guard lock(s_toast_mutex);
     posted = std::exchange(s_toast, std::nullopt);
-    if (!posted && s_next_toast_ready && m_toast_until_ns == 0 && !m_menu_open && frame.head_valid)
+    if (!posted && s_next_toast_ready && m_toast_until_ns == 0 && !MenuShown() && frame.head_valid)
       posted = std::exchange(s_next_toast, std::nullopt);
   }
   if (posted && (posted->always || g_ActiveConfig.vr_toasts))
@@ -2720,9 +3005,9 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   UploadStats();
 
   // ---- Quads, in drawing order ----
-  m_slots.Begin(static_cast<u32>(game_layers) * 2 + (m_menu_open ? 1 : 0));
+  m_slots.Begin(static_cast<u32>(game_layers) * 2 + (MenuShown() ? 1 : 0));
 
-  if (m_menu_open && m_menu_overlay && m_menu_overlay->HasImage())
+  if (MenuShown() && m_menu_overlay && m_menu_overlay->HasImage())
   {
     const PanelQuad quad = GetMenuQuad();
     AddQuad(Group::Ui, *m_menu_overlay, quad.pose, quad.width_m, quad.height_m,
@@ -2732,7 +3017,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   m_stats_shown = m_stats_front && m_stats_image == StatsPicture::Front;
   if (m_stats_shown)
   {
-    const PanelQuad quad = m_stats_window.GetQuad();
+    const PanelQuad quad = GetStatsQuad();
     AddQuad(Group::Ui, *m_stats_overlay, quad.pose, quad.width_m, quad.height_m,
             {{0, 0}, {static_cast<s32>(STATS_TEX_WIDTH), static_cast<s32>(STATS_TEX_HEIGHT)}});
   }
@@ -2753,7 +3038,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     {
       const ToastFit::Box& box = m_toast_boxes[TOAST_ROW];
       // Not on that screen any more, or under the menu: ahead, as it was when it appeared.
-      m_toast_corner = m_toast_corner && g_ActiveConfig.vr_stereo_screen && !m_menu_open;
+      m_toast_corner = m_toast_corner && g_ActiveConfig.vr_stereo_screen && !MenuShown();
       const FrameXr::Vis::Toast::Placed toast =
           m_toast_corner ? GetToastCorner() :
                            FrameXr::Vis::Toast::Placed{m_toast_pose, box.width_m * m_toast_scale,

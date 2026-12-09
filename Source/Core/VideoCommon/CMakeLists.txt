@@ -343,6 +343,7 @@ if(ENABLE_VR)
     VR/FrameUI/games_snapshot.h
     VR/FrameUI/games_tab.cpp
     VR/FrameUI/games_tab.h
+    VR/FrameUI/grab_rules.h
     VR/FrameUI/grid_focus.h
     VR/FrameUI/geometry.cpp
     VR/FrameUI/list_scroll.cpp
@@ -361,6 +362,7 @@ if(ENABLE_VR)
     VR/CameraAnchorSource.h
     VR/CameraPitch.cpp
     VR/CameraPitch.h
+    VR/ControllerScheme.h
     VR/OpenXRManager.cpp
     VR/OpenXRManager.h
     VR/OverrideSuppression.cpp
@@ -376,6 +378,7 @@ if(ENABLE_VR)
     VR/Perf/Stats.cpp
     VR/Perf/Stats.h
     VR/Perf/StatsCounters.h
+    VR/Perf/Thermal.h
     VR/Perf/VRPerf.cpp
     VR/Perf/VRPerf.h
   )

@@ -30,6 +30,8 @@
 #include "Common/VR/PadFilter.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
+#include "VideoCommon/VR/FrameUI/geometry.h"
+#include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
 
@@ -534,8 +536,8 @@ TEST(VRFrameUI, Rail)
     EXPECT_GE(w.rect.y0, 0.0f);
     EXPECT_LE(w.rect.y1, VrMenu::HEIGHT);
   }
-  EXPECT_EQ(labels, (std::vector<std::string>{"Main", "Games", "Position", "Stats", "Controls",
-                                              "Mods", "Settings"}));
+  EXPECT_EQ(labels, (std::vector<std::string>{"Main", "Games", "Position", "Controls", "Mods",
+                                              "Stats", "Settings"}));
 }
 
 TEST(VRFrameUI, TheGameGoesOnWhereItsSettingsShow)
@@ -587,8 +589,8 @@ TEST(VRFrameUI, MainPage)
       if (w.kind == MenuWidget::Kind::Tile)
         tiles.push_back(w.item);
     }
-    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::SaveState,
-                                  MenuItem::LoadState, MenuItem::Screenshot, MenuItem::Restart,
+    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::Screenshot,
+                                  MenuItem::SaveState, MenuItem::LoadState, MenuItem::Restart,
                                   wii ? MenuItem::Home : MenuItem::FastForward, MenuItem::Stop}));
     const auto flat = std::ranges::find(widgets, MenuItem::SwitchToFlat, &MenuWidget::item);
     const auto resume = std::ranges::find(widgets, MenuItem::Resume, &MenuWidget::item);
@@ -834,6 +836,21 @@ TEST(VRFrameUI, WorldScaleSlider)
   EXPECT_EQ(FormatValue(row, 1.3f), "1.3");
 }
 
+// One setting under it: Black is off, Passthrough on. A third choice is a third value.
+TEST(VRFrameUI, BackgroundIsAChoice)
+{
+  const SettingRow& row = GetSettingRow(SettingId::Background);
+  EXPECT_EQ(row.label, "Background");
+  EXPECT_EQ(row.kind, RowKind::Segmented);
+  ASSERT_EQ(row.options.size(), 2u);
+  EXPECT_EQ(row.options[0].label, "Black");
+  EXPECT_EQ(row.options[0].value, 0.0f);
+  EXPECT_EQ(row.options[1].label, "Passthrough");
+  EXPECT_EQ(row.options[1].value, 1.0f);
+  for (const SettingOption& option : row.options)
+    EXPECT_FALSE(option.tooltip.empty()) << option.label;
+}
+
 TEST(VRFrameUI, SliderWithStops)
 {
   const SettingRow& every = GetSettingRow(SettingId::AutosaveEvery);
@@ -870,6 +887,31 @@ TEST(VRFrameUI, GreyedRowsSayWhy)
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::AutosaveKeep), s.settings), Lock::AutosaveOff);
   s.settings.Set(SettingId::Autosave, 1.0f);
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::AutosaveKeep), s.settings), Lock::None);
+}
+
+TEST(VRFrameUI, AChoiceCanHaveItsOwnTooltip)
+{
+  MenuWidget w;
+  w.tooltip = "The row.";
+  EXPECT_EQ(GetTooltip(w, 0), "The row.");
+  w.option_tooltips = {"The first.", ""};
+  EXPECT_EQ(GetTooltip(w, 0), "The first.");
+  EXPECT_EQ(GetTooltip(w, 1), "The row.");
+  EXPECT_EQ(GetTooltip(w, -1), "The row.");
+  EXPECT_EQ(GetTooltip(w, 2), "The row.");
+  // A locked row says why.
+  w.disabled = true;
+  EXPECT_EQ(GetTooltip(w, 0), "The row.");
+  // A drop-down without them: its menu's options have none, as before.
+  MenuState s;
+  s.tab = MenuTab::Settings;
+  s.section = MenuSection::Graphics;
+  s.open_setting = SettingId::InternalResolution;
+  for (const MenuWidget& option : VrMenu::Layout(s))
+  {
+    if (option.kind == MenuWidget::Kind::Option)
+      EXPECT_TRUE(option.tooltip.empty());
+  }
 }
 
 TEST(VRFrameUI, DropDownMenu)
@@ -1803,4 +1845,108 @@ TEST(VRFrameUI, FlatShortcuts)
   }
   EXPECT_EQ(took(), 0);
   FlatShortcuts::SetGameRunning(false);
+}
+
+TEST(VRFrameUI, HeldMenuFollowsTheHandAndFacesTheHead)
+{
+  using namespace FrameXr::Input;
+  const Vec3f head{0.0f, 1.6f, 0.0f};
+  // Grabbed 1 m ahead of a hand at the head's height.
+  Posef aim;
+  aim.position = {0.2f, 1.6f, 0.0f};
+  const Vec3f menu{0.2f, 1.6f, -1.0f};
+  const Vec3f local = Transform(Inverse(aim), menu);
+
+  // The hand moves half a metre to the left: so does the menu.
+  aim.position = {-0.3f, 1.6f, 0.0f};
+  Posef held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(held.position.x, -0.3f, 1e-4f);
+  EXPECT_NEAR(held.position.z, -1.0f, 1e-4f);
+  // Its front (+Z) faces the head.
+  const Vec3f front = Rotate(held.orientation, {0.0f, 0.0f, 1.0f});
+  const Vec3f to_head = Normalized(head - held.position);
+  EXPECT_GT(Dot(front, to_head), 0.999f);
+
+  // Not nearer than 0.6 m, nor farther than 3 m.
+  aim.position = {0.0f, 1.6f, 0.9f};
+  held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_NEAREST, 1e-4f);
+  aim.position = {0.0f, 1.6f, -4.0f};
+  held = GrabRules::HeldMenuPose(aim, local, head);
+  EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_FARTHEST, 1e-4f);
+}
+
+TEST(VRFrameUI, MenuOpensBeforeTheScreen)
+{
+  using namespace VR::UI::GrabRules;
+  EXPECT_FLOAT_EQ(MenuOpenDistance(std::nullopt), 1.2f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(3.0f), 1.2f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(1.2f), 1.0f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(0.5f), 0.6f);
+}
+
+TEST(VRFrameUI, MoveScreensStickIsADpad)
+{
+  using GrabRules::DpadOfStick;
+  EXPECT_FALSE(DpadOfStick(0.3f, -0.4f).down);
+  EXPECT_TRUE(DpadOfStick(0.2f, 0.9f).up);
+  EXPECT_TRUE(DpadOfStick(0.1f, -0.7f).down);
+  EXPECT_TRUE(DpadOfStick(-0.8f, 0.6f).left);
+  EXPECT_FALSE(DpadOfStick(-0.8f, 0.6f).up);
+  EXPECT_TRUE(DpadOfStick(0.9f, -0.2f).right);
+}
+
+TEST(VRFrameUI, WorldScaleWithTheStick)
+{
+  using GrabRules::WorldScaleAfterStick;
+  constexpr float MIN = Config::GFX_VR_UNITS_PER_METER_MIN;
+  constexpr float MAX = Config::GFX_VR_UNITS_PER_METER_MAX;
+  // A little push does nothing.
+  EXPECT_EQ(WorldScaleAfterStick(25.0f, 0.4f, 0.1f, MIN, MAX), 25.0f);
+  // Up makes the world bigger: fewer units to a metre. Down the other way.
+  EXPECT_LT(WorldScaleAfterStick(25.0f, 1.0f, 0.1f, MIN, MAX), 25.0f);
+  EXPECT_GT(WorldScaleAfterStick(25.0f, -1.0f, 0.1f, MIN, MAX), 25.0f);
+  // Up then down for as long comes back.
+  const float up = WorldScaleAfterStick(25.0f, 1.0f, 0.05f, MIN, MAX);
+  EXPECT_NEAR(WorldScaleAfterStick(up, -1.0f, 0.05f, MIN, MAX), 25.0f, 1e-3f);
+  // A long frame counts as a tenth of a second; the ends hold.
+  EXPECT_EQ(WorldScaleAfterStick(25.0f, 1.0f, 5.0f, MIN, MAX),
+            WorldScaleAfterStick(25.0f, 1.0f, 0.1f, MIN, MAX));
+  EXPECT_EQ(WorldScaleAfterStick(MIN, 1.0f, 0.1f, MIN, MAX), MIN);
+  EXPECT_EQ(WorldScaleAfterStick(MAX, -1.0f, 0.1f, MIN, MAX), MAX);
+}
+
+TEST(VRFrameUI, ScreenSizeToast)
+{
+  EXPECT_EQ(GrabRules::ScreenSizePercent(ScreenPlacement{}.height, ScreenPlacement{}.height), 100);
+  EXPECT_EQ(GrabRules::ScreenSizePercent(2.055f, 1.5f), 137);
+
+  // A new value at most every 80 ms, and only a new one.
+  GrabRules::ToastGate<int> gate;
+  EXPECT_TRUE(gate.Due(100, 0));
+  EXPECT_FALSE(gate.Due(100, 200 * MS));
+  EXPECT_FALSE(gate.Due(101, 50 * MS));
+  EXPECT_TRUE(gate.Due(101, 300 * MS));
+  EXPECT_FALSE(gate.Due(102, 300 * MS + 79 * MS));
+  EXPECT_TRUE(gate.Due(102, 300 * MS + 80 * MS));
+  gate.Reset();
+  EXPECT_TRUE(gate.Due(102, 0));
+}
+
+TEST(VRFrameUI, WorldScaleHandKeepsItsGripAndStick)
+{
+  PadFilter filter;
+  Controllers raw{};
+  raw[1].squeeze_button = true;
+  raw[1].squeeze_value = 1.0f;
+  raw[1].thumbstick_y = 0.9f;
+  raw[0].thumbstick_y = 0.9f;
+  raw[1].primary_button = true;
+  Controllers seen = raw;
+  filter.Update(&seen, 1'000 * MS, false, -1, -1, 1);
+  EXPECT_FALSE(seen[1].squeeze_button);
+  EXPECT_EQ(seen[1].thumbstick_y, 0.0f);
+  // The rest is the game's.
+  EXPECT_EQ(seen[0].thumbstick_y, 0.9f);
+  EXPECT_TRUE(seen[1].primary_button);
 }

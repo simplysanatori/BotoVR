@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "VideoCommon/VR/Perf/Stats.h"
+#include "VideoCommon/VR/Perf/Thermal.h"
 
 #ifdef ENABLE_VR
 
@@ -11,6 +12,7 @@
 #include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Common/Config/Config.h"
 #include "Common/HookableEvent.h"
@@ -66,6 +68,51 @@ GpuFiles FindGpuFiles()
   return files;
 }
 
+struct ThermalFile
+{
+  std::string temp;
+  ThermalZone zone;
+};
+
+// The CPU's and GPU's zones, read once: none where there are none.
+std::vector<ThermalFile> FindThermalFiles()
+{
+  namespace fs = std::filesystem;
+  std::vector<ThermalFile> files;
+  std::error_code error;
+  for (const auto& entry : fs::directory_iterator("/sys/class/thermal", error))
+  {
+    if (!entry.path().filename().string().starts_with("thermal_zone"))
+      continue;
+    std::ifstream type_file(entry.path() / "type");
+    std::string type;
+    if (!std::getline(type_file, type))
+      continue;
+    const ThermalZone zone = ClassifyThermalZone(type);
+    if (zone != ThermalZone::Other)
+      files.push_back({(entry.path() / "temp").string(), zone});
+  }
+  return files;
+}
+
+void ReadTemperatures(Stats* stats)
+{
+  static const std::vector<ThermalFile> files = FindThermalFiles();
+  for (const ThermalFile& file : files)
+  {
+    std::ifstream in(file.temp);
+    std::string text;
+    if (!std::getline(in, text))
+      continue;
+    const std::optional<float> c = ParseThermalMilliC(text);
+    if (!c)
+      continue;
+    std::optional<float>& hottest = file.zone == ThermalZone::Cpu ? stats->cpu_temp : stats->gpu_temp;
+    if (!hottest || *c > *hottest)
+      hottest = c;
+  }
+}
+
 template <typename T>
 std::optional<T> ReadNumber(const std::string& path)
 {
@@ -88,6 +135,7 @@ void ReadLoads(Stats* stats)
   stats->gpu = ReadNumber<float>(files.load);
   if (const auto hz = ReadNumber<u64>(files.clock))
     stats->gpu_mhz = static_cast<int>(*hz / 1'000'000);
+  ReadTemperatures(stats);
 #endif
 }
 

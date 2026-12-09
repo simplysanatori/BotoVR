@@ -1310,6 +1310,9 @@ void OpenXRManager::DestroySession()
   m_xfb_pose_stamp_next = 0;
   m_xfb_pose_stamp_serial = 0;
   m_logged_interaction_profiles = {XR_NULL_PATH, XR_NULL_PATH};
+  m_hand_schemes = {ControllerScheme::Frame, ControllerScheme::Frame};
+  m_active_scheme = ControllerScheme::Frame;
+  m_scheme_adapter.Reset();
   m_home_set = false;
   m_home_position = {0.f, 0.f, 0.f};
   m_recenter_requested.store(false, std::memory_order_release);
@@ -2647,6 +2650,8 @@ void OpenXRManager::UpdateInputActions()
       INFO_LOG_FMT(OPENXR, "OpenXR: Hand {} interaction profile: {}",
                    hand == 0 ? "left" : "right",
                    profile_string.empty() ? "<none>" : profile_string);
+      m_hand_schemes[hand] = SchemeForProfile(profile_string);
+      m_scheme_adapter.Reset();
     }
 
     bool action_seen = false;
@@ -2726,6 +2731,16 @@ void OpenXRManager::UpdateInputActions()
     actions_active[hand] = action_seen;
     controller.connected = action_seen || controller.aim_pose.valid || controller.grip_pose.valid;
   }
+
+  // Touch, Focus 3, Index...: as the Frame's controller. The Frame's stays as read.
+  const ControllerScheme detected = m_hand_schemes[1] != ControllerScheme::Frame ?
+                                        m_hand_schemes[1] :
+                                        m_hand_schemes[0];
+  // The Controllers setting over what the runtime reports.
+  const ControllerScheme scheme = ChosenScheme(g_ActiveConfig.vr_controllers, detected);
+  m_active_scheme = scheme;
+  if (scheme != ControllerScheme::Frame)
+    m_scheme_adapter.Apply(scheme, &controllers, input_time, m_ui && m_ui->IsMenuOpen());
 
   // Throttled periodic diagnostic log (~every 5 seconds at 60fps).
   static uint64_t s_sync_log_counter = 0;
@@ -2822,6 +2837,7 @@ void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* c
                   {pose.position.x, pose.position.y, pose.position.z}};
   }
 
+  m_ui->SetMenuChords(m_active_scheme != ControllerScheme::Frame);
   m_ui->Update(frame, controllers);
 }
 

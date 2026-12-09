@@ -247,7 +247,7 @@ TEST(VRGames, OptionsAndQuestion)
   ASSERT_EQ(menus.size(), 1u);
   EXPECT_EQ(menus[0].options,
             (Titles{"Play", "Favourite", "Choose Another Cover", "No Cover", "Use My Own Image",
-                    "Reset Cover", "Download Thumbnails"}));
+                    "Reset Cover"}));
   EXPECT_EQ(menus[0].selected, -1);
   state.games.game = state.games.running;
   EXPECT_EQ(Of(state, MenuItem::Popup)[0].options[0], "Continue");

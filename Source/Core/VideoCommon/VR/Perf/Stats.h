@@ -25,6 +25,9 @@ struct Stats
   std::optional<float> cpu;  // percent of all cores
   std::optional<float> gpu;  // percent
   std::optional<int> gpu_mhz;
+  // °C, the hottest zone of each (Thermal.h), where Linux has them.
+  std::optional<float> cpu_temp;
+  std::optional<float> gpu_temp;
   // Internal Resolution: the setting (0 is Auto), not what is in use (second.efb_scale).
   int setting = 0;
   bool every_refresh = true;

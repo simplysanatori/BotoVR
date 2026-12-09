@@ -18,6 +18,9 @@
 
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
+#include "Core/Config/UISettings.h"
+
+#include "UICommon/GameCovers.h"
 
 #include "VideoCommon/VideoConfig.h"
 
@@ -217,14 +220,22 @@ std::vector<SettingRow> MakeGeneralRows()
                                 "Minutes of play between two autosaves.", {}, FormatMinutes);
   for (const int minutes : {1, 2, 5, 10, 15})
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
-  return {
+  std::vector<SettingRow> rows{
+      // The Passthrough setting: Black is off. A choice, so that more can come.
+      With(MakeChoice(Background, SECTION, RowKind::Segmented, "Background",
+                      "What shows behind the screen.",
+                      {{"Black", 0.0f, "Black behind the screen."},
+                       {"Passthrough", 1.0f, "Your room behind the screen, if the headset can show it."}}),
+           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
       With(MakeChoice(WindowScale, SECTION, RowKind::Segmented, "Window Scale",
                       "The size of text and buttons in Boto VR's window.",
                       {{"100%", 100.0f}, {"150%", 150.0f}, {"200%", 200.0f}}),
            SettingStore::Global, RowDisplay::Any, Applies::NextStart),
-      With(MakeRow(Passthrough, SECTION, RowKind::Switch, "Passthrough",
-                   "Shows your room around the game, if the headset can."),
-           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
+      MakeChoice(FastForwardSpeed, SECTION, RowKind::Segmented, "Fast Forward Speed",
+                 "How fast Fast Forward runs the game.",
+                 {{"150%", 150.0f}, {"200%", 200.0f}, {"300%", 300.0f}, {"400%", 400.0f}}),
+      MakeRow(MenuPausesGame, SECTION, RowKind::Switch, "Menu Pauses Game",
+              "Stops the game while the menu is open."),
       MakeRow(PointerBeams, SECTION, RowKind::Switch, "Pointer Beams",
               "Shows where the controllers point during a game. The menu always shows them."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
@@ -252,6 +263,28 @@ std::vector<SettingRow> MakeGeneralRows()
                       {1.0f, 10.0f, 1.0f}, FormatNumber),
            SettingStore::LocalGame),
   };
+  // As Azahar VR's, after Background. The Frame has its own controllers.
+  if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
+  {
+    rows.insert(rows.begin() + 1,
+                MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
+                           "Which controllers the buttons are for. Automatic uses the ones SteamVR "
+                           "reports.",
+                           {{"Automatic", 0.0f, "The controllers SteamVR reports."},
+                            {"Steam Frame", 1.0f, "The Steam Frame's controllers."},
+                            {"Meta Quest", 2.0f, "Touch controllers, of a Quest or a Rift."},
+                            {"Valve Index", 3.0f, "Index controllers."},
+                            {"Vive XR Elite / Focus 3", 4.0f,
+                             "The controllers of a Vive XR Elite or Focus 3."}}));
+  }
+  // As Azahar VR's: Download Thumbnails is after it (VrMenu).
+  if (UICommon::COVERS_ARE_SHOWN)
+  {
+    rows.push_back(MakeHeader(SECTION, "Games"));
+    rows.push_back(MakeRow(DownloadGameCovers, SECTION, RowKind::Switch, "Download Game Covers",
+                           "Downloads box art for new games."));
+  }
+  return rows;
 }
 
 std::vector<SettingRow> MakeGraphicsRows()
@@ -572,7 +605,10 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
-      Bind(SettingId::Passthrough, Config::GFX_VR_PASSTHROUGH),
+      Bind(SettingId::Background, Config::GFX_VR_PASSTHROUGH),
+      Bind(SettingId::Controllers, Config::GFX_VR_CONTROLLERS),
+      Bind(SettingId::FastForwardSpeed, Config::MAIN_FAST_FORWARD_SPEED),
+      Bind(SettingId::MenuPausesGame, Config::GFX_VR_MENU_PAUSES_GAME),
       Bind(SettingId::PointerBeams, Config::GFX_VR_POINTER_BEAMS),
       Bind(SettingId::Messages, Config::GFX_VR_TOASTS),
       Bind(SettingId::FramePacing, Config::GFX_VR_EAGER_HEARTBEAT),
@@ -580,6 +616,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::Autosave, Config::MAIN_AUTOSAVE_ENABLED),
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
+      Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),

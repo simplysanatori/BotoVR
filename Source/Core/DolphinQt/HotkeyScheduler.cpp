@@ -187,7 +187,8 @@ static void HandleFlatShortcuts(const Common::VR::FlatShortcuts::Pressed& presse
     Core::QueueHostJob([](Core::System&) {
       const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
       const bool on = Config::Get(Config::MAIN_EMULATION_SPEED) == normal;
-      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? Config::FAST_FORWARD_SPEED : normal);
+      const float fast = static_cast<float>(Config::Get(Config::MAIN_FAST_FORWARD_SPEED)) / 100.0f;
+      Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? fast : normal);
       OSD::AddMessage(on ? "Fast Forward" : "Normal Speed");
     });
   }

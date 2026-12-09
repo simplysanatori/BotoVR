@@ -135,7 +135,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("Every Refresh shows a picture at each refresh of the headset. Match Game shows one "
            "for each frame of the game, and lets SteamVR smooth the motion.")}},
       {Config::GFX_VR_PASSTHROUGH.GetLocation(),
-       {tr("Passthrough"), tr("Shows your room around the game, if the headset can.")}},
+       {tr("Background"), tr("What shows behind the screen.")}},
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
@@ -153,6 +153,13 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Pointer Beams"), tr("Shows where the controllers point during a game. The VR menu always shows them.")}},
       {Config::GFX_VR_TOASTS.GetLocation(),
        {tr("Messages"), tr("Shows short messages in the headset, for example Quick Saved.")}},
+      {Config::MAIN_FAST_FORWARD_SPEED.GetLocation(),
+       {tr("Fast Forward Speed"), tr("How fast Fast Forward runs the game.")}},
+      {Config::GFX_VR_MENU_PAUSES_GAME.GetLocation(),
+       {tr("Menu Pauses Game"), tr("Stops the game while the menu is open.")}},
+      {Config::GFX_VR_CONTROLLERS.GetLocation(),
+       {tr("Controllers"), tr("Which controllers the buttons are for. Automatic uses the ones "
+                              "SteamVR reports.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
@@ -592,9 +599,11 @@ void VRSettingsPage::AddHeadset()
   // On Linux, Immersive's picture is always opaque (VulkanOpenXR turns coverage off there), so
   // only the room around a screen can be seen.
 #if defined(_WIN32)
-  AddBool(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH);
+  AddChoice<bool>(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH,
+                  {{tr("Black"), false}, {tr("Passthrough"), true}});
 #else
-  AddBool(layout, Screen3D, Config::GFX_VR_PASSTHROUGH);
+  AddChoice<bool>(layout, Screen3D, Config::GFX_VR_PASSTHROUGH,
+                  {{tr("Black"), false}, {tr("Passthrough"), true}});
 #endif
 }
 
@@ -786,7 +795,7 @@ void VRPane::AddScreenRows(QGridLayout* layout)
 
   constexpr unsigned screen = VRSettingsPage::Screen3D | VRSettingsPage::Screen2D;
   m_page->AddBool(layout, screen, Config::GFX_VR_LOCK_SCREEN);
-  auto* const reset_screen = new QPushButton(tr("Reset Screen"));
+  auto* const reset_screen = new QPushButton(tr("Reset Position"));
   reset_screen->setToolTip(tr("Puts the screen back in front of you, at its usual distance and size."));
   connect(reset_screen, &QPushButton::clicked, this, &VRPane::ResetScreen);
   m_page->AddRow(layout, screen, nullptr, reset_screen);
@@ -799,6 +808,18 @@ void VRPane::AddMenuAndPointers()
                          {{tr("100%"), 100}, {tr("150%"), 150}, {tr("200%"), 200}});
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_POINTER_BEAMS);
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_TOASTS);
+  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_SPEED,
+                         {{tr("150%"), 150}, {tr("200%"), 200}, {tr("300%"), 300}, {tr("400%"), 400}});
+  m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_PAUSES_GAME);
+  if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
+  {
+    m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_CONTROLLERS,
+                           {{tr("Automatic"), 0},
+                            {tr("Steam Frame"), 1},
+                            {tr("Meta Quest"), 2},
+                            {tr("Valve Index"), 3},
+                            {tr("Vive XR Elite / Focus 3"), 4}});
+  }
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_SHOW_STATS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_STATS_POSITION,
                          {{tr("In Front"), 0}, {tr("On Wrist"), 1}});
@@ -949,7 +970,7 @@ void VRPane::OnEmulationStateChanged(Core::State state)
   m_page->m_multiview->setEnabled(!running);
 }
 
-// Reset Screen of the VR menu.
+// Reset Position of the VR menu.
 void VRPane::ResetScreen()
 {
   {
@@ -999,7 +1020,8 @@ void VRPane::ResetSettings()
 
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_SHOW_STATS,
-        Config::GFX_VR_STATS_POSITION);
+        Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
+        Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS);
 
   // Advanced
   reset(Config::GFX_VR_REFERENCE_SPACE_MODE, Config::GFX_VR_TRACKING_MODE,
