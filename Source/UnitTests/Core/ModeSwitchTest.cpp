@@ -23,6 +23,20 @@ using ModeSwitch::Mode;
 
 namespace
 {
+#ifdef _WIN32
+// MSVC's file_clock has no from_sys.
+template <typename Clock = std::filesystem::file_time_type::clock>
+typename Clock::time_point FileTimeFromSys(std::chrono::sys_seconds t)
+{
+  return Clock::now() - (std::chrono::system_clock::now() - t);
+}
+#else
+template <typename Clock = std::filesystem::file_time_type::clock>
+typename Clock::time_point FileTimeFromSys(std::chrono::sys_seconds t)
+{
+  return Clock::from_sys(t);
+}
+#endif
 constexpr auto FLAT = OpenXRPresentationMode::Vulkan;
 constexpr auto IMMERSIVE = OpenXRPresentationMode::Immersive;
 constexpr auto SCREEN = OpenXRPresentationMode::StereoScreen;
@@ -144,7 +158,7 @@ TEST(ModeSwitch, AGameKeepsOneStateForTwoWeeks)
     WriteState(dir + name, has);
     std::filesystem::last_write_time(
         StringToPath(dir + name),
-        std::chrono::file_clock::from_sys(std::chrono::sys_seconds{
+        FileTimeFromSys(std::chrono::sys_seconds{
             std::chrono::seconds{now} - std::chrono::days{days}}));
   };
   // Nothing of the player's, however old, and nothing in other folders.

@@ -41,6 +41,21 @@
 namespace
 {
 namespace fs = std::filesystem;
+#ifdef _WIN32
+// MSVC's file_clock has no from_sys.
+template <typename Clock = std::filesystem::file_time_type::clock>
+typename Clock::time_point FileTimeFromSys(std::chrono::sys_seconds t)
+{
+  return Clock::now() - (std::chrono::system_clock::now() - t);
+}
+#else
+template <typename Clock = std::filesystem::file_time_type::clock>
+typename Clock::time_point FileTimeFromSys(std::chrono::sys_seconds t)
+{
+  return Clock::from_sys(t);
+}
+#endif
+
 using namespace ProblemReport;
 
 // Somebody's: nobody's.
@@ -74,8 +89,7 @@ std::string ReadFile(const std::string& path)
 
 void SetAge(const std::string& path, s64 time)
 {
-  fs::last_write_time(path, fs::file_time_type::clock::from_sys(
-                                std::chrono::sys_seconds(std::chrono::seconds(time))));
+  fs::last_write_time(path, FileTimeFromSys(std::chrono::sys_seconds(std::chrono::seconds(time))));
 }
 
 std::vector<std::pair<std::string, std::string>> ReadZip(const std::string& path)
