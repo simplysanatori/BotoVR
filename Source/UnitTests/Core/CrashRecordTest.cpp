@@ -56,7 +56,7 @@ protected:
         std::signal(sig, SIG_DFL);
       // The test would wait for a child that hangs.
       alarm(30);
-      CrashRecord::Start(m_dir, {"1.0", "baijivr@1.0", "/proc/self/exe", "abcd"});
+      CrashRecord::Start(m_dir, {"1.0", "botovr@1.0", "/proc/self/exe", "abcd"});
       body();
       _exit(0);
     }
@@ -93,7 +93,7 @@ protected:
     EXPECT_TRUE(run->crash);
     EXPECT_EQ(run->signal, signal);
     EXPECT_EQ(run->pid, m_pid);
-    EXPECT_EQ(run->program.release, "baijivr@1.0");
+    EXPECT_EQ(run->program.release, "botovr@1.0");
     EXPECT_FALSE(run->thread.empty());
     EXPECT_NE(run->pc, 0u);
     EXPECT_FALSE(run->frames.empty());

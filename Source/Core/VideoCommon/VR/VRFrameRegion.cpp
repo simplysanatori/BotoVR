@@ -171,7 +171,7 @@ VRScissor GetVRScissor()
 //    top-left corner which the game copies whole to a texture.
 namespace
 {
-// Baiji 0.9.1's classification, without the dolphinXR rendering fixes: no scissor, no
+// The classification of 0.9.1, without the dolphinXR rendering fixes: no scissor, no
 // displaced scene, no copied panes.
 VRViewportClass ClassifyVRViewport091(const Viewport& v, int x_off, int y_off)
 {

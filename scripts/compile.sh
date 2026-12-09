@@ -10,12 +10,12 @@ shift || true
 if [[ "$ARCH" == "native" ]]; then
   PLATFORM="linux/amd64"
   BUILD_DIR="state/build-x86_64"
-  IMAGE="baijisteamvr-build:amd64"
+  IMAGE="botovr-build:amd64"
   ARCH_FLAGS="-O3 -march=x86-64-v3"
 elif [[ "$ARCH" == "aarch64" ]]; then
   PLATFORM="linux/arm64"
   BUILD_DIR="state/build-aarch64"
-  IMAGE="baijisteamvr-build:arm64"
+  IMAGE="botovr-build:arm64"
   ARCH_FLAGS="-O3 -mcpu=cortex-x4"
 else
   echo "usage: $0 [native|aarch64] [cmake targets...]" >&2
@@ -27,6 +27,10 @@ if [[ ${#TARGETS[@]} -eq 0 ]]; then
   TARGETS=(dolphin-emu)
 fi
 
+# An image built before the rename gets the new name.
+if ! "$ENGINE" image exists "$IMAGE" && "$ENGINE" image exists "baijisteamvr-build:${IMAGE#*:}"; then
+  "$ENGINE" tag "baijisteamvr-build:${IMAGE#*:}" "$IMAGE"
+fi
 mkdir -p "$BUILD_DIR" state/ccache
 
 $ENGINE run --rm --platform="$PLATFORM" \

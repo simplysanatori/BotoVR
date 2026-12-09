@@ -24,7 +24,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 project(dolphin-emu)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  add_compile_definitions(BAIJI_STEAMVR)
+  add_compile_definitions(BOTOVR_STEAMVR)
 endif()
 
 if (CMAKE_VERSION VERSION_LESS "3.25" AND CMAKE_SYSTEM_NAME MATCHES "Linux")
@@ -68,8 +68,8 @@ endif()
 set(DISTRIBUTOR "BotoVR" CACHE STRING "Name of the distributor.")
 
 # Of Boto VR itself, as in docs/CHANGELOG.md.
-set(BAIJI_VERSION "0.10.0")
-option(BAIJI_RELEASE_BUILD "A build to publish: its problem reports are \"production\"" OFF)
+set(BOTOVR_VERSION "0.1.0")
+option(BOTOVR_RELEASE_BUILD "A build to publish: its problem reports are \"production\"" OFF)
 
 set(DOLPHIN_DEFAULT_UPDATE_TRACK "" CACHE STRING "Name of the default update track. If empty, disables auto-update.")
 
@@ -946,7 +946,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
   # Install the application icon and menu item
   install(FILES Data/botovr.png
           DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
-  install(FILES Data/org.baijisteamvr.BaijiSteamVR.desktop
+  install(FILES Data/io.github.simplysanatori.BotoVR.desktop
           DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   # Install manpages
   install(FILES Data/botovr.6
@@ -955,6 +955,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux|FreeBSD|OpenBSD")
           DESTINATION ${CMAKE_INSTALL_MANDIR}/man6)
   install(PROGRAMS scripts/boto-vr DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(PROGRAMS scripts/boto-vr-uninstall DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(PROGRAMS scripts/boto-vr-move-data DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
 # packaging information

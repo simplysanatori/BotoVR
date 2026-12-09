@@ -23,12 +23,11 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
 <p style='font-size:18pt;'>%VERSION%</p>
 
 <p>
-Boto VR is a free and open-source GameCube and Wii emulator. It started from thejerf's Baiji.
+Boto VR is a free and open-source GameCube and Wii emulator.
 </p>
 
 <p>
-<a href='https://github.com/simplysanatori/BotoVR'>Boto VR's project page</a><br>
-<a href='https://github.com/thejerf/baijiSteamVR'>Baiji's project page</a>
+<a href='https://github.com/simplysanatori/BotoVR'>Boto VR's project page</a>
 </p>
 
 <p>

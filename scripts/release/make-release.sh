@@ -8,11 +8,11 @@
 # The tarball holds the stage (bin, lib/botovr, share), VERSION, COPYING, LICENSES/ (the licence texts, the
 # FrameUI font and icon licences, Externals/licenses.md) and the two installer scripts, so the unpacked archive
 # installs itself.  The programs in bin/ are stripped when an aarch64 strip is there.  art/ holds the Steam library art
-# (portrait, wide, hero, logo, icon, icon-64/128/256) from scripts/release/art/, or the folder BAIJI_VR_ART names; it is required.
+# (portrait, wide, hero, logo, icon, icon-64/128/256) from scripts/release/art/, or the folder BOTOVR_VR_ART names; it is required.
 #   scripts/release/make-release.sh VERSION [stage [out-dir]]      (for example 0.9.0)
 # The stage defaults to <repo>/state/stage-games/home/steamos/botovr (built with INSTALL_PREFIX=/home/steamos/botovr
-# by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Games/BaijiSteamVR-frame/release-out
-# (BAIJI_OUT names it as well) and must not be inside the repository.
+# by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Games/BotoVR-release-out
+# (BOTOVR_OUT names it as well) and must not be inside the repository.
 # It refuses an incomplete stage, and a program with a "/home/" path in its strings other than /home/steamos
 # (the data path); it lists them.  Needs no headset and no network.  Then check it with test-release.sh.
 set -e
@@ -21,16 +21,16 @@ REPO=$(cd "$HERE/../.." && pwd)
 VERSION=$1
 [ -n "$VERSION" ] || { sed -n '3,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
 STAGE_IN=${2:-$REPO/state/stage-games/home/steamos/botovr}
-OUT=${3:-${BAIJI_OUT:-$HOME/Games/BaijiSteamVR-frame/release-out}}
+OUT=${3:-${BOTOVR_OUT:-$HOME/Games/BotoVR-release-out}}
 OUT=$(readlink -m "$OUT")
 case "$OUT/" in "$REPO"/*) echo "the output folder $OUT is inside the repository; name one outside it" >&2; exit 1 ;; esac
 
-for f in bin/botovr bin/botovr-nogui bin/botovr-tool bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/sys share/botovr/licenses; do
+for f in bin/botovr bin/botovr-nogui bin/botovr-tool bin/boto-vr bin/boto-vr-uninstall bin/boto-vr-move-data lib/botovr share/botovr/sys share/botovr/licenses; do
   [ -e "$STAGE_IN/$f" ] || { echo "the stage $STAGE_IN is not complete: $f is missing (run scripts/compile-cross-sdk.sh)" >&2; exit 1; }
 done
-ART=${BAIJI_VR_ART:-$HERE/art}
+ART=${BOTOVR_VR_ART:-$HERE/art}
 for f in portrait wide hero logo icon icon-64 icon-128 icon-256; do
-  [ -f "$ART/$f.png" ] || { echo "missing art $ART/$f.png (BAIJI_VR_ART=DIR names another folder)" >&2; exit 1; }
+  [ -f "$ART/$f.png" ] || { echo "missing art $ART/$f.png (BOTOVR_VR_ART=DIR names another folder)" >&2; exit 1; }
 done
 for f in COPYING LICENSES Externals/licenses.md Source/Core/VideoCommon/VR/FrameUI/licenses scripts/release/install.sh \
          scripts/release/uninstall.sh scripts/release/framedrop-run.sh scripts/release/make-framedrop-zip.py scripts/release/steam-entry.py; do

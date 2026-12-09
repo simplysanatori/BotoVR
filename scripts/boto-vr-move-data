@@ -1,0 +1,112 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Moves the settings, saves and cache of version 0.9 (~/.config/baiji, ~/.local/share/baiji, ~/.cache/baiji)
+# to the botovr folders, once. install.sh and boto-vr both run it. A folder that is already there is never
+# replaced: then the old one stays as it is, and it says so. Nothing is deleted.
+# After a move the INI files of the moved settings (and GameSettings of the moved saves) get the new names:
+# [BaijiSteamVR.*] sections become [BotoVR.*] (merged into one that is already there, never over its values),
+# and a path value inside an old folder (or ~/baiji) points into the new one. Only exact prefixes change.
+#   boto-vr-move-data [--dry-run]   one line per thing done; exit 1 only when a move failed
+DRY=
+[ "${1:-}" = --dry-run ] && DRY=1
+CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}
+rc=0
+MOVED=
+
+move_folder() {
+  local old=$1/baiji new=$1/botovr
+  [ -d "$old" ] && [ ! -L "$old" ] || return 0
+  if [ -e "$new" ]; then
+    echo "$old was left as it is: $new is already there."
+  elif [ -n "$DRY" ]; then
+    echo "[dry run] would move $old to $new"
+  elif mkdir -p "$1" && mv -T "$old" "$new"; then
+    echo "moved $old to $new"
+    MOVED="$MOVED $2"
+  else
+    echo "could not move $old to $new"
+    rc=1
+  fi
+}
+move_folder "$CONFIG" config
+move_folder "$DATA" data
+move_folder "$CACHE" cache
+[ -n "$MOVED" ] || exit $rc
+
+# Old path prefixes and their new ones, the longer first where one holds another.
+export MAP_N=6
+export MAP_OLD_1=$CONFIG/baiji MAP_NEW_1=$CONFIG/botovr
+export MAP_OLD_2=$DATA/baiji MAP_NEW_2=$DATA/botovr
+export MAP_OLD_3=$CACHE/baiji MAP_NEW_3=$CACHE/botovr
+export MAP_OLD_4=$HOME/baiji/share/baiji MAP_NEW_4=$HOME/botovr/share/botovr
+export MAP_OLD_5=$HOME/baiji/lib/baiji MAP_NEW_5=$HOME/botovr/lib/botovr
+export MAP_OLD_6=$HOME/baiji MAP_NEW_6=$HOME/botovr
+
+fix_ini() {
+  local f=$1 tmp
+  tmp=$(mktemp "$f.XXXXXX") || return 0
+  awk '
+    function key(l,  p, k) {
+      if (l ~ /^[ \t]*[#;]/) return ""
+      p = index(l, "="); if (p == 0) return ""
+      k = substr(l, 1, p - 1); gsub(/^[ \t]+|[ \t]+$/, "", k); return k
+    }
+    function fix(l,  p, head, v, pre, i) {
+      if (l ~ /^[ \t]*[#;]/) return l
+      p = index(l, "="); if (p == 0) return l
+      head = substr(l, 1, p); v = substr(l, p + 1)
+      match(v, /^[ \t]*/); pre = substr(v, 1, RLENGTH); v = substr(v, RLENGTH + 1)
+      for (i = 1; i <= n; i++)
+        if (v == o[i] || index(v, o[i] "/") == 1) return head pre w[i] substr(v, length(o[i]) + 1)
+      return l
+    }
+    BEGIN {
+      n = ENVIRON["MAP_N"] + 0
+      for (i = 1; i <= n; i++) { o[i] = ENVIRON["MAP_OLD_" i]; w[i] = ENVIRON["MAP_NEW_" i] }
+      ns = 0; cur = 0; nl[0] = 0
+    }
+    /^[ \t]*\[[^]]*\][ \t]*$/ {
+      name = $0; gsub(/^[ \t]*\[|\][ \t]*$/, "", name)
+      ns++; sname[ns] = name; hdr[ns] = $0; nl[ns] = 0; if (!(name in idx)) idx[name] = ns; cur = ns; next
+    }
+    { nl[cur]++; line[cur, nl[cur]] = fix($0) }
+    END {
+      for (s = 1; s <= ns; s++) {
+        if (index(sname[s], "BaijiSteamVR.") != 1) continue
+        t = "BotoVR." substr(sname[s], 14)
+        if (t in idx) {
+          g = idx[t]
+          for (j = 1; j <= nl[g]; j++) { k = key(line[g, j]); if (k != "") have[t, k] = 1 }
+          for (j = 1; j <= nl[s]; j++) {
+            k = key(line[s, j])
+            if (k != "" && !((t, k) in have)) { nl[g]++; line[g, nl[g]] = line[s, j]; have[t, k] = 1 }
+          }
+          drop[s] = 1
+        } else {
+          sname[s] = t; hdr[s] = "[" t "]"; idx[t] = s
+        }
+      }
+      for (j = 1; j <= nl[0]; j++) print line[0, j]
+      for (s = 1; s <= ns; s++) {
+        if (s in drop) continue
+        print hdr[s]
+        for (j = 1; j <= nl[s]; j++) print line[s, j]
+      }
+    }' "$f" > "$tmp" || { rm -f "$tmp"; return 0; }
+  if cmp -s "$f" "$tmp"; then
+    rm -f "$tmp"
+  else
+    chmod --reference="$f" "$tmp" 2> /dev/null || true
+    mv -f "$tmp" "$f" && echo "updated $f"
+  fi
+}
+
+case "$MOVED" in *config*) DIRS="$CONFIG/botovr" ;; *) DIRS= ;; esac
+case "$MOVED" in *data*) DIRS="$DIRS $DATA/botovr/GameSettings" ;; esac
+for d in $DIRS; do
+  [ -d "$d" ] || continue
+  while IFS= read -r -d '' f; do fix_ini "$f"; done < <(find "$d" -type f -name '*.ini' -print0)
+done
+exit $rc

@@ -591,13 +591,13 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
                XR_VERSION_PATCH(requested_api_version));
 
   XrApplicationInfo app_info{};
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   std::strncpy(app_info.applicationName, "Boto VR", XR_MAX_APPLICATION_NAME_SIZE - 1);
 #else
   std::strncpy(app_info.applicationName, "Dolphin Emulator", XR_MAX_APPLICATION_NAME_SIZE - 1);
 #endif
   app_info.applicationVersion = 1;
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   std::strncpy(app_info.engineName, "Boto VR", XR_MAX_ENGINE_NAME_SIZE - 1);
 #else
   std::strncpy(app_info.engineName, "Dolphin", XR_MAX_ENGINE_NAME_SIZE - 1);
@@ -1550,7 +1550,7 @@ void OpenXRManager::FrameThreadLoop()
 
     const bool runtime_should_render =
         m_should_render_snapshot.load(std::memory_order_acquire);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
     const bool should_render = runtime_should_render && Host_RendererHasFocus();
 #else
     const bool should_render = runtime_should_render &&
@@ -1580,7 +1580,7 @@ void OpenXRManager::FrameThreadLoop()
       // Lazy mode already waited for content before the cycle started; just consume.
       if (!eager_heartbeat)
         budget_ns = 0;
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
       // Steam Frame: let xrWaitFrame own the submission cadence. Waiting for
       // game content here couples heartbeat delivery to emulation jitter; the trace
       // showed 10-15 ms waits despite already having a released frame to submit.
@@ -1615,7 +1615,7 @@ void OpenXRManager::FrameThreadLoop()
       m_ui->BuildLayers(m_reference_space, game_layers, &ui_layers);
     }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
     // Checking the flag below is not mutual exclusion: a video handoff can start
     // after that check but before xrEndFrame. Keep both eye releases and their
     // metadata publish indivisible with respect to the runtime's image selection.
@@ -1677,7 +1677,7 @@ void OpenXRManager::FrameThreadLoop()
 
     EndFrameDetached(m_frame_state.predictedDisplayTime, GetActiveBlendMode(), should_render,
                      layers);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
     handoff_lock.unlock();
 #endif
     const u64 t4 = Common::Timer::NowUs();
@@ -1810,13 +1810,13 @@ bool OpenXRManager::InitializeInputActions()
   }
 
   XrActionSetCreateInfo action_set_info{XR_TYPE_ACTION_SET_CREATE_INFO};
-#ifdef BAIJI_STEAMVR
-  CopyOpenXRName(action_set_info.actionSetName, XR_MAX_ACTION_SET_NAME_SIZE, "baiji_input");
+#ifdef BOTOVR_STEAMVR
+  CopyOpenXRName(action_set_info.actionSetName, XR_MAX_ACTION_SET_NAME_SIZE, "botovr_input");
 #else
   CopyOpenXRName(action_set_info.actionSetName, XR_MAX_ACTION_SET_NAME_SIZE, "dolphin_input");
 #endif
   CopyOpenXRName(action_set_info.localizedActionSetName, XR_MAX_LOCALIZED_ACTION_SET_NAME_SIZE,
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
                  "Boto VR Input");
 #else
                  "Dolphin Input");
@@ -2346,8 +2346,8 @@ bool OpenXRManager::InitializeInputActions()
                         "grip");
   }
 
-#ifdef BAIJI_STEAMVR
-  INFO_LOG_FMT(OPENXR, "OpenXR: Input action system initialized — action set 'baiji_input', "
+#ifdef BOTOVR_STEAMVR
+  INFO_LOG_FMT(OPENXR, "OpenXR: Input action system initialized — action set 'botovr_input', "
 #else
   INFO_LOG_FMT(OPENXR, "OpenXR: Input action system initialized — action set 'dolphin_input', "
 #endif
@@ -2411,7 +2411,7 @@ void OpenXRManager::ResetInputActionsState()
 
 void OpenXRManager::SetSessionFocused(bool focused, bool pause_emulation_when_unfocused)
 {
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   // Use the same user preference for OpenXR session focus changes as for Qt window focus.
   pause_emulation_when_unfocused =
       pause_emulation_when_unfocused && Config::Get(Config::MAIN_PAUSE_ON_FOCUS_LOST);
@@ -3482,7 +3482,7 @@ bool OpenXRManager::EndFrameDetached(XrTime display_time,
                                      bool lock_graphics_queue)
 {
   const bool session_focused = m_session_focused.load(std::memory_order_acquire);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   const bool application_focused = Host_RendererHasFocus();
   const bool can_submit_layers = should_render && application_focused;
 #else

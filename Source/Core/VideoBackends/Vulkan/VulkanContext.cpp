@@ -311,13 +311,13 @@ VkInstance VulkanContext::CreateVulkanInstance(
   VkApplicationInfo app_info = {};
   app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
   app_info.pNext = nullptr;
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   app_info.pApplicationName = "Boto VR";
 #else
   app_info.pApplicationName = "Dolphin Emulator";
 #endif
   app_info.applicationVersion = VK_MAKE_VERSION(5, 0, 0);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   app_info.pEngineName = "Boto VR";
 #else
   app_info.pEngineName = "Dolphin Emulator";

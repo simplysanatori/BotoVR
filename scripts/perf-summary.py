@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarise Boto VR's Logs/perf.csv: median and 5th/95th percentile per step.
 
-usage: perf-summary.py [perf.csv ...]   (default: ~/.local/share/baiji/Logs/perf.csv)
+usage: perf-summary.py [perf.csv ...]   (default: ~/.local/share/botovr/Logs/perf.csv)
 
 Rows with running=0 and the settling seconds of a performance test step (name#round*) are left
 out. Rows of the same step name (all rounds) are pooled. Rows without a step are grouped by their
@@ -63,5 +63,5 @@ def main(paths):
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:] or [os.path.expanduser("~/.local/share/baiji/Logs/perf.csv")]
+    args = sys.argv[1:] or [os.path.expanduser("~/.local/share/botovr/Logs/perf.csv")]
     main(args)

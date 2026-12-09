@@ -193,7 +193,7 @@ std::string SaveZip(const Report& report, const std::string& dir, s64 time, std:
 std::string GetOSText();
 // ~/Downloads.
 std::string GetSaveDir();
-// "0.9.0 (9bc8d65d4d, frame-menu)", "baijivr@0.9.0".
+// "0.9.0 (9bc8d65d4d, frame-menu)", "botovr@0.9.0".
 std::string GetVersionText();
 std::string GetReleaseName();
 // "Label: value" lines of the VR menu's settings and some of Dolphin's.

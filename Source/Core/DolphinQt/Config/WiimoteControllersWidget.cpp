@@ -67,7 +67,7 @@ bool IsConfigurableWiimoteSource(WiimoteSource source)
   return source == WiimoteSource::Emulated || source == WiimoteSource::OpenXR;
 }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
 ControllerEmu::Attachments* GetWiimoteAttachments()
 {
   return static_cast<ControllerEmu::Attachments*>(
@@ -310,7 +310,7 @@ void WiimoteControllersWidget::CreateLayout()
       wm_button->hide();
     }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
     if (i == 0)
     {
       // Some games (Wii Sports, for one) refuse to start while a Nunchuk is attached. Offer the
@@ -394,7 +394,7 @@ void WiimoteControllersWidget::ConnectWidgets()
             [this, i] { OnWiimoteConfigure(i); });
   }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   connect(m_extension_combo, &QComboBox::activated, this, [](int index) {
     {
       const auto lock = ControllerEmu::EmulatedController::GetStateLock();
@@ -502,7 +502,7 @@ void WiimoteControllersWidget::OnWiimoteConfigure(size_t index)
   MappingWindow* window = new MappingWindow(this, type, static_cast<int>(index));
   window->setAttribute(Qt::WA_DeleteOnClose, true);
   window->setWindowModality(Qt::WindowModality::WindowModal);
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   // The mapping window can change the extension too; show its choice here once it closes.
   connect(window, &QObject::destroyed, this,
           [this] { LoadSettings(Core::GetState(Core::System::GetInstance())); });
@@ -583,7 +583,7 @@ void WiimoteControllersWidget::LoadSettings(Core::State state)
                                      static_cast<int>(i) < num_local_wiimotes);
   }
 
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   {
     const auto lock = ControllerEmu::EmulatedController::GetStateLock();
     SignalBlocking(m_extension_combo)

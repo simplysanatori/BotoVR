@@ -26,13 +26,13 @@ case "$DEBUG_SYMBOLS" in
     ;;
 esac
 INSTALL_PREFIX="${INSTALL_PREFIX:-/home/steamos/botovr}"
-BUILD_DIR="$PWD/state/build-baiji"
+BUILD_DIR="$PWD/state/build-botovr"
 STAGE_DIR="${STAGE_DIR:-$PWD/state/stage-frame}"
 SDK="$PWD/state/flatpak-home/.local/share/flatpak/runtime/org.kde.Sdk/aarch64/6.10/active/files"
 FLATPAK_USER_DIR="$PWD/state/flatpak-home/.local/share/flatpak"
 SDK_OVERLAY="$PWD/state/sdk-overlay"
 SDK_INCLUDE_OVERLAY="$SDK_OVERLAY/usr/include"
-IMAGE="localhost/baijisteamvr-cross:latest"
+IMAGE="localhost/botovr-cross:latest"
 IMAGE_STAMP="$PWD/state/cross-sdk-image-$ENGINE.sha256"
 
 PREFLIGHT_ERRORS=()
@@ -73,13 +73,20 @@ if [[ ! -x "$SDK/lib/libexec/syncqt" ]]; then
 fi
 
 IMAGE_CONFIGURATION_HASH="$(sha256sum Containerfile.cross | cut -d ' ' -f 1)"
+# A checkout from before the rename: its build folder and image keep working under the new names.
+if [[ ! -e "$BUILD_DIR" && -d "$PWD/state/build-baiji" ]]; then
+  mv "$PWD/state/build-baiji" "$BUILD_DIR"
+fi
+if ! "$ENGINE" image exists "$IMAGE" && "$ENGINE" image exists localhost/baijisteamvr-cross:latest; then
+  "$ENGINE" tag localhost/baijisteamvr-cross:latest "$IMAGE"
+fi
 mkdir -p "$BUILD_DIR" state/ccache-cross-sdk "$STAGE_DIR" dist
 
 # Send Report's address: a file only its owner can read, deleted once CMake has read it. The header it
 # goes into is beside it, outside the source tree, and goes with the folder. Neither is on a command
 # line or in a log (Tools/report-dsn.sh has where it comes from; without one there is no Send Report).
-BAIJI_RELEASE_BUILD="${BAIJI_RELEASE_BUILD:-OFF}"
-REPORT_DIR="$(umask 077; mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/baiji-report.XXXXXX")"
+BOTOVR_RELEASE_BUILD="${BOTOVR_RELEASE_BUILD:-OFF}"
+REPORT_DIR="$(umask 077; mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/botovr-report.XXXXXX")"
 trap 'rm -rf -- "$REPORT_DIR"' EXIT
 REPORT_STATUS=0
 Tools/report-dsn.sh --file "$REPORT_DIR/dsn" || REPORT_STATUS=$?
@@ -145,9 +152,9 @@ fi
   -v "$BUILD_DIR:/work/build:Z" \
   -v "$PWD/state/ccache-cross-sdk:/run/ccache:Z" \
   -v "$STAGE_DIR:/work/stage:Z" \
-  -v "$REPORT_DIR:/run/baiji-report:Z" \
-  -e BAIJI_REPORT_DSN_FILE=/run/baiji-report/dsn \
-  -e BAIJI_REPORT_CONFIG_DIR=/run/baiji-report \
+  -v "$REPORT_DIR:/run/botovr-report:Z" \
+  -e BOTOVR_REPORT_DSN_FILE=/run/botovr-report/dsn \
+  -e BOTOVR_REPORT_CONFIG_DIR=/run/botovr-report \
   -e CCACHE_DIR=/run/ccache \
   -e LD_LIBRARY_PATH=/sysroot/lib/aarch64-linux-gnu \
   -e INSTALL_PREFIX="$INSTALL_PREFIX" \
@@ -244,7 +251,7 @@ fi
       -DENABLE_SDL=ON \
       -DENABLE_EVDEV=ON \
       -DENABLE_TESTS=OFF \
-      -DBAIJI_RELEASE_BUILD=$BAIJI_RELEASE_BUILD \
+      -DBOTOVR_RELEASE_BUILD=$BOTOVR_RELEASE_BUILD \
       -DENABLE_VR=ON \
       -DENABLE_VULKAN=ON \
       -DENABLE_OPENGL=OFF \
@@ -262,7 +269,7 @@ fi
       -DCMAKE_EXE_LINKER_FLAGS='-L/sysroot/lib/aarch64-linux-gnu -L/sysroot/lib/aarch64-linux-gnu/pulseaudio -L/sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu/pulseaudio -Wl,-rpath-link,/sysroot/usr/lib/aarch64-linux-gnu' \
       -DCMAKE_SHARED_LINKER_FLAGS='-L/sysroot/lib/aarch64-linux-gnu -L/sysroot/lib/aarch64-linux-gnu/pulseaudio -L/sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu/pulseaudio -Wl,-rpath-link,/sysroot/usr/lib/aarch64-linux-gnu' \
       -DCMAKE_MODULE_LINKER_FLAGS='-L/sysroot/lib/aarch64-linux-gnu -L/sysroot/lib/aarch64-linux-gnu/pulseaudio -L/sysroot/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu -Wl,-rpath-link,/sysroot/lib/aarch64-linux-gnu/pulseaudio -Wl,-rpath-link,/sysroot/usr/lib/aarch64-linux-gnu'
-    rm -f /run/baiji-report/dsn
+    rm -f /run/botovr-report/dsn
     cmake --build /work/build --target dolphin-emu dolphin-nogui dolphin-tool -j12
     DESTDIR=/work/stage cmake --install /work/build
     install -D -m 644 /work/build/_deps/libevdev/src/libevdev-libevdev-1.13.4/COPYING /work/stage\$INSTALL_PREFIX/share/botovr/licenses/libevdev-COPYING

@@ -144,6 +144,9 @@ s64 Now()
 struct Buttons
 {
   bool menu = false;
+  bool view = false;
+  bool left_bumper = false;
+  bool right_bumper = false;
   bool a = false;
   bool b = false;
 };
@@ -166,6 +169,9 @@ bool ReadGamepads(Buttons* buttons)
       return input && input->GetState() > 0.5;
     };
     buttons->menu |= is_down("Start");
+    buttons->view |= is_down("Back");
+    buttons->left_bumper |= is_down("Shoulder L");
+    buttons->right_bumper |= is_down("Shoulder R");
     buttons->a |= is_down("Button S");
     buttons->b |= is_down("Button E");
   }
@@ -703,10 +709,23 @@ void VRModeSwitch::Poll()
   if (!QApplication::activeWindow() || IsSwitching() || GetMode() == Mode::VR)
   {
     m_menu_hold.Reset();
+    // Flat begins latched: the chord that came here may still be held.
+    m_chord.Arm();
     return;
   }
   if (!ReadGamepads(&buttons))
     return;
+
+  // Both bumpers, View and Menu: back to VR, as the headset's chord goes to Flat.
+  const bool all = buttons.menu && buttons.view && buttons.left_bumper && buttons.right_bumper;
+  const bool any = buttons.menu || buttons.view || buttons.left_bumper || buttons.right_bumper;
+  if (m_chord.Update(all, any, Now()) && !m_question && !IsOtherWindowOpen())
+  {
+    INFO_LOG_FMT(CORE, "VR / Flat chord: to VR");
+    m_menu_hold.Reset();
+    Request(Mode::VR);
+    return;
+  }
 
   if (m_question)
   {

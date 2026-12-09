@@ -80,7 +80,7 @@ private:
   QCheckBox* m_wiimote_ciface;
   QToolButton* m_wiimote_refresh;
   QLabel* m_wiimote_refresh_indicator;
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   QLabel* m_extension_label = nullptr;
   QComboBox* m_extension_combo = nullptr;
 #endif

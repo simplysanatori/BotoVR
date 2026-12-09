@@ -126,7 +126,7 @@ public:
   MetroidElementLayer Classify(MetroidElementProfile profile,
                                const MetroidProjectionMetrics& metrics);
   // Prime 2 rules for metrics numbered by projection load (dolphinXR): the scan reticle is the
-  // world load after the scan box. Off: Baiji 0.9.1's rules for metrics numbered by draw.
+  // world load after the scan box. Off: 0.9.1's rules for metrics numbered by draw.
   void SetPrime2LoadRules(bool on) { m_prime2_load_rules = on; }
 
 private:

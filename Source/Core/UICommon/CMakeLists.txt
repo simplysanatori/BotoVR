@@ -52,38 +52,38 @@ if(UNIX AND NOT APPLE AND NOT ANDROID AND ENABLE_QT)
   target_link_libraries(uicommon PUBLIC Qt6::DBus)
 endif()
 
-# Report a Problem. The address reports are sent to is in the environment (BAIJI_REPORT_DSN, or the
-# file BAIJI_REPORT_DSN_FILE), not in the cache, and is never printed. The header it goes into can be
-# kept out of the build folder (BAIJI_REPORT_CONFIG_DIR). See Tools/report-dsn.sh.
-set(BAIJI_REPORT_DSN_VALUE "$ENV{BAIJI_REPORT_DSN}")
-if(BAIJI_REPORT_DSN_VALUE STREQUAL "" AND EXISTS "$ENV{BAIJI_REPORT_DSN_FILE}")
-  file(STRINGS "$ENV{BAIJI_REPORT_DSN_FILE}" BAIJI_REPORT_DSN_VALUE LIMIT_COUNT 1)
+# Report a Problem. The address reports are sent to is in the environment (BOTOVR_REPORT_DSN, or the
+# file BOTOVR_REPORT_DSN_FILE), not in the cache, and is never printed. The header it goes into can be
+# kept out of the build folder (BOTOVR_REPORT_CONFIG_DIR). See Tools/report-dsn.sh.
+set(BOTOVR_REPORT_DSN_VALUE "$ENV{BOTOVR_REPORT_DSN}")
+if(BOTOVR_REPORT_DSN_VALUE STREQUAL "" AND EXISTS "$ENV{BOTOVR_REPORT_DSN_FILE}")
+  file(STRINGS "$ENV{BOTOVR_REPORT_DSN_FILE}" BOTOVR_REPORT_DSN_VALUE LIMIT_COUNT 1)
 endif()
-if(BAIJI_REPORT_DSN_VALUE MATCHES "^https?://[A-Za-z0-9]+@[A-Za-z0-9.:-]+/([A-Za-z0-9._/-]*/)?[0-9]+$")
+if(BOTOVR_REPORT_DSN_VALUE MATCHES "^https?://[A-Za-z0-9]+@[A-Za-z0-9.:-]+/([A-Za-z0-9._/-]*/)?[0-9]+$")
   message(STATUS "Report DSN: found")
 else()
-  if(NOT BAIJI_REPORT_DSN_VALUE STREQUAL "")
+  if(NOT BOTOVR_REPORT_DSN_VALUE STREQUAL "")
     message(WARNING "The report DSN is not a Sentry DSN and is not used (its value is not printed)")
   endif()
-  set(BAIJI_REPORT_DSN_VALUE "")
+  set(BOTOVR_REPORT_DSN_VALUE "")
   message(STATUS "Report DSN: not found")
 endif()
-if(BAIJI_RELEASE_BUILD)
-  set(BAIJI_REPORT_ENVIRONMENT_VALUE "production")
+if(BOTOVR_RELEASE_BUILD)
+  set(BOTOVR_REPORT_ENVIRONMENT_VALUE "production")
 else()
-  set(BAIJI_REPORT_ENVIRONMENT_VALUE "development")
+  set(BOTOVR_REPORT_ENVIRONMENT_VALUE "development")
 endif()
-set(BAIJI_REPORT_CONFIG_DIR_VALUE "$ENV{BAIJI_REPORT_CONFIG_DIR}")
-if(BAIJI_REPORT_CONFIG_DIR_VALUE STREQUAL "")
-  set(BAIJI_REPORT_CONFIG_DIR_VALUE "${CMAKE_CURRENT_BINARY_DIR}/report")
+set(BOTOVR_REPORT_CONFIG_DIR_VALUE "$ENV{BOTOVR_REPORT_CONFIG_DIR}")
+if(BOTOVR_REPORT_CONFIG_DIR_VALUE STREQUAL "")
+  set(BOTOVR_REPORT_CONFIG_DIR_VALUE "${CMAKE_CURRENT_BINARY_DIR}/report")
 endif()
-configure_file(baiji_report_config.h.in "${BAIJI_REPORT_CONFIG_DIR_VALUE}/baiji_report_config.h" @ONLY
+configure_file(botovr_report_config.h.in "${BOTOVR_REPORT_CONFIG_DIR_VALUE}/botovr_report_config.h" @ONLY
                FILE_PERMISSIONS OWNER_READ OWNER_WRITE)
 set_source_files_properties(ProblemReportSend.cpp PROPERTIES
-  INCLUDE_DIRECTORIES "${BAIJI_REPORT_CONFIG_DIR_VALUE}")
-target_compile_definitions(uicommon PRIVATE BAIJI_VERSION="${BAIJI_VERSION}")
-if(ENABLE_TESTS AND NOT BAIJI_RELEASE_BUILD)
-  target_compile_definitions(uicommon PRIVATE BAIJI_TEST_HOOKS)
+  INCLUDE_DIRECTORIES "${BOTOVR_REPORT_CONFIG_DIR_VALUE}")
+target_compile_definitions(uicommon PRIVATE BOTOVR_VERSION="${BOTOVR_VERSION}")
+if(ENABLE_TESTS AND NOT BOTOVR_RELEASE_BUILD)
+  target_compile_definitions(uicommon PRIVATE BOTOVR_TEST_HOOKS)
 endif()
 
 if(ENABLE_VR)

@@ -21,7 +21,7 @@ public:
 
   static Host* GetInstance();
   static bool IsRenderToMain();
-  // True under gamescope (Steam's Game Mode). BAIJI_RENDER_TO_MAIN=0 / 1 overrides it.
+  // True under gamescope (Steam's Game Mode). BOTOVR_RENDER_TO_MAIN=0 / 1 overrides it.
   static bool IsGameMode();
   // In Game Mode with Steam's own browser.
   static void OpenPage(const QString& url);
@@ -56,7 +56,7 @@ private:
   std::atomic<void*> m_render_handle{nullptr};
   std::atomic<void*> m_main_window_handle{nullptr};
   std::atomic<bool> m_render_to_main{false};
-#ifdef BAIJI_STEAMVR
+#ifdef BOTOVR_STEAMVR
   std::atomic<bool> m_application_focused{false};
 #endif
   std::atomic<bool> m_render_focus{false};

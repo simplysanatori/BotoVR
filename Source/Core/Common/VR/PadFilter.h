@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "Common/CommonTypes.h"
+#include "Common/VR/ChordLatch.h"
 #include "Common/VR/OpenXRInputState.h"
 
 // The VR controls that are the same in every game (Azahar for Frame's), taken out of the
@@ -18,8 +19,8 @@
 //   View tapped: the game's button. Held 1.5 s: stop the game (in the VR menu too).
 //   View + Right Bumper, let go: Quick Save. View + Left Bumper held half a second: Quick Load.
 //   View + Right Trigger, let go: Fast Forward on or off.
-//   Both bumpers, then View and Menu: Stereoscopic 3D or Immersive.
-//   L3 held 1 s: Stereoscopic 3D or Immersive, too.
+//   Both bumpers, then View and Menu: VR or Flat (the Frame's controllers only; ChordLatch.h).
+//   L3 held 1 s: Stereoscopic 3D or Immersive.
 //   R3 held 1 s: reset the screen.
 //
 // A control that did one of these, or was down when the menu closed, stays away from the game
@@ -38,6 +39,8 @@ struct PadEvents
   bool reset_screen = false;
   bool fast_forward = false;
   bool switch_mode = false;
+  // The VR / Flat chord.
+  bool vr_flat = false;
   // View is held, more than half way to the stop.
   bool stopping = false;
 };
@@ -65,6 +68,10 @@ public:
 
   // The session lost focus: nothing held counts any more.
   void Reset();
+
+  // The VR / Flat chord. On for the Frame's controllers; off where they are made from other ones,
+  // and in Flat's shortcuts (VRModeSwitch reads it there). Kept by Reset.
+  void SetVrFlatChord(bool on) { m_vr_flat_chord = on; }
 
   // Controllers without View (ControllerScheme.h): the View combinations are on Menu as well,
   // Quick Save, Quick Load and Fast Forward with the grips (as the bumpers) and the right trigger.
@@ -102,7 +109,8 @@ private:
   bool m_right_trigger_ignored = false;
   s64 m_left_bumper_since = 0;
   bool m_right_trigger_down = false;
-  bool m_switch_down = false;
+  bool m_vr_flat_chord = true;
+  Common::VR::ChordLatch m_chord;
 
   // L3, R3.
   struct StickHold

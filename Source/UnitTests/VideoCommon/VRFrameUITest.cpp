@@ -49,9 +49,16 @@ struct Pad
   bool blocked = false;
   int grab = -1;
   int stats = -1;
-  int menus = 0, stops = 0, saves = 0, loads = 0, resets = 0, fasts = 0, switches = 0;
+  int menus = 0, stops = 0, saves = 0, loads = 0, resets = 0, fasts = 0, switches = 0, vr_flats = 0;
   bool game_menu = false, game_view = false, game_bumper = false, game_trigger = false;
   bool stopping = false;
+
+  // A session begins with the VR / Flat chord latched: a second with nothing held arms it.
+  explicit Pad(bool warm = true)
+  {
+    if (warm)
+      Run(1100);
+  }
 
   void Run(int ms)
   {
@@ -66,6 +73,7 @@ struct Pad
       resets += e.reset_screen;
       fasts += e.fast_forward;
       switches += e.switch_mode;
+      vr_flats += e.vr_flat;
       stopping |= e.stopping;
       game_menu |= seen[1].menu_button;
       game_view |= seen[0].view_button;
@@ -253,20 +261,80 @@ TEST(VRFrameUI, WhatWasDownBeforeViewIsTheGames)
   EXPECT_TRUE(pad.game_trigger);
 }
 
-TEST(VRFrameUI, SwitchMode)
+TEST(VRFrameUI, VrFlatChord)
 {
   Pad pad;
-  pad.raw[0].bumper_button = pad.raw[1].bumper_button = true;
-  pad.Run(100);
-  pad.raw[0].view_button = true;
-  pad.Run(50);
-  pad.raw[1].menu_button = true;
+  const auto chord = [&pad](bool down) {
+    pad.raw[0].bumper_button = pad.raw[1].bumper_button = down;
+    pad.Run(100);
+    pad.raw[0].view_button = down;
+    pad.Run(50);
+    pad.raw[1].menu_button = down;
+  };
+  chord(true);
   pad.Run(3000);
-  EXPECT_EQ(pad.switches, 1);
+  EXPECT_EQ(pad.vr_flats, 1);
+  EXPECT_EQ(pad.switches, 0);
   EXPECT_EQ(pad.stops, 0);
   EXPECT_EQ(pad.menus, 0);
   EXPECT_EQ(pad.loads, 0);
   EXPECT_EQ(pad.saves, 0);
+  EXPECT_FALSE(pad.game_menu);
+  EXPECT_FALSE(pad.game_view);
+
+  chord(false);
+  pad.Run(1100);
+  chord(true);
+  pad.Run(200);
+  EXPECT_EQ(pad.vr_flats, 2);
+
+  // Made again within a second of the last: nothing, and the game does not get the four.
+  chord(false);
+  pad.Run(100);
+  pad.ClearSeen();
+  chord(true);
+  pad.Run(1500);
+  EXPECT_EQ(pad.vr_flats, 2);
+  EXPECT_FALSE(pad.game_bumper);
+  EXPECT_FALSE(pad.game_menu);
+  // All four up, a second after the last: it fires again.
+  chord(false);
+  pad.Run(100);
+  chord(true);
+  pad.Run(100);
+  EXPECT_EQ(pad.vr_flats, 3);
+}
+
+// Held as a session begins (the switch back to VR): no switch until let go and a second has passed.
+TEST(VRFrameUI, VrFlatChordHeldAsTheSessionBegins)
+{
+  Pad pad(false);
+  pad.raw[0].bumper_button = pad.raw[1].bumper_button = true;
+  pad.raw[0].view_button = pad.raw[1].menu_button = true;
+  pad.Run(2000);
+  EXPECT_EQ(pad.vr_flats, 0);
+  EXPECT_FALSE(pad.game_bumper);
+  EXPECT_FALSE(pad.game_menu);
+  EXPECT_FALSE(pad.game_view);
+  pad.raw = {};
+  pad.Run(1100);
+  pad.raw[0].bumper_button = pad.raw[1].bumper_button = true;
+  pad.raw[0].view_button = pad.raw[1].menu_button = true;
+  pad.Run(100);
+  EXPECT_EQ(pad.vr_flats, 1);
+}
+
+// Off (controllers made into the Frame's): the four do nothing together.
+TEST(VRFrameUI, VrFlatChordOff)
+{
+  Pad pad;
+  pad.filter.SetVrFlatChord(false);
+  pad.filter.Reset();
+  pad.raw[0].bumper_button = pad.raw[1].bumper_button = true;
+  pad.raw[0].view_button = pad.raw[1].menu_button = true;
+  pad.Run(500);
+  EXPECT_EQ(pad.vr_flats, 0);
+  EXPECT_EQ(pad.switches, 0);
 }
 
 TEST(VRFrameUI, MenuGivesBackOnlyWhatIsLetGo)

@@ -220,7 +220,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_PERF_LOG.GetLocation(),
        {tr("Performance Log"), tr("Writes a line a second to perf.csv in the Logs folder.")}},
 
-#ifndef BAIJI_STEAMVR
+#ifndef BOTOVR_STEAMVR
       {Config::GFX_VR_MIRROR_VIEW.GetLocation(),
        {tr("Desktop Mirror View"), tr("What the window on the desktop shows.")}},
 #endif
@@ -639,7 +639,7 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   m_multiview = AddBool(tracking, Immersive, Config::GFX_VR_USE_VULKAN_MULTIVIEW);
   AddBool(tracking, Immersive, Config::GFX_VR_EFB_FOVEATION);
   AddBool(tracking, Immersive, Config::GFX_VR_SMART_EFB_FOVEATION);
-#ifndef BAIJI_STEAMVR
+#ifndef BOTOVR_STEAMVR
   AddChoice<OpenXRMirrorView>(tracking, HEADSET, Config::GFX_VR_MIRROR_VIEW,
                               {{tr("Both Eyes"), OpenXRMirrorView::BothEyes},
                                {tr("Left Eye"), OpenXRMirrorView::LeftEye},
