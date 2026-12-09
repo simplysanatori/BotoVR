@@ -266,7 +266,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                                      FormatPercent);
   SettingRow middle_ring =
       MakeSlider(FoveationMiddleRing, SECTION, "Middle Ring Size",
-                 "Outer edge of the middle ring. Everything beyond uses the outer resolution.", {},
+                 "Outer edge of the middle ring; past it is the outer ring.", {},
                  FormatPercent);
   const auto add_sizes = [](SettingRow* row, u32 low, u32 high) {
     for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
@@ -357,11 +357,11 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
       With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
-                      "Detail level in the middle ring. Lower fractions save more GPU time.",
+                      "Detail in the middle ring; lower fractions save more GPU time.",
                       RING_RATES),
            SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
-                      "Detail level at the far edges. 1/16 is the lowest detail and fastest.",
+                      "Detail past the middle ring; lower fractions save more GPU time.",
                       RING_RATES),
            SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeSlider(Gamma, SECTION, "Gamma", "Darkens a picture that is too bright.",
@@ -381,7 +381,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "Leaves out clears of the picture that are drawn over anyway."),
            SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeRow(SplitGpuWork, SECTION, RowKind::Switch, "Split GPU Work",
-                   "At 3x and above, sends each frame to the GPU in parts. Try it if the headset "
+                   "At 3x and above, sends each frame to the GPU in parts, for a headset that "
                    "freezes at a high Internal Resolution."),
            SettingStore::VRFile),
       With(MakeRow(VulkanRecordingWorker, SECTION, RowKind::Switch, "Vulkan Recording Worker",

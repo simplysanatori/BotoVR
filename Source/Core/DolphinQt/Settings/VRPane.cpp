@@ -198,13 +198,13 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Inner Ring Size"), tr("Full resolution area around where you look.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RING.GetLocation(),
        {tr("Middle Ring Size"),
-        tr("Outer edge of the middle ring. Everything beyond uses the outer resolution.")}},
+        tr("Outer edge of the middle ring; past it is the outer ring.")}},
       {Config::GFX_VR_FOVEATION_MIDDLE_RATE.GetLocation(),
        {tr("Middle Ring Resolution"),
-        tr("Detail level in the middle ring. Lower fractions save more GPU time.")}},
+        tr("Detail in the middle ring; lower fractions save more GPU time.")}},
       {Config::GFX_VR_FOVEATION_OUTER_RATE.GetLocation(),
        {tr("Outer Ring Resolution"),
-        tr("Detail level at the far edges. 1/16 is the lowest detail and fastest.")}},
+        tr("Detail past the middle ring; lower fractions save more GPU time.")}},
       {Config::GFX_VULKAN_RECORDING_WORKER.GetLocation(),
        {tr("Vulkan Recording Worker"),
         tr("Records Vulkan draws on a helper thread to take work off the video thread. For the "
@@ -234,7 +234,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("Leaves out clears of the picture that are drawn over anyway. Immersive only.")}},
       {Config::GFX_VR_SPLIT_GPU_WORK.GetLocation(),
        {tr("Split GPU Work"),
-        tr("At 3x and above, sends each frame to the GPU in parts. Try it if the headset "
+        tr("At 3x and above, sends each frame to the GPU in parts, for a headset that "
            "freezes at a high Internal Resolution.")}},
       {Config::GFX_VR_PERF_LOG.GetLocation(),
        {tr("Performance Log"), tr("Writes a line a second to perf.csv in the Logs folder.")}},
