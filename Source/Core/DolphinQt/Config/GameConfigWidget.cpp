@@ -136,7 +136,7 @@ void GameConfigWidget::CreateWidgets()
   core_layout->addWidget(m_deterministic_dual_core, 6, 1);
 
   // Stereoscopy
-  auto* stereoscopy_box = new QGroupBox(tr("Stereoscopy"));
+  auto* stereoscopy_box = new QGroupBox(tr("Stereoscopic 3D"));
   auto* stereoscopy_layout = new QGridLayout;
   stereoscopy_box->setLayout(stereoscopy_layout);
 
@@ -156,10 +156,14 @@ void GameConfigWidget::CreateWidgets()
   m_use_monoscopic_shadows->SetDescription(
       tr("Use a single depth buffer for both eyes. Needed for a few games."));
 
-  stereoscopy_layout->addWidget(new ConfigFloatLabel(tr("Depth Percentage:"), m_depth_slider), 0,
-                                0);
+  // Depth Percentage does nothing in Boto VR (3D Depth replaces it), so its row is hidden.
+  auto* const depth_label = new ConfigFloatLabel(tr("Depth Percentage:"), m_depth_slider);
+  stereoscopy_layout->addWidget(depth_label, 0, 0);
   stereoscopy_layout->addWidget(m_depth_slider, 0, 1);
   stereoscopy_layout->addWidget(depth_slider_value, 0, 2);
+  depth_label->hide();
+  m_depth_slider->hide();
+  depth_slider_value->hide();
   stereoscopy_layout->addWidget(new ConfigFloatLabel(tr("Convergence:"), m_convergence_slider), 1,
                                 0);
   stereoscopy_layout->addWidget(m_convergence_slider, 1, 1);

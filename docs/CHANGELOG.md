@@ -8,12 +8,14 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 
 **3D and the screen**
 
-- Stereoscopic 3D and Immersive 3D, matched to your IPD. Hold the left stick down (L3) for 1 second to switch between them; **L3 Switches Display** turns that off
+- Stereoscopic 3D and Immersive 3D, matched to your IPD. **3D Depth** at **Off** is plain 2D
+- **Immersive Mode**: hold the left stick down (L3) for 1 second to turn it on or off; **L3 Switches Immersive Mode** turns that off
 - Switch between VR and Flat during a game: hold both bumpers, then press View and Menu together
 - **Screen Curve**, and move or resize the screen with the grips
-- **Background**: Black, Passthrough or Chroma Key, with **Key Color**
+- **Background**: Black, Passthrough or Chroma Key, with **Key Colour**
 - **Aspect Ratio**: 21:9, 16:10 and 3:2 as well
 - **HUD Depth** and **Window Parallax** in Stereoscopic 3D
+- **Stereoscopic 3D Mode** in Flat: **Side by Side** or **Side by Side Full Width**
 - **World Scale** in Immersive: hold a grip and push the stick up or down
 
 **VR menu**
@@ -37,12 +39,13 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 - **Frame Generation** in Stereoscopic 3D with your own Lossless Scaling (LSFG): 2x, 3x, or up to 60, 90 or 120 FPS
 - **Black Frame Insertion** in Stereoscopic 3D at 120 Hz
 - **Shader**: CRT, FXAA, 32-bit Colour, 16-bit Colour, Grayscale, Sepia or your own
-- **Eye-Tracked Foveation** in Immersive: less detail away from where you look <!-- keep only if the headset test works -->
+- **Foveated Rendering** in Immersive follows your eyes on a headset with eye tracking <!-- keep only if the headset test works -->
 - **Split GPU Work**, for a headset that freezes at a high Internal Resolution <!-- keep only if the headset test works -->
 
 **Mods**
 
 - Download mods, cheats, texture packs and VR Patches in the app. Riivolution mods such as Retro Rewind and Deluxe X work, with their options
+- Retro Rewind updates from its own feed, and Deluxe X editions with **Add from File**
 - DolphinVR Redux's Wii Remote Motion and performance options, off until you turn them on
 
 **Platforms**

@@ -227,6 +227,9 @@ extern const Info<float> GFX_VR_SCREEN_HUD_DEPTH;
 // Stereoscopic 3D: the head's sideways move is added to both eyes' 3D shift, so the screen acts like
 // a window.
 extern const Info<bool> GFX_VR_WINDOW_PARALLAX;
+// Flat, with no headset: Stereoscopic 3D's two eyes in the window (Azahar VR's Stereoscopic 3D
+// Mode). 0 Off, 1 Side by Side (each eye half the width), 2 Side by Side Full Width. VR ignores it.
+extern const Info<int> GFX_VR_FLAT_SIDE_BY_SIDE;
 extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
 extern const Info<bool> GFX_VR_MENU_PAUSES_GAME;
@@ -358,9 +361,12 @@ extern const Info<bool> GFX_VR_EFB_FOVEATION;
 // With FoveateEFB: the density map from the eyes' fields of view, and foveation only for the EFB
 // passes that measure faster (EFBFoveationScheduler).
 extern const Info<bool> GFX_VR_SMART_EFB_FOVEATION;
-// With a headset with eye tracking (XR_EXT_eye_gaze_interaction) and a GPU with shading rate images
-// (VK_KHR_fragment_shading_rate): the game's own picture is foveated by rings that follow the
-// eyes, in place of FoveateEFB's fixed ones. Read at a game start.
+// The old Eye-Tracked Foveation switch. Foveated Rendering (GFX_VR_FOVEATION_LEVEL) is one row now,
+// as Azahar VR's: on, with a headset with eye tracking (XR_EXT_eye_gaze_interaction) and a GPU with
+// shading rate images (VK_KHR_fragment_shading_rate), the game's own picture is foveated by rings
+// that follow the eyes, in place of the fixed foveation. This key is no longer read for that
+// (VideoConfig's vr_eye_tracked_foveation is the level being on); a config with it on and the level
+// Off is moved to Medium (FoveationLevelOf).
 extern const Info<bool> GFX_VR_EYE_TRACKED_FOVEATION;
 // Its rings: percent of half the picture, and rates (0 Full .. 4 1/16, VR/eye_foveation.h).
 extern const Info<int> GFX_VR_FOVEATION_INNER_RING;
@@ -371,8 +377,22 @@ static constexpr float GFX_VR_RESOLUTION_SCALE_MIN = 0.5f;
 static constexpr float GFX_VR_RESOLUTION_SCALE_MAX = 2.0f;
 static constexpr float GFX_VR_RESOLUTION_SCALE_STEP = 0.05f;
 static constexpr int GFX_VR_FOVEATION_LEVEL_OFF = 0;
+static constexpr int GFX_VR_FOVEATION_LEVEL_MEDIUM = 2;
 static constexpr int GFX_VR_FOVEATION_LEVEL_MAX = 3;
+// Foveated Rendering's level for a config written before it was one row: the old Eye-Tracked
+// Foveation switch on with the level Off is Medium, so nobody loses foveation.
+constexpr int FoveationLevelOf(int level, bool old_eye_tracked)
+{
+  return level <= GFX_VR_FOVEATION_LEVEL_OFF && old_eye_tracked ? GFX_VR_FOVEATION_LEVEL_MEDIUM :
+                                                                  level;
+}
 
+// 3D Depth (GFX_VR_SCREEN_DEPTH, 0 to 100) at 0 is Off: plain 2D, the same picture in both eyes,
+// so Convergence, HUD Depth and Window Parallax do nothing either.
+constexpr bool IsVRScreenDepthOff(float depth)
+{
+  return depth < 0.5f;
+}
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MIN = -50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MAX = 50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_STEP = 5.0f;

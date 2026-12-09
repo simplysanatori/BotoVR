@@ -151,11 +151,14 @@ TEST(VROptimize, AnotherGameOrTooLongStops)
   EXPECT_EQ(step, Probe::Step::Stopped);
 }
 
-TEST(VROptimize, GraphicsStartsWithOptimize)
+// Under Dynamic Resolution, as in Azahar VR (Graphics opens with Stereoscopic 3D).
+TEST(VROptimize, GraphicsHasOptimize)
 {
   VR::UI::MenuState s;
   s.tab = VR::UI::MenuTab::Settings;
   s.section = VR::UI::MenuSection::Graphics;
+  // Past the Stereoscopic 3D rows.
+  s.scroll[static_cast<std::size_t>(VR::UI::MenuSection::Graphics)] = 5 * 64.0f;
   auto widgets = VR::UI::VrMenu::Layout(s);
   auto row = std::ranges::find(widgets, VR::UI::MenuItem::Optimize, &VR::UI::MenuWidget::item);
   ASSERT_NE(row, widgets.end());

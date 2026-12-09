@@ -12,6 +12,7 @@
 #include <system_error>
 
 #include "Common/StringUtil.h"
+#include "Core/GameMods/GameMods.h"
 
 namespace VR::UI
 {
@@ -134,6 +135,8 @@ FileListing ReadFileList(const std::string& path, FilePurpose purpose)
     else if (purpose == FilePurpose::Folder && IsGameFileName(name))
       ++listing.games;
     else if (purpose == FilePurpose::Image && IsImageFileName(name))
+      listing.rows.push_back({name, PathToString(it->path()), false, 0});
+    else if (purpose == FilePurpose::Archive && GameMods::IsPackFileName(name))
       listing.rows.push_back({name, PathToString(it->path()), false, 0});
   }
   std::ranges::stable_sort(listing.rows, [](const FileRow& a, const FileRow& b) {

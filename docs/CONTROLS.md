@@ -11,7 +11,7 @@
 | **View**, then right bumper | Quick Save | When you let go of the bumper |
 | **View**, then left bumper held for half a second | Quick Load | |
 | **View**, then right trigger | Fast Forward on or off | When you let go of the trigger |
-| Hold **L3** for 1 second | Stereoscopic 3D or Immersive | **L3 Switches Display** turns it off |
+| Hold **L3** for 1 second | Immersive Mode on or off | **L3 Switches Immersive Mode** turns it off |
 | Both bumpers, then **View** and **Menu** | VR or Flat | As **Switch to Flat**. Once per press: let go of all four first |
 | Hold **R3** for 1 second | Reset the screen or view | |
 | Grip | Move the screen | **Lock Screen** turns it off |
@@ -44,7 +44,7 @@ It opens 1.2 m ahead, or just before the screen when that is nearer. A grip on t
 |---|---|
 | **Main** | **Continue**, **Quick Save**, **Quick Load**, **Screenshot**, **Save State**, **Load State**, **Restart**, **Fast Forward** (**Wii Home** in a Wii game), **Close Game**, **Switch to Flat** |
 | **Games** | The games of the window's list. A press starts one, after a question; the three dots have more |
-| **Position** | **Reset Position** or **Reset View**, **Move Screens** (Touch, Focus 3 and Index controllers), **Display**, **Distance**, **Size**, **Screen Curve**, **Aspect Ratio**, **Lock Screen**, **2D Parts on a Screen** |
+| **Position** | **Reset Position** or **Reset View**, **Move Screens** (Touch, Focus 3 and Index controllers), **Distance**, **Size**, **Screen Curve**, **Aspect Ratio**, **Lock Screen**, **2D Parts on a Screen** |
 | **Controls** | The game's controller with what is on each control, **Edit Controls**, and **Shortcuts** with the table above |
 | **Mods** | **Mods and Cheats** and **Textures** for the game |
 | **Stats** | **Show Stats**, **Stats Position** and the numbers of the last second |

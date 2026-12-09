@@ -5,6 +5,7 @@
 #include <cmath>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <fmt/format.h>
@@ -490,7 +491,7 @@ TEST(VRFrameUI, SwitchIsAHoldOfL3)
   EXPECT_TRUE(pad.seen[0].thumbstick_button);
 }
 
-// L3 Switches Display off: the hold does nothing and the game keeps L3; R3 still resets.
+// L3 Switches Immersive Mode off: the hold does nothing and the game keeps L3; R3 still resets.
 TEST(VRFrameUI, L3HoldOffIsTheGames)
 {
   Pad pad;
@@ -575,6 +576,54 @@ TEST(VRFrameUI, NaturalShiftIsTheEyesApartAtInfinity)
     EXPECT_NEAR(DISTANCE / (1.0f - apart(w) / EYES), DISTANCE * w / CONVERGENCE, 1e-2f);
 }
 
+TEST(VRFrameUI, FlatSideBySideHasStereoscopic3DsEyes)
+{
+  // Without a headset: the headset's screen (Screen Size high, the game's shape) and its fallback
+  // eyes, so the window gets the eyes a headset with those would.
+  constexpr float HEIGHT = 1.5f, ASPECT = 16.0f / 9.0f, EYES = 0.065f;
+  EXPECT_FLOAT_EQ(FlatNaturalShift(HEIGHT, ASPECT, EYES), NaturalShift(EYES, HEIGHT * ASPECT));
+  EXPECT_EQ(FlatNaturalShift(0.0f, ASPECT, EYES), 0.0f);
+  EXPECT_EQ(FlatNaturalShift(HEIGHT, 0.0f, EYES), 0.0f);
+  EXPECT_EQ(Config::GFX_VR_FLAT_SIDE_BY_SIDE.GetDefaultValue(), 0);
+
+  struct Resolved
+  {
+    StereoMode mode;
+    bool full;
+    int flat;
+  };
+  const auto apply = [](int choice, bool openxr, Resolved before) {
+    ApplyFlatSideBySide(choice, openxr, &before.mode, &before.full, &before.flat);
+    return before;
+  };
+  // Off, an unknown value and VR leave what was resolved before: the old hotkeys' TAB, an
+  // OpenXR display's mode, the upstream Full Resolution setting.
+  for (const auto& [choice, openxr] :
+       {std::pair{0, false}, std::pair{3, false}, std::pair{-1, false}, std::pair{1, true},
+        std::pair{2, true}})
+  {
+    const Resolved r = apply(choice, openxr, {StereoMode::TAB, true, 0});
+    EXPECT_EQ(r.mode, StereoMode::TAB);
+    EXPECT_TRUE(r.full);
+    EXPECT_EQ(r.flat, 0);
+  }
+  Resolved r = apply(1, false, {StereoMode::Off, true, 0});
+  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_FALSE(r.full);  // each eye half the width
+  EXPECT_EQ(r.flat, 1);
+  r = apply(2, false, {StereoMode::Off, false, 0});
+  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_TRUE(r.full);
+  EXPECT_EQ(r.flat, 2);
+
+  // Stereoscopic 3D's depth, HUD Depth and Convergence follow it, and nothing else does.
+  VideoConfig config;
+  EXPECT_FALSE(config.StereoscopicEyes());
+  config.vr_flat_side_by_side = 2;
+  EXPECT_TRUE(config.StereoscopicEyes());
+  EXPECT_FALSE(config.VRSessionActive());
+}
+
 TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
 {
   constexpr float WIDTH = 2.67f, EYES = 0.063f, DISTANCE = 2.0f;
@@ -603,6 +652,200 @@ TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
   EXPECT_EQ(FormatValue(row, -15.0f), "-15");
   EXPECT_EQ(row.display, RowDisplay::Screen);
   EXPECT_EQ(Config::GFX_VR_SCREEN_HUD_DEPTH.GetDefaultValue(), 0.0f);
+}
+
+// 3D Depth Off is plain 2D: neither eye's picture moves, the game's 3D or the HUD, whatever HUD
+// Depth, Window Parallax and Swap Eyes are (GeometryShaderManager's stereoparams).
+TEST(VRFrameUI, DepthOffIsTheSamePictureInBothEyes)
+{
+  constexpr float WIDTH = 2.67f, EYES = 0.063f;
+  const float natural = NaturalShift(EYES, WIDTH);
+  for (const float depth : {0.0f, 0.4f})
+  {
+    EXPECT_TRUE(Config::IsVRScreenDepthOff(depth));
+    for (const bool swap : {false, true})
+    {
+      for (const float window : {0.0f, 0.7f, -1.0f})
+        EXPECT_EQ(ScreenEyeShifts(depth, natural, window, swap), EyeShifts{});
+      for (const float hud_depth : {-50.0f, 30.0f, 50.0f})
+        EXPECT_EQ(HudEyeShifts(depth, hud_depth, natural, swap), EyeShifts{});
+    }
+  }
+  // On: natural 3D at 100, the left eye left unless the eyes are swapped, the head's move in both.
+  EXPECT_FALSE(Config::IsVRScreenDepthOff(5.0f));
+  EXPECT_EQ(ScreenEyeShifts(100.0f, natural, 0.0f, false), (EyeShifts{-natural, natural}));
+  EXPECT_EQ(ScreenEyeShifts(100.0f, natural, 0.0f, true), (EyeShifts{natural, -natural}));
+  const EyeShifts half = ScreenEyeShifts(50.0f, natural, 0.5f, false);
+  EXPECT_FLOAT_EQ(half.left, -0.25f * natural);
+  EXPECT_FLOAT_EQ(half.right, 0.75f * natural);
+  const float hud = HudDepthShift(30.0f, natural);
+  EXPECT_EQ(HudEyeShifts(5.0f, 30.0f, natural, false), (EyeShifts{-hud, hud}));
+  EXPECT_EQ(HudEyeShifts(5.0f, 30.0f, natural, true), (EyeShifts{hud, -hud}));
+
+  // The row: 0 is reachable and is Off, 100 is Natural.
+  const SettingRow& row = GetSettingRow(SettingId::ScreenDepth);
+  EXPECT_EQ(row.minimum, 0.0f);
+  EXPECT_EQ(SliderValue(row, 0.0f), 0.0f);
+  EXPECT_EQ(FormatValue(row, 0.0f), "Off");
+  EXPECT_EQ(FormatValue(row, 5.0f), "5%");
+  EXPECT_EQ(FormatValue(row, 100.0f), "Natural");
+}
+
+// Azahar VR's layout: no Display row; Graphics opens with the Stereoscopic 3D header and 3D Depth;
+// the Immersive section opens with Immersive Mode, a switch.
+TEST(VRFrameUI, LayoutIsAzaharVRs)
+{
+  const auto section = [](MenuSection of) {
+    std::vector<const SettingRow*> rows;
+    for (const SettingRow& row : GetSettingRows())
+    {
+      if (row.section == of)
+        rows.push_back(&row);
+    }
+    return rows;
+  };
+  for (const SettingRow* row : section(MenuSection::Screen))
+  {
+    EXPECT_NE(row->label, "Display");
+    EXPECT_NE(row->id, SettingId::ImmersiveMode);
+  }
+  EXPECT_EQ(section(MenuSection::Screen).front()->id, SettingId::Distance);
+
+  const auto graphics = section(MenuSection::Graphics);
+  ASSERT_GE(graphics.size(), 5u);
+  EXPECT_EQ(graphics[0]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[0]->label, "Stereoscopic 3D");
+  EXPECT_EQ(graphics[1]->id, SettingId::ScreenDepth);
+  EXPECT_EQ(graphics[1]->label, "3D Depth");
+  EXPECT_EQ(graphics[2]->id, SettingId::Convergence);
+  EXPECT_EQ(graphics[3]->id, SettingId::ScreenHudDepth);
+  EXPECT_EQ(graphics[4]->id, SettingId::WindowParallax);
+  // Azahar VR's order for the rows both have: Super Resolution, Sharpness, then Frame Generation
+  // and Flow Scale in Picture; Black Frame Insertion last.
+  EXPECT_EQ(graphics[5]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[5]->label, "Picture");
+  const auto at = [&graphics](SettingId id) {
+    return std::ranges::find(graphics, id, &SettingRow::id) - graphics.begin();
+  };
+  EXPECT_EQ(at(SettingId::DynamicResolution), at(SettingId::InternalResolution) + 1);
+  EXPECT_EQ(at(SettingId::SuperResolution), at(SettingId::DynamicResolution) + 1);
+  EXPECT_EQ(at(SettingId::FrameGen), at(SettingId::SuperResolutionSharpness) + 1);
+  EXPECT_EQ(at(SettingId::FrameGenFlow), at(SettingId::FrameGen) + 1);
+  EXPECT_LT(at(SettingId::FrameGen), at(SettingId::FoveatedRendering));
+  EXPECT_LT(at(SettingId::FoveatedRendering), at(SettingId::Shader));
+  EXPECT_EQ(graphics.back()->id, SettingId::MotionClarity);
+  EXPECT_GT(at(SettingId::MotionClarity), at(SettingId::PerformanceLog));
+  // Optimize, not a setting, is drawn under Dynamic Resolution (Azahar VR's is under its
+  // resolution rows), not over the Stereoscopic 3D header.
+  {
+    MenuState s;
+    s.tab = MenuTab::Settings;
+    s.section = MenuSection::Graphics;
+    s.settings.has_game = true;
+    const MenuWidget* dynamic = nullptr;
+    const MenuWidget* optimize = nullptr;
+    std::vector<MenuWidget> widgets;
+    for (float scroll = 0.0f; scroll < 4000.0f && !(dynamic && optimize); scroll += 32.0f)
+    {
+      s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = scroll;
+      widgets = VrMenu::Layout(s);
+      dynamic = FindSetting(widgets, SettingId::DynamicResolution);
+      const auto it = std::ranges::find(widgets, MenuItem::Optimize, &MenuWidget::item);
+      optimize = it != widgets.end() ? &*it : nullptr;
+    }
+    ASSERT_NE(dynamic, nullptr);
+    ASSERT_NE(optimize, nullptr);
+    EXPECT_GT(optimize->rect.y0, dynamic->rect.y0);
+    const MenuWidget* const super = FindSetting(widgets, SettingId::SuperResolution);
+    if (super)
+      EXPECT_LT(optimize->rect.y0, super->rect.y0);
+  }
+
+  const SettingRow& immersive_mode = *section(MenuSection::Immersive).front();
+  EXPECT_EQ(immersive_mode.id, SettingId::ImmersiveMode);
+  EXPECT_EQ(immersive_mode.label, "Immersive Mode");
+  EXPECT_EQ(immersive_mode.kind, RowKind::Switch);
+  EXPECT_EQ(immersive_mode.display, RowDisplay::Any);
+  EXPECT_EQ(immersive_mode.tooltip,
+            "The game camera follows your head.");
+
+  const SettingRow& l3 = GetSettingRow(SettingId::L3SwitchesDisplay);
+  EXPECT_EQ(l3.label, "L3 Switches Immersive Mode");
+  EXPECT_EQ(l3.tooltip, "Holding L3 for 1 second turns Immersive Mode on or off.");
+  EXPECT_EQ(GetSettingLocation(SettingId::L3SwitchesDisplay),
+            Config::GFX_VR_L3_SWITCHES_DISPLAY.GetLocation());
+
+  // Nothing in the menu says Display or Flat for the headset's displays.
+  for (const SettingRow& row : GetSettingRows())
+  {
+    EXPECT_EQ(row.label.find("Display"), std::string::npos) << row.label;
+    EXPECT_EQ(row.tooltip.find("Display"), std::string::npos) << row.label;
+    EXPECT_EQ(row.label.find("Flat"), std::string::npos) << row.label;
+  }
+}
+
+// The rest of Stereoscopic 3D is greyed out while 3D Depth is Off, and in Immersive as before.
+TEST(VRFrameUI, DepthOffLocksTheOther3DRows)
+{
+  SettingState state;
+  state.scope = SettingScope::Global;
+  state.Set(SettingId::ScreenDepth, 50.0f);
+  const SettingId rows[] = {SettingId::Convergence, SettingId::ScreenHudDepth,
+                            SettingId::WindowParallax};
+  for (const SettingId id : rows)
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::None);
+  state.Set(SettingId::ScreenDepth, 0.0f);
+  for (const SettingId id : rows)
+  {
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::DepthOff);
+    EXPECT_EQ(ExplainLock(Lock::DepthOff, GetSettingRow(id)), "Turn up 3D Depth to change it.");
+  }
+  // 3D Depth itself, and what is not 3D, stay.
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::ScreenDepth), state), Lock::None);
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::MotionClarity), state), Lock::None);
+  // Immersive Mode on: all of them, 3D Depth too, are for Stereoscopic 3D only.
+  state.immersive = true;
+  for (const SettingId id : {SettingId::ScreenDepth, SettingId::Convergence,
+                             SettingId::ScreenHudDepth, SettingId::WindowParallax})
+  {
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::ScreenOnly);
+  }
+  EXPECT_EQ(ExplainLock(Lock::ScreenOnly, GetSettingRow(SettingId::Convergence)),
+            "Turn off Immersive Mode to change it.");
+  state.immersive = false;
+  EXPECT_EQ(ExplainLock(Lock::ImmersiveOnly, GetSettingRow(SettingId::WorldScale)),
+            "Turn on Immersive Mode to change it.");
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::WorldScale), state), Lock::ImmersiveOnly);
+}
+
+// Holding L3 toggles Immersive Mode: one switch a hold, each hold the other way; the controls
+// page says so while L3 Switches Immersive Mode is on.
+TEST(VRFrameUI, L3HoldTogglesImmersiveMode)
+{
+  Pad pad;
+  for (int hold = 1; hold <= 3; ++hold)
+  {
+    pad.raw[0].thumbstick_button = true;
+    pad.Run(1200);
+    EXPECT_EQ(pad.switches, hold);
+    pad.raw = {};
+    pad.Run(50);
+  }
+
+  const auto help = [](bool on) {
+    MenuState s;
+    s.tab = MenuTab::Controls;
+    s.controls_page = 1;  // Shortcuts
+    s.settings.l3_switches_display = on;
+    for (const MenuWidget& w : VrMenu::Layout(s))
+    {
+      if (w.value == "Hold L3 for 1 Second")
+        return w.label;
+    }
+    return std::string();
+  };
+  EXPECT_EQ(help(true), "Immersive Mode On or Off");
+  EXPECT_EQ(help(false), "");
 }
 
 TEST(VRFrameUI, ShaderRowFitsItsMenu)
@@ -811,8 +1054,8 @@ TEST(VRFrameUI, MainPage)
       if (w.kind == MenuWidget::Kind::Tile)
         tiles.push_back(w.item);
     }
-    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::Screenshot,
-                                  MenuItem::SaveState, MenuItem::LoadState, MenuItem::Restart,
+    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::SaveState,
+                                  MenuItem::LoadState, MenuItem::Screenshot, MenuItem::Restart,
                                   wii ? MenuItem::Home : MenuItem::FastForward, MenuItem::Stop}));
     const auto flat = std::ranges::find(widgets, MenuItem::SwitchToFlat, &MenuWidget::item);
     const auto resume = std::ranges::find(widgets, MenuItem::Resume, &MenuWidget::item);
@@ -903,7 +1146,8 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
   for (std::size_t i = 0; i < static_cast<std::size_t>(MenuSection::Stats); ++i)
   {
     MenuState s;
-    s.settings.can_eye_track = true;  // every row shown
+    s.settings.can_eye_track = true;  // every row shown: the rings while Foveated Rendering is on
+    s.settings.Set(SettingId::FoveatedRendering, 2.0f);
     s.section = static_cast<MenuSection>(i);
     s.tab = s.section == MenuSection::Screen ? MenuTab::Position : MenuTab::Settings;
     std::set<int> found;
@@ -1026,21 +1270,65 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
   EXPECT_EQ(GetSettingRow(SettingId::CheckForUpdates).store, SettingStore::Global);
 }
 
-TEST(VRFrameUI, EyeTrackedFoveationIsOnlyShownWhereItCanBe)
+// As Azahar VR's: one Foveated Rendering row, its rings under it while it is on, where it follows
+// the eyes; greyed out where the runtime and GPU cannot foveate at all.
+TEST(VRFrameUI, FoveatedRenderingIsOneRow)
 {
   SettingState s;
-  const SettingId eye_rows[] = {SettingId::EyeTrackedFoveation, SettingId::FoveationInnerRing,
-                                SettingId::FoveationMiddleRing, SettingId::FoveationMiddleRate,
-                                SettingId::FoveationOuterRate};
-  for (const SettingId id : eye_rows)
+  s.scope = SettingScope::Global;
+  const SettingId rings[] = {SettingId::FoveationInnerRing, SettingId::FoveationMiddleRing,
+                             SettingId::FoveationMiddleRate, SettingId::FoveationOuterRate};
+  const SettingRow& row = GetSettingRow(SettingId::FoveatedRendering);
+  EXPECT_EQ(row.label, "Foveated Rendering");
+  EXPECT_EQ(row.tooltip, "Lowers resolution outside where you look to save GPU time.");
+  ASSERT_EQ(row.options.size(), 4u);
+  EXPECT_EQ(row.options[3].label, "High");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationMiddleRing).tooltip,
+            "Outer edge of the middle ring. Everything beyond uses the outer resolution.");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationMiddleRate).tooltip,
+            "Detail in the middle ring. Lower fractions save more GPU time.");
+  EXPECT_EQ(GetSettingRow(SettingId::FoveationOuterRate).tooltip,
+            "Detail past the middle ring. Lower fractions save more GPU time.");
+  for (const SettingRow& any : GetSettingRows())
+    EXPECT_NE(any.label, "Eye-Tracked Foveation");
+  // Under it: the rings, then Foveate the Game's Own Picture and Smart Foveated EFB.
+  const std::vector<SettingRow>& all = GetSettingRows();
+  const auto at = [&all](SettingId id) {
+    return std::ranges::find(all, id, &SettingRow::id) - all.begin();
+  };
+  EXPECT_EQ(at(SettingId::FoveationInnerRing), at(SettingId::FoveatedRendering) + 1);
+  EXPECT_EQ(at(SettingId::FoveateEFB), at(SettingId::FoveationOuterRate) + 1);
+  EXPECT_EQ(at(SettingId::SmartFoveatedEFB), at(SettingId::FoveateEFB) + 1);
+
+  // The rings: only where it follows the eyes, and while it is on.
+  EXPECT_TRUE(IsRowShown(row, s));
+  s.can_eye_track = true;
+  for (const SettingId id : rings)
   {
     EXPECT_FALSE(IsRowShown(GetSettingRow(id), s));
     EXPECT_EQ(GetSettingRow(id).section, MenuSection::Graphics);
   }
-  EXPECT_TRUE(IsRowShown(GetSettingRow(SettingId::FoveatedRendering), s));
-  s.can_eye_track = true;
-  for (const SettingId id : eye_rows)
+  s.Set(SettingId::FoveatedRendering, 2.0f);
+  for (const SettingId id : rings)
     EXPECT_TRUE(IsRowShown(GetSettingRow(id), s));
+  s.can_eye_track = false;
+  for (const SettingId id : rings)
+    EXPECT_FALSE(IsRowShown(GetSettingRow(id), s));
+
+  // Neither fixed nor eye-tracked foveation: greyed out, with why. Immersive only, as before.
+  s.immersive = true;
+  EXPECT_EQ(GetLock(row, s), Lock::None);
+  s.can_foveate = false;
+  EXPECT_EQ(GetLock(row, s), Lock::CannotFoveate);
+  EXPECT_EQ(ExplainLock(Lock::CannotFoveate, row), "This VR runtime or GPU cannot foveate.");
+  s.immersive = false;
+  EXPECT_EQ(GetLock(row, s), Lock::ImmersiveOnly);
+
+  // A config from before: the old Eye-Tracked Foveation switch on with the level Off is Medium.
+  EXPECT_EQ(Config::FoveationLevelOf(0, true), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_EQ(Config::FoveationLevelOf(0, false), 0);
+  EXPECT_EQ(Config::FoveationLevelOf(1, true), 1);
+  EXPECT_EQ(Config::FoveationLevelOf(3, false), 3);
 
   // Azahar VR's choices.
   const SettingRow& inner = GetSettingRow(SettingId::FoveationInnerRing);
@@ -1132,7 +1420,7 @@ TEST(VRFrameUI, GreyedRowsSayWhy)
   const MenuWidget* const lock = FindSetting(widgets, SettingId::LockScreen);
   ASSERT_NE(lock, nullptr);
   EXPECT_TRUE(lock->disabled);
-  EXPECT_EQ(lock->tooltip, "Only in Stereoscopic 3D.");
+  EXPECT_EQ(lock->tooltip, "Turn off Immersive Mode to change it.");
   EXPECT_EQ(VrMenu::At(widgets, 400.0f, lock->rect.Cy()), nullptr);
   EXPECT_EQ(VrMenu::At(widgets, 400.0f, lock->rect.Cy(), true), lock);
 
@@ -1194,7 +1482,7 @@ TEST(VRFrameUI, DropDownMenu)
   s.section = MenuSection::Graphics;
   s.open_setting = SettingId::InternalResolution;
   s.settings.Set(SettingId::InternalResolution, 2.0f);
-  // Past Convergence, HUD Depth, Window Parallax and Frame Generation's three rows.
+  // Past the Stereoscopic 3D rows and Picture's header: Internal Resolution at the top.
   s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 6 * 64.0f;
   const auto widgets = VrMenu::Layout(s);
   const auto menu = std::ranges::find(widgets, MenuWidget::Kind::Menu, &MenuWidget::kind);
@@ -1241,6 +1529,83 @@ TEST(VRFrameUI, ModRows)
     if (w.kind == MenuWidget::Kind::Mod)
       EXPECT_GT(w.control.W(), 250.0f);
   }
+}
+
+TEST(VRFrameUI, PackRows)
+{
+  MenuState s;
+  s.tab = MenuTab::Mods;
+  s.mods.resize(2);
+  GameMods::Item& dx = s.mods[0];
+  dx.state = GameMods::State::On;
+  dx.downloads = true;
+  dx.add_file = true;
+  dx.update = true;
+  dx.update_version = "2026-03-01";
+  dx.link = "https://example.com/x";
+  dx.link_label = "Get It";
+  dx.editions.resize(3);
+  dx.editions[2].disc = true;
+  s.mods[1].state = GameMods::State::Off;
+  const auto count = [](const std::vector<MenuWidget>& widgets, MenuItem item, int index) {
+    return std::ranges::count_if(
+        widgets, [&](const MenuWidget& w) { return w.item == item && w.index == index; });
+  };
+  auto widgets = VrMenu::Layout(s);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModUpdate, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModRemove, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModEdition, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFile, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModLink, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 1), 1);  // after the pack's two rows
+  EXPECT_EQ(count(widgets, MenuItem::PopupOption, 0), 0);
+  for (const MenuWidget& w : widgets)
+  {
+    if (w.kind == MenuWidget::Kind::Mod)
+      EXPECT_GT(w.control.W(), 250.0f);
+  }
+
+  // Its game running: Update, Remove and Add from File over the installed edition are greyed, and
+  // say why.
+  dx.in_use = true;
+  dx.editions[0].installed = true;
+  widgets = VrMenu::Layout(s);
+  for (const MenuItem item : {MenuItem::ModUpdate, MenuItem::ModRemove, MenuItem::ModAddFile})
+  {
+    const auto it = std::ranges::find_if(
+        widgets, [&](const MenuWidget& w) { return w.item == item && w.index == 0; });
+    ASSERT_NE(it, widgets.end());
+    EXPECT_TRUE(it->disabled);
+    EXPECT_EQ(it->tooltip, GameMods::PACK_IN_USE);
+  }
+  EXPECT_FALSE(std::ranges::find_if(widgets, [](const MenuWidget& w) {
+                 return w.item == MenuItem::ModSwitch && w.index == 0;
+               })->disabled);
+  dx.in_use = false;
+
+  // The drop-down open: one option per edition.
+  s.open_mod_edition = 0;
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::PopupOption, &MenuWidget::item), 3);
+
+  // A disc image: Add Folder instead of the switch, no Add from File.
+  s.open_mod_edition = -1;
+  dx.edition = 2;
+  dx.add_file = false;
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFolder, 0), 1);
+  EXPECT_EQ(count(widgets, MenuItem::ModSwitch, 0), 0);
+  EXPECT_EQ(count(widgets, MenuItem::ModAddFile, 0), 0);
+
+  // Add from File's page on the Mods tab.
+  s.page = MenuPage::Files;
+  s.files.purpose = FilePurpose::Archive;
+  s.files.listing.readable = true;
+  s.files.listing.rows = {{"pack.zip", "/x/pack.zip", false, 0}};
+  widgets = VrMenu::Layout(s);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::FileRow, &MenuWidget::item), 1);
+  EXPECT_EQ(std::ranges::count(widgets, MenuItem::FileAdd, &MenuWidget::item), 0);
 }
 
 TEST(VRFrameUI, FrameNames)
@@ -1418,8 +1783,7 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
 {
   for (const SettingRow& row : GetSettingRows())
   {
-    // (Immersive Mode is Display.)
-    if (row.id == SettingId::None || row.id == SettingId::ImmersiveMode)
+    if (row.id == SettingId::None)
       continue;
     const auto i = static_cast<std::size_t>(row.id);
     for (const SettingScope scope : {GLOBAL, PER_GAME})
@@ -1466,25 +1830,63 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
   EXPECT_FALSE(File::Exists(VRFile()));
 }
 
-TEST_F(VRFrameUISettings, ImmersiveModeIsDisplay)
+// Immersive Mode is the saved display, with the Display row's key and values: a setting saved
+// before reads as the switch, and the switch writes what the Display row wrote, for every game
+// and for one.
+TEST_F(VRFrameUISettings, ImmersiveModeIsTheSavedDisplay)
 {
   constexpr auto SWITCH = static_cast<std::size_t>(SettingId::ImmersiveMode);
-  constexpr auto DISPLAY = static_cast<std::size_t>(SettingId::Display);
-  const auto stereo = static_cast<float>(OpenXRPresentationMode::StereoScreen);
-  const auto immersive = static_cast<float>(OpenXRPresentationMode::Immersive);
+  EXPECT_EQ(GetSettingLocation(SettingId::ImmersiveMode),
+            Config::GFX_VR_PRESENTATION_MODE.GetLocation());
+  EXPECT_EQ(GetSettingRow(SettingId::ImmersiveMode).store, SettingStore::VRFile);
+
+  // Saved before, for every game: Stereoscopic 3D is Off, Immersive On.
+  Config::SetBase(Config::GFX_VR_PRESENTATION_MODE, OpenXRPresentationMode::StereoScreen);
+  EXPECT_EQ(ReadSettings().global[SWITCH], 0.0f);
+  Config::SetBase(Config::GFX_VR_PRESENTATION_MODE, OpenXRPresentationMode::Immersive);
+  EXPECT_EQ(ReadSettings().global[SWITCH], 1.0f);
+  // And a game's own, in its file.
+  File::CreateFullPath(VRFile());
+  File::WriteStringToFile(
+      VRFile(), fmt::format("[Graphics.VR]\nPresentationMode = {}\n",
+                            static_cast<int>(OpenXRPresentationMode::StereoScreen)));
+  SConfig::GetInstance().ReloadGameVRConfigOverrides();
+  SettingValues values = ReadSettings();
+  EXPECT_EQ(values.game[SWITCH], 0.0f);
+  EXPECT_EQ(values.global[SWITCH], 1.0f);
+  EXPECT_TRUE(Has(values.own_value, SettingId::ImmersiveMode));
+  // The game's own goes from its file. The display shown stays until it is switched
+  // (VrUi::UseGlobalValues switches it); the game's next start has every game's.
+  UseGlobalValues(MenuSection::Immersive);
+  values = ReadSettings();
+  EXPECT_FALSE(Has(values.own_value, SettingId::ImmersiveMode));
+  EXPECT_EQ(Read(VRFile()).find("PresentationMode"), std::string::npos);
+  EndGame();
+  SConfig::GetInstance().SetRunningGameMetadata("GTST01");
+  EXPECT_EQ(ReadSettings().game[SWITCH], 1.0f);
+
+  // Written: the same values.
   for (const SettingScope scope : {GLOBAL, PER_GAME})
   {
     for (const bool on : {true, false, true})
     {
+      const OpenXRPresentationMode mode =
+          on ? OpenXRPresentationMode::Immersive : OpenXRPresentationMode::StereoScreen;
       WriteSetting(SettingId::ImmersiveMode, on ? 1.0f : 0.0f, scope, true);
-      SettingValues values = ReadSettings();
-      EXPECT_EQ(values.game[DISPLAY], on ? immersive : stereo);
-      EXPECT_EQ(values.game[SWITCH], on ? 1.0f : 0.0f);
-      WriteSetting(SettingId::Display, on ? stereo : immersive, scope, true);
       values = ReadSettings();
-      EXPECT_EQ(values.game[SWITCH], on ? 0.0f : 1.0f);
-      EXPECT_EQ(Has(values.own_value, SettingId::ImmersiveMode), scope == PER_GAME);
-      EXPECT_EQ(Has(values.own_value, SettingId::Display), scope == PER_GAME);
+      EXPECT_EQ(values.game[SWITCH], on ? 1.0f : 0.0f);
+      EXPECT_EQ(Config::Get(Config::GFX_VR_PRESENTATION_MODE), mode);
+      if (scope == GLOBAL)
+      {
+        EXPECT_EQ(Config::GetBase(Config::GFX_VR_PRESENTATION_MODE), mode);
+      }
+      else
+      {
+        EXPECT_TRUE(Has(values.own_value, SettingId::ImmersiveMode));
+        EXPECT_NE(Read(VRFile()).find(
+                      fmt::format("PresentationMode = {}", static_cast<int>(mode))),
+                  std::string::npos);
+      }
     }
   }
   // It can be turned on where the rest of the page is locked.
@@ -1494,6 +1896,40 @@ TEST_F(VRFrameUISettings, ImmersiveModeIsDisplay)
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::WorldScale), state), Lock::ImmersiveOnly);
   state.can_switch_mode = false;
   EXPECT_EQ(GetLock(GetSettingRow(SettingId::ImmersiveMode), state), Lock::DisplayFixed);
+}
+
+// Foveated Rendering is one row: a config with the old Eye-Tracked Foveation switch on and the
+// level Off gets Medium, for every game and in a game's own file, and nothing reads the switch
+// after that.
+TEST_F(VRFrameUISettings, OldEyeTrackedFoveationBecomesMedium)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::FoveatedRendering);
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 0);
+  Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, true);
+  Config::Save();
+  SConfig::GetInstance().LoadSettings();
+  EXPECT_EQ(Config::GetBase(Config::GFX_VR_FOVEATION_LEVEL), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_FALSE(Config::GetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION));
+  // A level of its own stays.
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 3);
+  Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, true);
+  Config::Save();
+  SConfig::GetInstance().LoadSettings();
+  EXPECT_EQ(Config::GetBase(Config::GFX_VR_FOVEATION_LEVEL), 3);
+
+  // A game's own file.
+  Config::SetBase(Config::GFX_VR_FOVEATION_LEVEL, 0);
+  File::CreateFullPath(VRFile());
+  File::WriteStringToFile(VRFile(), "[Graphics.VR]\nEyeTrackedFoveation = True\n");
+  SConfig::GetInstance().ReloadGameVRConfigOverrides();
+  EXPECT_EQ(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
+  EXPECT_EQ(ReadSettings().game[ROW], 2.0f);
+  // A level chosen for the game takes the old switch out of its file: Off stays Off.
+  WriteSetting(SettingId::FoveatedRendering, 0.0f, PER_GAME, true);
+  EXPECT_EQ(Read(VRFile()).find("EyeTrackedFoveation"), std::string::npos);
+  EndGame();
+  SConfig::GetInstance().SetRunningGameMetadata("GTST01");
+  EXPECT_EQ(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), 0);
 }
 
 TEST_F(VRFrameUISettings, PerGameInTheVRFile)
@@ -2034,8 +2470,7 @@ TEST_F(VRFrameUISettings, EveryRowIsOneConfigKey)
     EXPECT_FALSE(location.key.empty()) << row.label;
     EXPECT_TRUE(seen.insert(fmt::format("{}/{}/{}", static_cast<int>(location.system),
                                         location.section, location.key))
-                        .second ||
-                row.id == SettingId::ImmersiveMode)
+                    .second)
         << row.label;
     const float value = values.global[static_cast<std::size_t>(row.id)];
     if (!row.options.empty())
@@ -2109,6 +2544,7 @@ TEST(VRFrameUI, GrabHintIsInItsRow)
 TEST(VRFrameUI, OneDepthForEachDisplay)
 {
   SettingState s;
+  s.Set(SettingId::ScreenDepth, 100.0f);  // 3D Depth on (Off greys out Convergence)
   const SettingRow& screen = GetSettingRow(SettingId::ScreenDepth);
   const SettingRow& immersive = GetSettingRow(SettingId::Strength3D);
   EXPECT_EQ(screen.label, "3D Depth");
@@ -2324,7 +2760,10 @@ TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
   constexpr auto ROW = static_cast<std::size_t>(SettingId::AspectRatio);
   const std::vector<SettingOption>& options = GetSettingRow(SettingId::AspectRatio).options;
   ASSERT_EQ(options.size(), 6u);
-  EXPECT_EQ(options[3].label, "21:9");
+  EXPECT_EQ(options[0].label, "Automatic");
+  EXPECT_EQ(options[1].label, "Standard (4:3)");
+  EXPECT_EQ(options[2].label, "Widescreen (16:9)");
+  EXPECT_EQ(options[3].label, "Ultrawide (21:9)");
 
   WriteSetting(SettingId::AspectRatio, options[3].value, GLOBAL, true);
   EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::CustomStretch);
@@ -2338,7 +2777,7 @@ TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
   EXPECT_EQ(ReadSettings().game[ROW], options[4].value);
   EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
 
-  WriteSetting(SettingId::AspectRatio, options[1].value, PER_GAME, true);
+  WriteSetting(SettingId::AspectRatio, options[2].value, PER_GAME, true);
   EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::ForceWide);
 
   // A shape from Dolphin's own page that is not one of these.
@@ -2377,7 +2816,7 @@ TEST_F(VRFrameUISettings, BackgroundIsPassthroughOrChromaKey)
   EXPECT_EQ(Config::VRBackgroundOf(2, false), 2);
   EXPECT_EQ(Config::VRBackgroundOf(2, true), 1);
 
-  // Key Color waits for Chroma Key.
+  // Key Colour waits for Chroma Key.
   SettingState state;
   state.values = ReadSettings();
   state.scope = SettingScope::Global;
@@ -2432,8 +2871,9 @@ TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
   MenuState state;
   state.tab = MenuTab::Settings;
   state.section = MenuSection::Graphics;
-  // Past Convergence, HUD Depth and Window Parallax.
-  state.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 3 * 64.0f;
+  // Under Super Resolution and Sharpness in Picture (as Azahar VR's): past the 3D rows, Picture's
+  // header, Internal and Dynamic Resolution and Optimize.
+  state.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 9 * 64.0f;
   const std::vector<MenuWidget> widgets = VrMenu::Layout(state);
   const auto import = std::ranges::find(widgets, MenuItem::ImportLossless, &MenuWidget::item);
   ASSERT_NE(import, widgets.end());

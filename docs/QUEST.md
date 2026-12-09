@@ -70,7 +70,7 @@ goes through untouched. PC VR uses the same code.
 | R3 pressed briefly | View, briefly | The game's View button. Never stops the game |
 | R3 held 1 s | R3 held | Reset the screen or view |
 | L3 pressed briefly | | The left stick is the D-Pad until the next L3 press |
-| L3 held 1 s | L3 held | Stereoscopic 3D or Immersive |
+| L3 held 1 s | L3 held | Immersive Mode on or off |
 | Menu, then right grip | View, then right bumper | Quick Save, when I let go of the grip |
 | Menu, then left grip held 0.5 s | View, then left bumper | Quick Load |
 | Menu, then right trigger | View, then right trigger | Fast Forward on or off |

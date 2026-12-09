@@ -115,7 +115,7 @@ std::string FormatGamma(float value)
 
 std::string FormatDepth(float value)
 {
-  if (value < 0.5f)
+  if (Config::IsVRScreenDepthOff(value))
     return "Off";
   return value > 99.5f ? "Natural" : fmt::format("{:.0f}%", value);
 }
@@ -187,7 +187,7 @@ SettingRow With(SettingRow row, SettingStore store, RowDisplay display = RowDisp
 
 constexpr std::array SCREEN_CURVES{0, 15, 30, 45, 60, 75, 90};
 
-// Aspect Ratio: Dolphin's Auto, 16:9 and 4:3, then shapes for games and codes that draw wider or
+// Aspect Ratio: Dolphin's Automatic, Standard (4:3) and Widescreen (16:9), then shapes for games and codes that draw wider or
 // narrower (Custom (Stretch) with this width and height).
 struct ScreenShape
 {
@@ -200,12 +200,15 @@ constexpr float FIRST_SHAPE = 10.0f;
 
 std::vector<SettingOption> AspectRatioOptions()
 {
-  std::vector<SettingOption> options{{"Auto", ToNumber(AspectMode::Auto)},
-                                     {"16:9", ToNumber(AspectMode::ForceWide)},
-                                     {"4:3", ToNumber(AspectMode::ForceStandard)}};
+  std::vector<SettingOption> options{{"Automatic", ToNumber(AspectMode::Auto)},
+                                     {"Standard (4:3)", ToNumber(AspectMode::ForceStandard)},
+                                     {"Widescreen (16:9)", ToNumber(AspectMode::ForceWide)}};
   for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
   {
-    options.push_back({fmt::format("{}:{}", SCREEN_SHAPES[i].width, SCREEN_SHAPES[i].height),
+    const ScreenShape& shape = SCREEN_SHAPES[i];
+    options.push_back({shape.width == 21 && shape.height == 9 ?
+                           std::string("Ultrawide (21:9)") :
+                           fmt::format("{}:{}", shape.width, shape.height),
                        FIRST_SHAPE + ToNumber(i)});
   }
   return options;
@@ -219,11 +222,9 @@ std::vector<SettingRow> MakeScreenRows()
                                 "Bends the screen so its sides come toward you.", {}, FormatCurve);
   for (const int degrees : SCREEN_CURVES)
     curve.options.push_back({fmt::format("{}", degrees), ToNumber(degrees)});
+  // No Display row: Immersive Mode, at the top of the Immersive section, is the display (as Azahar
+  // VR's).
   return {
-      With(MakeChoice(Display, SECTION, RowKind::Segmented, "Display", "How the game is shown.",
-                      {{"Stereoscopic 3D", ToNumber(OpenXRPresentationMode::StereoScreen)},
-                       {"Immersive", ToNumber(OpenXRPresentationMode::Immersive)}}),
-           SettingStore::VRFile),
       With(MakeSlider(Distance, SECTION, "Distance",
                       "How far away the screen is, or in Immersive the 2D parts' screen.",
                       {Config::GFX_VR_SCREEN_DISTANCE_MIN, Config::GFX_VR_SCREEN_DISTANCE_MAX,
@@ -238,7 +239,8 @@ std::vector<SettingRow> MakeScreenRows()
            SettingStore::VRFile),
       With(std::move(curve), SettingStore::VRFile, RowDisplay::Screen),
       With(MakeChoice(AspectRatio, SECTION, RowKind::Dropdown, "Aspect Ratio",
-                      "The shape of the picture.", AspectRatioOptions()),
+                      "The screen's aspect ratio, for games or mods that change it.",
+                      AspectRatioOptions()),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeRow(LockScreen, SECTION, RowKind::Switch, "Lock Screen",
                    "Keeps the grips from moving the screen."),
@@ -266,7 +268,7 @@ std::vector<SettingRow> MakeGeneralRows()
                        {"Chroma Key", 2.0f,
                         "One flat colour around the screen, for Virtual Desktop or OBS to remove."}}),
            SettingStore::VRFile, PASSTHROUGH_DISPLAY),
-      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Color",
+      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Colour",
                       "The colour Virtual Desktop or OBS removes to show your room.",
                       {{"Green", 0.0f, "The usual key colour."},
                        {"Blue", 1.0f, "For games with a lot of green."},
@@ -292,7 +294,7 @@ std::vector<SettingRow> MakeGeneralRows()
       With(MakeChoice(RefreshRate, SECTION, RowKind::Dropdown, "Refresh Rate",
                       "The headset's refresh rate, smoothest at a multiple of the game's frame "
                       "rate.",
-                      {{"Auto", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO),
+                      {{"Off", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO),
                         "Leaves the headset's rate as it is."},
                        {"60 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_60)},
                        {"72 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_72)},
@@ -314,20 +316,21 @@ std::vector<SettingRow> MakeGeneralRows()
            SettingStore::LocalGame),
       With(std::move(every), SettingStore::LocalGame),
       With(MakeSlider(AutosaveKeep, SECTION, AUTOSAVE_KEEP,
-                      "How many autosaves the game keeps; the oldest go.", {1.0f, 10.0f, 1.0f},
+                      "How many autosaves the game keeps. The oldest go.", {1.0f, 10.0f, 1.0f},
                       FormatNumber),
            SettingStore::LocalGame),
   };
   // The controls, after Background and Key Color (and Controllers, below).
   rows.insert(rows.begin() + 2,
-              MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Display",
-                      "Holding L3 for 1 second switches between Stereoscopic 3D and Immersive."));
+              MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Immersive Mode",
+                      "Holding L3 for 1 second turns Immersive Mode on or off."));
   // As Azahar VR's, after Background and Key Color. The Frame has its own controllers.
   if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
   {
     rows.insert(rows.begin() + 2,
                 MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
-                           "Which controllers the buttons are for.",
+                           "Which controllers the controls, pictures and buttons are for. Automatic uses the ones "
+                           "SteamVR reports.",
                            {{"Automatic", 0.0f, "The controllers SteamVR reports."},
                             {"Steam Frame", 1.0f, "The Steam Frame's controllers."},
                             {"Meta Quest", 2.0f, "Touch controllers, of a Quest or a Rift."},
@@ -348,7 +351,7 @@ std::vector<SettingRow> MakeGeneralRows()
   {
     rows.push_back(MakeHeader(SECTION, "Games"));
     rows.push_back(MakeRow(DownloadGameCovers, SECTION, RowKind::Switch, "Download Game Covers",
-                           "Downloads box art for new games."));
+                           "Downloads covers for new games."));
   }
   return rows;
 }
@@ -357,13 +360,13 @@ std::vector<SettingRow> MakeGraphicsRows()
 {
   using enum SettingId;
   constexpr MenuSection SECTION = MenuSection::Graphics;
-  // Eye-Tracked Foveation's rings, as Azahar VR's.
+  // Foveated Rendering's rings where it follows the eyes, as Azahar VR's.
   SettingRow inner_ring = MakeSlider(FoveationInnerRing, SECTION, "Inner Ring Size",
                                      "Full resolution area around where you look.", {},
                                      FormatPercent);
   SettingRow middle_ring =
       MakeSlider(FoveationMiddleRing, SECTION, "Middle Ring Size",
-                 "Outer edge of the middle ring; past it is the outer ring.", {},
+                 "Outer edge of the middle ring. Everything beyond uses the outer resolution.", {},
                  FormatPercent);
   const auto add_sizes = [](SettingRow* row, u32 low, u32 high) {
     for (u32 pct = low; pct <= high; pct += VR::Foveation::RING_PCT_STEP)
@@ -373,6 +376,7 @@ std::vector<SettingRow> MakeGraphicsRows()
   add_sizes(&middle_ring, VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT);
   const std::vector<SettingOption> RING_RATES = {
       {"Full", 0.0f}, {"1/2", 1.0f}, {"1/4", 2.0f}, {"1/8", 3.0f}, {"1/16", 4.0f}};
+  // As Azahar VR's: 3D Depth first, 0 is Off (plain 2D) and greys out the 3D rows under it (GetLock).
   return {
       MakeHeader(SECTION, "Stereoscopic 3D"),
       With(MakeSlider(ScreenDepth, SECTION, "3D Depth",
@@ -380,7 +384,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(Convergence, SECTION, "Convergence",
-                      "Moves the whole 3D picture closer or farther.",
+                      "The game distance that sits at the screen. Higher brings more of the world out of it.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
@@ -390,26 +394,11 @@ std::vector<SettingRow> MakeGraphicsRows()
                       FormatHudShift),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(WindowParallax, SECTION, RowKind::Switch, "Window Parallax",
-                   "Move your head sideways to see around objects, like through a window."),
+                   "Moving your head sideways slides near things against far ones, like looking through a "
+                   "window."),
            SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
-                   "A black frame after each picture, for clearer motion at 120 Hz."),
-           SettingStore::VRFile, RowDisplay::Screen),
-      // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
-      With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
-                      "Adds frames with Lossless Scaling Frame Generation (LSFG, Performance "
-                      "mode), from your own Lossless.dll.",
-                      {{"Off", 0.0f},
-                       {"2x", 1.0f, "Doubles the frame rate."},
-                       {"3x", 2.0f, "Triples the frame rate."},
-                       {"60", 3.0f, "Adds frames up to 60 FPS."},
-                       {"90", 4.0f, "Adds frames up to 90 FPS."},
-                       {"120", 5.0f, "Adds frames up to 120 FPS."}}),
-           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
-      With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
-                      "How finely LSFG tracks motion; lower uses less GPU.",
-                      {25.0f, 100.0f, 5.0f}, FormatPercent),
-           SettingStore::VRFile, RowDisplay::Screen),
+      // Then Azahar VR's order: Internal Resolution, Dynamic Resolution, Optimize (VrMenu puts it
+      // under Dynamic Resolution), Super Resolution, Frame Generation.
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -429,6 +418,21 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "How strongly edges are sharpened.", {0.0f, 100.0f, 5.0f},
                       FormatPercent),
            SettingStore::VRFile),
+      // Azahar VR's Frame Generation (VR/FrameGen.h), with the player's own Lossless.dll.
+      With(MakeChoice(FrameGen, SECTION, RowKind::Segmented, "Frame Generation",
+                      "Adds frames with Lossless Scaling Frame Generation (LSFG, Performance "
+                      "mode), from your own Lossless.dll.",
+                      {{"Off", 0.0f},
+                       {"2x", 1.0f, "Doubles the frame rate."},
+                       {"3x", 2.0f, "Triples the frame rate."},
+                       {"60", 3.0f, "Adds frames up to 60 FPS."},
+                       {"90", 4.0f, "Adds frames up to 90 FPS."},
+                       {"120", 5.0f, "Adds frames up to 120 FPS."}}),
+           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
+      With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
+                      "How finely LSFG tracks motion; lower uses less GPU.",
+                      {25.0f, 100.0f, 5.0f}, FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeChoice(TextureFiltering, SECTION, RowKind::Dropdown, "Texture Filtering",
                       "How textures are filtered.",
                       {{"Default", ToNumber(TextureFilteringMode::Default),
@@ -477,10 +481,23 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(XFBCopiesToTexture, SECTION, RowKind::Switch, "Store XFB Copies to Texture Only",
                    "Faster, but some videos and loading screens need it off."),
            SettingStore::LocalGame),
+      // As Azahar VR's: one row. Where the headset tracks the eyes (and the GPU has the shading
+      // rate image) it follows them with the rings under it; elsewhere it is fixed
+      // (XR_FB_foveation). Immersive only: the screen's picture is never foveated.
       With(MakeChoice(FoveatedRendering, SECTION, RowKind::Dropdown, "Foveated Rendering",
-                      "Lowers detail at the edges of the view to save GPU time.",
+                      "Lowers resolution outside where you look to save GPU time.",
                       {{"Off", 0.0f}, {"Low", 1.0f}, {"Medium", 2.0f}, {"High", 3.0f}}),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
+      With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
+                      "Detail in the middle ring. Lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
+      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
+                      "Detail past the middle ring. Lower fractions save more GPU time.",
+                      RING_RATES),
+           SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeRow(FoveateEFB, SECTION, RowKind::Switch, "Foveate the Game's Own Picture",
                    "Also foveates the game's own picture, faster in some games and slower in "
                    "others."),
@@ -488,19 +505,6 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(SmartFoveatedEFB, SECTION, RowKind::Switch, "Smart Foveated EFB",
                    "Foveates only the parts of the game's picture that get faster with it."),
            SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
-      With(MakeRow(EyeTrackedFoveation, SECTION, RowKind::Switch, "Eye-Tracked Foveation",
-                   "Lowers resolution outside where you look to save GPU time."),
-           SettingStore::VRFile, RowDisplay::Immersive, Applies::NextGame),
-      With(std::move(inner_ring), SettingStore::VRFile, RowDisplay::Immersive),
-      With(std::move(middle_ring), SettingStore::VRFile, RowDisplay::Immersive),
-      With(MakeChoice(FoveationMiddleRate, SECTION, RowKind::Dropdown, "Middle Ring Resolution",
-                      "Detail in the middle ring; lower fractions save more GPU time.",
-                      RING_RATES),
-           SettingStore::VRFile, RowDisplay::Immersive),
-      With(MakeChoice(FoveationOuterRate, SECTION, RowKind::Dropdown, "Outer Ring Resolution",
-                      "Detail past the middle ring; lower fractions save more GPU time.",
-                      RING_RATES),
-           SettingStore::VRFile, RowDisplay::Immersive),
       With(MakeSlider(Gamma, SECTION, "Gamma", "Darkens a picture that is too bright.",
                       {Config::GFX_VR_GAMMA_MIN, Config::GFX_VR_GAMMA_MAX,
                        Config::GFX_VR_GAMMA_STEP},
@@ -537,6 +541,10 @@ std::vector<SettingRow> MakeGraphicsRows()
            SettingStore::Global, RowDisplay::Any, Applies::NextGame),
       MakeRow(PerformanceLog, SECTION, RowKind::Switch, "Performance Log",
               "Writes a line a second to perf.csv in the Logs folder."),
+      // Last, as in Azahar VR's Graphics.
+      With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
+                   "A black frame after each picture, for clearer motion at 120 Hz."),
+           SettingStore::VRFile, RowDisplay::Screen),
   };
 }
 
@@ -560,9 +568,9 @@ std::vector<SettingRow> MakeImmersiveRows()
   constexpr MenuSection SECTION = MenuSection::Immersive;
   constexpr RowDisplay DISPLAY = RowDisplay::Immersive;
   std::vector<SettingRow> rows;
+  // The display (GFX_VR_PRESENTATION_MODE): On is Immersive, Off Stereoscopic 3D.
   rows.push_back(With(MakeRow(ImmersiveMode, SECTION, RowKind::Switch, "Immersive Mode",
-                              "Draws a wider view of the game around you, the same as Display on "
-                              "Position."),
+                              "The game camera follows your head."),
                       SettingStore::VRFile));
   SettingRow world = With(
       MakeSlider(WorldScale, SECTION, "World Scale",
@@ -714,23 +722,19 @@ Binding BindInverted(SettingId id, const Config::Info<bool>& info)
   return binding;
 }
 
-// The display that is shown stays until it is switched (QueueSwitchMode).
-Binding BindDisplay(SettingId id = SettingId::Display)
+// Immersive Mode is the display, GFX_VR_PRESENTATION_MODE: On is Immersive, Off Stereoscopic 3D
+// (the values the Display row wrote, so saved ones and a game's own stay). The display that is
+// shown stays until it is switched (QueueSwitchMode).
+Binding BindImmersiveMode()
 {
-  Binding binding = Bind(id, Config::GFX_VR_PRESENTATION_MODE);
-  binding.use_global = [location = binding.location] {
+  Binding display = Bind(SettingId::ImmersiveMode, Config::GFX_VR_PRESENTATION_MODE);
+  display.use_global = [location = display.location] {
     if (GameSettingScope::IsGameRunning() &&
         GameSettingScope::HasOwnValue(*location, SettingStore::VRFile))
     {
       GameSettingScope::RemoveFromVRFile(*location);
     }
   };
-  return binding;
-}
-
-Binding BindImmersiveMode()
-{
-  const Binding display = BindDisplay(SettingId::ImmersiveMode);
   const auto is_immersive = [](float mode) {
     return mode == ToNumber(OpenXRPresentationMode::Immersive) ? 1.0f : 0.0f;
   };
@@ -828,6 +832,24 @@ Binding BindShader()
           [&info, store] { GameSettingScope::UseGlobal(info, store); }};
 }
 
+// Foveated Rendering's level. A game's file from before it was one row can still have the old
+// Eye-Tracked Foveation switch on (Medium when the level is Off, SConfig's FoveationLevelOf): a
+// level chosen for the game takes it out, so Off stays Off.
+Binding BindFoveatedRendering()
+{
+  Binding binding = Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL);
+  binding.write = [level = binding.write](float number, SettingScope scope, bool save) {
+    level(number, scope, save);
+    const Config::Location& old = Config::GFX_VR_EYE_TRACKED_FOVEATION.GetLocation();
+    if (save && GameSettingScope::IsGameRunning() &&
+        GameSettingScope::HasOwnValue(old, SettingStore::VRFile))
+    {
+      GameSettingScope::RemoveFromVRFile(old);
+    }
+  };
+  return binding;
+}
+
 // Aspect Ratio's shapes are Custom (Stretch) with their width and height.
 Binding BindAspectRatio()
 {
@@ -892,7 +914,6 @@ Binding BindBackground()
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
-      BindDisplay(),
       Bind(SettingId::Distance, Config::GFX_VR_SCREEN_DISTANCE),
       Bind(SettingId::Size, Config::GFX_VR_SCREEN_SIZE),
       Bind(SettingId::ScreenCurve, Config::GFX_VR_SCREEN_CURVE),
@@ -937,10 +958,9 @@ const std::vector<Binding>& GetBindings()
       BindInverted(SettingId::SkipEFBAccess, Config::GFX_HACK_EFB_ACCESS_ENABLE),
       Bind(SettingId::EFBCopiesToTexture, Config::GFX_HACK_SKIP_EFB_COPY_TO_RAM),
       Bind(SettingId::XFBCopiesToTexture, Config::GFX_HACK_SKIP_XFB_COPY_TO_RAM),
-      Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL),
+      BindFoveatedRendering(),
       Bind(SettingId::FoveateEFB, Config::GFX_VR_EFB_FOVEATION),
       Bind(SettingId::SmartFoveatedEFB, Config::GFX_VR_SMART_EFB_FOVEATION),
-      Bind(SettingId::EyeTrackedFoveation, Config::GFX_VR_EYE_TRACKED_FOVEATION),
       Bind(SettingId::FoveationInnerRing, Config::GFX_VR_FOVEATION_INNER_RING),
       Bind(SettingId::FoveationMiddleRing, Config::GFX_VR_FOVEATION_MIDDLE_RING),
       Bind(SettingId::FoveationMiddleRate, Config::GFX_VR_FOVEATION_MIDDLE_RATE),
@@ -1059,12 +1079,12 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
 {
   switch (row.id)
   {
-  case SettingId::EyeTrackedFoveation:
+  // The rings, while Foveated Rendering is on and follows the eyes (as Azahar VR's, under it).
   case SettingId::FoveationInnerRing:
   case SettingId::FoveationMiddleRing:
   case SettingId::FoveationMiddleRate:
   case SettingId::FoveationOuterRate:
-    return state.can_eye_track;
+    return state.can_eye_track && state.IsOn(SettingId::FoveatedRendering);
   default:
     return true;
   }
@@ -1076,11 +1096,20 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::ScreenOnly;
   if (row.display == RowDisplay::Immersive && !state.immersive)
     return Lock::ImmersiveOnly;
-  if ((row.id == SettingId::Display || row.id == SettingId::ImmersiveMode) &&
-      !state.can_switch_mode)
+  if (row.id == SettingId::ImmersiveMode && !state.can_switch_mode)
     return Lock::DisplayFixed;
+  // 3D Depth Off is plain 2D: the rest of Stereoscopic 3D does nothing.
+  if ((row.id == SettingId::Convergence || row.id == SettingId::ScreenHudDepth ||
+       row.id == SettingId::WindowParallax) &&
+      Config::IsVRScreenDepthOff(state.Get(SettingId::ScreenDepth)))
+  {
+    return Lock::DepthOff;
+  }
   if (row.id == SettingId::ScreenCurve && !state.can_curve)
     return Lock::CannotCurve;
+  // Neither fixed (XR_FB_foveation) nor eye-tracked foveation here: it would do nothing.
+  if (row.id == SettingId::FoveatedRendering && !state.can_foveate)
+    return Lock::CannotFoveate;
   if ((row.id == SettingId::AutosaveEvery || row.id == SettingId::AutosaveKeep) &&
       !state.IsOn(SettingId::Autosave))
   {
@@ -1111,11 +1140,11 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
   case Lock::GameValue:
     return "This game has its own value: choose Per-Game to change it.";
   case Lock::ScreenOnly:
-    return "Only in Stereoscopic 3D.";
+    return "Turn off Immersive Mode to change it.";
   case Lock::ImmersiveOnly:
-    return "Only in Immersive.";
+    return "Turn on Immersive Mode to change it.";
   case Lock::DisplayFixed:
-    return "Choose a Display on the VR settings page first.";
+    return "Choose Immersive Mode on the VR settings page first.";
   case Lock::AutosaveOff:
     return "Turn on Autosave to change it.";
   case Lock::SwitchedOff:
@@ -1130,6 +1159,10 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Turn on Frame Generation to change it.";
   case Lock::BlackFrameInsertionOn:
     return "Turn off Black Frame Insertion to use it.";
+  case Lock::DepthOff:
+    return "Turn up 3D Depth to change it.";
+  case Lock::CannotFoveate:
+    return "This VR runtime or GPU cannot foveate.";
   case Lock::None:
     break;
   }

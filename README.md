@@ -94,7 +94,7 @@ To see what the installer would do first, run it with `--dry-run`. Building it y
 | Hold **View** for 1.5 seconds | Stop the game |
 | **View**, then right bumper | Quick Save |
 | **View**, then right trigger | Fast Forward on or off |
-| Hold **L3** for 1 second | Stereoscopic 3D or Immersive |
+| Hold **L3** for 1 second | Immersive Mode on or off |
 | Both bumpers, then **View** and **Menu** | VR or Flat |
 | Hold **R3** for 1 second | Reset the screen or view |
 | Grip | Move the screen |

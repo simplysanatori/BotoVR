@@ -1064,8 +1064,7 @@ std::vector<std::string> GetSettings()
       heading.clear();
     if (row.kind == VR::UI::RowKind::Header)
       heading = row.label + " > ";
-    // (Immersive Mode is Display again.)
-    if (row.id == VR::UI::SettingId::None || row.id == VR::UI::SettingId::ImmersiveMode)
+    if (row.id == VR::UI::SettingId::None)
       continue;
     const auto i = static_cast<std::size_t>(row.id);
     const std::string value = row.kind == VR::UI::RowKind::Switch ?

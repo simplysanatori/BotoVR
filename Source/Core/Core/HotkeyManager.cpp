@@ -387,6 +387,13 @@ HotkeyManager::HotkeyManager()
     groups.emplace_back(m_hotkey_groups[group]);
     for (int key = s_groups_info[group].first; key <= s_groups_info[group].last; key++)
     {
+      // Saved under its old name, which the VR menu's Immersive Mode replaced.
+      if (key == HK_VR_TOGGLE_IMMERSIVE_STEREO_SCREEN)
+      {
+        m_keys[group]->AddInput(ControllerEmu::Translatability::Translate, s_hotkey_labels[key],
+                                _trans("Toggle Immersive Mode"));
+        continue;
+      }
       m_keys[group]->AddInput(ControllerEmu::Translatability::Translate, s_hotkey_labels[key]);
     }
   }

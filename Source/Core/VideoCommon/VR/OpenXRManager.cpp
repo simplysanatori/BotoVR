@@ -82,6 +82,8 @@ namespace
 {
 // Eye-Tracked Foveation: whether the runtime of this run listed XR_EXT_eye_gaze_interaction.
 std::atomic<bool> s_runtime_lists_eye_gaze{false};
+// Fixed foveation: whether the runtime of this run gave XR_FB_foveation's functions.
+std::atomic<bool> s_runtime_has_fixed_foveation{false};
 
 const char* ReferenceSpaceTypeName(XrReferenceSpaceType type)
 {
@@ -587,12 +589,12 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
 #endif
 
 #if !defined(ANDROID)
-  // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and the
-  // switch is on. Read at a game start.
+  // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and
+  // Foveated Rendering is on. Read at a game start.
   {
     s_runtime_lists_eye_gaze.store(runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME),
                                    std::memory_order_relaxed);
-    if (Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION))
+    if (Config::Get(Config::GFX_VR_FOVEATION_LEVEL) > Config::GFX_VR_FOVEATION_LEVEL_OFF)
     {
       const bool listed = runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
       INFO_LOG_FMT(OPENXR, "OpenXR: Runtime {} XR_EXT_eye_gaze_interaction (Eye-Tracked Foveation).",
@@ -742,6 +744,9 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
       m_xrUpdateSwapchainFB = nullptr;
     }
   }
+  s_runtime_has_fixed_foveation.store(
+      m_xrCreateFoveationProfileFB != nullptr && m_xrUpdateSwapchainFB != nullptr,
+      std::memory_order_relaxed);
 
 #if defined(_WIN32) || defined(ANDROID)
   if (IsExtensionEnabled(XR_FB_PASSTHROUGH_EXTENSION_NAME))
@@ -2791,6 +2796,12 @@ bool OpenXRManager::CanOfferEyeTrackedFoveation()
 {
   return s_runtime_lists_eye_gaze.load(std::memory_order_relaxed) &&
          g_backend_info.bCanVRShadingRateEFB;
+}
+
+bool OpenXRManager::CanOfferFoveation()
+{
+  return s_runtime_has_fixed_foveation.load(std::memory_order_relaxed) ||
+         CanOfferEyeTrackedFoveation();
 }
 
 void OpenXRManager::UpdateEyeGaze()

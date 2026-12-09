@@ -85,7 +85,7 @@ Remove the **Boto VR** entry from your Steam library by hand.
 ## First run
 
 1. Add the folder with your games in the settings, under **Paths**. **File** > **Open** plays a single game.
-2. Choose **Display** in the settings, under **VR**: **Stereoscopic 3D**, **Immersive** or **Flat**.
+2. In the settings, under **VR**: **Immersive Mode** off is Stereoscopic 3D, on is Immersive. **Flat** at the top plays in the window.
 3. Double-click a game.
 
 ### Covers
@@ -104,9 +104,9 @@ They are in the **Mods** tab of the VR menu, and on the **Mods** page of a game'
 
 Hold **Menu** for 1 second. The rows of each tab are in [CONTROLS.md](CONTROLS.md#the-vr-menu).
 
-- **Main**: Continue, Quick Save, Quick Load, Screenshot, Save State, Load State, Restart, Fast Forward (**Wii Home** in a Wii game), Close Game, **Switch to Flat**
+- **Main**: Continue, Quick Save, Quick Load, Save State, Load State, Screenshot, Restart, Fast Forward (**Wii Home** in a Wii game), Close Game, **Switch to Flat**
 - **Games**: the games of the window's list. Choose one to play it instead; it asks first
-- **Position**: Reset Position or Reset View, **Move Screens** (Touch, Focus 3 and Index controllers), Display, Distance, Size, **Screen Curve**, Aspect Ratio, Lock Screen, **2D Parts on a Screen**
+- **Position**: Reset Position or Reset View, **Move Screens** (Touch, Focus 3 and Index controllers), Distance, Size, **Screen Curve**, Aspect Ratio, Lock Screen, **2D Parts on a Screen**
 - **Controls**: your controller with the game's buttons, **Edit Controls** and **Shortcuts**
 - **Mods**: **Mods and Cheats** and **Textures**
 - **Stats**: **Show Stats** and **Stats Position**
@@ -151,7 +151,7 @@ Every window fits the panel. **Window Scale** in the VR settings sets the text s
 - Fire Emblem: Path of Radiance: the freeze and the white screen. The GPU thread no longer races a FIFO reset or a stop of the reads, and the game's own GPU watchdog is off (US version). Confirmed on the Frame.
 - Immersive: every draw has its state bound. Vulkan's validation layer found draws without it.
 - A paused game no longer freezes while it saves a state.
-- A save state loaded in VR puts each eye's picture back in its own eye, and there is no black frame after switching the display.
+- A save state loaded in VR puts each eye's picture back in its own eye, and there is no black frame after turning Immersive Mode on or off.
 - The screen keeps one shape when a game changes video modes.
 - No crash on exit after a VR game.
 - A Wii Remote's Shake works in VR.
@@ -163,9 +163,11 @@ Every window fits the panel. **Window Scale** in the VR settings sets the text s
 
 The game starts again in the other mode and goes on where it was, which takes a few seconds. Memory cards and Wii saves stay as they are.
 
-- Flat is for every game, also one with a **Display** of its own. Back in VR each game has its own again.
+- Flat is for every game, also one with its own **Immersive Mode**. Back in VR each game has its own again.
 - It does not work in RetroAchievements' Hardcore Mode, during NetPlay or with a recording.
 - If the game cannot go on where it was, its state is kept in `StateSaves` as `<game ID>.mode-switch.sav`: **Emulation** > **Load State** > **Load State from File**.
+
+In Flat, **Stereoscopic 3D Mode** (**Graphics** > **Enhancements**, or the **2D** button in the menu bar) shows Stereoscopic 3D's two eyes side by side in the window, for a 3D TV or 3D glasses. It works without a headset. Its 3D is set for the headset's screen (**Screen Size**) and a 65 mm IPD.
 
 ## Autosave
 
@@ -196,7 +198,7 @@ Version 0.9's folders (`~/.config/baiji`, `~/.local/share/baiji`, `~/.cache/baij
 - A 2D part looks wrong in Immersive: turn off **2D Parts on a Screen**. Or try **Exact 2D Depth** or **Fix Cut-Off 2D Parts** under **Advanced**.
 - Objects are missing in Immersive: turn on **Show Missing Objects**.
 - One eye looks wrong: turn off **Draw Both Eyes at Once**.
-- **Display** cannot be changed in the headset: turn off **Foveated Rendering** and **Eye-Tracked Foveation**.
+- **Immersive Mode** cannot be changed in the headset: turn off **Foveated Rendering**.
 - A game's effects look wrong: turn off **Non-Blocking EFB Copies**.
 - A game is too slow: lower **Internal Resolution**. Some GameCube games are heavy for the Frame.
 - Sound comes from the window's place: a SteamOS limit.

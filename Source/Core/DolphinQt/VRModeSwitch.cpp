@@ -14,6 +14,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QHBoxLayout>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QTimer>
@@ -201,19 +202,35 @@ VRModeSwitch::VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_b
       Core::AddOnStateChangedCallback([this](Core::State state) { OnCoreState(state); });
   m_config_callback = Config::AddConfigChangedCallback(&VRModeSwitch::OnConfigChanged);
 
-  if (!IsOpenXRAtHand())
-    return;
-
-  m_button = new QToolButton(menu_bar);
-  // The gamepad's keys are not to stop at it.
-  m_button->setFocusPolicy(Qt::NoFocus);
-  menu_bar->setCornerWidget(m_button, Qt::TopRightCorner);
-  connect(m_button, &QAbstractButton::clicked, this,
-          [this] { Request(GetMode() == Mode::VR ? Mode::Flat : Mode::VR); });
+  auto* const corner = new QWidget(menu_bar);
+  auto* const corner_layout = new QHBoxLayout(corner);
+  corner_layout->setContentsMargins(0, 0, 0, 0);
+  menu_bar->setCornerWidget(corner, Qt::TopRightCorner);
+  // The gamepad's keys are not to stop at them.
+  m_side_by_side_button = new QToolButton(corner);
+  m_side_by_side_button->setFocusPolicy(Qt::NoFocus);
+  // As wide as its longest text: the menu bar does not make room for a longer one later.
+  m_side_by_side_button->setText(QStringLiteral("SBS Full"));
+  m_side_by_side_button->setMinimumWidth(m_side_by_side_button->sizeHint().width());
+  m_side_by_side_button->setToolTip(
+      tr("Stereoscopic 3D: 2D, Side by Side or Side by Side Full Width"));
+  corner_layout->addWidget(m_side_by_side_button);
+  connect(m_side_by_side_button, &QAbstractButton::clicked, this, &VRModeSwitch::CycleSideBySide);
   connect(&Settings::Instance(), &Settings::EmulationStateChanged, this,
           &VRModeSwitch::UpdateButton);
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, &VRModeSwitch::UpdateButton);
+
+  if (IsOpenXRAtHand())
+  {
+    m_button = new QToolButton(corner);
+    m_button->setFocusPolicy(Qt::NoFocus);
+    corner_layout->addWidget(m_button);
+    connect(m_button, &QAbstractButton::clicked, this,
+            [this] { Request(GetMode() == Mode::VR ? Mode::Flat : Mode::VR); });
+  }
   UpdateButton();
+  if (!m_button)
+    return;
 
   if (!::Host::IsGameMode())
     return;
@@ -692,14 +709,46 @@ Mode VRModeSwitch::GetMode() const
 
 void VRModeSwitch::UpdateButton()
 {
+  const bool in_vr = GetMode() == Mode::VR;
+  if (m_side_by_side_button)
+  {
+    // VR has its own 3D.
+    m_side_by_side_button->setVisible(!in_vr);
+    switch (Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE))
+    {
+    case 1:
+      m_side_by_side_button->setText(QStringLiteral("SBS"));
+      break;
+    case 2:
+      m_side_by_side_button->setText(QStringLiteral("SBS Full"));
+      break;
+    default:
+      m_side_by_side_button->setText(QStringLiteral("2D"));
+      break;
+    }
+  }
   if (!m_button)
     return;
-  const bool in_vr = GetMode() == Mode::VR;
   m_button->setText(in_vr ? QStringLiteral("FLAT") : QStringLiteral("VR"));
   m_button->setToolTip(in_vr ? tr("Switch to Flat") : tr("Switch to VR"));
   m_button->setEnabled(!IsSwitching());
   // On a desktop there are the settings, but not while a game runs.
   m_button->setVisible(::Host::IsGameMode() || ModeSwitch::IsFlatForAll(GetDisplays()));
+}
+
+// Azahar VR's order: 2D, Side by Side, Side by Side Full Width. With 3D Depth at 0 there would be
+// no 3D to see: 50%, as Azahar VR does.
+void VRModeSwitch::CycleSideBySide()
+{
+  const int next = (std::clamp(Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE), 0, 2) + 1) % 3;
+  {
+    const Config::ConfigChangeCallbackGuard guard;
+    Config::SetBase(Config::GFX_VR_FLAT_SIDE_BY_SIDE, next);
+    if (next != 0 && Config::Get(Config::GFX_VR_SCREEN_DEPTH) < 0.5f)
+      Config::SetBase(Config::GFX_VR_SCREEN_DEPTH, 50.0f);
+  }
+  Config::Save();
+  UpdateButton();
 }
 
 void VRModeSwitch::Poll()

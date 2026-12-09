@@ -34,6 +34,20 @@ enum class State
   LinkOnly,   // only a page to open in a browser
 };
 
+// One edition of a pack (Deluxe X: Purple, Purple Lite...).
+struct Edition
+{
+  std::string id;
+  std::string name;
+  std::string tooltip;
+  u64 size = 0;            // bytes to download, or a disc image's
+  bool downloads = false;  // from the catalogue
+  bool disc = false;       // the player's own disc image: it is a game, not a pack
+  bool installed = false;
+
+  bool operator==(const Edition&) const = default;
+};
+
 struct Item
 {
   std::string id;
@@ -49,6 +63,17 @@ struct Item
   bool recommended = false;
   bool downloads = false;  // switching it on first needs a download
   State state = State::Available;
+  // A pack (Packs.h): its editions, the chosen one, which the rest of the item describes.
+  std::vector<Edition> editions;
+  int edition = 0;
+  std::string link;        // a page for what cannot be downloaded here
+  std::string link_label;  // its button
+  bool add_file = false;   // the player's own zip can be added
+  bool update = false;     // installed, and a newer version is there
+  // A game this pack is for is running: no Update, Remove or Add from File over its files.
+  bool in_use = false;
+  std::string installed_version;  // when known
+  std::string update_version;
 
   bool operator==(const Item&) const = default;
 };
@@ -70,8 +95,21 @@ Result SetEnabled(List list, const std::string& game_id, const std::string& id, 
 // Off, and its files gone.
 Result Remove(List list, const std::string& game_id, const std::string& id);
 
-// Downloads, unpacks and switches on. False while another download runs.
+// Downloads, unpacks and switches on. False while another download runs. A pack's installed edition
+// with a newer version is updated instead (its On or Off stays).
 bool StartInstall(List list, const std::string& game_id, const std::string& id);
+// A pack: the edition its row acts on from now on (saved per pack). Writes a file.
+Result SetEdition(const std::string& game_id, const std::string& pack_id,
+                  const std::string& edition_id);
+// A pack's chosen edition from the player's own archive, which is left where it is. False while
+// another download runs or when the pack takes no file.
+bool StartAddFromFile(const std::string& game_id, const std::string& pack_id, const std::string& path);
+// Whether Add from File takes a file of this name here (zip; 7z and rar where they can be unpacked).
+bool IsPackFileName(const std::string& name);
+// A pack's files are being read by the running game (Item::in_use, at this moment).
+bool IsPackInUse(const std::string& pack_id);
+// Why Update, Remove and Add from File are refused while it is.
+inline constexpr const char* PACK_IN_USE = "Stop the game first, as it reads these files.";
 void CancelInstall();
 
 struct Progress
@@ -91,7 +129,11 @@ struct Progress
   std::string name;
   u64 bytes_done = 0;
   u64 bytes_total = 0;  // 0 unknown
+  int percent = -1;     // of the whole job when it has several steps; -1: from the bytes
   std::string error;    // Failed: one sentence for the player
+
+  // 0-100: 0 until the first value.
+  int Percent() const;
 
   bool operator==(const Progress&) const = default;
 };
@@ -100,6 +142,12 @@ Progress GetProgress();
 // Fetches the catalogue into the cache in the background (one GET per list). Progress is not shown;
 // a later GetItems has the new one. Does nothing within 10 minutes of the last one.
 void RefreshCatalogAsync();
+
+// Asks Retro Rewind's server for its newest version (one small GET) when a pack from it is
+// installed, in the background. Does nothing within 10 minutes of the last one.
+void CheckUpdatesAsync();
+// Changes when a list may have changed under the caller (a new catalogue, an update check).
+u32 GetSerial();
 
 // The Riivolution XML files switched on for a game, for the boot (BootCore).
 std::vector<std::string> GetEnabledRiivolutionXmls(const std::string& game_id);

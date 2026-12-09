@@ -30,13 +30,27 @@
   play, which stops the running game and boots the next in `MainWindow::PlayFromVR`. Covers are loaded on the draw thread,
   and folders are read there (`FileList.*`).
   Nothing is done for it while the tab is closed. Tests are `VRGamesTest`.
-- Display modes are called Stereoscopic 3D and Immersive. 3D Depth (`GFX_VR_SCREEN_DEPTH`) is a
+- Display modes are called Stereoscopic 3D and Immersive. There is no Display row (Azahar VR's layout):
+  the Immersive section's first row, Immersive Mode (a switch), is `GFX_VR_PRESENTATION_MODE`, On
+  Immersive and Off StereoScreen; in Qt it is Off/On in the Immersive group, and Flat (`Vulkan`) is a
+  check box at the top of the VR page. L3 held 1 s toggles it (`L3SwitchesDisplay`, "L3 Switches
+  Immersive Mode"). "Flat" only ever means the desktop window. 3D Depth (`GFX_VR_SCREEN_DEPTH`) is a
   percentage of natural 3D: the shift at infinity is eye distance / screen width
-  (`ScreenPlacement.h` `NaturalShift`), so it follows the headset's IPD and the screen's size.
+  (`ScreenPlacement.h` `NaturalShift`), so it follows the headset's IPD and the screen's size. At 0
+  (`Config::IsVRScreenDepthOff`) it is Off, plain 2D: `ScreenEyeShifts`/`HudEyeShifts` move neither
+  eye, `VideoConfig` turns HUD Depth and Window Parallax off for the video, and the menu greys out
+  Convergence, HUD Depth and Window Parallax. Both eyes are still drawn (the EFB keeps two layers).
 - Mods, patches, cheats and texture packs are `Core/GameMods/` (the catalogue is
   github.com/simplysanatori/gc-wii-game-fixes, shipped in `Data/Sys/GameMods/`). The VR menu's Mods
   tab and the Qt Mods page are its only users. `SetEnabled`/`Remove` read and write files: never call
   them on the XR pacing thread. Tests: `GameModsTest` (two need the Sys folder).
+- Packs (`GameMods/Packs.*`, ported from KartFrame's kartframe-mods) are the catalogue's
+  `native.botovr` block: a row with editions over riivolution entries (Deluxe X), Add from File, and
+  Retro Rewind's own feed (update.rwfc.net) for its install and updates. What was chosen and
+  installed is `<User>/GameMods/Packs/<id>.json`. The bundled block stays when the fetched catalogue
+  has none. `CheckUpdatesAsync` asks the feed only when Retro Rewind is installed, at most every
+  10 minutes; `GetSerial` tells the lists to reload. Tests: `GameModsPacksTest`; its `FeedEndToEnd`
+  runs against a local web server with `BOTOVR_MODS_TEST_URL` and `BOTOVR_MODS_E2E_DIR` (test builds only).
 - The controller diagrams (`FrameUI/PadArt.*`) are line drawings in the look of Azahar for Frame's help; the
   Wii Remote's and Nunchuk's places are measured from photos.
 - Immersive draws at the Internal Resolution setting plus two steps, up to the scale that covers the eye image; Dynamic
@@ -243,7 +257,7 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 - VR / Flat chord (both bumpers, View, Menu; Azahar VR's): `PadFilter` in VR (`vr_flat`, the menu's Switch to Flat),
   `VRModeSwitch::Poll` in Flat (Game Mode), both through `Common/VR/ChordLatch.h` (once per press; after a switch the
   four stay away until all are up, a second into the new mode). Frame controllers only: `PadFilter::SetVrFlatChord(false)`
-  for controllers made into the Frame's. 3D/Immersive is L3 held 1 s and the menu. The VR menu does not vibrate on
+  for controllers made into the Frame's. Immersive Mode is L3 held 1 s and the menu. The VR menu does not vibrate on
   hover (as Azahar VR); grabbing the screen or stats and Edit Controls still pulse.
 - The two screen options of Immersive are defaults, not locks, and bundled game profiles do not replace them.
 - Report a Problem is `UICommon/ProblemReport*` (no Qt; the report, the scrubbing, the zip, the sending),
@@ -270,7 +284,7 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 - Licences: Dolphin's files are GPL-2.0-or-later. Files that follow Azahar for Frame's say GPL-3.0-or-later in their
   first lines (`DynamicResolutionController.h`, `WindowFit.h`, `GameModeWindows.*`, `GameMods/Install.cpp`, `VrMenu.*`, `VrUi.cpp`,
   `games_snapshot.*`, `games_tab.*`, `grid_focus.h`, `cover_art.*`, `PadEdit.*`, `GrabHint.h`, `list_scroll.*`, `ipd_smoother.h`, `cylinder_layer.h`, `window_parallax.h`, `ListNav.h`, `GamepadNavigation.*`,
-  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`, `SelfUpdate/SelfUpdate.*`, `DolphinQt/UpdatePrompt.*`, `vr/UpdateInstaller.kt`; `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
+  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`, `SelfUpdate/SelfUpdate.*`, `DolphinQt/UpdatePrompt.*`, `vr/UpdateInstaller.kt`, `GameMods/Packs.*` and `GameModsPacksTest.cpp` (ported from KartFrame); `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
 - Testing: unit tests (`VRFrameUITest`, `GameModsTest`, `DynamicResolutionTest`), and games on a desktop with a
   simulated headset. Headset results are the owner's to confirm.
 
@@ -283,6 +297,6 @@ possible. I test it on my own Steam Frame.
 - Install: the README names the 0.1.0 tarball `botovr-<version>-linux-arm64.tar.gz` and `scripts/release/install.sh` (args `[--dry-run] [botovr-*-linux-arm64.tar.gz]`; run from the unpacked folder it installs that folder). FrameDrop's manifest is `botovr.framedrop.json`, written by `scripts/release/make-release.sh`. Frametanium Plus adds the app from `simplysanatori/BotoVR`. None of these exist until the first release.
 - Uninstall: `~/botovr/bin/boto-vr-uninstall` (`--migrate`, `--purge`, `--dry-run`, `--yes`); `scripts/release/uninstall.sh` runs it with `--yes`.
 - Art: the cover (`docs/images/cover.jpg`), the app icon (`Data/botovr.png`, `Data/Sys/Resources/botovr_logo*.png`) and the Steam art (`scripts/release/art/`) are all written by `scripts/release/art/source/build.py`; see `scripts/release/art/CREDITS.md`.
-- Credits kept out of the README's short list (full list in `Externals/licenses.md`): Azahar VR (VR menu, Dynamic Resolution, the window in Game Mode, downloads, Super Resolution and Frame Generation); AMD FidelityFX CAS (MIT) and Qualcomm Snapdragon Game Super Resolution 1 (BSD-3-Clause) by way of Azahar VR; lsfg-vk (https://lsfg-vk.dev) and Eden (https://git.eden-emu.dev/eden-emu/eden) (GPL-3.0) for Frame Generation, which reads Lossless Scaling's shaders from the player's own Lossless.dll (none of Lossless Scaling ships); GameTDB (https://www.gametdb.com/) for game names; libretro-thumbnails for covers and banners.
+- Credits kept out of the README's short list (full list in `Externals/licenses.md`): Azahar VR (VR menu, Dynamic Resolution, the window in Game Mode, downloads, Super Resolution and Frame Generation); AMD FidelityFX CAS (MIT) and Qualcomm Snapdragon Game Super Resolution 1 (BSD-3-Clause) by way of Azahar VR; lsfg-vk (https://lsfg-vk.dev) and Eden (https://git.eden-emu.dev/eden-emu/eden) (GPL-3.0) for Frame Generation, which reads Lossless Scaling's shaders from the player's own Lossless.dll (none of Lossless Scaling ships); KartFrame (https://github.com/simplysanatori/KartFrame) (GPL-3.0) for mod packs and Retro Rewind's updates; GameTDB (https://www.gametdb.com/) for game names; libretro-thumbnails for covers and banners.
 - dolphinXR gives the VR modes, VR Patches, Wii Remote motion and some performance switches. Not affiliated with Nintendo, Valve or the Dolphin project.
 - Meta Quest (2, 3, 3S, Pro) and XR Elite (one APK) and PC VR (Linux x86_64, Windows x64) are untested on a headset; see `docs/QUEST.md` and `docs/PCVR.md`.

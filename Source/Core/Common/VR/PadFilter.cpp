@@ -385,7 +385,7 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
   // ---- L3 and R3: the game sees a click as it is, until it becomes the hold ----
   for (const std::size_t hand : {LEFT, RIGHT})
   {
-    // L3 Switches Display off: L3 is only the game's.
+    // L3 Switches Immersive Mode off: L3 is only the game's.
     if (hand == LEFT && !m_l3_switches_display)
     {
       m_stick_holds[hand] = {};

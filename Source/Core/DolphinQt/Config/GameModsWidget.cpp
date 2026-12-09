@@ -4,8 +4,10 @@
 #include "DolphinQt/Config/GameModsWidget.h"
 
 #include <algorithm>
+#include <vector>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QFont>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -25,6 +27,8 @@
 
 #include "DolphinQt/Host.h"
 #include "DolphinQt/QtUtils/ClearLayoutRecursively.h"
+#include "DolphinQt/QtUtils/DolphinFileDialog.h"
+#include "DolphinQt/Settings.h"
 
 namespace
 {
@@ -134,6 +138,8 @@ void GameModsWidget::showEvent(QShowEvent* event)
 {
   QWidget::showEvent(event);
   m_timer->start();
+  // Retro Rewind's newest version, once in a while and only when it is installed.
+  GameMods::CheckUpdatesAsync();
   OnTimer();
 }
 
@@ -154,6 +160,7 @@ void GameModsWidget::SetList(GameMods::List list)
 void GameModsWidget::Reload()
 {
   ClearLayoutRecursively(m_rows);
+  m_serial = GameMods::GetSerial();
   const auto items = GameMods::GetItems(m_list, m_game_id, m_revision);
   for (size_t i = 0; i < items.size(); i++)
   {
@@ -217,11 +224,26 @@ void GameModsWidget::AddRow(const GameMods::Item& item)
     notes->setWordWrap(true);
     text->addWidget(notes);
   }
+  if (!item.editions.empty())
+    AddPackControls(item, text);
   row_layout->addLayout(text, 1);
 
   auto* const controls = new QVBoxLayout;
   const std::string id = item.id;
-  if (item.state == GameMods::State::LinkOnly)
+  const auto chosen = static_cast<size_t>(std::max(item.edition, 0));
+  if (chosen < item.editions.size() && item.editions[chosen].disc)
+  {
+    // A full disc image is a game of its own: its folder goes in the game list.
+    auto* const folder = new QPushButton(tr("Add Folder..."));
+    folder->setToolTip(tr("A full disc image: put it in a folder and add the folder to the game list."));
+    connect(folder, &QPushButton::clicked, this, [this] {
+      const QString dir = DolphinFileDialog::getExistingDirectory(this, tr("Select a Directory"));
+      if (!dir.isEmpty())
+        Settings::Instance().AddPath(dir);
+    });
+    controls->addWidget(folder);
+  }
+  else if (item.state == GameMods::State::LinkOnly)
   {
     auto* const open = new QPushButton(tr("Open Page"));
     const QString homepage = QString::fromStdString(item.homepage);
@@ -261,9 +283,32 @@ void GameModsWidget::AddRow(const GameMods::Item& item)
     });
     controls->addWidget(on);
 
-    if (item.downloads)
+    if (item.update)
+    {
+      auto* const update = new QPushButton(tr("Update"));
+      update->setToolTip(item.in_use ?
+                             tr(GameMods::PACK_IN_USE) :
+                             tr("Gets version %1.").arg(QString::fromStdString(item.update_version)));
+      update->setEnabled(!item.in_use);
+      connect(update, &QPushButton::clicked, this, [this, id] {
+        if (GameMods::IsPackInUse(id))
+          ShowError(tr(GameMods::PACK_IN_USE));
+        else if (!GameMods::StartInstall(m_list, m_game_id, id))
+          ShowError(tr("Another download is already running."));
+        else
+          ShowError({});
+        OnTimer();
+      });
+      controls->addWidget(update);
+    }
+    if (item.downloads || !item.editions.empty())
     {
       auto* const remove = new QPushButton(tr("Remove"));
+      if (item.in_use)
+      {
+        remove->setEnabled(false);
+        remove->setToolTip(tr(GameMods::PACK_IN_USE));
+      }
       connect(remove, &QPushButton::clicked, this, [this, id] {
         const auto result = GameMods::Remove(m_list, m_game_id, id);
         if (result.ok)
@@ -286,6 +331,77 @@ void GameModsWidget::AddRow(const GameMods::Item& item)
   m_rows->addWidget(row);
 }
 
+void GameModsWidget::AddPackControls(const GameMods::Item& item, QVBoxLayout* text)
+{
+  const std::string id = item.id;
+  auto* const row = new QHBoxLayout;
+  if (item.editions.size() > 1)
+  {
+    row->addWidget(new QLabel(tr("Edition")));
+    auto* const edition = new QComboBox;
+    for (size_t i = 0; i < item.editions.size(); ++i)
+    {
+      edition->addItem(QString::fromStdString(item.editions[i].name));
+      edition->setItemData(static_cast<int>(i), QString::fromStdString(item.editions[i].tooltip),
+                           Qt::ToolTipRole);
+    }
+    edition->setCurrentIndex(item.edition);
+    std::vector<std::string> ids;
+    for (const GameMods::Edition& e : item.editions)
+      ids.push_back(e.id);
+    connect(edition, &QComboBox::currentIndexChanged, this, [this, id, ids](int index) {
+      if (index < 0 || static_cast<size_t>(index) >= ids.size())
+        return;
+      const auto result = GameMods::SetEdition(m_game_id, id, ids[static_cast<size_t>(index)]);
+      ShowError(result.ok ? QString{} : QString::fromStdString(result.error));
+      // Not from inside the combo box's own signal.
+      QTimer::singleShot(0, this, [this] { Reload(); });
+    });
+    row->addWidget(edition);
+  }
+  if (item.add_file)
+  {
+    auto* const add = new QPushButton(tr("Add from File..."));
+    const auto chosen = static_cast<size_t>(std::max(item.edition, 0));
+    const bool over = chosen < item.editions.size() && item.editions[chosen].installed;
+    add->setEnabled(!(item.in_use && over));
+    add->setToolTip(item.in_use && over ? tr(GameMods::PACK_IN_USE) :
+                                          tr("Installs this edition from a zip you downloaded."));
+#if defined(_WIN32)
+    const QString filter = tr("Zip Archives (*.zip)");
+#else
+    const QString filter = tr("Archives (*.zip *.7z *.rar)");
+#endif
+    connect(add, &QPushButton::clicked, this, [this, id, filter] {
+      const QString path = DolphinFileDialog::getOpenFileName(this, tr("Add from File"), {}, filter);
+      if (path.isEmpty())
+        return;
+      if (!GameMods::StartAddFromFile(m_game_id, id, path.toStdString()))
+      {
+        ShowError(GameMods::IsPackInUse(id) ?
+                      tr(GameMods::PACK_IN_USE) :
+                      tr("Another install is running, or the file cannot be used."));
+      }
+      else
+        ShowError({});
+      OnTimer();
+    });
+    row->addWidget(add);
+  }
+  if (!item.link.empty())
+  {
+    auto* const link = new QPushButton(item.link_label.empty() ?
+                                           tr("Open the Download Page") :
+                                           QString::fromStdString(item.link_label));
+    link->setToolTip(QString::fromStdString(item.link));
+    const QString url = QString::fromStdString(item.link);
+    connect(link, &QPushButton::clicked, this, [url] { Host::OpenPage(url); });
+    row->addWidget(link);
+  }
+  row->addStretch(1);
+  text->addLayout(row);
+}
+
 void GameModsWidget::OnTimer()
 {
   const GameMods::Progress progress = GameMods::GetProgress();
@@ -295,23 +411,18 @@ void GameModsWidget::OnTimer()
   {
     const QString name = QString::fromStdString(progress.name);
     const bool unpacking = progress.phase == GameMods::Progress::Phase::Unpacking;
-    if (progress.bytes_total != 0)
-    {
-      const u64 percent = std::min<u64>(100, progress.bytes_done * 100 / progress.bytes_total);
-      m_progress_bar->setRange(0, 100);
-      m_progress_bar->setValue(static_cast<int>(percent));
-      const QString percent_text = QString::number(static_cast<qulonglong>(percent));
-      m_progress_label->setText(unpacking ? tr("Unpacking %1: %2%").arg(name, percent_text) :
-                                            tr("Downloading %1: %2%").arg(name, percent_text));
-    }
-    else
-    {
-      m_progress_bar->setRange(0, 0);
-      m_progress_label->setText(unpacking ? tr("Unpacking %1").arg(name) :
-                                            tr("Downloading %1").arg(name));
-    }
+    // Always a number: 0% until the first one.
+    const int percent = progress.Percent();
+    m_progress_bar->setRange(0, 100);
+    m_progress_bar->setValue(percent);
+    const QString percent_text = QString::number(percent);
+    m_progress_label->setText(unpacking ? tr("Unpacking %1: %2%").arg(name, percent_text) :
+                                          tr("Downloading %1: %2%").arg(name, percent_text));
   }
   m_progress_box->setVisible(active);
+  // An update check or the catalogue's refresh finished.
+  if (!active && progress.phase == m_last_phase && GameMods::GetSerial() != m_serial)
+    Reload();
 
   if (progress.phase == m_last_phase)
     return;

@@ -253,6 +253,9 @@ void VideoConfig::Refresh()
   else if (vr_super_resolution == 2)
     sPostProcessingShader = "SuperResolution/SGSR1";
   stereo_per_eye_resolution_full = Config::Get(Config::GFX_STEREO_PER_EYE_RESOLUTION_FULL);
+  vr_flat_side_by_side = 0;
+  ApplyFlatSideBySide(Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE), vr_openxr_enabled,
+                      &stereo_mode, &stereo_per_eye_resolution_full, &vr_flat_side_by_side);
   stereo_depth = Config::Get(Config::GFX_STEREO_DEPTH) *
                  Config::Get(Config::GFX_STEREO_DEPTH_PERCENTAGE) * 0.00001f;
   stereo_convergence = Config::Get(Config::GFX_STEREO_CONVERGENCE) *
@@ -300,6 +303,13 @@ void VideoConfig::Refresh()
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MAX);
   vr_window_parallax = Config::Get(Config::GFX_VR_WINDOW_PARALLAX);
+  // 3D Depth Off: plain 2D. HUD Depth and Window Parallax stay as they are set, but do nothing.
+  if (Config::IsVRScreenDepthOff(vr_screen_depth))
+  {
+    vr_screen_depth = 0.0f;
+    vr_screen_hud_depth = 0.0f;
+    vr_window_parallax = false;
+  }
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);
   vr_toasts = Config::Get(Config::GFX_VR_TOASTS);
   vr_show_stats = Config::Get(Config::GFX_VR_SHOW_STATS);
@@ -386,7 +396,8 @@ void VideoConfig::Refresh()
   vr_foveation_dynamic = Config::Get(Config::GFX_VR_FOVEATION_DYNAMIC);
   vr_efb_foveation = Config::Get(Config::GFX_VR_EFB_FOVEATION);
   vr_smart_efb_foveation = Config::Get(Config::GFX_VR_SMART_EFB_FOVEATION);
-  vr_eye_tracked_foveation = Config::Get(Config::GFX_VR_EYE_TRACKED_FOVEATION);
+  // One row (Foveated Rendering): on, it follows the eyes where the headset and GPU can.
+  vr_eye_tracked_foveation = vr_foveation_level > Config::GFX_VR_FOVEATION_LEVEL_OFF;
   vr_foveation_inner_ring = Config::Get(Config::GFX_VR_FOVEATION_INNER_RING);
   vr_foveation_middle_ring = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RING);
   vr_foveation_middle_rate = Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RATE);
@@ -437,8 +448,20 @@ void VideoConfig::VerifyValidity()
           "Stereoscopic 3D isn't supported by your GPU, support for OpenGL 3.2 is required.",
           10000);
       stereo_mode = StereoMode::Off;
+      vr_flat_side_by_side = 0;
     }
   }
+}
+
+void ApplyFlatSideBySide(int choice, bool openxr, StereoMode* stereo_mode, bool* full_width,
+                         int* flat_side_by_side)
+{
+  if (openxr || (choice != 1 && choice != 2))
+    return;
+  // The presenter's two-layer blit, as the headset's Stereoscopic 3D renders its eyes.
+  *stereo_mode = StereoMode::SBS;
+  *full_width = choice == 2;
+  *flat_side_by_side = choice;
 }
 
 void VideoConfig::Init()

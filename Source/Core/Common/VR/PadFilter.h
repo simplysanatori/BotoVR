@@ -20,7 +20,7 @@
 //   View + Right Bumper, let go: Quick Save. View + Left Bumper held half a second: Quick Load.
 //   View + Right Trigger, let go: Fast Forward on or off.
 //   Both bumpers, then View and Menu: VR or Flat (the Frame's controllers only; ChordLatch.h).
-//   L3 held 1 s: Stereoscopic 3D or Immersive, unless SetL3SwitchesDisplay(false).
+//   L3 held 1 s: Immersive Mode on or off, unless SetL3SwitchesDisplay(false).
 //   R3 held 1 s: reset the screen.
 //
 // A control that did one of these, or was down when the menu closed, stays away from the game
@@ -79,7 +79,7 @@ public:
   // A Menu that did one of these is neither Start nor the VR menu. Off: as above. Kept by Reset.
   void SetMenuChords(bool on) { m_menu_chords = on; }
 
-  // L3 held 1 s: Stereoscopic 3D or Immersive (L3 Switches Display). Off: the hold does nothing
+  // L3 held 1 s: Immersive Mode on or off (L3 Switches Immersive Mode). Off: the hold does nothing
   // and the game keeps the click. Kept by Reset.
   void SetL3SwitchesDisplay(bool on) { m_l3_switches_display = on; }
 

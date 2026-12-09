@@ -209,6 +209,8 @@ private:
                                                      const FrameXr::Input::QuadHit& hit,
                                                      bool* options);
   void OpenFiles(FilePurpose purpose, std::string game);
+  // A pack's edition drop-down: option of the item at pack.
+  void ChooseEdition(int pack, int option);
   void RequestFiles(std::string path);
   void ChooseGamesOption(MenuGames::Popup popup, int option);
   // Says when a download is done, the menu open or not.
@@ -383,6 +385,7 @@ private:
   std::optional<MenuState> m_draw_request;
   bool m_saves_request = false;
   std::optional<int> m_mods_request;
+  u32 m_mods_serial = 0;  // GameMods::GetSerial when the list was asked for
   std::optional<std::pair<std::string, FilePurpose>> m_files_request;
   std::optional<FileListing> m_files;
   std::optional<std::pair<int, std::vector<GameMods::Item>>> m_mods;
