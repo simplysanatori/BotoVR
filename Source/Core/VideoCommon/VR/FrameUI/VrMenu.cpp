@@ -852,11 +852,39 @@ bool IsInstalling(const GameMods::Progress& progress)
 
 std::string FormatProgress(const GameMods::Progress& progress)
 {
-  if (progress.phase == GameMods::Progress::Phase::Unpacking)
-    return "Unpacking";
-  if (progress.bytes_total == 0)
-    return progress.bytes_done > 0 ? FormatSize(progress.bytes_done) : "Starting";
-  return fmt::format("{}%", progress.bytes_done * 100 / progress.bytes_total);
+  const bool unpacking = progress.phase == GameMods::Progress::Phase::Unpacking;
+  // A download of unknown size: what has come.
+  if (!unpacking && progress.percent < 0 && progress.bytes_total == 0 && progress.bytes_done > 0)
+    return FormatSize(progress.bytes_done);
+  return fmt::format("{} · {}%", unpacking ? "Unpacking" : "Downloading", progress.Percent());
+}
+
+// A pack (Deluxe X) has rows of its own under its card: its edition and where to get it.
+struct ModRow
+{
+  enum class Part
+  {
+    Card,
+    Edition,
+    Link,
+  };
+  int item;
+  Part part;
+};
+
+std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
+{
+  std::vector<ModRow> rows;
+  for (int i = 0; i < static_cast<int>(mods.size()); ++i)
+  {
+    const GameMods::Item& item = mods[static_cast<std::size_t>(i)];
+    rows.push_back({i, ModRow::Part::Card});
+    if (item.editions.size() > 1 || item.add_file)
+      rows.push_back({i, ModRow::Part::Edition});
+    if (!item.link.empty())
+      rows.push_back({i, ModRow::Part::Link});
+  }
+  return rows;
 }
 
 void AddMods(Builder* builder, const MenuState& state)
@@ -880,17 +908,65 @@ void AddMods(Builder* builder, const MenuState& state)
   constexpr float GAP = 8.0f;
   constexpr float PITCH = 75.0f;
   constexpr float CARD_H = PITCH - GAP;
-  const int count = static_cast<int>(state.mods.size());
+  const std::vector<ModRow> rows = GetModRows(state.mods);
+  const int count = static_cast<int>(rows.size());
   const int pages = (count + MODS_PER_PAGE - 1) / MODS_PER_PAGE;
   const int page = std::clamp(state.mods_page, 0, pages - 1);
   const bool busy = IsInstalling(state.mods_progress);
+  std::optional<Rect> edition_menu;
   for (int row = 0; row < MODS_PER_PAGE; ++row)
   {
-    const int index = page * MODS_PER_PAGE + row;
-    if (index >= count)
+    const int at = page * MODS_PER_PAGE + row;
+    if (at >= count)
       break;
+    const int index = rows[static_cast<std::size_t>(at)].item;
     const GameMods::Item& item = state.mods[static_cast<std::size_t>(index)];
     const float y = top + PITCH * static_cast<float>(row);
+    if (rows[static_cast<std::size_t>(at)].part != ModRow::Part::Card)
+    {
+      // Label and choices, as a settings row.
+      const Rect rect{LEFT + 20.0f, y, RIGHT - 16.0f, y + CARD_H};
+      if (rows[static_cast<std::size_t>(at)].part == ModRow::Part::Link)
+      {
+        MenuWidget& link = builder->Add(Kind::Button, MenuItem::ModLink);
+        link.index = index;
+        link.rect = {rect.x0, rect.Cy() - 24.0f, rect.x0 + 340.0f, rect.Cy() + 24.0f};
+        link.icon = Icon::kOpenInNew;
+        link.label = item.link_label.empty() ? "Open the Download Page" : item.link_label;
+        link.tooltip = item.link;
+        continue;
+      }
+      MenuWidget& label = builder->Add(Kind::Text, MenuItem::None);
+      label.rect = {rect.x0, rect.y0, rect.x0 + 160.0f, rect.y1};
+      label.label = item.editions.size() > 1 ? "Edition" : "";
+      float right = rect.x1;
+      if (item.editions.size() > 1)
+      {
+        MenuWidget& edition = builder->Add(Kind::Dropdown, MenuItem::ModEdition);
+        edition.index = index;
+        edition.rect = {right - 220.0f, rect.Cy() - 24.0f, right, rect.Cy() + 24.0f};
+        edition.control = edition.rect;
+        const auto chosen = static_cast<std::size_t>(std::max(item.edition, 0));
+        edition.value = chosen < item.editions.size() ? item.editions[chosen].name : "";
+        edition.tooltip = chosen < item.editions.size() ? item.editions[chosen].tooltip : "";
+        edition.active = state.open_mod_edition == index;
+        edition.disabled = busy && state.mods_progress.id == item.id;
+        if (edition.active)
+          edition_menu = edition.rect;
+        right -= 228.0f;
+      }
+      if (item.add_file)
+      {
+        MenuWidget& add = builder->Add(Kind::Button, MenuItem::ModAddFile);
+        add.index = index;
+        add.rect = {right - 176.0f, rect.Cy() - 24.0f, right, rect.Cy() + 24.0f};
+        add.icon = Icon::kFolderOpen;
+        add.label = "Add from File";
+        add.tooltip = "Installs this edition from a zip you downloaded.";
+        add.disabled = busy;
+      }
+      continue;
+    }
     MenuWidget& card = builder->Add(Kind::Mod, MenuItem::None);
     card.index = index;
     card.rect = {LEFT, y, RIGHT, y + CARD_H};
@@ -905,11 +981,21 @@ void AddMods(Builder* builder, const MenuState& state)
       right -= width + 8.0f;
       return w;
     };
+    const auto chosen = static_cast<std::size_t>(std::max(item.edition, 0));
+    const bool disc = chosen < item.editions.size() && item.editions[chosen].disc;
     if (busy && state.mods_progress.id == item.id)
     {
       control(Kind::IconButton, MenuItem::ModCancel, 48.0f).icon = Icon::kClose;
-      MenuWidget& text = control(Kind::Text, MenuItem::None, 104.0f);
+      MenuWidget& text = control(Kind::Text, MenuItem::None, 168.0f);
       text.value = FormatProgress(state.mods_progress);
+    }
+    else if (disc)
+    {
+      // A full disc image is a game of its own: it goes where the games are.
+      MenuWidget& folder = control(Kind::Button, MenuItem::ModAddFolder, 160.0f);
+      folder.icon = Icon::kFolderOpen;
+      folder.label = "Add Folder";
+      folder.tooltip = "A full disc image: put it in a folder and add the folder to Games.";
     }
     else if (item.state == GameMods::State::LinkOnly)
     {
@@ -926,8 +1012,16 @@ void AddMods(Builder* builder, const MenuState& state)
     {
       MenuWidget& on = control(Kind::Switch, MenuItem::ModSwitch, 60.0f);
       on.active = item.state == GameMods::State::On;
-      if (item.downloads)
+      if (item.downloads || !item.editions.empty())
         control(Kind::IconButton, MenuItem::ModRemove, 48.0f).icon = Icon::kRemove;
+      if (item.update)
+      {
+        MenuWidget& update = control(Kind::Button, MenuItem::ModUpdate, 112.0f);
+        update.icon = Icon::kDownload;
+        update.label = "Update";
+        update.tooltip = fmt::format("Gets version {}.", item.update_version);
+        update.disabled = busy;
+      }
     }
     // What is left for the text (the references above do not outlive the next Add).
     builder->Find(Kind::Mod, index)->control = {rect.x0 + 20.0f, rect.y0, right, rect.y1};
@@ -946,6 +1040,17 @@ void AddMods(Builder* builder, const MenuState& state)
     previous.rect = {RIGHT - 176.0f, footer, RIGHT - 128.0f, footer + 48.0f};
     previous.icon = Icon::kArrowBack;
     previous.disabled = page == 0;
+  }
+  if (edition_menu)
+  {
+    const GameMods::Item& item = state.mods[static_cast<std::size_t>(state.open_mod_edition)];
+    std::vector<std::string> names, tooltips;
+    for (const GameMods::Edition& e : item.editions)
+    {
+      names.push_back(e.name);
+      tooltips.push_back(e.tooltip);
+    }
+    AddMenu(builder, *edition_menu, 300.0f, std::move(names), item.edition, tooltips);
   }
   if (state.mods_changed)
   {
@@ -1353,7 +1458,9 @@ void AddFiles(Builder* builder, const MenuState& state)
   back.rect = {LEFT - 4.0f, TOP, LEFT + 44.0f, TOP + 48.0f};
   MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
   headline.rect = {LEFT + 56.0f, TOP, RIGHT - 200.0f, TOP + 48.0f};
-  headline.label = folder ? "Add Folder" : "Use My Own Image";
+  headline.label = folder                                   ? "Add Folder" :
+                   files.purpose == FilePurpose::Archive ? "Add from File" :
+                                                           "Use My Own Image";
   if (folder)
   {
     MenuWidget& add = builder->Add(Kind::Button, MenuItem::FileAdd);
@@ -1406,7 +1513,9 @@ void AddFiles(Builder* builder, const MenuState& state)
     }
     const FileRow& row = listing.rows[static_cast<std::size_t>(w.index)];
     w.label = row.name;
-    w.icon = row.is_folder ? Icon::kFolderOpen : Icon::kPhotoCamera;
+    w.icon = row.is_folder                             ? Icon::kFolderOpen :
+             files.purpose == FilePurpose::Archive ? Icon::kExtension :
+                                                     Icon::kPhotoCamera;
     if (row.games > 0)
       w.value = GameCount(static_cast<std::size_t>(row.games), false);
   }
@@ -1631,7 +1740,10 @@ std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
     AddControls(&builder, state);
     break;
   case MenuTab::Mods:
-    AddMods(&builder, state);
+    if (state.page == MenuPage::Files)
+      AddFiles(&builder, state);
+    else
+      AddMods(&builder, state);
     break;
   case MenuTab::Settings:
     AddSettings(&builder, state);
@@ -1689,7 +1801,7 @@ const MenuWidget* VrMenu::Next(const std::vector<MenuWidget>& widgets, float x, 
 
 std::optional<MenuList> VrMenu::GetList(const MenuState& state)
 {
-  if (state.tab == MenuTab::Games && state.page == MenuPage::Files)
+  if ((state.tab == MenuTab::Games || state.tab == MenuTab::Mods) && state.page == MenuPage::Files)
   {
     const float height = FILE_ROW_H * static_cast<float>(CountFileRows(state.files.listing));
     return MenuList{{FILE_LIST, PANE.x1, height, std::max(0.0f, height - FILE_LIST.H())},
@@ -1941,11 +2053,9 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
       const std::string about = item.notes.empty() ? item.author : item.notes;
       kit->TextMid(t.x0, w.rect.y1 - 20.0f, Type::Tooltip, Tok::kOnSurfaceVariant,
                    kit->Fit(Type::Tooltip, about, t.W()));
-      if (state.mods_progress.id == item.id && IsInstalling(state.mods_progress) &&
-          state.mods_progress.bytes_total > 0)
+      if (state.mods_progress.id == item.id && IsInstalling(state.mods_progress))
       {
-        const float done = static_cast<float>(state.mods_progress.bytes_done) /
-                           static_cast<float>(state.mods_progress.bytes_total);
+        const float done = static_cast<float>(state.mods_progress.Percent()) / 100.0f;
         const Rect bar{w.rect.x0 + 16.0f, w.rect.y1 - 5.0f, w.rect.x1 - 16.0f, w.rect.y1 - 2.0f};
         kit->Fill(bar, 1.5f, Tok::kSurfaceContainerHighest);
         kit->Fill({bar.x0, bar.y0, bar.x0 + bar.W() * std::min(done, 1.0f), bar.y1}, 1.5f,

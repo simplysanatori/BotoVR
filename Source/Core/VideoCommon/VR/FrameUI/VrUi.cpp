@@ -588,6 +588,30 @@ void QueueSupportPage()
     }
   });
 }
+// A pack's download page (Deluxe X's Discord).
+void QueueLinkPage(std::string link)
+{
+  QueueJob([link = std::move(link)](Core::System&) {
+    static std::chrono::steady_clock::time_point s_last;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - s_last < PRESS_AGAIN)
+      return;
+    s_last = now;
+    switch (Common::OpenPage::Open(link))
+    {
+    case Common::OpenPage::Opener::Steam:
+      VrUi::PostAnswer("Opening the Page in Steam");
+      break;
+    case Common::OpenPage::Opener::Xdg:
+      VrUi::PostAnswer("Opening the Page");
+      break;
+    case Common::OpenPage::Opener::Nothing:
+      VrUi::PostAnswer(link.substr(link.find("://") == std::string::npos ? 0 : link.find("://") + 3));
+      break;
+    }
+  });
+}
+
 void QueueControlsPage()
 {
   QueueJob([](Core::System&) {
@@ -929,6 +953,7 @@ void VrUi::RequestSaves()
 
 void VrUi::RequestMods()
 {
+  m_mods_serial = GameMods::GetSerial();
   {
     std::lock_guard lock(m_draw_mutex);
     m_mods_request = m_menu.mods_list;
@@ -1672,7 +1697,8 @@ void VrUi::UseGlobalValues()
 bool VrUi::HasPopup() const
 {
   return m_menu.open_setting != SettingId::None || m_menu.open_scope || m_menu.open_pad_scope ||
-         m_menu.open_pad_profile || m_menu.games.popup != MenuGames::Popup::None;
+         m_menu.open_pad_profile || m_menu.games.popup != MenuGames::Popup::None ||
+         m_menu.open_mod_edition >= 0;
 }
 
 void VrUi::ClosePopup()
@@ -1682,6 +1708,7 @@ void VrUi::ClosePopup()
   m_menu.open_pad_scope = false;
   m_menu.open_pad_profile = false;
   m_menu.games.popup = MenuGames::Popup::None;
+  m_menu.open_mod_edition = -1;
 }
 
 void VrUi::ChoosePadProfile(int option)
@@ -1733,6 +1760,9 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
   if (s_saves_changed.exchange(0) != 0)
     RequestSaves();
   if (s_mods_changed.exchange(0) != 0)
+    RequestMods();
+  // An update check or the catalogue's refresh finished.
+  if (m_menu.tab == MenuTab::Mods && m_menu.mods_list == 0 && GameMods::GetSerial() != m_mods_serial)
     RequestMods();
   if (s_game_starts.exchange(false))
   {
@@ -2110,6 +2140,25 @@ void VrUi::ChooseOption(const SettingRow& row, int option)
   }
 }
 
+void VrUi::ChooseEdition(int pack, int option)
+{
+  const auto index = static_cast<std::size_t>(pack);
+  if (index >= m_menu.mods.size() || option < 0 ||
+      option >= static_cast<int>(m_menu.mods[index].editions.size()) ||
+      option == m_menu.mods[index].edition)
+  {
+    return;
+  }
+  GameMods::Item& item = m_menu.mods[index];
+  item.edition = option;
+  QueueJob([game = SConfig::GetInstance().GetGameID(), id = item.id,
+            edition = item.editions[static_cast<std::size_t>(option)].id](Core::System&) {
+    if (const GameMods::Result result = GameMods::SetEdition(game, id, edition); !result.ok)
+      VrUi::PostToast(result.error, 5000);
+    ++s_mods_changed;
+  });
+}
+
 void VrUi::ChangeMod(const MenuWidget& widget)
 {
   const auto index = static_cast<std::size_t>(widget.index);
@@ -2132,7 +2181,7 @@ void VrUi::ChangeMod(const MenuWidget& widget)
   }
   const GameMods::List list =
       m_menu.mods_list == 0 ? GameMods::List::Mods : GameMods::List::Textures;
-  if (widget.item == MenuItem::ModGet)
+  if (widget.item == MenuItem::ModGet || widget.item == MenuItem::ModUpdate)
   {
     // It looks the mod up in the catalogue's files.
     QueueJob([list, game, id = item.id](Core::System&) {
@@ -2462,7 +2511,8 @@ void VrUi::OpenFiles(FilePurpose purpose, std::string game)
     }
     else if (const char* const home = std::getenv("HOME"))
     {
-      wanted.push_back(std::string(home) + "/Pictures");
+      wanted.push_back(std::string(home) +
+                       (purpose == FilePurpose::Archive ? "/Downloads" : "/Pictures"));
     }
     std::string start = GetFileListStart(wanted);
     std::lock_guard lock(s_files_mutex);
@@ -2641,6 +2691,18 @@ void VrUi::Activate(const MenuWidget& widget, int option)
         RequestFiles(row.path);
         break;
       }
+      if (m_menu.files.purpose == FilePurpose::Archive)
+      {
+        QueueJob([game = SConfig::GetInstance().GetGameID(), pack = m_menu.files.pack,
+                  path = row.path](Core::System&) {
+          if (GameMods::StartAddFromFile(game, pack, path))
+            s_install_started = true;
+          else
+            VrUi::PostToast("Another install is running, or the file cannot be used.", 5000);
+        });
+        m_menu.page = MenuPage::Main;
+        break;
+      }
       QueueCover(m_menu.files.game, CoverChoice::Own, row.path);
       m_menu.page = MenuPage::Main;
     }
@@ -2685,7 +2747,11 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::TabMods:
     m_menu.tab = MenuTab::Mods;
     m_menu.page = MenuPage::Main;
-    QueueJob([](Core::System&) { GameMods::RefreshCatalogAsync(); });
+    // Retro Rewind's newest version too, once in a while and only when it is installed.
+    QueueJob([](Core::System&) {
+      GameMods::RefreshCatalogAsync();
+      GameMods::CheckUpdatesAsync();
+    });
     RequestMods();
     break;
   case MenuItem::TabSettings:
@@ -2713,8 +2779,27 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::ModSwitch:
   case MenuItem::ModGet:
+  case MenuItem::ModUpdate:
   case MenuItem::ModRemove:
     ChangeMod(widget);
+    break;
+  case MenuItem::ModEdition:
+    m_menu.open_mod_edition = m_menu.open_mod_edition == widget.index ? -1 : widget.index;
+    break;
+  case MenuItem::ModAddFile:
+    if (const auto at = static_cast<std::size_t>(widget.index); at < m_menu.mods.size())
+    {
+      OpenFiles(FilePurpose::Archive, {});
+      m_menu.files.pack = m_menu.mods[at].id;
+    }
+    break;
+  case MenuItem::ModAddFolder:
+    m_menu.tab = MenuTab::Games;
+    OpenFiles(FilePurpose::Folder, {});
+    break;
+  case MenuItem::ModLink:
+    if (const auto at = static_cast<std::size_t>(widget.index); at < m_menu.mods.size())
+      QueueLinkPage(m_menu.mods[at].link);
     break;
   case MenuItem::Resume:
     CloseMenu();
@@ -2900,6 +2985,8 @@ void VrUi::Activate(const MenuWidget& widget, int option)
       SetPadScope(SettingScope::Global);
     else if (std::exchange(m_menu.open_pad_profile, false))
       ChoosePadProfile(widget.index);
+    else if (const int pack = std::exchange(m_menu.open_mod_edition, -1); pack >= 0)
+      ChooseEdition(pack, widget.index);
     else if (const auto popup = std::exchange(m_menu.games.popup, MenuGames::Popup::None);
              popup != MenuGames::Popup::None)
     {

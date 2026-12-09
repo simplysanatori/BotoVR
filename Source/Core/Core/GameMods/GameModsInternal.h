@@ -6,6 +6,7 @@
 #pragma once
 
 #include <atomic>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -78,11 +79,14 @@ bool GlobMatch(std::string_view pattern, std::string_view text);
 std::optional<std::string> SafeRelativePath(std::string_view name);
 
 // Everything below returns "" or a sentence for the player.
-// Unpacks a zip into the empty folder dir. Refuses unsafe names and links.
-std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel);
-// zip itself, 7z and rar with bsdtar.
+// Unpacks a zip into the empty folder dir. Refuses unsafe names and links. `progress`: bytes
+// written and all of them, now and then.
+std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel,
+                       const std::function<void(u64, u64)>& progress = {});
+// zip itself, 7z and rar with bsdtar (no progress for those).
 std::string ExtractArchive(const std::string& archive, const std::string& dir,
-                           const std::atomic_bool& cancel);
+                           const std::atomic_bool& cancel,
+                           const std::function<void(u64, u64)>& progress = {});
 // Turns an unpacked texture pack into Load/Textures/<id>: wrapper folders dropped, every gameids
 // file off. dir is on the same disk as the target.
 // Unpacked separate archives into one folder, later files winning.
@@ -119,7 +123,58 @@ std::vector<DiscIO::Riivolution::Patch> GetRiivolutionPatches(const std::string&
 // Where the file of a source is and how big (a network call).
 std::string ResolveSource(const Source& source, std::string* url, u64* size);
 
+// Moves the content of from into to; where both have a folder they are merged, files of from win.
+void MergeTree(const std::string& from, const std::string& to);
+
+// What the worker does with an entry.
+struct Job
+{
+  enum class Kind
+  {
+    Install,  // download, unpack, switch on
+    Update,   // a pack's newer version; its On or Off stays
+    AddFile,  // the player's own archive in place of the download
+  };
+  Kind kind = Kind::Install;
+  Entry entry;
+  std::string game_id;
+  // A pack's: its id, the edition, and the entries of its other editions (switched off when this
+  // one is switched on).
+  std::string pack_id, edition_id;
+  std::vector<std::string> siblings;
+  std::string file;  // AddFile
+};
+
 // The worker (Install.cpp).
 bool StartWorker(const Entry& entry, const std::string& game_id);
+bool StartWorker(const Job& job);
 void StopWorkers();
+void BumpSerial();
+
+// Packs (Packs.cpp) and what they need of the per-game state (GameMods.cpp).
+struct Pack;
+// The bundled packs as the floor, the fetched list's over them.
+std::vector<Pack> LoadPacks();
+// Whether a Riivolution entry is switched on for a game. StateMutex held.
+bool RiivolutionOnLocked(const std::string& game_id, const std::string& entry_id);
+const Pack* FindPack(const std::vector<Pack>& packs, std::string_view id);
+// Whether the list shows this entry as an edition of a pack instead.
+bool InPack(const std::vector<Pack>& packs, std::string_view entry_id);
+// The packs' items for a game. StateMutex held.
+std::vector<Item> PackItemsLocked(const std::vector<Pack>& packs, const std::vector<Entry>& entries,
+                                  const std::string& game_id, u16 revision);
+Result SetPackEnabledLocked(const Pack& pack, const std::vector<Entry>& entries,
+                            const std::string& game_id, bool enabled);
+Result RemovePackLocked(const Pack& pack, const std::vector<Entry>& entries,
+                        const std::string& game_id);
+bool StartPackInstall(const Pack& pack, const std::vector<Entry>& entries,
+                      const std::string& game_id);
+bool StartPackFile(const Pack& pack, const std::vector<Entry>& entries, const std::string& game_id,
+                   const std::string& path);
+Result SetPackEdition(const Pack& pack, const std::string& edition_id);
+// One edition on for a game and the others off, or it off. StateMutex held.
+Result SetEditionEnabledLocked(const Entry& entry, const std::vector<std::string>& siblings,
+                               const std::string& game_id, bool enabled);
+// After the worker: what is installed. StateMutex held.
+void RecordPackInstall(const Job& job);
 }  // namespace GameMods::Internal

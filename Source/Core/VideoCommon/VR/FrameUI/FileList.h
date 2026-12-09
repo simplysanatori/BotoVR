@@ -7,13 +7,14 @@
 #include <utility>
 #include <vector>
 
-// What the VR menu's Add Folder and Use My Own Image show of a folder.
+// What the VR menu's Add Folder, Use My Own Image and Add from File show of a folder.
 namespace VR::UI
 {
 enum class FilePurpose
 {
   Folder,  // sub-folders and how many games are in each
   Image,   // sub-folders and images
+  Archive,  // sub-folders and the archives a mod pack may be (GameMods::IsPackFileName)
 };
 
 struct FileRow

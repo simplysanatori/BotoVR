@@ -74,6 +74,13 @@ check "refuses a HOME other than /home/steamos without BOTOVR_VR_TEST" test "$rc
 # 2. fresh install (as Frametanium: the unpacked folder)
 mkdir -p "$H/.config/botovr" "$H/.local/share/botovr/GC"
 echo cfg > "$H/.config/botovr/Dolphin.ini"; echo save > "$H/.local/share/botovr/GC/card.raw"
+# Mod packs: the edition chosen, and Retro Rewind's files and version (Core/GameMods).
+RR=$H/.local/share/botovr/Load/Riivolution/mkw-retro-rewind
+mkdir -p "$H/.local/share/botovr/GameMods/Packs" "$RR/RetroRewind6" "$RR/riivolution"
+echo '{"edition":"purple-lite"}' > "$H/.local/share/botovr/GameMods/Packs/deluxe-x.json"
+echo 6.13.5 > "$RR/RetroRewind6/version.txt"; echo xml > "$RR/riivolution/RetroRewind6.xml"
+echo '{"entries":{"mkw-retro-rewind":{}}}' > "$H/.local/share/botovr/GameMods/RMCP01.json"
+packs_kept() { test "$(cat "$RR/RetroRewind6/version.txt")" = 6.13.5 -a -f "$RR/riivolution/RetroRewind6.xml" -a -f "$H/.local/share/botovr/GameMods/Packs/deluxe-x.json" -a -f "$H/.local/share/botovr/GameMods/RMCP01.json"; }
 bash "$U/install.sh" > "$T/i1.log" 2>&1; rc=$?
 check "fresh install exits 0" test "$rc" = 0
 for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/sys art/icon.png VERSION COPYING; do check "installed $f" test -e "$APP/$f"; done
@@ -94,6 +101,7 @@ check "the old library is gone" test ! -e "$APP/lib/botovr/libold-extra.so.1"
 check "old share file is gone" test ! -e "$APP/share/botovr/old-extra"
 check "botovr-known-good kept" test "$(cat "$APP/bin/botovr-known-good")" = known
 check "update keeps config and saves" test -f "$H/.config/botovr/Dolphin.ini" -a -f "$H/.local/share/botovr/GC/card.raw" -a -f "$H/.local/share/botovr/GC/other.raw"
+check "install and update keep mod packs" packs_kept
 check "the library is the stage's" cmp -s "$STAGE/lib/botovr/$(ls "$STAGE/lib/botovr" | head -1)" "$APP/lib/botovr/$(ls "$STAGE/lib/botovr" | head -1)"
 
 # 4. refuse while running: a copy of sleep as the installed botovr

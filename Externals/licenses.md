@@ -44,6 +44,8 @@ Dolphin includes or links code of the following third-party software projects:
    [BSD 2-Clause](https://github.com/randy408/libspng/blob/master/LICENSE)
 - [libusb](http://libusb.info/):
    [LGPLv2.1+](https://github.com/libusb/libusb/blob/master/COPYING)
+- [KartFrame](https://github.com/simplysanatori/KartFrame) (mod packs, editions and Retro Rewind's updates in Mods):
+   [GPLv3+](https://github.com/simplysanatori/KartFrame/blob/native/LICENSE)
 - [LLVM](http://llvm.org/):
    [University of Illinois/NCSA Open Source license](http://llvm.org/docs/DeveloperPolicy.html#license)
 - [lsfg-vk](https://lsfg-vk.dev) (Frame Generation's compute chain and Lossless.dll reader, by way of Eden and Azahar VR):

@@ -76,6 +76,11 @@ enum class MenuItem
   ModGet,
   ModCancel,
   ModRemove,
+  ModUpdate,
+  ModEdition,   // a pack's drop-down
+  ModAddFile,   // its Add from File
+  ModLink,      // where to get it
+  ModAddFolder,  // a disc image edition: Games > Add Folder
   ModsPrevious,
   ModsNext,
   ResetScreen,
@@ -121,7 +126,7 @@ enum class MenuPage
   Save,
   Load,
   EditControls,  // on the Controls tab
-  Files,         // on the Games tab: Add Folder, Use My Own Image
+  Files,         // on the Games tab: Add Folder, Use My Own Image; on Mods: Add from File
 };
 
 constexpr int NUM_SLOTS = 10;
@@ -206,6 +211,7 @@ struct MenuFiles
 {
   FilePurpose purpose = FilePurpose::Folder;
   std::string game;  // whose image: its path
+  std::string pack;  // Add from File's
   std::string wanted;  // what is being read
   FileListing listing;
   float scroll = 0.0f;
@@ -268,6 +274,7 @@ struct MenuState
   bool open_pad_scope = false;  // the same on the Controls tab
   bool open_pad_profile = false;
   int pad_profile_page = 0;
+  int open_mod_edition = -1;  // the pack, in mods
 
   MenuItem hover = MenuItem::None;
   MenuItem pressed = MenuItem::None;

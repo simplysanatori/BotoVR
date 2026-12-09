@@ -26,6 +26,7 @@
 #include "Core/ActionReplay.h"
 #include "Core/ConfigLoaders/GameConfigLoader.h"
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/GameMods/Packs.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/PatchEngine.h"
 #include "DiscIO/GameModDescriptor.h"
@@ -440,6 +441,7 @@ struct CachedCatalog
   fs::file_time_type stamp{};
   bool exists = false;
   std::vector<Entry> entries;
+  std::vector<Pack> packs;  // the mods list's native.botovr
   bool parsed = false;
 };
 
@@ -473,6 +475,8 @@ const CachedCatalog& ReadFile(List list, int which, const std::string& path)
       {
         c.entries = std::move(*entries);
         c.parsed = true;
+        if (list == List::Mods)
+          c.packs = ParsePacks(text);
       }
     }
   }
@@ -979,7 +983,7 @@ std::string FindXml(const std::string& dir, const std::string& pattern)
 bool Source::Downloadable() const
 {
   return type == "github_release" || type == "gamebanana" || type == "gdrive" ||
-         type == "gdrive_folder" || type == "https";
+         type == "gdrive_folder" || type == "https" || type == "retro_rewind_feed";
 }
 
 bool Entry::Downloads() const
@@ -1119,6 +1123,25 @@ std::vector<Entry> LoadEntries(List list)
   if (cache.parsed && (!sys.parsed || cache.stamp >= sys.stamp))
     return cache.entries;
   return sys.parsed ? sys.entries : std::vector<Entry>{};
+}
+
+std::vector<Pack> LoadPacks()
+{
+  std::lock_guard lock{s_catalog_mutex};
+  const CachedCatalog& sys = ReadFile(List::Mods, 0, SysCatalogPath(List::Mods));
+  const CachedCatalog& cache = ReadFile(List::Mods, 1, CatalogCachePath(List::Mods));
+  const bool use_cache = cache.parsed && (!sys.parsed || cache.stamp >= sys.stamp);
+  // A fetched list without the block (an older one) does not take the packs away.
+  return MergePacks(sys.parsed ? sys.packs : std::vector<Pack>{},
+                    use_cache ? cache.packs : std::vector<Pack>{},
+                    use_cache  ? cache.entries :
+                    sys.parsed ? sys.entries :
+                                 std::vector<Entry>{});
+}
+
+bool RiivolutionOnLocked(const std::string& game_id, const std::string& entry_id)
+{
+  return GameIdOk(game_id) && LoadState(game_id).entries.contains(entry_id);
 }
 
 Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, bool enabled)
@@ -1299,12 +1322,16 @@ std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
   std::vector<Item> items;
   if (!GameIdOk(game_id))
     return items;
+  const std::vector<Entry> entries = LoadEntries(list);
+  const std::vector<Pack> packs = list == List::Mods ? LoadPacks() : std::vector<Pack>{};
   std::lock_guard lock{StateMutex()};
   const GameState state = LoadState(game_id);
-  for (const Entry& e : LoadEntries(list))
+  if (list == List::Mods)
+    items = PackItemsLocked(packs, entries, game_id, revision);
+  for (const Entry& e : entries)
   {
     if (!Common::Contains(e.game_ids, game_id) ||
-        (!e.revisions.empty() && !Common::Contains(e.revisions, revision)))
+        (!e.revisions.empty() && !Common::Contains(e.revisions, revision)) || InPack(packs, e.id))
       continue;
     Item item;
     item.id = e.id;
@@ -1391,6 +1418,16 @@ static std::optional<Entry> FindEntry(List list, const std::string& game_id, con
 
 Result SetEnabled(List list, const std::string& game_id, const std::string& id, bool enabled)
 {
+  if (list == List::Mods && GameIdOk(game_id))
+  {
+    const std::vector<Pack> packs = LoadPacks();
+    if (const Pack* pack = FindPack(packs, id))
+    {
+      const std::vector<Entry> entries = LoadEntries(List::Mods);
+      std::lock_guard lock{StateMutex()};
+      return SetPackEnabledLocked(*pack, entries, game_id, enabled);
+    }
+  }
   const auto entry = FindEntry(list, game_id, id);
   if (!entry)
     return {false, "That item is not in the list for this game."};
@@ -1400,11 +1437,21 @@ Result SetEnabled(List list, const std::string& game_id, const std::string& id, 
 
 Result Remove(List list, const std::string& game_id, const std::string& id)
 {
+  if (const Progress p = GetProgress(); p.id == id && (p.phase == Progress::Phase::Downloading || p.phase == Progress::Phase::Unpacking))
+    return {false, "Wait for the download to finish first."};
+  if (list == List::Mods && GameIdOk(game_id))
+  {
+    const std::vector<Pack> packs = LoadPacks();
+    if (const Pack* pack = FindPack(packs, id))
+    {
+      const std::vector<Entry> entries = LoadEntries(List::Mods);
+      std::lock_guard lock{StateMutex()};
+      return RemovePackLocked(*pack, entries, game_id);
+    }
+  }
   const auto entry = FindEntry(list, game_id, id);
   if (!entry)
     return {false, "That item is not in the list for this game."};
-  if (const Progress p = GetProgress(); p.id == id && (p.phase == Progress::Phase::Downloading || p.phase == Progress::Phase::Unpacking))
-    return {false, "Wait for the download to finish first."};
   std::lock_guard lock{StateMutex()};
   Result result = SetEnabledLocked(list, game_id, *entry, false);
   if (!entry->Downloads())
@@ -1419,10 +1466,48 @@ Result Remove(List list, const std::string& game_id, const std::string& id)
 
 bool StartInstall(List list, const std::string& game_id, const std::string& id)
 {
+  if (list == List::Mods && GameIdOk(game_id))
+  {
+    const std::vector<Pack> packs = LoadPacks();
+    if (const Pack* pack = FindPack(packs, id))
+      return StartPackInstall(*pack, LoadEntries(List::Mods), game_id);
+  }
   const auto entry = FindEntry(list, game_id, id);
   if (!entry || !entry->Downloads() || entry->LinkOnly())
     return false;
   return StartWorker(*entry, game_id);
+}
+
+Result SetEdition(const std::string& game_id, const std::string& pack_id,
+                  const std::string& edition_id)
+{
+  const std::vector<Pack> packs = LoadPacks();
+  const Pack* pack = FindPack(packs, pack_id);
+  if (!pack || !GameIdOk(game_id))
+    return {false, "That item is not in the list for this game."};
+  std::lock_guard lock{StateMutex()};
+  return SetPackEdition(*pack, edition_id);
+}
+
+bool StartAddFromFile(const std::string& game_id, const std::string& pack_id, const std::string& path)
+{
+  const std::vector<Pack> packs = LoadPacks();
+  const Pack* pack = FindPack(packs, pack_id);
+  return pack && GameIdOk(game_id) && StartPackFile(*pack, LoadEntries(List::Mods), game_id, path);
+}
+
+bool IsPackFileName(const std::string& name)
+{
+  return IsPackArchiveName(name);
+}
+
+int Progress::Percent() const
+{
+  if (percent >= 0)
+    return std::min(percent, 100);
+  if (bytes_total == 0)
+    return 0;
+  return static_cast<int>(std::min<u64>(100, bytes_done * 100 / bytes_total));
 }
 
 std::vector<std::string> GetEnabledRiivolutionXmls(const std::string& game_id)
