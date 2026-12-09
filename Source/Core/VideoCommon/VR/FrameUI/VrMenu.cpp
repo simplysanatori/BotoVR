@@ -441,6 +441,23 @@ void AddHelp(Builder* builder, float y)
   }
 }
 
+// Graphics' first row: Optimize (Optimize.h).
+constexpr int OPTIMIZE_ROWS = 1;
+
+void AddOptimize(Builder* builder, const MenuState& state, float y)
+{
+  if (y + ROW_H <= LIST.y0 || y >= LIST.y1)
+    return;
+  MenuWidget& w = builder->Add(Kind::Action, MenuItem::Optimize);
+  w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
+  w.label = "Optimize";
+  w.value = "Start";
+  w.disabled = !state.settings.has_game;
+  w.tooltip = w.disabled ? "Optimize needs a running game." :
+                           "Watches 10 seconds of play, then sets Internal Resolution and Dynamic "
+                           "Resolution.";
+}
+
 // The menu of a drop-down control, under it or over it.
 // `tooltips`: each option's, or `fallback` for an empty one (none at all when there are none).
 void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std::string> options,
@@ -473,6 +490,11 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
 {
   const std::size_t first = builder->GetCount();
   float y = LIST.y0 - state.scroll[static_cast<std::size_t>(section)];
+  if (section == MenuSection::Graphics)
+  {
+    AddOptimize(builder, state, y);
+    y += ROW_H * OPTIMIZE_ROWS;
+  }
   for (const SettingRow* const row : GetRows(section))
   {
     if (y + ROW_H > LIST.y0 && y < LIST.y1)
@@ -1530,7 +1552,9 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   const std::optional<MenuSection> section = GetSection(state);
   if (!section)
     return std::nullopt;
-  const int help = *section == MenuSection::General ? HELP_ROWS : 0;
+  const int help = *section == MenuSection::General  ? HELP_ROWS :
+                   *section == MenuSection::Graphics ? OPTIMIZE_ROWS :
+                                                       0;
   const float height = ROW_H * static_cast<float>(static_cast<int>(GetRows(*section).size()) + help);
   return MenuList{{LIST, PANE.x1, height, std::max(0.0f, height - LIST.H())}, *section, ROW_H};
 }

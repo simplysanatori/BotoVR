@@ -100,6 +100,7 @@ enum class MenuItem
   FileAdd,
   GamesKey,          // the index is the letter; '\b', '\n': Backspace, Done
   ReportProblem,  // in Settings, General
+  Optimize,       // in Settings, Graphics
   Support,
   Scrollbar,
   Popup,

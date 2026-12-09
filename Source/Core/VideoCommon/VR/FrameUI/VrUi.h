@@ -132,6 +132,8 @@ private:
   void UpdateMenu(const Frame& frame, const Controllers& controllers, float dt);
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
   void UpdateToasts(const Frame& frame);
+  // Optimize's result, once it has one (Optimize.h).
+  void ApplyOptimize();
   void HandleEvents(const PadEvents& events);
 
   void OpenMenu(const Frame& frame);

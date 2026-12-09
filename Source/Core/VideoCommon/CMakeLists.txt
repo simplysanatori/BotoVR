@@ -374,6 +374,8 @@ if(ENABLE_VR)
     VR/PatchHides.h
     VR/Perf/DynamicResolution.cpp
     VR/Perf/DynamicResolution.h
+    VR/Perf/Optimize.cpp
+    VR/Perf/Optimize.h
     VR/Perf/PerfTest.cpp
     VR/Perf/PerfTest.h
     VR/Perf/Stats.cpp

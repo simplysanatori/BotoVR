@@ -35,6 +35,7 @@
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/Perf/Optimize.h"
 #endif
 
 namespace
@@ -769,6 +770,14 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
 
   auto* const performance = AddGroup(tr("Performance"), TWO_EYES, box_layout);
   AddBool(performance, TWO_EYES, Config::GFX_VR_DYNAMIC_RESOLUTION);
+  if (!m_layer)  // it writes the VR menu's scope
+  {
+    auto* const optimize = new QPushButton(tr("Optimize"));
+    optimize->setToolTip(tr("Watches 10 seconds of play in VR, then sets Internal Resolution and "
+                            "Dynamic Resolution."));
+    connect(optimize, &QPushButton::clicked, this, [] { VR::Optimize::Ask(); });
+    AddRow(performance, TWO_EYES, nullptr, optimize);
+  }
   if (!m_layer)  // not per game: these are read once, or are a log
   {
     AddBool(performance, TWO_EYES, Config::GFX_VR_PIN_EMULATION_CORES);

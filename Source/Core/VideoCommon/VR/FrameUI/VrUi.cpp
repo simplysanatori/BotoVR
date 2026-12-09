@@ -56,6 +56,8 @@
 #include "VideoCommon/VR/FrameUI/games_tab.h"
 #include "VideoCommon/VR/FrameUI/ui_sound.h"
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/Perf/DynamicResolution.h"
+#include "VideoCommon/VR/Perf/Optimize.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
 
@@ -587,6 +589,21 @@ VrUi::~VrUi()
     Core::QueueHostJob([](Core::System&) { Perf::SetMeasuring(false); });
 }
 
+// Internal Resolution in the menu's scope, Dynamic Resolution on, and the scale Dynamic Resolution starts
+// the game at (Azahar VR's MenuPanel::ApplyOptimize).
+void VrUi::ApplyOptimize()
+{
+  const std::optional<Optimize::Plan> plan = Optimize::TakePlan();
+  if (!plan)
+    return;
+  ChangeSetting(SettingId::InternalResolution, static_cast<float>(plan->setting));
+  ChangeSetting(SettingId::DynamicResolution, 1.0f);
+  Core::QueueHostJob([setting = plan->setting, scale = plan->scale](Core::System&) {
+    DynamicResolution::Seed(setting, scale);
+  });
+  PostToast(Optimize::ResultMessage(*plan), 4000);
+}
+
 void VrUi::PostToast(std::string text, u32 ms)
 {
   std::lock_guard lock(s_toast_mutex);
@@ -658,6 +675,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
+  ApplyOptimize();
   UpdateToasts(frame);
   if (!m_notice_asked && frame.head_valid)
   {
@@ -2447,6 +2465,11 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::ReportProblem:
     QueueReport();
+    break;
+  case MenuItem::Optimize:
+    CloseMenu();
+    if (!Optimize::Ask())
+      PostToast(Optimize::NO_GAME_MESSAGE, 3000);
     break;
   case MenuItem::Support:
     QueueSupportPage();

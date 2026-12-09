@@ -105,6 +105,7 @@ Changes are for the game's next start.
 
 | Setting | What it does |
 |---|---|
+| **Optimize** | Watches 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
 | **World Scale** | Stereoscopic 3D: higher makes the world smaller |
 | **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
@@ -125,7 +126,7 @@ All are off by default. In the window they are under **Advanced**.
 
 | Setting | What it does | Where |
 |---|---|---|
-| **Dynamic Resolution** | Stereoscopic 3D: up to two steps over **Internal Resolution** while the GPU has room. Immersive is drawn two steps over it (no more than fills the eye image); this steps it down, to the setting at the least, while the GPU is the limit | both |
+| **Dynamic Resolution** | Stereoscopic 3D: up to two steps over **Internal Resolution** while the GPU has room. Immersive is drawn two steps over it (no more than fills the eye image); this steps it down, to the setting at the least, while the GPU is the limit. It remembers each game's level | both |
 | **Pin Emulation Threads** | Keeps the main emulation threads on the fastest CPU cores. From the next game start | both |
 | **Performance Hint** | Asks the VR runtime for high CPU and GPU speed. From the next game start | both |
 | **Non-Blocking EFB Copies** | Does not wait for the GPU when the game copies the picture to memory | both |

@@ -46,6 +46,13 @@ struct Status
 
 // Host thread.
 Status GetStatus();
+
+// Host thread: Optimize's scale for the running game in the display drawn now. Once the floor is
+// `setting`, it is remembered for the game and Dynamic Resolution starts there.
+void Seed(int setting, int scale);
+
+// Immersive's: the first scale that covers the eye image (EyeCeiling). 0: not known.
+int GetEyeCeiling();
 }  // namespace VR::DynamicResolution
 
 #endif  // ENABLE_VR
