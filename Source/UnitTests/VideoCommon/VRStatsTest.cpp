@@ -227,7 +227,8 @@ TEST(VRStats, Text)
   std::vector<std::string> titles;
   for (const StatsGroup& group : groups)
     titles.push_back(group.title);
-  EXPECT_EQ(titles, (std::vector<std::string>{"Game", "Display", "Resolution", "System"}));
+  EXPECT_EQ(titles,
+            (std::vector<std::string>{"Game", "Display", "Resolution", "System", "Limit"}));
 
   stats.resolution.on = false;
   EXPECT_EQ(Find(GetStatsGroups(stats), "Internal Resolution"), "3x (setting 2x)");
