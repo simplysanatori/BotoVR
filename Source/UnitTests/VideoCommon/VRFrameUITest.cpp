@@ -1106,6 +1106,8 @@ TEST(VRFrameUI, DropDownMenu)
   s.section = MenuSection::Graphics;
   s.open_setting = SettingId::InternalResolution;
   s.settings.Set(SettingId::InternalResolution, 2.0f);
+  // Past Frame Generation's three rows, where Internal Resolution was before them.
+  s.scroll[static_cast<std::size_t>(MenuSection::Graphics)] = 3 * 64.0f;
   const auto widgets = VrMenu::Layout(s);
   const auto menu = std::ranges::find(widgets, MenuWidget::Kind::Menu, &MenuWidget::kind);
   ASSERT_NE(menu, widgets.end());
@@ -2234,4 +2236,42 @@ TEST(VRFrameUI, SharpnessWaitsForSuperResolution)
   EXPECT_EQ(GetLock(sharpness, state), Lock::None);
   for (const SettingOption& option : GetSettingRow(SettingId::SuperResolution).options)
     EXPECT_FALSE(option.tooltip.empty()) << option.label;
+}
+
+TEST(VRFrameUI, FrameGenerationWaitsForBlackFrameInsertion)
+{
+  SettingState state;
+  state.scope = SettingScope::Global;
+  const SettingRow& frame_gen = GetSettingRow(SettingId::FrameGen);
+  const SettingRow& flow = GetSettingRow(SettingId::FrameGenFlow);
+  EXPECT_EQ(GetLock(frame_gen, state), Lock::None);
+  EXPECT_EQ(GetLock(flow, state), Lock::FrameGenOff);
+  state.Set(SettingId::FrameGen, 1.0f);
+  EXPECT_EQ(GetLock(flow, state), Lock::None);
+  state.Set(SettingId::MotionClarity, 1.0f);
+  EXPECT_EQ(GetLock(frame_gen, state), Lock::BlackFrameInsertionOn);
+  EXPECT_FALSE(ExplainLock(Lock::BlackFrameInsertionOn, frame_gen).empty());
+  state.immersive = true;
+  EXPECT_EQ(GetLock(frame_gen, state), Lock::ScreenOnly);
+  EXPECT_EQ(frame_gen.options.size(), 6u);
+  for (const SettingOption& option : frame_gen.options)
+    EXPECT_FALSE(option.tooltip.empty()) << option.label;
+  EXPECT_NE(frame_gen.tooltip.find("Lossless Scaling"), std::string::npos);
+  EXPECT_NE(frame_gen.tooltip.find("LSFG"), std::string::npos);
+}
+
+TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
+{
+  MenuState state;
+  state.tab = MenuTab::Settings;
+  state.section = MenuSection::Graphics;
+  const std::vector<MenuWidget> widgets = VrMenu::Layout(state);
+  const auto import = std::ranges::find(widgets, MenuItem::ImportLossless, &MenuWidget::item);
+  ASSERT_NE(import, widgets.end());
+  EXPECT_FALSE(import->tooltip.empty());
+  const auto row = std::ranges::find_if(widgets, [](const MenuWidget& w) {
+    return w.item == MenuItem::Setting && w.index == static_cast<int>(SettingId::FrameGen);
+  });
+  ASSERT_NE(row, widgets.end());
+  EXPECT_GT(import->rect.y0, row->rect.y0);
 }

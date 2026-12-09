@@ -63,6 +63,8 @@ enum class SettingId : int
   ScreenHudDepth,
   WindowParallax,
   MotionClarity,
+  FrameGen,
+  FrameGenFlow,
   InternalResolution,
   DynamicResolution,
   SuperResolution,
@@ -243,6 +245,8 @@ enum class Lock
   CannotCurve,
   NoChromaKey,
   SuperResolutionOff,
+  FrameGenOff,
+  BlackFrameInsertionOn,
 };
 
 const std::vector<SettingRow>& GetSettingRows();

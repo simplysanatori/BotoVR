@@ -307,6 +307,9 @@ const Info<int> GFX_VR_CHROMA_KEY_COLOR{{System::GFX, "VR", "ChromaKeyColor"}, 0
 const Info<int> GFX_VR_SUPER_RESOLUTION{{System::GFX, "VR", "SuperResolution"}, 0};
 const Info<float> GFX_VR_SUPER_RESOLUTION_SHARPNESS{{System::GFX, "VR", "SuperResolutionSharpness"},
                                                     75.0f};
+const Info<int> GFX_VR_FRAME_GEN{{System::GFX, "VR", "FrameGeneration"}, 0};
+const Info<float> GFX_VR_FRAME_GEN_FLOW{{System::GFX, "VR", "FrameGenerationFlowScale"},
+                                        75.0f};
 const Info<bool> GFX_VR_PASSTHROUGH{{System::GFX, "VR", "Passthrough"}, false};
 const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG{
     {System::GFX, "VR", "PassthroughRemoveBlackBackground"}, true};

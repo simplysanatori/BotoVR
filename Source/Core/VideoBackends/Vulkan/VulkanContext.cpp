@@ -808,6 +808,13 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   // Reports every GPU virtual-address bind/unbind so a device fault address can be traced back to
   // the resource that owned it. Diagnostic companion to VK_EXT_device_fault.
   AddExtension(VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME, false);
+
+  // Frame Generation's compute shaders (VKFrameGen), only when it is on at the game's start.
+  if (g_Config.vr_frame_gen != 0)
+  {
+    AddExtension(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME, false);
+    AddExtension(VK_EXT_ROBUSTNESS_2_EXTENSION_NAME, false);
+  }
 #endif
 
   if (!DriverDetails::HasBug(DriverDetails::BUG_BROKEN_DEPTH_CLAMP_CONTROL))
@@ -1008,6 +1015,62 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     use_address_binding = address_binding_features.reportAddressBinding == VK_TRUE;
     address_binding_features.reportAddressBinding = use_address_binding ? VK_TRUE : VK_FALSE;
   }
+  // Frame Generation (VKFrameGen, Lossless Scaling's shaders): what lsfg_chain.c needs.
+  VkPhysicalDeviceShaderFloat16Int8Features float16_features = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
+  VkPhysicalDeviceRobustness2FeaturesEXT robustness2_features = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+  bool use_frame_gen = false;
+#ifdef ENABLE_VR
+  if (g_Config.vr_frame_gen != 0 && m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
+      vkGetPhysicalDeviceFeatures2 &&
+      Common::Contains(m_device_extensions, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME) &&
+      (m_device_info.apiVersion >= VK_API_VERSION_1_2 ||
+       Common::Contains(m_device_extensions, VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)))
+  {
+    VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+    query.pNext = &float16_features;
+    float16_features.pNext = &robustness2_features;
+    vkGetPhysicalDeviceFeatures2(m_physical_device, &query);
+    const char* missing = nullptr;
+    if (!float16_features.shaderFloat16)
+      missing = "shaderFloat16";
+    else if (!query.features.shaderStorageImageExtendedFormats)
+      missing = "shaderStorageImageExtendedFormats";
+    else if (!query.features.shaderStorageImageWriteWithoutFormat)
+      missing = "shaderStorageImageWriteWithoutFormat";
+    else if (!robustness2_features.nullDescriptor)
+      missing = "nullDescriptor";
+    for (const VkFormat format :
+         {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT})
+    {
+      VkFormatProperties props = {};
+      vkGetPhysicalDeviceFormatProperties(m_physical_device, format, &props);
+      constexpr VkFormatFeatureFlags need = VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT |
+                                            VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+      if (!missing && (props.optimalTilingFeatures & need) != need)
+        missing = "storage images with linear filtering";
+    }
+    float16_features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES};
+    robustness2_features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+    if (missing)
+    {
+      WARN_LOG_FMT(VIDEO, "Frame Generation: this GPU lacks {}.", missing);
+    }
+    else
+    {
+      use_frame_gen = true;
+      float16_features.shaderFloat16 = VK_TRUE;
+      robustness2_features.nullDescriptor = VK_TRUE;
+      device_features.shaderStorageImageExtendedFormats = VK_TRUE;
+      device_features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
+    }
+  }
+  else if (g_Config.vr_frame_gen != 0)
+  {
+    WARN_LOG_FMT(VIDEO, "Frame Generation: this GPU lacks VK_EXT_robustness2 or float16.");
+  }
+#endif
   if (use_fragment_density_map)
   {
     fdm_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT;
@@ -1017,7 +1080,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
         m_device_info.fragmentDensityMapNonSubsampled ? VK_TRUE : VK_FALSE;
   }
   if (use_multiview || use_timeline_semaphore || use_fragment_density_map || use_device_fault ||
-      use_address_binding)
+      use_address_binding || use_frame_gen)
   {
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.features = device_features;
@@ -1052,6 +1115,13 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       InsertIntoChain(&features2, &device_fault_features);
       m_device_fault_enabled = true;
       INFO_LOG_FMT(VIDEO, "Vulkan: Enabling VK_EXT_device_fault diagnostics.");
+    }
+    if (use_frame_gen)
+    {
+      InsertIntoChain(&features2, &float16_features);
+      InsertIntoChain(&features2, &robustness2_features);
+      m_frame_gen_enabled = true;
+      INFO_LOG_FMT(VIDEO, "Vulkan: Enabling the features of Frame Generation.");
     }
     if (use_address_binding)
     {

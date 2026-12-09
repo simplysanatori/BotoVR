@@ -485,6 +485,20 @@ void AddOptimize(Builder* builder, const MenuState& state, float y)
                            "Resolution.";
 }
 
+// Under Frame Generation: Import Lossless.dll (VR/FrameGen.h).
+constexpr int IMPORT_ROWS = 1;
+
+void AddImportLossless(Builder* builder, float y)
+{
+  if (y + ROW_H <= LIST.y0 || y >= LIST.y1)
+    return;
+  MenuWidget& w = builder->Add(Kind::Action, MenuItem::ImportLossless);
+  w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
+  w.label = "Import Lossless.dll";
+  w.value = "Import";
+  w.tooltip = "Copies Lossless.dll from your Lossless Scaling in Steam, for Frame Generation.";
+}
+
 // The menu of a drop-down control, under it or over it.
 // `tooltips`: each option's, or `fallback` for an empty one (none at all when there are none).
 void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std::string> options,
@@ -527,6 +541,11 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     if (y + ROW_H > LIST.y0 && y < LIST.y1)
       AddRow(builder, state, *row, y);
     y += ROW_H;
+    if (row->id == SettingId::FrameGen)
+    {
+      AddImportLossless(builder, y);
+      y += ROW_H * IMPORT_ROWS;
+    }
   }
   if (section == MenuSection::General)
     AddHelp(builder, state, y);
@@ -1599,7 +1618,7 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   if (!section)
     return std::nullopt;
   const int help = *section == MenuSection::General  ? HELP_ROWS :
-                   *section == MenuSection::Graphics ? OPTIMIZE_ROWS :
+                   *section == MenuSection::Graphics ? OPTIMIZE_ROWS + IMPORT_ROWS :
                                                        0;
   const float height = ROW_H * static_cast<float>(static_cast<int>(GetRows(*section).size()) + help);
   return MenuList{{LIST, PANE.x1, height, std::max(0.0f, height - LIST.H())}, *section, ROW_H};

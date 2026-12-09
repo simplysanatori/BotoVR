@@ -105,6 +105,7 @@ enum class MenuItem
   ControlsLink,
   About,
   Optimize,       // in Settings, Graphics
+  ImportLossless,  // in Settings, Graphics, under Frame Generation
   Support,
   Scrollbar,
   Popup,

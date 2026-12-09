@@ -324,6 +324,11 @@ void VideoConfig::Refresh()
   vr_use_xr_pacing_thread = Config::Get(Config::GFX_VR_USE_XR_PACING_THREAD);
   vr_eager_heartbeat = Config::Get(Config::GFX_VR_EAGER_HEARTBEAT);
   vr_motion_clarity = Config::Get(Config::GFX_VR_MOTION_CLARITY);
+  // Frame Generation: Stereoscopic 3D only, and Black Frame Insertion comes first (the menu says so).
+  vr_frame_gen = vr_openxr_enabled && vr_stereo_screen && !vr_motion_clarity ?
+                     std::clamp(Config::Get(Config::GFX_VR_FRAME_GEN), 0, 5) :
+                     0;
+  vr_frame_gen_flow = std::clamp(Config::Get(Config::GFX_VR_FRAME_GEN_FLOW), 25.0f, 100.0f) / 100.0f;
   vr_dynamic_resolution = Config::Get(Config::GFX_VR_DYNAMIC_RESOLUTION);
   vr_performance_hint = Config::Get(Config::GFX_VR_PERFORMANCE_HINT);
   vr_async_efb_copies = Config::Get(Config::GFX_VR_ASYNC_EFB_COPIES);
