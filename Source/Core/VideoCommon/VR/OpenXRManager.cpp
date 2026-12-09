@@ -2518,11 +2518,14 @@ bool OpenXRManager::InitializeInputActions()
   }
 
 #ifdef BOTOVR_STEAMVR
-  INFO_LOG_FMT(OPENXR, "OpenXR: Input action system initialized — action set 'botovr_input', "
+  constexpr const char* input_action_set_name = "botovr_input";
 #else
-  INFO_LOG_FMT(OPENXR, "OpenXR: Input action system initialized — action set 'dolphin_input', "
+  constexpr const char* input_action_set_name = "dolphin_input";
 #endif
-                        "spaces created for both hands.");
+  INFO_LOG_FMT(OPENXR,
+               "OpenXR: Input action system initialized — action set '{}', "
+               "spaces created for both hands.",
+               input_action_set_name);
   return true;
 }
 
