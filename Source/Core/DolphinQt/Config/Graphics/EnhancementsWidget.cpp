@@ -209,11 +209,11 @@ void EnhancementsWidget::CreateWidgets()
 
   main_layout->addWidget(enhancements_box);
 
-  // Flat's Side by Side: Stereoscopic 3D's eyes in the window, as Azahar VR's Stereoscopy group.
-  // Not per game (Azahar VR's isn't either).
+  // Flat's Side by Side: Stereoscopic 3D's eyes in the window, as Azahar VR's Stereoscopy group
+  // (named Stereoscopic 3D here). Not per game (Azahar VR's isn't either).
   if (m_game_layer == nullptr)
   {
-    auto* const stereoscopy_box = new QGroupBox(tr("Stereoscopy"));
+    auto* const stereoscopy_box = new QGroupBox(tr("Stereoscopic 3D"));
     auto* const stereoscopy_layout = new QGridLayout();
     stereoscopy_box->setLayout(stereoscopy_layout);
     stereoscopy_layout->setColumnStretch(1, 1);
