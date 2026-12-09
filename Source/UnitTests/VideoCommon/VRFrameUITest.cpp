@@ -589,8 +589,8 @@ TEST(VRFrameUI, MainPage)
       if (w.kind == MenuWidget::Kind::Tile)
         tiles.push_back(w.item);
     }
-    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::SaveState,
-                                  MenuItem::LoadState, MenuItem::Screenshot, MenuItem::Restart,
+    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::Screenshot,
+                                  MenuItem::SaveState, MenuItem::LoadState, MenuItem::Restart,
                                   wii ? MenuItem::Home : MenuItem::FastForward, MenuItem::Stop}));
     const auto flat = std::ranges::find(widgets, MenuItem::SwitchToFlat, &MenuWidget::item);
     const auto resume = std::ranges::find(widgets, MenuItem::Resume, &MenuWidget::item);

@@ -371,7 +371,7 @@ TEST(VRStats, Tab)
       EXPECT_NE(w.kind, MenuWidget::Kind::Scrollbar);
     }
     EXPECT_EQ(settings, (std::vector{SettingId::ShowStats, SettingId::StatsPosition}));
-    EXPECT_EQ(rows, has_stats ? 14u : 0u);
+    EXPECT_EQ(rows, has_stats ? 15u : 0u);
     EXPECT_EQ(std::ranges::find(widgets, "No Stats Yet", &MenuWidget::label) != widgets.end(),
               !has_stats);
 
