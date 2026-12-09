@@ -1333,7 +1333,6 @@ void VrUi::UpdateMenuGrab(const Frame& frame, const Controllers& controllers)
       {
         m_menu_grab_hand = hand;
         m_menu_grab_local = Transform(Inverse(aim), m_menu_pose.position);
-        m_manager->PulseHaptics(i);
         break;
       }
       // A screen behind the menu: held as in a game (UpdateGrab), the menu away until let go.
