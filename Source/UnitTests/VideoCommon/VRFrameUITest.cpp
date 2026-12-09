@@ -1849,6 +1849,15 @@ TEST(VRFrameUI, HeldMenuFollowsTheHandAndFacesTheHead)
   EXPECT_NEAR(Length(held.position - head), GrabRules::MENU_FARTHEST, 1e-4f);
 }
 
+TEST(VRFrameUI, MenuOpensBeforeTheScreen)
+{
+  using namespace VR::UI::GrabRules;
+  EXPECT_FLOAT_EQ(MenuOpenDistance(std::nullopt), 1.2f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(3.0f), 1.2f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(1.2f), 1.0f);
+  EXPECT_FLOAT_EQ(MenuOpenDistance(0.5f), 0.6f);
+}
+
 TEST(VRFrameUI, MoveScreensStickIsADpad)
 {
   using GrabRules::DpadOfStick;

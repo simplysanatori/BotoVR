@@ -17,6 +17,16 @@ namespace VR::UI::GrabRules
 {
 // The menu held by a grip: not into the head, nor out of reach of the beams' clicks.
 constexpr float MENU_NEAREST = 0.6f;
+// Where the menu opens: 1.2 m ahead, or 0.2 m nearer than the screen, not nearer than MENU_NEAREST.
+// Its size goes with its distance, so it looks the same. Azahar VR's EnterMenu.
+constexpr float MENU_OPEN_DISTANCE = 1.2f;
+inline float MenuOpenDistance(std::optional<float> screen)
+{
+  if (!screen)
+    return MENU_OPEN_DISTANCE;
+  return std::clamp(std::min(MENU_OPEN_DISTANCE, *screen - 0.2f), MENU_NEAREST,
+                    MENU_OPEN_DISTANCE);
+}
 constexpr float MENU_FARTHEST = 3.0f;
 
 // Where the menu is while a hand holds it: kept at `local` in that hand's aim space, turned to the

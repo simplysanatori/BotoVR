@@ -1174,7 +1174,10 @@ void VrUi::OpenMenu(const Frame& frame)
 {
   if (m_menu_open || !frame.head_valid)
     return;
-  const float distance = NearerThanScreen(MENU_DISTANCE);
+  std::optional<float> screen;
+  if (frame.has_screen)
+    screen = Length(m_manager->GetScreenQuad().pose.position - frame.head.position);
+  const float distance = GrabRules::MenuOpenDistance(screen);
   m_menu_scale = distance / MENU_DISTANCE;
   m_menu_pose = PlaceAhead(distance, MENU_DROP * m_menu_scale);
   m_menu_open = true;
