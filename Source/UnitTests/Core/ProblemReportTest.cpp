@@ -34,6 +34,8 @@
 #include "UICommon/ProblemReport.h"
 #include "UICommon/ProblemReportSend.h"
 
+#include "report_environment.h"
+
 #include <gtest/gtest.h>
 
 namespace
@@ -556,7 +558,7 @@ TEST(ProblemReport, EnvelopeBytes)
   report.logs.push_back({"boto-vr-launcher.log", "one\ntwo\n", 2});
   const std::string text = ReportText(report);
   const std::string event =
-      R"({"environment":"development","event_id":"0123","extra":{"note":"Hi \"you\"",)"
+      R"({"environment":")" BOTOVR_TEST_REPORT_ENVIRONMENT R"(","event_id":"0123","extra":{"note":"Hi \"you\"",)"
       R"("system":"SteamOS","version":"0.9.0 a"},"level":"warning",)"
       R"("message":{"formatted":"Hi \"you\""},"platform":"native","release":"botovr@0.9.0",)"
       R"("sdk":{"name":"botovr","settings":{"infer_ip":"never"},"version":"1"},"server_name":"",)"

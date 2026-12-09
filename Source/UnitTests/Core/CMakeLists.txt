@@ -7,6 +7,16 @@ add_dolphin_test(GameModsTest GameModsTest.cpp)
 add_dolphin_test(GameCoversTest GameCoversTest.cpp)
 add_dolphin_test(ModeSwitchTest ModeSwitchTest.cpp)
 add_dolphin_test(ProblemReportTest ProblemReportTest.cpp)
+# The environment a report names (UICommon): "production" in a release build. CI's versioned PC
+# builds are release builds and run these tests too.
+if(BOTOVR_RELEASE_BUILD)
+  set(BOTOVR_TEST_REPORT_ENVIRONMENT production)
+else()
+  set(BOTOVR_TEST_REPORT_ENVIRONMENT development)
+endif()
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/report_environment/report_environment.h"
+     CONTENT "#define BOTOVR_TEST_REPORT_ENVIRONMENT \"@BOTOVR_TEST_REPORT_ENVIRONMENT@\"\n" @ONLY)
+target_include_directories(ProblemReportTest PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/report_environment")
 add_dolphin_test(SelfUpdateTest SelfUpdateTest.cpp)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_dolphin_test(CrashRecordTest CrashRecordTest.cpp)
