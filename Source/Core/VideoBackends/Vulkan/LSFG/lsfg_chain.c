@@ -315,7 +315,7 @@ typedef struct {
     uint32_t pad[3];
 } lconst;
 
-_Static_assert(sizeof(lconst) == 48, "LsfgConstants");
+typedef char lconst_size_check[(sizeof(lconst) == 48) ? 1 : -1];
 
 static VkDeviceSize ubo_get(lsfg_chain* c, float flow_scale, float ts, int fi, int fis) {
     for (int i = 0; i < c->nubo; i++) {
