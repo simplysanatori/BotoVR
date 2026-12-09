@@ -1,5 +1,5 @@
-// Copyright Azahar for Frame contributors
-// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright 2026 AzaharVR contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "DolphinQt/UpdatePrompt.h"
 
@@ -21,6 +21,8 @@
 #include "Core/Core.h"
 #include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/System.h"
+
+#include "DolphinQt/Settings.h"
 
 namespace UpdatePrompt
 {
@@ -54,8 +56,12 @@ void ShowFailure(QWidget* window, SelfUpdate::Failure failure)
 // (SelfUpdate::Shutdown).
 void Download(QWidget* window)
 {
-  if (SelfUpdate::Press() != SelfUpdate::Pressed::Started)
+  // Press is Update or Cancel by the phase: the VR menu may have started it meanwhile.
+  if (SelfUpdate::GetView().phase != SelfUpdate::Phase::Available ||
+      SelfUpdate::Press() != SelfUpdate::Pressed::Started)
+  {
     return;
+  }
   const u32 failures = SelfUpdate::GetView().failures;
 
   auto* box = new QProgressDialog(Tr("Downloading Update · 0%"), Tr("Cancel"), 0, 100, window);
@@ -70,9 +76,18 @@ void Download(QWidget* window)
   auto* timer = new QTimer(box);
   QObject::connect(box, &QProgressDialog::canceled, box, [box, timer] {
     timer->stop();
-    // Cancel: the download stops and the update is offered again.
-    if (SelfUpdate::GetView().phase != SelfUpdate::Phase::Ready)
+    // Cancel: the download stops and the update is offered again. Only while it runs: Press on
+    // an update offered again would start it.
+    switch (SelfUpdate::GetView().phase)
+    {
+    case SelfUpdate::Phase::Downloading:
+    case SelfUpdate::Phase::Verifying:
+    case SelfUpdate::Phase::Extracting:
       SelfUpdate::Press();
+      break;
+    default:
+      break;
+    }
     box->close();
   });
   QObject::connect(timer, &QTimer::timeout, box, [box, timer, window, failures] {
@@ -118,7 +133,7 @@ void Prompt(QWidget* window)
     return;
   // As Azahar VR's: not over a game or a window that is not on screen; dropped for this run (the
   // VR menu's Games tab still has it).
-  if (!window->isVisible() || window->isMinimized() ||
+  if (Settings::Instance().IsBatchModeEnabled() || !window->isVisible() || window->isMinimized() ||
       Core::GetState(Core::System::GetInstance()) != Core::State::Uninitialized ||
       QApplication::activeModalWidget())
   {
