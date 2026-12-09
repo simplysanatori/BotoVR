@@ -5,6 +5,7 @@
 #include <cmath>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <fmt/format.h>
@@ -573,6 +574,54 @@ TEST(VRFrameUI, NaturalShiftIsTheEyesApartAtInfinity)
   EXPECT_NEAR(apart(CONVERGENCE), 0.0f, 1e-6f);
   for (const float w : {10.0f, 40.0f, 200.0f})
     EXPECT_NEAR(DISTANCE / (1.0f - apart(w) / EYES), DISTANCE * w / CONVERGENCE, 1e-2f);
+}
+
+TEST(VRFrameUI, FlatSideBySideHasStereoscopic3DsEyes)
+{
+  // Without a headset: the headset's screen (Screen Size high, the game's shape) and its fallback
+  // eyes, so the window gets the eyes a headset with those would.
+  constexpr float HEIGHT = 1.5f, ASPECT = 16.0f / 9.0f, EYES = 0.065f;
+  EXPECT_FLOAT_EQ(FlatNaturalShift(HEIGHT, ASPECT, EYES), NaturalShift(EYES, HEIGHT * ASPECT));
+  EXPECT_EQ(FlatNaturalShift(0.0f, ASPECT, EYES), 0.0f);
+  EXPECT_EQ(FlatNaturalShift(HEIGHT, 0.0f, EYES), 0.0f);
+  EXPECT_EQ(Config::GFX_VR_FLAT_SIDE_BY_SIDE.GetDefaultValue(), 0);
+
+  struct Resolved
+  {
+    StereoMode mode;
+    bool full;
+    int flat;
+  };
+  const auto apply = [](int choice, bool openxr, Resolved before) {
+    ApplyFlatSideBySide(choice, openxr, &before.mode, &before.full, &before.flat);
+    return before;
+  };
+  // Off, an unknown value and VR leave what was resolved before: the old hotkeys' TAB, an
+  // OpenXR display's mode, the upstream Full Resolution setting.
+  for (const auto& [choice, openxr] :
+       {std::pair{0, false}, std::pair{3, false}, std::pair{-1, false}, std::pair{1, true},
+        std::pair{2, true}})
+  {
+    const Resolved r = apply(choice, openxr, {StereoMode::TAB, true, 0});
+    EXPECT_EQ(r.mode, StereoMode::TAB);
+    EXPECT_TRUE(r.full);
+    EXPECT_EQ(r.flat, 0);
+  }
+  Resolved r = apply(1, false, {StereoMode::Off, true, 0});
+  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_FALSE(r.full);  // each eye half the width
+  EXPECT_EQ(r.flat, 1);
+  r = apply(2, false, {StereoMode::Off, false, 0});
+  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_TRUE(r.full);
+  EXPECT_EQ(r.flat, 2);
+
+  // Stereoscopic 3D's depth, HUD Depth and Convergence follow it, and nothing else does.
+  VideoConfig config;
+  EXPECT_FALSE(config.StereoscopicEyes());
+  config.vr_flat_side_by_side = 2;
+  EXPECT_TRUE(config.StereoscopicEyes());
+  EXPECT_FALSE(config.VRSessionActive());
 }
 
 TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)

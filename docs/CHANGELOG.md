@@ -14,6 +14,7 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 - **Background**: Black, Passthrough or Chroma Key, with **Key Colour**
 - **Aspect Ratio**: 21:9, 16:10 and 3:2 as well
 - **HUD Depth** and **Window Parallax** in Stereoscopic 3D
+- **Stereoscopic 3D Mode** in Flat: **Side by Side** or **Side by Side Full Width**
 - **World Scale** in Immersive: hold a grip and push the stick up or down
 
 **VR menu**

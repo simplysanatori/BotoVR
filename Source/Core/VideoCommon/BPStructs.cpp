@@ -314,7 +314,7 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
       // VR: a pane copied whole to a texture is a render target for the viewport classifier
       // (Immersive, and HUD Depth in Stereoscopic 3D).
       if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR ||
-          (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f))
+          (g_ActiveConfig.StereoscopicEyes() && g_ActiveConfig.vr_screen_hud_depth != 0.0f))
       {
         VR::NotifyVRTextureCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
       }
@@ -374,7 +374,7 @@ static void BPWritten(PixelShaderManager& pixel_shader_manager, XFStateManager& 
         }
         VR::NotifyVRXFBCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);
       }
-      else if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.vr_screen_hud_depth != 0.0f)
+      else if (g_ActiveConfig.StereoscopicEyes() && g_ActiveConfig.vr_screen_hud_depth != 0.0f)
       {
         // HUD Depth tells render targets from the HUD by the frame too.
         VR::NotifyVRXFBCopyRegion(srcRect.left, srcRect.top, srcRect.right, srcRect.bottom);

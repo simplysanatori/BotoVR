@@ -227,6 +227,9 @@ extern const Info<float> GFX_VR_SCREEN_HUD_DEPTH;
 // Stereoscopic 3D: the head's sideways move is added to both eyes' 3D shift, so the screen acts like
 // a window.
 extern const Info<bool> GFX_VR_WINDOW_PARALLAX;
+// Flat, with no headset: Stereoscopic 3D's two eyes in the window (Azahar VR's Stereoscopic 3D
+// Mode). 0 Off, 1 Side by Side (each eye half the width), 2 Side by Side Full Width. VR ignores it.
+extern const Info<int> GFX_VR_FLAT_SIDE_BY_SIDE;
 extern const Info<bool> GFX_VR_POINTER_BEAMS;
 extern const Info<bool> GFX_VR_TOASTS;
 extern const Info<bool> GFX_VR_MENU_PAUSES_GAME;

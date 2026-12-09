@@ -61,6 +61,9 @@ private:
   ConfigBool* m_disable_copy_filter;
   ConfigBool* m_arbitrary_mipmap_detection;
   ConfigBool* m_hdr;
+  // Stereoscopy (Flat's Side by Side): the global settings only.
+  ConfigChoice* m_flat_side_by_side = nullptr;
+  ConfigFloatSlider* m_flat_3d_depth = nullptr;
 
   Config::Layer* m_game_layer = nullptr;
 };

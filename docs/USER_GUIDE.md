@@ -167,6 +167,8 @@ The game starts again in the other mode and goes on where it was, which takes a 
 - It does not work in RetroAchievements' Hardcore Mode, during NetPlay or with a recording.
 - If the game cannot go on where it was, its state is kept in `StateSaves` as `<game ID>.mode-switch.sav`: **Emulation** > **Load State** > **Load State from File**.
 
+In Flat, **Stereoscopic 3D Mode** (**Graphics** > **Enhancements**, or the **2D** button in the menu bar) shows Stereoscopic 3D's two eyes side by side in the window, for a 3D TV or 3D glasses. It works without a headset. Its 3D is set for the headset's screen (**Screen Size**) and a 65 mm IPD.
+
 ## Autosave
 
 It saves every few minutes of play, when the VR menu opens and when you close the game. Load one in the VR menu. It is off by default.

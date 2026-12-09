@@ -1182,8 +1182,8 @@ void HotkeyScheduler::Run()
       CheckGBAHotkeys();
     }
 
-    // Stereoscopic 3D in the headset has its own depth, a percentage.
-    const bool vr_screen = g_ActiveConfig.vr_stereo_screen;
+    // Stereoscopic 3D (in the headset, or Flat's Side by Side) has its own depth, a percentage.
+    const bool vr_screen = g_ActiveConfig.StereoscopicEyes();
     const auto& depth_setting = vr_screen ? Config::GFX_VR_SCREEN_DEPTH : Config::GFX_STEREO_DEPTH;
     const float depth_step = vr_screen ? 5.0f : 1.0f;
     const auto stereo_depth = Config::Get(depth_setting);

@@ -50,6 +50,9 @@ public:
 #ifdef ENABLE_VR
   bool BeginOpenXRStopConfirmation(std::string_view text, bool* started_frame_thread);
   void EndOpenXRStopConfirmation(bool started_frame_thread);
+  // Width over height of the screen in the headset (Flat and Stereoscopic 3D), and of each eye of
+  // Flat's Side by Side.
+  float CalculateOpenXRScreenAspect() const;
 #endif
 
   void ConfigChanged(u32 changed_bits);
@@ -139,8 +142,6 @@ private:
   void PrepareNextOpenXRFrame();
   void BlitCurrentSourceToOpenXREyes(const AbstractTexture* source_texture,
                                      const MathUtil::Rectangle<int>& source_rc);
-  // Width over height of the screen in the headset (Flat and Stereoscopic 3D).
-  float CalculateOpenXRScreenAspect() const;
   // Flat mono panel path: blit the mono XFB into the flat swapchain image and set the quad aspect.
   void BlitCurrentSourceToOpenXRFlat(const AbstractTexture* source_texture,
                                      const MathUtil::Rectangle<int>& source_rc);

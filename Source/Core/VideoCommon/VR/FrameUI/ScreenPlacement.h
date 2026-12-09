@@ -49,6 +49,13 @@ constexpr float NaturalShift(float eye_distance, float width)
   return eye_distance / width;
 }
 
+// Flat's Side by Side, with no headset: natural 3D for the headset's screen, `height` metres high
+// (Screen Size) and `aspect` wide, seen with eyes `eye_distance` metres apart.
+constexpr float FlatNaturalShift(float height, float aspect, float eye_distance)
+{
+  return height > 0.0f && aspect > 0.0f ? NaturalShift(eye_distance, height * aspect) : 0.0f;
+}
+
 // HUD Depth (Stereoscopic 3D): how far the right eye's 2D HUD moves right, in NDC (the left eye's
 // the same to the left), for `hud_depth` in percent of the natural shift: above 0 it is farther
 // than the screen, below 0 nearer. -50 to 50: at 50 it is twice as far as the screen, at -50 two

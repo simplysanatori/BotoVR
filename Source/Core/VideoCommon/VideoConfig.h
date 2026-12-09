@@ -402,6 +402,9 @@ struct VideoConfig final
   // Render the game using classic SBS stereoscopy and submit it as a stereoscopic virtual screen
   // (two OpenXR quad layers). Bypasses the immersive per-eye reprojection path.
   bool vr_stereo_screen = false;
+  // Flat, with no headset: Stereoscopic 3D's two eyes side by side in the window
+  // (GFX_VR_FLAT_SIDE_BY_SIDE; 0 Off, 1 Side by Side, 2 Side by Side Full Width).
+  int vr_flat_side_by_side = 0;
   OpenXRPresentationMode vr_presentation_mode = OpenXRPresentationMode::Legacy;
   float vr_screen_distance = 2.0f;
   float vr_screen_size = 1.5f;
@@ -560,6 +563,9 @@ struct VideoConfig final
   {
     return stereo_mode == StereoMode::OpenXR || vr_flat_screen || vr_stereo_screen;
   }
+  // Stereoscopic 3D's two eyes (its 3D Depth, HUD Depth and Convergence): in the headset, or side
+  // by side in the Flat window.
+  bool StereoscopicEyes() const { return vr_stereo_screen || vr_flat_side_by_side != 0; }
   // Hold one head pose for every draw of a game frame, refreshed only at the XFB-copy
   // boundary. Required whenever ImmediateXFB is off: presentation then happens at VI
   // time, interleaved with the NEXT frame's draw stream, so a per-draw pose refresh
@@ -629,3 +635,9 @@ bool GetVRAutoNativeEfbEffects(bool immersive_vr);
 
 void UpdateActiveConfig();
 void CheckForConfigChanges();
+
+// Flat's Side by Side (GFX_VR_FLAT_SIDE_BY_SIDE) over the stereo mode resolved so far. Only without
+// an OpenXR display (`openxr`: Stereoscopic 3D or Immersive): its eyes in the window, half or full
+// width each. Off, VR or an unknown value leave the three as they are.
+void ApplyFlatSideBySide(int choice, bool openxr, StereoMode* stereo_mode, bool* full_width,
+                         int* flat_side_by_side);
