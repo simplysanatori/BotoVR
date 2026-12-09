@@ -88,7 +88,8 @@ picks the controllers (`oculus/touch_controller`, `valve/index_controller`,
 What it showed (Metroid Prime, Stereoscopic 3D, 2026-12-08):
 
 - With each of the three, Boto VR suggests the bindings, attaches to that profile and submits two
-  quad layers every frame for the whole run. The pictures are the game's.
+  quad layers every frame for the whole run. The pictures are the game's. Immersive (Touch): one
+  projection layer every frame.
 - Touch: the left Menu pressed starts the game (title to Main Menu).
 - Index: both stick clicks held a second open the VR menu. Focus 3: the left Menu held does too.
 - Stop with the session running or after the runtime ended it: closes in a second or two.
