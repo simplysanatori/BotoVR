@@ -233,6 +233,8 @@ extern const Info<bool> GFX_VR_MENU_PAUSES_GAME;
 // L3 held 1 s switches Stereoscopic 3D and Immersive. Off: the hold does nothing and the game
 // gets L3 as it is.
 extern const Info<bool> GFX_VR_L3_SWITCHES_DISPLAY;
+// Edit Controls: a button pressed for a control is added to it instead of swapped (PadEdit).
+extern const Info<bool> GFX_VR_SHARE_BUTTONS;
 // Which controllers the VR controls are for: 0 Automatic (what the runtime reports), 1 Steam Frame,
 // 2 Meta Quest, 3 Valve Index, 4 Vive XR Elite / Focus 3. PC VR only (BOTOVR_PC): the Frame has
 // its own, and a Quest's are found.

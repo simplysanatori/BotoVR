@@ -57,6 +57,7 @@ enum class SettingId : int
   FastForwardAudio,
   MenuSounds,
   L3SwitchesDisplay,
+  ShareButtons,
 
   // Graphics
   ScreenDepth,
@@ -126,7 +127,8 @@ enum class SettingId : int
 
 constexpr std::size_t NUM_SETTINGS = static_cast<std::size_t>(SettingId::Count);
 
-// Where the rows are: the Position tab, a section of the Settings tab, or the Stats tab.
+// Where the rows are: the Position tab, a section of the Settings tab, the Stats tab, or Edit
+// Controls.
 enum class MenuSection
 {
   Screen,
@@ -134,6 +136,7 @@ enum class MenuSection
   Graphics,
   Immersive,
   Stats,
+  EditControls,  // on its page, not in a list
   Count,
 };
 

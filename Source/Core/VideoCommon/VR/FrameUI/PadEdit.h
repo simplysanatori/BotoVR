@@ -153,7 +153,14 @@ public:
   Event Press(PadInput input);
   Event Push(const std::string& direction);
 
+  // Share Buttons. Off: a button pressed for a control leaves the control that had it (swapped).
+  // On: it is added to the control's buttons, and the others keep theirs; one the control has
+  // already is taken off it, unless it is the last. Kept by Begin.
+  void SetShareButtons(bool on) { m_share_buttons = on; }
+  bool GetShareButtons() const { return m_share_buttons; }
+
 private:
+  Event Share(PadTarget target, const std::string& name);
   void Change(PadTarget target, PadBinding binding);
   Event Stop(Event event);
 
@@ -166,6 +173,7 @@ private:
   PadInputs m_held;
   std::array<std::string, 2> m_pushed;
   std::vector<PadTarget> m_changes;
+  bool m_share_buttons = false;
 };
 
 // Where the control's chip is.

@@ -652,6 +652,13 @@ std::vector<SettingRow> MakeStatsRows()
   };
 }
 
+// Edit Controls' own row, at the start of its bar (as Azahar VR's device setting).
+std::vector<SettingRow> MakeEditControlsRows()
+{
+  return {MakeRow(SettingId::ShareButtons, MenuSection::EditControls, RowKind::Switch,
+                  "Share Buttons", "Lets one button press several controls instead of swapping them.")};
+}
+
 // ---- The config behind them ----
 
 struct Binding
@@ -903,6 +910,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::FastForwardAudio, Config::MAIN_FAST_FORWARD_AUDIO),
       Bind(SettingId::MenuSounds, Config::GFX_VR_MENU_SOUNDS),
       Bind(SettingId::L3SwitchesDisplay, Config::GFX_VR_L3_SWITCHES_DISPLAY),
+      Bind(SettingId::ShareButtons, Config::GFX_VR_SHARE_BUTTONS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
@@ -967,7 +975,7 @@ const std::vector<SettingRow>& GetSettingRows()
   static const std::vector<SettingRow> rows = [] {
     std::vector<SettingRow> all;
     for (const auto& part : {MakeScreenRows(), MakeGeneralRows(), MakeGraphicsRows(),
-                             MakeImmersiveRows(), MakeStatsRows()})
+                             MakeImmersiveRows(), MakeStatsRows(), MakeEditControlsRows()})
       all.insert(all.end(), part.begin(), part.end());
     return all;
   }();

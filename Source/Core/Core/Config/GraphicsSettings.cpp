@@ -230,6 +230,7 @@ const Info<bool> GFX_VR_POINTER_BEAMS{{System::GFX, "VR", "PointerBeams"}, false
 const Info<bool> GFX_VR_TOASTS{{System::GFX, "VR", "Toasts"}, true};
 const Info<bool> GFX_VR_MENU_PAUSES_GAME{{System::GFX, "VR", "MenuPausesGame"}, true};
 const Info<bool> GFX_VR_L3_SWITCHES_DISPLAY{{System::GFX, "VR", "L3SwitchesDisplay"}, true};
+const Info<bool> GFX_VR_SHARE_BUTTONS{{System::GFX, "VR", "ShareButtons"}, false};
 const Info<int> GFX_VR_CONTROLLERS{{System::GFX, "VR", "Controllers"}, 0};
 const Info<bool> GFX_VR_MENU_SOUNDS{{System::GFX, "VR", "MenuSounds"}, true};
 const Info<bool> GFX_VR_SHOW_STATS{{System::GFX, "VR", "ShowStats"}, false};

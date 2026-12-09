@@ -44,7 +44,7 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 |---|---|
 | **Game**, **Shortcuts** | The game's controller, or the emulator's own buttons |
 | **GameCube**, **Wii Remote**, **+ Nunchuk**, **Sideways**, **Classic** | The controller of a Wii game |
-| **Edit Controls** | Changes the mapping. **Profile** switches between **Default** and the saved profiles |
+| **Edit Controls** | Changes the mapping. **Profile** switches between **Default** and the saved profiles. **Share Buttons** lets one button press several controls instead of swapping them |
 | **Reset to Default** | The Steam Frame layout of this controller |
 
 More: [CONTROLS.md](CONTROLS.md#editing-the-controls).

@@ -122,7 +122,7 @@ Immersive draws two steps over **Internal Resolution**, up to the size that cove
 
 ### Edit Controls
 
-The **Controls** tab has a chip for each controller of a Wii game: **GameCube**, **Wii Remote**, **+ Nunchuk**, **Sideways** and **Classic**, each with its own mapping. Well-known games start with the right one and a message says which. **Edit Controls** shows the drawing: choose a control, then press the Frame button for it. **Profile** lists the mapping window's saved profiles. With **Per-Game**, the game gets its own copy. Face buttons are by position: the Frame's **B** is A, **A** is B, **Y** is X and **X** is Y. Tables are in [CONTROLS.md](CONTROLS.md#editing-the-controls).
+The **Controls** tab has a chip for each controller of a Wii game: **GameCube**, **Wii Remote**, **+ Nunchuk**, **Sideways** and **Classic**, each with its own mapping. Well-known games start with the right one and a message says which. **Edit Controls** shows the drawing: choose a control, then press the Frame button for it. With **Share Buttons** on, one button can press several controls. **Profile** lists the mapping window's saved profiles. With **Per-Game**, the game gets its own copy. Face buttons are by position: the Frame's **B** is A, **A** is B, **Y** is X and **X** is Y. Tables are in [CONTROLS.md](CONTROLS.md#editing-the-controls).
 
 ### Messages
 

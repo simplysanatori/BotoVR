@@ -1327,6 +1327,8 @@ void VrUi::OpenEditControls()
 
 void VrUi::UpdateListening(const Controllers& controllers, float dt, bool on_cancel)
 {
+  m_edit.SetShareButtons(
+      m_menu.settings.values.global[static_cast<std::size_t>(SettingId::ShareButtons)] != 0.0f);
   const PadEdit::Event event = m_edit.Update(controllers, dt, on_cancel);
   if (event == PadEdit::Event::Changed)
   {

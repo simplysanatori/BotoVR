@@ -377,6 +377,8 @@ PadEdit::Event PadEdit::Press(PadInput input)
 
   const PadTarget target = m_view.listening;
   const std::string name = GetInputName(input);
+  if (m_share_buttons)
+    return Share(target, name);
   const PadBinding chosen{{name}, {}};
   const PadBinding old = m_view.table[static_cast<std::size_t>(target)];
   if (old == chosen)
@@ -406,6 +408,29 @@ PadEdit::Event PadEdit::Press(PadInput input)
     Change(other, std::move(binding));
   }
   Change(target, chosen);
+  return Stop(Event::Changed);
+}
+
+PadEdit::Event PadEdit::Share(PadTarget target, const std::string& name)
+{
+  PadBinding binding = m_view.table[static_cast<std::size_t>(target)];
+  if (!binding.custom.empty())
+  {
+    // A formula has no list to add to: the button is all it has then.
+    binding = {{name}, {}};
+  }
+  else if (const auto it = std::ranges::find(binding.names, name); it != binding.names.end())
+  {
+    // Pressed again: a mistake taken back. Never the last one.
+    if (binding.names.size() == 1)
+      return Stop(Event::Cancelled);
+    binding.names.erase(it);
+  }
+  else
+  {
+    binding.names.push_back(name);
+  }
+  Change(target, std::move(binding));
   return Stop(Event::Changed);
 }
 

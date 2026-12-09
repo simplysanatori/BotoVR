@@ -1682,6 +1682,81 @@ TEST(VRFrameUI, EditControlsSwaps)
   EXPECT_EQ(e.Get(PadTarget::Z).custom, "`Right Bumper` & `X`");
 }
 
+// Share Buttons off is the swap above; on, a press adds the button and nobody else changes.
+TEST(VRFrameUI, ShareButtonsAdds)
+{
+  PadEdit edit;
+  EXPECT_FALSE(edit.GetShareButtons());
+  const PadTable table = GameCubeTable();
+  edit.SetShareButtons(true);
+  edit.Begin(PadKind::GameCube, table);
+  EXPECT_TRUE(edit.GetShareButtons());
+  const auto get = [&edit](PadTarget target) {
+    return edit.GetView().table[static_cast<std::size_t>(target)];
+  };
+  // GameCube A gets the Frame's A too, and B keeps it.
+  edit.Choose(PadTarget::A);
+  EXPECT_EQ(edit.Press(PadInput::A), PadEdit::Event::Changed);
+  EXPECT_EQ(get(PadTarget::A), (PadBinding{{"B", "A"}, {}}));
+  EXPECT_EQ(get(PadTarget::B), On("A"));
+  EXPECT_EQ(edit.TakeChanges(), std::vector{PadTarget::A});
+  EXPECT_EQ(DescribeBinding(PadTarget::A, get(PadTarget::A)), "B or A");
+  // Every other control is as it was.
+  for (const PadTarget target : GetTargets(PadKind::GameCube))
+  {
+    if (target != PadTarget::A)
+      EXPECT_EQ(get(target), table[static_cast<std::size_t>(target)]) << GetTargetName(target);
+  }
+  // A third.
+  edit.Choose(PadTarget::A);
+  EXPECT_EQ(edit.Press(PadInput::RightBumper), PadEdit::Event::Changed);
+  EXPECT_EQ(get(PadTarget::A), (PadBinding{{"B", "A", "Right Bumper"}, {}}));
+  EXPECT_EQ(get(PadTarget::Z), table[static_cast<std::size_t>(PadTarget::Z)]);
+  EXPECT_EQ(MakeExpression(get(PadTarget::A)), "`B` | `A` | `Right Bumper`");
+}
+
+TEST(VRFrameUI, ShareButtonsTakesBack)
+{
+  PadEdit edit;
+  edit.SetShareButtons(true);
+  PadTable table = GameCubeTable();
+  table[static_cast<std::size_t>(PadTarget::A)] = {{"B", "A"}, {}};
+  edit.Begin(PadKind::GameCube, table);
+  const auto get = [&edit](PadTarget target) {
+    return edit.GetView().table[static_cast<std::size_t>(target)];
+  };
+  // Pressed again: taken off.
+  edit.Choose(PadTarget::A);
+  EXPECT_EQ(edit.Press(PadInput::A), PadEdit::Event::Changed);
+  EXPECT_EQ(get(PadTarget::A), On("B"));
+  EXPECT_EQ(get(PadTarget::B), On("A"));
+  // Never the last one.
+  edit.Choose(PadTarget::A);
+  EXPECT_EQ(edit.Press(PadInput::B), PadEdit::Event::Cancelled);
+  EXPECT_EQ(get(PadTarget::A), On("B"));
+  EXPECT_FALSE(edit.IsListening());
+  // One without any gets its first.
+  edit.Choose(PadTarget::Start);
+  EXPECT_EQ(edit.Press(PadInput::Menu), PadEdit::Event::Changed);
+  EXPECT_EQ(get(PadTarget::Start), On("Menu"));
+  // A formula is replaced by the button: it has no list to add to.
+  edit.Choose(PadTarget::Z);
+  EXPECT_EQ(edit.Press(PadInput::Y), PadEdit::Event::Changed);
+  EXPECT_EQ(get(PadTarget::Z), On("Y"));
+  EXPECT_EQ(get(PadTarget::X), (PadBinding{{"Y", "Left Bumper"}, {}}));
+}
+
+TEST(VRFrameUI, ShareButtonsOffSwaps)
+{
+  PadEdit edit;
+  edit.SetShareButtons(false);
+  edit.Begin(PadKind::GameCube, GameCubeTable());
+  edit.Choose(PadTarget::A);
+  EXPECT_EQ(edit.Press(PadInput::A), PadEdit::Event::Changed);
+  EXPECT_EQ(edit.GetView().table[static_cast<std::size_t>(PadTarget::A)], On("A"));
+  EXPECT_EQ(edit.GetView().table[static_cast<std::size_t>(PadTarget::B)], On("B"));
+}
+
 TEST(VRFrameUI, EditControlsCancels)
 {
   Editor e;

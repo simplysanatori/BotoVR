@@ -22,6 +22,7 @@ The first Boto VR release: GC and Wii games in VR on the Steam Frame, Meta Quest
 - Grab the VR menu with a grip to move it
 - Start another GC or Wii game from the VR menu, with covers, banners, search, sorting and favourites
 - Edit the controls of GC and Wii games from the VR menu
+- **Share Buttons** in Edit Controls: one button can press several controls
 - **Fast Forward Speed** (150% to 400%) and **Fast Forward Audio** (Sped Up, Normal Pitch or Muted)
 - **Menu Pauses Game** and **Menu Sounds**
 - Stats beside the VR menu: **App FPS**, **Upscaling**, **Frame Gen**, temperatures and **Limit**

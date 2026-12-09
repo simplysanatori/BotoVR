@@ -115,6 +115,7 @@ With the Wii Remote on its side, rolling the right controller tilts it, as turni
 | | |
 |---|---|
 | A chip | Listens for 6 seconds: **Press a Button…** shows. Press the Frame button for it. |
+| **Share Buttons** | Off by default: the control that had the button gets this one's, so they swap. On: the button is added to the control, as "B or A", and the others keep theirs. Press one it has already to take it off. For every game. |
 | A stick's chip | **Push the Stick Up…**, then **Push the Stick Right…**. |
 | **Cancel** | Stops listening. |
 | **Reset to Default** | The Steam Frame layout of this controller. |

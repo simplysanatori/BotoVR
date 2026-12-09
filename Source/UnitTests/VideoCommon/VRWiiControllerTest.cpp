@@ -440,6 +440,46 @@ TEST_F(VRWiiControllerMapping, AnEditIsOfItsKind)
   EXPECT_EQ(EveryGame(), before);
 }
 
+// Retro Rewind: A is the Wii Remote's B and the D-Pad's down at once (Share Buttons).
+TEST_F(VRWiiControllerMapping, SharedButtonsAreSavedAndReadBack)
+{
+  constexpr PadKind KIND = PadKind::WiiNunchuk;
+  const std::string before = EveryGame();
+  Start("GTST01");
+  Choose(Choice::RemoteNunchuk);
+  const PadTable start = GetPadTable(KIND);
+  const auto at = [](const PadTable& table, PadTarget target) {
+    return table[static_cast<std::size_t>(target)];
+  };
+  ASSERT_TRUE(std::ranges::contains(at(start, PadTarget::B).names, std::string("A")));
+
+  PadEdit edit;
+  edit.SetShareButtons(true);
+  edit.Begin(KIND, start);
+  edit.Choose(PadTarget::DPadDown);
+  ASSERT_EQ(edit.Press(PadInput::A), PadEdit::Event::Changed);
+  const PadTable table = edit.GetView().table;
+  EXPECT_EQ(at(table, PadTarget::DPadDown).names,
+            (std::vector<std::string>{"D-Pad Down", "A"}));
+  EXPECT_EQ(at(table, PadTarget::B), at(start, PadTarget::B));
+  std::vector<std::pair<PadTarget, PadBinding>> bindings;
+  for (const PadTarget target : edit.TakeChanges())
+    bindings.emplace_back(target, at(table, target));
+  SetPadBindings(KIND, bindings);
+  EXPECT_TRUE(EveryGame().contains("D-Pad/Down = `D-Pad Down` | `A`"));
+  EXPECT_TRUE(EveryGame().contains("Buttons/B = `Right Trigger` | `A`"));
+
+  // Read again, in another game.
+  EndGame();
+  Start("GTST02");
+  Choose(Choice::RemoteNunchuk);
+  EXPECT_EQ(GetPadTable(KIND), table);
+  EXPECT_EQ(Describe(KIND, PadTarget::DPadDown), "D-Pad Down or A");
+
+  ResetPadBindings(KIND);
+  EXPECT_EQ(EveryGame(), before);
+}
+
 TEST_F(VRWiiControllerMapping, AnEditOfTheMappingOfEveryGameIsOfEveryGame)
 {
   constexpr PadKind KIND = PadKind::WiiNunchuk;
