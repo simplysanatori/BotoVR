@@ -212,11 +212,15 @@ struct MenuChords
   VR::UI::PadFilter filter;
   ControllerSchemeAdapter adapter;
   Controllers raw{};
-  MenuChords() { filter.SetMenuChords(true); }
+  ControllerScheme scheme;
+  explicit MenuChords(ControllerScheme s = ControllerScheme::Touch) : scheme(s)
+  {
+    filter.SetMenuChords(true);
+  }
   VR::UI::PadEvents Step(s64 now, Controllers* out = nullptr)
   {
     Controllers c = raw;
-    adapter.Apply(ControllerScheme::Touch, &c, now);
+    adapter.Apply(scheme, &c, now);
     const VR::UI::PadEvents events = filter.Update(&c, now, false, -1);
     if (out)
       *out = c;
@@ -301,4 +305,76 @@ TEST(VRControllerScheme, MenuChordsOffIsTheFrame)
   c[1].menu_button = true;
   const VR::UI::PadEvents events = filter.Update(&c, 100 * MS, false, -1);
   EXPECT_FALSE(events.quick_save);
+}
+
+// A short Menu press is the game's Start (a pulse after it is let go), on every scheme.
+namespace
+{
+void ExpectStartPulse(MenuChords& t, s64 released)
+{
+  Controllers out;
+  EXPECT_TRUE(t.Step(released, &out).open_menu == false);
+  EXPECT_TRUE(out[1].menu_button);
+  t.Step(released + 50 * MS, &out);
+  EXPECT_TRUE(out[1].menu_button);
+  EXPECT_FALSE(t.Step(released + 200 * MS, &out).open_menu);
+  EXPECT_FALSE(out[1].menu_button);
+}
+}  // namespace
+
+TEST(VRControllerScheme, ShortMenuIsStartOnTouch)
+{
+  MenuChords t(ControllerScheme::Touch);
+  t.raw[0].menu_button = true;
+  Controllers out;
+  t.Step(0, &out);
+  EXPECT_FALSE(out[1].menu_button);  // not yet: it may be a combination or the VR menu
+  t.Step(100 * MS);
+  t.raw[0].menu_button = false;
+  ExpectStartPulse(t, 150 * MS);
+}
+
+TEST(VRControllerScheme, ShortMenuIsStartOnFocus3)
+{
+  MenuChords t(ControllerScheme::Focus3);
+  t.raw[0].menu_button = true;
+  t.Step(0);
+  t.Step(100 * MS);
+  t.raw[0].menu_button = false;
+  ExpectStartPulse(t, 150 * MS);
+}
+
+TEST(VRControllerScheme, ShortBothClicksAreStartOnIndex)
+{
+  MenuChords t(ControllerScheme::Index);
+  t.raw[0].thumbstick_button = true;
+  t.raw[1].thumbstick_button = true;
+  Controllers out;
+  t.Step(0, &out);
+  EXPECT_FALSE(out[0].thumbstick_button);
+  EXPECT_FALSE(out[1].thumbstick_button);
+  t.Step(100 * MS);
+  t.raw[0].thumbstick_button = false;
+  t.raw[1].thumbstick_button = false;
+  ExpectStartPulse(t, 150 * MS);
+  // Neither the View tap nor the D-Pad came of it.
+  EXPECT_FALSE(t.adapter.IsStickDpad());
+  t.Step(400 * MS, &out);
+  EXPECT_FALSE(out[0].view_button);
+}
+
+TEST(VRControllerScheme, LongMenuIsTheGamesStartThenTheVRMenu)
+{
+  // Held past 300 ms the game has Start while it is held; at 1 s the VR menu takes it.
+  for (const ControllerScheme scheme : {ControllerScheme::Touch, ControllerScheme::Focus3})
+  {
+    MenuChords t(scheme);
+    t.raw[0].menu_button = true;
+    Controllers out;
+    t.Step(0);
+    t.Step(400 * MS, &out);
+    EXPECT_TRUE(out[1].menu_button);
+    EXPECT_TRUE(t.Step(1100 * MS, &out).open_menu);
+    EXPECT_FALSE(out[1].menu_button);
+  }
 }
