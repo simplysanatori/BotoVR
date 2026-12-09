@@ -183,9 +183,9 @@ void AddMain(Builder* builder, const MenuState& state)
   const std::array<TileItem, 8> tiles{{
       {MenuItem::QuickSave, Icon::kSave, "Quick Save"},
       {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false, !state.saves.has_quick_save},
-      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::SaveState, Icon::kSaveAs, "Save State"},
       {MenuItem::LoadState, Icon::kFolderOpen, "Load State"},
+      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
       state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} :
                   TileItem{MenuItem::FastForward, Icon::kSpeed, "Fast Forward", state.fast_forward},

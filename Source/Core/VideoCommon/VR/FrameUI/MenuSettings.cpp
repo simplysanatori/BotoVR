@@ -187,7 +187,7 @@ SettingRow With(SettingRow row, SettingStore store, RowDisplay display = RowDisp
 
 constexpr std::array SCREEN_CURVES{0, 15, 30, 45, 60, 75, 90};
 
-// Aspect Ratio: Dolphin's Auto, 16:9 and 4:3, then shapes for games and codes that draw wider or
+// Aspect Ratio: Dolphin's Automatic, Standard (4:3) and Widescreen (16:9), then shapes for games and codes that draw wider or
 // narrower (Custom (Stretch) with this width and height).
 struct ScreenShape
 {
@@ -200,12 +200,15 @@ constexpr float FIRST_SHAPE = 10.0f;
 
 std::vector<SettingOption> AspectRatioOptions()
 {
-  std::vector<SettingOption> options{{"Auto", ToNumber(AspectMode::Auto)},
-                                     {"16:9", ToNumber(AspectMode::ForceWide)},
-                                     {"4:3", ToNumber(AspectMode::ForceStandard)}};
+  std::vector<SettingOption> options{{"Automatic", ToNumber(AspectMode::Auto)},
+                                     {"Standard (4:3)", ToNumber(AspectMode::ForceStandard)},
+                                     {"Widescreen (16:9)", ToNumber(AspectMode::ForceWide)}};
   for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
   {
-    options.push_back({fmt::format("{}:{}", SCREEN_SHAPES[i].width, SCREEN_SHAPES[i].height),
+    const ScreenShape& shape = SCREEN_SHAPES[i];
+    options.push_back({shape.width == 21 && shape.height == 9 ?
+                           std::string("Ultrawide (21:9)") :
+                           fmt::format("{}:{}", shape.width, shape.height),
                        FIRST_SHAPE + ToNumber(i)});
   }
   return options;
@@ -238,7 +241,8 @@ std::vector<SettingRow> MakeScreenRows()
            SettingStore::VRFile),
       With(std::move(curve), SettingStore::VRFile, RowDisplay::Screen),
       With(MakeChoice(AspectRatio, SECTION, RowKind::Dropdown, "Aspect Ratio",
-                      "The shape of the picture.", AspectRatioOptions()),
+                      "The screen's aspect ratio, for games or mods that change it.",
+                      AspectRatioOptions()),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeRow(LockScreen, SECTION, RowKind::Switch, "Lock Screen",
                    "Keeps the grips from moving the screen."),
@@ -266,7 +270,7 @@ std::vector<SettingRow> MakeGeneralRows()
                        {"Chroma Key", 2.0f,
                         "One flat colour around the screen, for Virtual Desktop or OBS to remove."}}),
            SettingStore::VRFile, PASSTHROUGH_DISPLAY),
-      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Color",
+      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Colour",
                       "The colour Virtual Desktop or OBS removes to show your room.",
                       {{"Green", 0.0f, "The usual key colour."},
                        {"Blue", 1.0f, "For games with a lot of green."},
@@ -292,7 +296,7 @@ std::vector<SettingRow> MakeGeneralRows()
       With(MakeChoice(RefreshRate, SECTION, RowKind::Dropdown, "Refresh Rate",
                       "The headset's refresh rate, smoothest at a multiple of the game's frame "
                       "rate.",
-                      {{"Auto", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO),
+                      {{"Off", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_AUTO),
                         "Leaves the headset's rate as it is."},
                        {"60 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_60)},
                        {"72 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_72)},
@@ -314,7 +318,7 @@ std::vector<SettingRow> MakeGeneralRows()
            SettingStore::LocalGame),
       With(std::move(every), SettingStore::LocalGame),
       With(MakeSlider(AutosaveKeep, SECTION, AUTOSAVE_KEEP,
-                      "How many autosaves the game keeps; the oldest go.", {1.0f, 10.0f, 1.0f},
+                      "How many autosaves the game keeps. The oldest go.", {1.0f, 10.0f, 1.0f},
                       FormatNumber),
            SettingStore::LocalGame),
   };
@@ -327,7 +331,8 @@ std::vector<SettingRow> MakeGeneralRows()
   {
     rows.insert(rows.begin() + 2,
                 MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
-                           "Which controllers the buttons are for.",
+                           "Which controllers the controls, pictures and buttons are for. Automatic uses the ones "
+                           "SteamVR reports.",
                            {{"Automatic", 0.0f, "The controllers SteamVR reports."},
                             {"Steam Frame", 1.0f, "The Steam Frame's controllers."},
                             {"Meta Quest", 2.0f, "Touch controllers, of a Quest or a Rift."},
@@ -348,7 +353,7 @@ std::vector<SettingRow> MakeGeneralRows()
   {
     rows.push_back(MakeHeader(SECTION, "Games"));
     rows.push_back(MakeRow(DownloadGameCovers, SECTION, RowKind::Switch, "Download Game Covers",
-                           "Downloads box art for new games."));
+                           "Downloads covers for new games."));
   }
   return rows;
 }
@@ -380,7 +385,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(Convergence, SECTION, "Convergence",
-                      "Moves the whole 3D picture closer or farther.",
+                      "The game distance that sits at the screen. Higher brings more of the world out of it.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
@@ -390,7 +395,8 @@ std::vector<SettingRow> MakeGraphicsRows()
                       FormatHudShift),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(WindowParallax, SECTION, RowKind::Switch, "Window Parallax",
-                   "Move your head sideways to see around objects, like through a window."),
+                   "Moving your head sideways slides near things against far ones, like looking through a "
+                   "window."),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
                    "A black frame after each picture, for clearer motion at 120 Hz."),

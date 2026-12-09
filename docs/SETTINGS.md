@@ -8,8 +8,8 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 |---|---|
 | **Continue** | Back to the game |
 | **Quick Save**, **Quick Load** | Saves and loads the quick slot |
-| **Screenshot** | |
 | **Save State**, **Load State** | Slots with pictures, and the autosaves |
+| **Screenshot** | |
 | **Restart** | |
 | **Fast Forward** | In a Wii game, **Wii Home** |
 | **Close Game** | Back to the window |
@@ -34,7 +34,7 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | **Display** | **Stereoscopic 3D** or **Immersive**. **Flat** is in the window's settings |
 | **Distance**, **Size** | Of the screen. In Immersive, of the one for 2D parts |
 | **Screen Curve** | Off to 90°, in steps of 15°. Greyed where the VR runtime cannot curve a screen |
-| **Aspect Ratio** | Auto, 16:9, 4:3, 21:9, 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
+| **Aspect Ratio** | Automatic, Standard (4:3), Widescreen (16:9), Ultrawide (21:9), 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
 | **Lock Screen** | Keeps the grips from moving the screen |
 | **2D Parts on a Screen** | Immersive: menus, videos and the HUD on a screen in front of you |
 
@@ -94,8 +94,8 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | Setting | What it does |
 |---|---|
 | **Background** | **Black**, **Passthrough** (your room, if the headset can) or **Chroma Key** (one colour for Virtual Desktop or OBS to remove). Per game too |
-| **Key Color** | **Green**, **Blue** or **Magenta**, for Chroma Key |
-| **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
+| **Key Colour** | **Green**, **Blue** or **Magenta**, for Chroma Key |
+| **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the controls, pictures and buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
 | **L3 Switches Display** | On by default: holding L3 for 1 second switches between Stereoscopic 3D and Immersive. Off, the game gets L3 as it is |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
@@ -103,7 +103,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
 | **Menu Sounds** | A tick when the beam points at a control, a click when you press one. Steam's own click when Steam is installed. On by default |
 | **Frame Pacing** | **Every Refresh**: a picture at each refresh of the headset. **Match Game**: one for each frame of the game, and SteamVR smooths the motion |
-| **Refresh Rate** | A multiple of the game's frame rate is smoothest, for example 120 Hz for 60 FPS |
+| **Refresh Rate** | **Off** leaves the headset's rate. A multiple of the game's frame rate is smoothest, for example 120 Hz for 60 FPS |
 | **Fast Forward Speed** | 150%, 200%, 300% or 400%: 200% by default. Also in Flat |
 | **Fast Forward Audio** | **Sped Up**, **Normal Pitch** or **Muted**. Per game too |
 | **Autosave** | A state while you play and when you close the game. Off by default |
@@ -123,9 +123,9 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 |---|---|
 | **Optimize** | Measures 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
-| **Convergence** | Stereoscopic 3D: moves the whole 3D picture closer or farther. It is the game distance that sits at the screen, and higher brings the world nearer |
+| **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings more of the world out of it |
 | **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
-| **Window Parallax** | Stereoscopic 3D: move your head sideways to see around objects, like through a window. Near things slide against far ones. Off by default |
+| **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, like looking through a window. Off by default |
 | **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
 | **Frame Generation** | Stereoscopic 3D: in-between frames made with Lossless Scaling's frame generation (LSFG), from your own Lossless.dll. **2x** and **3x** add one or two after each of the game's frames; **60**, **90** and **120** add as many as make that many frames a second. Never more than the headset's refresh rate. The picture comes about one game frame later, and fast motion can show smearing at the edges. It starts with the next game, and waits for **Black Frame Insertion** to be off. Off by default, per game too |
 | **Import Lossless.dll** | Copies Lossless.dll from your Lossless Scaling in Steam into Boto VR's user folder (`lsfg/Lossless.dll`). In the VR menu it looks in your Steam libraries; on the settings page you pick the file. Frame Generation also finds it in Steam's libraries by itself. Lossless Scaling is not part of Boto VR: you need your own copy |

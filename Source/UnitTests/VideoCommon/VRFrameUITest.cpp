@@ -811,8 +811,8 @@ TEST(VRFrameUI, MainPage)
       if (w.kind == MenuWidget::Kind::Tile)
         tiles.push_back(w.item);
     }
-    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::Screenshot,
-                                  MenuItem::SaveState, MenuItem::LoadState, MenuItem::Restart,
+    EXPECT_EQ(tiles, (std::vector{MenuItem::QuickSave, MenuItem::QuickLoad, MenuItem::SaveState,
+                                  MenuItem::LoadState, MenuItem::Screenshot, MenuItem::Restart,
                                   wii ? MenuItem::Home : MenuItem::FastForward, MenuItem::Stop}));
     const auto flat = std::ranges::find(widgets, MenuItem::SwitchToFlat, &MenuWidget::item);
     const auto resume = std::ranges::find(widgets, MenuItem::Resume, &MenuWidget::item);
@@ -2324,7 +2324,10 @@ TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
   constexpr auto ROW = static_cast<std::size_t>(SettingId::AspectRatio);
   const std::vector<SettingOption>& options = GetSettingRow(SettingId::AspectRatio).options;
   ASSERT_EQ(options.size(), 6u);
-  EXPECT_EQ(options[3].label, "21:9");
+  EXPECT_EQ(options[0].label, "Automatic");
+  EXPECT_EQ(options[1].label, "Standard (4:3)");
+  EXPECT_EQ(options[2].label, "Widescreen (16:9)");
+  EXPECT_EQ(options[3].label, "Ultrawide (21:9)");
 
   WriteSetting(SettingId::AspectRatio, options[3].value, GLOBAL, true);
   EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::CustomStretch);
@@ -2338,7 +2341,7 @@ TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
   EXPECT_EQ(ReadSettings().game[ROW], options[4].value);
   EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
 
-  WriteSetting(SettingId::AspectRatio, options[1].value, PER_GAME, true);
+  WriteSetting(SettingId::AspectRatio, options[2].value, PER_GAME, true);
   EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::ForceWide);
 
   // A shape from Dolphin's own page that is not one of these.
@@ -2377,7 +2380,7 @@ TEST_F(VRFrameUISettings, BackgroundIsPassthroughOrChromaKey)
   EXPECT_EQ(Config::VRBackgroundOf(2, false), 2);
   EXPECT_EQ(Config::VRBackgroundOf(2, true), 1);
 
-  // Key Color waits for Chroma Key.
+  // Key Colour waits for Chroma Key.
   SettingState state;
   state.values = ReadSettings();
   state.scope = SettingScope::Global;
