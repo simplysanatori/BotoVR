@@ -22,6 +22,16 @@ Developer Mode is not needed.
 
 The README has the download, Frametanium and FrameDrop. The program is in `~/botovr` on the Frame. `install.sh --dry-run` shows what would happen without changing anything.
 
+**Update** on the Games tab (and in the window's **Update Available**) downloads the new version and checks it against the release's `SHA256SUMS`. Then:
+
+- Frame, installed in `~/botovr`: the new release's `install.sh` runs when you close Boto VR. Its log is `~/.local/share/botovr/Logs/boto-vr-update.log`. Start Boto VR again yourself; a start while it installs waits for it.
+- Quest: Android's installer asks. The first time, Android asks you to allow installs from Boto VR.
+- Vive XR Elite: Android's install page doesn't work in the headset, so copy the APK to the headset's Downloads folder and open it in **Settings > Storage > File browser**.
+- Linux AppImage: the new AppImage replaces the old one when you close Boto VR.
+- Windows, the Linux tarball and a Frame copy outside `~/botovr`: **Open GitHub** opens the release page.
+
+Turn it off with **Check for Updates**. Debug and dev builds never check.
+
 Version 0.9 was in `~/baiji`, with its settings in `~/.config/baiji`, its saves in `~/.local/share/baiji` and its cache in `~/.cache/baiji`. `install.sh` moves it: once `~/botovr` is complete it moves those folders to `~/.config/botovr`, `~/.local/share/botovr` and `~/.cache/botovr`, gives the settings files the new folder paths, removes `~/baiji` (its `bin/baiji-known-good` too) and renames the Steam entry to **Boto VR** (same entry, same play time). A new folder that is already there is never replaced; then the old one stays as it is, and the installer says so. The launcher does the same moves if the installer did not. If Steam was closed, only `~/baiji/bin/baiji-vr` stays, starting Boto VR for the old entry; run `install.sh` again with Steam open.
 
 ### Build and install from a PC

@@ -70,6 +70,12 @@ names and paths moved to the new folders and never over existing ones, the Steam
 contents and checksum before attaching it to a GitHub release; release upload/publication is a
 separate explicit step.
 
+`VERSION` has to be `BOTOVR_VERSION` in `CMakeLists.txt` (the update check compares the two). Before
+the upload, put the other platforms' files in the same folder (the signed APK as
+`botovr-<version>-quest.apk`, the Windows zip, the Linux AppImage and tarball from CI) and run
+`scripts/release/make-sums.sh <version> <folder>` again: the update check takes only what is in that one
+`SHA256SUMS`.
+
 Smoke-test the CLI on the Frame:
 
 ```bash

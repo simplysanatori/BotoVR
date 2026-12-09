@@ -104,7 +104,7 @@ Full list: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Update
 
-Quit the emulator, then install the new version the same way.
+Boto VR checks GitHub once a day and shows a new version at the bottom of the Games tab: press **Update**. Or quit the emulator and install the new version the same way.
 
 ## Uninstall
 

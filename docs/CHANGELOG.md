@@ -26,6 +26,7 @@ The first Boto VR release, with new art.
 - **Eye-Tracked Foveation**: less detail away from where you look, with Azahar VR's ring settings
 - **Report a Problem** in the Help menu and in the VR menu's settings, with **Controls Page** and **About Boto VR**
 - **Download Game Covers** and **Download Thumbnails** in the VR menu's settings
+- **Update** on the Games tab and **Check for Updates**, on by default <!-- draft: wording to be approved by the owner -->
 - Azahar VR's names and order: **Reset Position**, the rail and the Main tab
 - **Show Stats** beside the VR menu, with temperatures and **Limit**
 - Stats: **App FPS**, **Upscaling**, **Frame Gen** and **Frame Gen FPS**, in Azahar VR's order

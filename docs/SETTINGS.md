@@ -108,6 +108,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Autosave** | A state while you play and when you close the game. Off by default |
 | **Every** | Minutes of play between two autosaves: 5 by default |
 | **Keep** | How many: 3 by default |
+| **Check for Updates** | Under **Updates**. Checks GitHub once a day for a new version. On by default. Also in the window, under **General**. Release builds only. [More](USER_GUIDE.md#install-update-and-uninstall) |
 | **Download Game Covers** | Under **Games**. The same as in the window, below |
 | **Download Thumbnails** | Covers and banners for all games that lack one |
 | **Report a Problem** | Under **Help**. Saves a report in Downloads. Nothing is sent |

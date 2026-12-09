@@ -4,7 +4,8 @@
 #   botovr-<version>-linux-arm64.tar.gz             what Frametanium installs (install.sh and uninstall.sh at the top)
 #   botovr-<version>-framedrop-linux-arm64.zip      what FrameDrop installs (run.sh at the top)
 #   botovr.framedrop.json                           FrameDrop's manifest: the zip's release url and sha256
-#   SHA256SUMS                                      of the three
+#   SHA256SUMS                                      of the three (make-sums.sh; run it again once the other
+#                                                   platforms' files are in the folder)
 # The tarball holds the stage (bin, lib/botovr, share), VERSION, COPYING, LICENSES/ (the licence texts, the
 # FrameUI font and icon licences, Externals/licenses.md) and the two installer scripts, so the unpacked archive
 # installs itself.  The programs in bin/ are stripped when an aarch64 strip is there.  art/ holds the Steam library art
@@ -20,6 +21,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 VERSION=$1
 [ -n "$VERSION" ] || { sed -n '3,/^set -e/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 2; }
+# The update check compares the program's version (CMakeLists.txt) with the release's tag.
+SOURCE_VERSION=$(sed -n 's/^set(BOTOVR_VERSION "\(.*\)")$/\1/p' "$REPO/CMakeLists.txt")
+if [ "$VERSION" != "$SOURCE_VERSION" ] && [ "${VERSION%-test}" = "$VERSION" ]; then
+  echo "version $VERSION is not the one in CMakeLists.txt ($SOURCE_VERSION)" >&2
+  exit 1
+fi
 STAGE_IN=${2:-$REPO/state/stage-games/home/steamos/botovr}
 OUT=${3:-${BOTOVR_OUT:-$HOME/Documents/Projects/BotoVR/builds/release-out}}
 OUT=$(readlink -m "$OUT")
@@ -75,5 +82,5 @@ NAME=botovr-$VERSION-linux-arm64.tar.gz
 ZIP=botovr-$VERSION-framedrop-linux-arm64.zip
 (cd "$T" && tar --owner=0 --group=0 --numeric-owner --sort=name -cf - $(ls -A)) | gzip -n > "$OUT/$NAME"
 python3 -I "$HERE/make-framedrop-zip.py" "$OUT/$NAME" --version "$VERSION" --out "$OUT" > /dev/null
-(cd "$OUT" && sha256sum "$NAME" "$ZIP" botovr.framedrop.json | tee SHA256SUMS)
+bash "$HERE/make-sums.sh" "$VERSION" "$OUT"
 echo "wrote $OUT/$NAME, $OUT/$ZIP, $OUT/botovr.framedrop.json and $OUT/SHA256SUMS"
