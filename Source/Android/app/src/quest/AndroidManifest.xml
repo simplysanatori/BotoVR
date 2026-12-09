@@ -54,7 +54,8 @@
             android:name="com.htc.vr.content.NumController"
             android:value="2" />
 
-        <!-- What the headset opens: the VR menu's Games tab. The 2D game list is not a launcher. -->
+        <!-- What the headset opens: the VR menu's Games tab. The 2D game list is not a launcher
+             (TV's leanback launcher stays; headsets don't read it). -->
         <activity
             android:name=".vr.VrHomeActivity"
             android:theme="@style/Theme.Dolphin.EmulationVR"
@@ -77,12 +78,7 @@
 
         <activity
             android:name=".ui.main.MainActivity"
-            tools:node="merge">
-            <intent-filter tools:node="removeAll" />
-        </activity>
-
-        <activity
-            android:name=".ui.main.TvMainActivity"
+            android:exported="true"
             tools:node="merge">
             <intent-filter tools:node="removeAll" />
         </activity>
