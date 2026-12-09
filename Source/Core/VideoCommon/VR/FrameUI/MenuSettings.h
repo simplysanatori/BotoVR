@@ -59,6 +59,8 @@ enum class SettingId : int
   MotionClarity,
   InternalResolution,
   DynamicResolution,
+  SuperResolution,
+  SuperResolutionSharpness,
   TextureFiltering,
   AnisotropicFiltering,
   AntiAliasing,
@@ -230,6 +232,7 @@ enum class Lock
   SwitchedOff,
   CannotCurve,
   NoChromaKey,
+  SuperResolutionOff,
 };
 
 const std::vector<SettingRow>& GetSettingRows();

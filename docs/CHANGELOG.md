@@ -23,3 +23,4 @@ The first Boto VR release, with new art.
 - **Background**: Black, Passthrough or Chroma Key, with **Key Color**
 - **Black Frame Insertion** for Stereoscopic 3D at 120 Hz, off by default
 - **Optimize**: 10 seconds of play set **Internal Resolution** and **Dynamic Resolution**
+- **Super Resolution**: AMD CAS or SGSR 1, with **Sharpness**, off by default

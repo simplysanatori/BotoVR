@@ -322,6 +322,17 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "Stereoscopic 3D: up to two steps over Internal Resolution while the GPU has "
                    "room. Immersive: steps down while the GPU is the limit."),
            SettingStore::VRFile),
+      // Azahar VR's Super Resolution, without SGSR 2 (it needs the frames before).
+      With(MakeChoice(SuperResolution, SECTION, RowKind::Segmented, "Super Resolution",
+                      "Sharpens or upscales the game's picture in the headset.",
+                      {{"Off", 0.0f, "The picture as it is drawn."},
+                       {"AMD CAS", 1.0f, "Sharpens the picture. Light on the GPU."},
+                       {"SGSR 1", 2.0f, "Upscales the picture with sharper edges."}}),
+           SettingStore::VRFile),
+      With(MakeSlider(SuperResolutionSharpness, SECTION, "Sharpness",
+                      "How strongly Super Resolution sharpens edges.", {0.0f, 100.0f, 5.0f},
+                      FormatPercent),
+           SettingStore::VRFile),
       With(MakeChoice(TextureFiltering, SECTION, RowKind::Dropdown, "Texture Filtering",
                       "Default is the game's own. Nearest shows pixels, Linear smooths.",
                       {{"Default", ToNumber(TextureFilteringMode::Default)},
@@ -693,6 +704,8 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::ScreenWorldScale, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
+      Bind(SettingId::SuperResolution, Config::GFX_VR_SUPER_RESOLUTION),
+      Bind(SettingId::SuperResolutionSharpness, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),
       Bind(SettingId::AnisotropicFiltering, Config::GFX_ENHANCE_MAX_ANISOTROPY),
       Bind(SettingId::AntiAliasing, Config::GFX_MSAA),
@@ -827,6 +840,8 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::SwitchedOff;
   if (row.id == SettingId::KeyColor && state.Get(SettingId::Background) != 2.0f)
     return Lock::NoChromaKey;
+  if (row.id == SettingId::SuperResolutionSharpness && state.Get(SettingId::SuperResolution) == 0.0f)
+    return Lock::SuperResolutionOff;
   if (row.id != SettingId::None && state.scope == SettingScope::Global &&
       state.values.game_value[Index(row.id)])
   {
@@ -855,6 +870,8 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "This VR runtime cannot curve the screen.";
   case Lock::NoChromaKey:
     return "Choose Chroma Key as the Background to change it.";
+  case Lock::SuperResolutionOff:
+    return "Choose AMD CAS or SGSR 1 as Super Resolution to change it.";
   case Lock::None:
     break;
   }

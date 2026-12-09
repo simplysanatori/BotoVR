@@ -305,6 +305,9 @@ constexpr int VRBackgroundOf(int background, bool passthrough)
 }
 // 0 green, 1 blue, 2 magenta.
 extern const Info<int> GFX_VR_CHROMA_KEY_COLOR;
+// Super Resolution: 0 Off, 1 AMD CAS, 2 SGSR 1 (Data/Sys/Shaders/SuperResolution), and its Sharpness in percent.
+extern const Info<int> GFX_VR_SUPER_RESOLUTION;
+extern const Info<float> GFX_VR_SUPER_RESOLUTION_SHARPNESS;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG;
 extern const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS;
 extern const Info<float> GFX_VR_PASSTHROUGH_SCENE_OPACITY;

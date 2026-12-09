@@ -242,6 +242,16 @@ void VideoConfig::Refresh()
     if (stereo_mode == StereoMode::OpenXR)
       stereo_mode = StereoMode::Off;
   }
+  // Super Resolution draws the headset's picture with its own shader, in place of the
+  // post-processing one (the setting is left as it is). PostProcessing sets its Sharpness.
+  vr_super_resolution =
+      vr_openxr_enabled ? std::clamp(Config::Get(Config::GFX_VR_SUPER_RESOLUTION), 0, 2) : 0;
+  vr_super_resolution_sharpness =
+      std::clamp(Config::Get(Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS), 0.0f, 100.0f) / 100.0f;
+  if (vr_super_resolution == 1)
+    sPostProcessingShader = "SuperResolution/CAS";
+  else if (vr_super_resolution == 2)
+    sPostProcessingShader = "SuperResolution/SGSR1";
   stereo_per_eye_resolution_full = Config::Get(Config::GFX_STEREO_PER_EYE_RESOLUTION_FULL);
   stereo_depth = Config::Get(Config::GFX_STEREO_DEPTH) *
                  Config::Get(Config::GFX_STEREO_DEPTH_PERCENTAGE) * 0.00001f;

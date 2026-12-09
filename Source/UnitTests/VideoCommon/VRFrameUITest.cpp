@@ -1907,3 +1907,17 @@ TEST_F(VRFrameUISettings, BackgroundIsPassthroughOrChromaKey)
   state.Set(SettingId::Background, 2.0f);
   EXPECT_NE(GetLock(color, state), Lock::NoChromaKey);
 }
+
+TEST(VRFrameUI, SharpnessWaitsForSuperResolution)
+{
+  SettingState state;
+  state.scope = SettingScope::Global;
+  const SettingRow& sharpness = GetSettingRow(SettingId::SuperResolutionSharpness);
+  state.Set(SettingId::SuperResolution, 0.0f);
+  EXPECT_EQ(GetLock(sharpness, state), Lock::SuperResolutionOff);
+  EXPECT_FALSE(ExplainLock(Lock::SuperResolutionOff, sharpness).empty());
+  state.Set(SettingId::SuperResolution, 2.0f);
+  EXPECT_EQ(GetLock(sharpness, state), Lock::None);
+  for (const SettingOption& option : GetSettingRow(SettingId::SuperResolution).options)
+    EXPECT_FALSE(option.tooltip.empty()) << option.label;
+}

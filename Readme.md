@@ -180,6 +180,7 @@ What inspired me to start this was thejerf's [Baiji](https://github.com/thejerf/
 - [Dolphin](https://dolphin-emu.org/): the emulator
 - [Azahar VR](https://github.com/simplysanatori/AzaharVR), my Azahar fork: the VR menu, Dynamic Resolution, the window in Game Mode and downloads
 - [libretro-thumbnails](https://github.com/libretro-thumbnails): the covers and banners
+- AMD FidelityFX CAS (MIT) and Qualcomm Snapdragon Game Super Resolution 1 (BSD-3-Clause): **Super Resolution**, by way of Azahar VR
 - [GameTDB](https://www.gametdb.com/): game names
 - Mods, cheats and texture packs: their authors, named in the app
 - Valve: SteamVR and the Frame

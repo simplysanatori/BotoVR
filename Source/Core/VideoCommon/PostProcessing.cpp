@@ -530,6 +530,17 @@ void PostProcessing::BlitFromTexture(const MathUtil::Rectangle<int>& dst,
                                      const MathUtil::Rectangle<int>& src,
                                      const AbstractTexture* src_tex, int src_layer)
 {
+  // Super Resolution's shader (VideoConfig.cpp) takes its Sharpness from the setting.
+  if (g_ActiveConfig.vr_super_resolution > 0)
+  {
+    auto& options = m_config.GetOptions();
+    if (const auto it = options.find("SHARPNESS");
+        it != options.end() && !it->second.m_float_values.empty())
+    {
+      it->second.m_float_values[0] = g_ActiveConfig.vr_super_resolution_sharpness;
+    }
+  }
+
   if (g_gfx->GetCurrentFramebuffer()->GetColorFormat() != m_framebuffer_format)
   {
     m_framebuffer_format = g_gfx->GetCurrentFramebuffer()->GetColorFormat();

@@ -110,6 +110,8 @@ Changes are for the game's next start.
 | **World Scale** | Stereoscopic 3D: higher makes the world smaller |
 | **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
 | **Internal Resolution** | How sharp the game is drawn |
+| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales with sharper edges). It takes the place of the post-processing shader while it is on. Off by default |
+| **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
 | **Widescreen Hack** | More at the sides in games without widescreen. Objects can be missing there |

@@ -444,6 +444,9 @@ struct VideoConfig final
   // Background: Chroma Key (VR::UI::VrUi::BuildBackdrop), in the screen modes only.
   bool vr_chroma_key = false;
   int vr_chroma_key_color = 0;
+  // Super Resolution: 0 Off, 1 AMD CAS, 2 SGSR 1; with OpenXR it is the post-processing shader.
+  int vr_super_resolution = 0;
+  float vr_super_resolution_sharpness = 0.75f;  // 0-1
   bool vr_passthrough = false;  // Show the headset camera feed behind unrendered (transparent) areas
   // Reveal EFB regions untouched by game color draws or clears. Off initializes coverage
   // opaque so only elements marked with Passthrough overrides make holes.

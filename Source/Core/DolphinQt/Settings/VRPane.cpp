@@ -78,6 +78,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
        {tr("HUD Depth"), tr("Spreads the layers of the HUD apart in depth. Flat menus and videos "
                             "stay flat.")}},
+      {Config::GFX_VR_SUPER_RESOLUTION.GetLocation(),
+       {tr("Super Resolution"), tr("Sharpens or upscales the game's picture in the headset.")}},
+      {Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS.GetLocation(),
+       {tr("Sharpness"), tr("How strongly Super Resolution sharpens edges.")}},
       {Config::GFX_VR_MOTION_CLARITY.GetLocation(),
        {tr("Black Frame Insertion"), tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
@@ -602,6 +606,10 @@ void VRSettingsPage::AddHeadset()
             Config::GFX_VR_GAMMA_MAX, Config::GFX_VR_GAMMA_STEP, [](float value) {
               return value <= 1.01f ? tr("Off") : QString::asprintf("%.1f", value);
             });
+  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION,
+                 {{tr("Off"), 0}, {tr("AMD CAS"), 1}, {tr("SGSR 1"), 2}});
+  AddSlider(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, 0.0f, 100.0f, 5.0f,
+            [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
   AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
   AddBool(layout, Immersive, Config::GFX_VR_FOVEATION_DYNAMIC);
@@ -1075,7 +1083,8 @@ void VRPane::ResetSettings()
   reset(Config::GFX_VR_REQUESTED_REFRESH_RATE, Config::GFX_VR_RESOLUTION_SCALE,
         Config::GFX_VR_EAGER_HEARTBEAT, Config::GFX_VR_GAMMA, Config::GFX_VR_FOVEATION_LEVEL,
         Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH, Config::GFX_VR_BACKGROUND,
-        Config::GFX_VR_CHROMA_KEY_COLOR);
+        Config::GFX_VR_CHROMA_KEY_COLOR, Config::GFX_VR_SUPER_RESOLUTION,
+        Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS);
 
   // Menu and Pointers
   reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_MENU_SOUNDS,
