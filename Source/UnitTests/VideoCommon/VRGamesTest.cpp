@@ -434,6 +434,17 @@ TEST(VRGames, Typing)
   EXPECT_EQ(Of(state, MenuItem::GamesSearchClear).size(), 2u);
 }
 
+// On Windows the listing returns the path with backslashes and no doubled slashes.
+static std::string SamePath(std::string path)
+{
+#ifdef _WIN32
+  std::replace(path.begin(), path.end(), '\\', '/');
+  for (size_t at; (at = path.find("//")) != std::string::npos;)
+    path.erase(at, 1);
+#endif
+  return path;
+}
+
 TEST(VRGames, Folders)
 {
   EXPECT_TRUE(IsGameFileName("A.ISO"));
@@ -454,7 +465,7 @@ TEST(VRGames, Folders)
 
   const FileListing folder = ReadFileList(root, FilePurpose::Folder);
   EXPECT_TRUE(folder.readable);
-  EXPECT_EQ(folder.path, root);
+  EXPECT_EQ(SamePath(folder.path), SamePath(root));
   EXPECT_FALSE(folder.parent.empty());
   EXPECT_EQ(folder.games, 1);
   ASSERT_EQ(folder.rows.size(), 2u);
@@ -471,7 +482,7 @@ TEST(VRGames, Folders)
 
   EXPECT_FALSE(ReadFileList(root + "/not there", FilePurpose::Folder).readable);
   EXPECT_TRUE(ReadFileList("/", FilePurpose::Folder).parent.empty());
-  EXPECT_EQ(GetFileListStart({root + "/not there", root}), root);
+  EXPECT_EQ(SamePath(GetFileListStart({root + "/not there", root})), SamePath(root));
 
   // The page: Up, the rows, the button.
   MenuState state = GamesMenu(3);

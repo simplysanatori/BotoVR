@@ -72,7 +72,7 @@ std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
 }
 #else
 template <typename FileTime>
-std::chrono::system_clock::time_point FileTimeToSys(const FileTime& t)
+auto FileTimeToSys(const FileTime& t)
 {
   return FileTime::clock::to_sys(t);
 }
