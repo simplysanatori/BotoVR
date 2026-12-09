@@ -122,8 +122,9 @@ def parse_menu():
         row = {"id": sid, "maker": maker, "section": section, "label": name[1:-1],
                "store": "Global", "display": "Any", "choices": [], "range": None}
         if maker == "MakeChoice":
-            row["choices"] = [(s, norm(v)) for s, v in
-                              re.findall(r'\{"((?:[^"\\]|\\.)*)", ([^{}]+?)\}', body)]
+            # {"label", value} or {"label", value, "the choice's tooltip"}
+            row["choices"] = [(s, norm(v)) for s, v in re.findall(
+                r'\{"((?:[^"\\]|\\.)*)", ([^{},]+?)(?:,\s*(?:"(?:[^"\\]|\\.)*"\s*)+)?\}', body)]
         if maker == "MakeSlider":
             r = re.search(r"\{([^{}\"]*)\}", body)
             if r and r.group(1).strip():

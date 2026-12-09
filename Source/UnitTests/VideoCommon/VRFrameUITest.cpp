@@ -897,6 +897,16 @@ TEST(VRFrameUI, AChoiceCanHaveItsOwnTooltip)
   }
 }
 
+TEST(VRFrameUI, ChoicesThatNeedItAreExplained)
+{
+  for (const SettingId id :
+       {SettingId::Background, SettingId::KeyColor, SettingId::FastForwardAudio})
+  {
+    for (const SettingOption& option : GetSettingRow(id).options)
+      EXPECT_FALSE(option.tooltip.empty()) << GetSettingRow(id).label << ": " << option.label;
+  }
+}
+
 TEST(VRFrameUI, DropDownMenu)
 {
   MenuState s;
