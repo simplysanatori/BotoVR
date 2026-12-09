@@ -25,6 +25,7 @@
 
 class CullingCodeFinderWidget;
 class QBoxLayout;
+class QCheckBox;
 class QGridLayout;
 class QVBoxLayout;
 class ShaderHunterWidget;
@@ -131,7 +132,12 @@ public:
     return Config::GetBase(setting);
   }
 
-  ConfigChoiceMap<OpenXRPresentationMode>* m_display = nullptr;
+  // 3D Depth Off greys out the row of `control` (Convergence, HUD Depth, Window Parallax).
+  void NeedsDepth(QGridLayout* layout, QWidget* control);
+
+  // GFX_VR_PRESENTATION_MODE: Flat, the game in the window, or the headset's Immersive Mode.
+  QCheckBox* m_flat = nullptr;
+  ConfigChoiceMap<OpenXRPresentationMode>* m_immersive_mode = nullptr;
   ConfigChoiceMap<int>* m_refresh_rate = nullptr;
   ConfigChoiceMap<OpenXRReferenceSpaceMode>* m_reference_space_mode = nullptr;
   ConfigChoiceMap<int>* m_forced_vbi_frequency = nullptr;
@@ -145,14 +151,17 @@ private:
 
   Display GetDisplay() const;
   void OnDisplayChosen();
+  void OnFlatToggled(bool flat);
   void UpdateDisplay();
   void ShowOnlyIn(unsigned displays, QWidget* widget);
 
   QBoxLayout* m_layout;
   Config::Layer* m_layer;
   Config::Layer* m_global_layer;
-  QLabel* m_display_text = nullptr;
+  // What Flat goes back to: Immersive Mode's last choice on this page.
+  OpenXRPresentationMode m_headset_display;
   std::vector<std::pair<unsigned, QWidget*>> m_widgets;
+  std::vector<QWidget*> m_needs_depth;
 };
 
 class VRPane final : public QWidget

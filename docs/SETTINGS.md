@@ -31,7 +31,6 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 |---|---|
 | **Reset Position** or **Reset View** | Back in front of you |
 | **Move Screens** | Touch, Focus 3 and Index controllers: pauses the game while the grips move the screen. **B** or **Menu** to finish |
-| **Display** | **Stereoscopic 3D** or **Immersive**. **Flat** is in the window's settings |
 | **Distance**, **Size** | Of the screen. In Immersive, of the one for 2D parts |
 | **Screen Curve** | Off to 90°, in steps of 15°. Greyed where the VR runtime cannot curve a screen |
 | **Aspect Ratio** | Automatic, Standard (4:3), Widescreen (16:9), Ultrawide (21:9), 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
@@ -96,7 +95,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Background** | **Black**, **Passthrough** (your room, if the headset can) or **Chroma Key** (one colour for Virtual Desktop or OBS to remove). Per game too |
 | **Key Colour** | **Green**, **Blue** or **Magenta**, for Chroma Key |
 | **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the controls, pictures and buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
-| **L3 Switches Display** | On by default: holding L3 for 1 second switches between Stereoscopic 3D and Immersive. Off, the game gets L3 as it is |
+| **L3 Switches Immersive Mode** | On by default: holding L3 for 1 second turns **Immersive Mode** on or off. Off, the game gets L3 as it is |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
@@ -122,7 +121,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | Setting | What it does |
 |---|---|
 | **Optimize** | Measures 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
-| **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
+| **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size. **Off** at 0: plain 2D, the same picture in both eyes, with **Convergence**, **HUD Depth** and **Window Parallax** greyed out |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings more of the world out of it |
 | **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
 | **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, like looking through a window. Off by default |
@@ -139,7 +138,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Skip EFB Access from CPU** | Faster. Some effects and game logic need it off |
 | **Store EFB Copies to Texture Only** | Faster. Some effects need it off |
 | **Store XFB Copies to Texture Only** | Faster. Some videos and loading screens need it off |
-| **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Display** in the headset |
+| **Foveated Rendering** | Less detail at the edges of the view. Has to be off to change **Immersive Mode** in the headset |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
 | **Eye-Tracked Foveation** | Immersive: less detail away from where you look. Off by default. Only shown with a headset that has eye tracking. From the next game |
 | **Inner Ring Size**, **Middle Ring Size** | Eye-Tracked Foveation's rings, in percent of half the picture. Default 40% and 70% |
@@ -167,7 +166,7 @@ All are off by default. In the window they are under **Advanced**.
 
 | Setting | What it does |
 |---|---|
-| **Immersive Mode** | Immersive or Stereoscopic 3D. The same as **Display** on **Position** |
+| **Immersive Mode** | **On**: the game world around you. **Off**: Stereoscopic 3D, the game on a screen. Per game too. **Flat**, the game in the window, is a check box at the top of the window's VR settings |
 | **World Scale** | How big the game world feels, in game units per metre. Higher makes the world smaller. In a game, hold a grip and push that hand's stick up or down |
 | **3D Depth** | How deep the world looks. 100% is natural |
 | **Lean Back**, **Camera Forward**, **Camera Height** | Where the camera is |

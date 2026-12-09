@@ -376,6 +376,12 @@ static constexpr float GFX_VR_RESOLUTION_SCALE_STEP = 0.05f;
 static constexpr int GFX_VR_FOVEATION_LEVEL_OFF = 0;
 static constexpr int GFX_VR_FOVEATION_LEVEL_MAX = 3;
 
+// 3D Depth (GFX_VR_SCREEN_DEPTH, 0 to 100) at 0 is Off: plain 2D, the same picture in both eyes,
+// so Convergence, HUD Depth and Window Parallax do nothing either.
+constexpr bool IsVRScreenDepthOff(float depth)
+{
+  return depth < 0.5f;
+}
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MIN = -50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MAX = 50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_STEP = 5.0f;

@@ -491,7 +491,7 @@ TEST(VRFrameUI, SwitchIsAHoldOfL3)
   EXPECT_TRUE(pad.seen[0].thumbstick_button);
 }
 
-// L3 Switches Display off: the hold does nothing and the game keeps L3; R3 still resets.
+// L3 Switches Immersive Mode off: the hold does nothing and the game keeps L3; R3 still resets.
 TEST(VRFrameUI, L3HoldOffIsTheGames)
 {
   Pad pad;
@@ -652,6 +652,160 @@ TEST(VRFrameUI, HudDepthMovesTheHudOffTheScreen)
   EXPECT_EQ(FormatValue(row, -15.0f), "-15");
   EXPECT_EQ(row.display, RowDisplay::Screen);
   EXPECT_EQ(Config::GFX_VR_SCREEN_HUD_DEPTH.GetDefaultValue(), 0.0f);
+}
+
+// 3D Depth Off is plain 2D: neither eye's picture moves, the game's 3D or the HUD, whatever HUD
+// Depth, Window Parallax and Swap Eyes are (GeometryShaderManager's stereoparams).
+TEST(VRFrameUI, DepthOffIsTheSamePictureInBothEyes)
+{
+  constexpr float WIDTH = 2.67f, EYES = 0.063f;
+  const float natural = NaturalShift(EYES, WIDTH);
+  for (const float depth : {0.0f, 0.4f})
+  {
+    EXPECT_TRUE(Config::IsVRScreenDepthOff(depth));
+    for (const bool swap : {false, true})
+    {
+      for (const float window : {0.0f, 0.7f, -1.0f})
+        EXPECT_EQ(ScreenEyeShifts(depth, natural, window, swap), EyeShifts{});
+      for (const float hud_depth : {-50.0f, 30.0f, 50.0f})
+        EXPECT_EQ(HudEyeShifts(depth, hud_depth, natural, swap), EyeShifts{});
+    }
+  }
+  // On: natural 3D at 100, the left eye left unless the eyes are swapped, the head's move in both.
+  EXPECT_FALSE(Config::IsVRScreenDepthOff(5.0f));
+  EXPECT_EQ(ScreenEyeShifts(100.0f, natural, 0.0f, false), (EyeShifts{-natural, natural}));
+  EXPECT_EQ(ScreenEyeShifts(100.0f, natural, 0.0f, true), (EyeShifts{natural, -natural}));
+  const EyeShifts half = ScreenEyeShifts(50.0f, natural, 0.5f, false);
+  EXPECT_FLOAT_EQ(half.left, -0.25f * natural);
+  EXPECT_FLOAT_EQ(half.right, 0.75f * natural);
+  const float hud = HudDepthShift(30.0f, natural);
+  EXPECT_EQ(HudEyeShifts(5.0f, 30.0f, natural, false), (EyeShifts{-hud, hud}));
+  EXPECT_EQ(HudEyeShifts(5.0f, 30.0f, natural, true), (EyeShifts{hud, -hud}));
+
+  // The row: 0 is reachable and is Off, 100 is Natural.
+  const SettingRow& row = GetSettingRow(SettingId::ScreenDepth);
+  EXPECT_EQ(row.minimum, 0.0f);
+  EXPECT_EQ(SliderValue(row, 0.0f), 0.0f);
+  EXPECT_EQ(FormatValue(row, 0.0f), "Off");
+  EXPECT_EQ(FormatValue(row, 5.0f), "5%");
+  EXPECT_EQ(FormatValue(row, 100.0f), "Natural");
+}
+
+// Azahar VR's layout: no Display row; Graphics opens with the Stereoscopic 3D header and 3D Depth;
+// the Immersive section opens with Immersive Mode, a switch.
+TEST(VRFrameUI, LayoutIsAzaharVRs)
+{
+  const auto section = [](MenuSection of) {
+    std::vector<const SettingRow*> rows;
+    for (const SettingRow& row : GetSettingRows())
+    {
+      if (row.section == of)
+        rows.push_back(&row);
+    }
+    return rows;
+  };
+  for (const SettingRow* row : section(MenuSection::Screen))
+  {
+    EXPECT_NE(row->label, "Display");
+    EXPECT_NE(row->id, SettingId::ImmersiveMode);
+  }
+  EXPECT_EQ(section(MenuSection::Screen).front()->id, SettingId::Distance);
+
+  const auto graphics = section(MenuSection::Graphics);
+  ASSERT_GE(graphics.size(), 5u);
+  EXPECT_EQ(graphics[0]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[0]->label, "Stereoscopic 3D");
+  EXPECT_EQ(graphics[1]->id, SettingId::ScreenDepth);
+  EXPECT_EQ(graphics[1]->label, "3D Depth");
+  EXPECT_EQ(graphics[2]->id, SettingId::Convergence);
+  EXPECT_EQ(graphics[3]->id, SettingId::ScreenHudDepth);
+  EXPECT_EQ(graphics[4]->id, SettingId::WindowParallax);
+
+  const SettingRow& immersive_mode = *section(MenuSection::Immersive).front();
+  EXPECT_EQ(immersive_mode.id, SettingId::ImmersiveMode);
+  EXPECT_EQ(immersive_mode.label, "Immersive Mode");
+  EXPECT_EQ(immersive_mode.kind, RowKind::Switch);
+  EXPECT_EQ(immersive_mode.display, RowDisplay::Any);
+  EXPECT_EQ(immersive_mode.tooltip,
+            "Draws the game world around you: turn your head to look around it.");
+
+  const SettingRow& l3 = GetSettingRow(SettingId::L3SwitchesDisplay);
+  EXPECT_EQ(l3.label, "L3 Switches Immersive Mode");
+  EXPECT_EQ(l3.tooltip, "Holding L3 for 1 second turns Immersive Mode on or off.");
+  EXPECT_EQ(GetSettingLocation(SettingId::L3SwitchesDisplay),
+            Config::GFX_VR_L3_SWITCHES_DISPLAY.GetLocation());
+
+  // Nothing in the menu says Display or Flat for the headset's displays.
+  for (const SettingRow& row : GetSettingRows())
+  {
+    EXPECT_EQ(row.label.find("Display"), std::string::npos) << row.label;
+    EXPECT_EQ(row.tooltip.find("Display"), std::string::npos) << row.label;
+    EXPECT_EQ(row.label.find("Flat"), std::string::npos) << row.label;
+  }
+}
+
+// The rest of Stereoscopic 3D is greyed out while 3D Depth is Off, and in Immersive as before.
+TEST(VRFrameUI, DepthOffLocksTheOther3DRows)
+{
+  SettingState state;
+  state.scope = SettingScope::Global;
+  state.Set(SettingId::ScreenDepth, 50.0f);
+  const SettingId rows[] = {SettingId::Convergence, SettingId::ScreenHudDepth,
+                            SettingId::WindowParallax};
+  for (const SettingId id : rows)
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::None);
+  state.Set(SettingId::ScreenDepth, 0.0f);
+  for (const SettingId id : rows)
+  {
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::DepthOff);
+    EXPECT_EQ(ExplainLock(Lock::DepthOff, GetSettingRow(id)), "Turn up 3D Depth to change it.");
+  }
+  // 3D Depth itself, and what is not 3D, stay.
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::ScreenDepth), state), Lock::None);
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::MotionClarity), state), Lock::None);
+  // Immersive Mode on: all of them, 3D Depth too, are for Stereoscopic 3D only.
+  state.immersive = true;
+  for (const SettingId id : {SettingId::ScreenDepth, SettingId::Convergence,
+                             SettingId::ScreenHudDepth, SettingId::WindowParallax})
+  {
+    EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::ScreenOnly);
+  }
+  EXPECT_EQ(ExplainLock(Lock::ScreenOnly, GetSettingRow(SettingId::Convergence)),
+            "Turn off Immersive Mode to change it.");
+  state.immersive = false;
+  EXPECT_EQ(ExplainLock(Lock::ImmersiveOnly, GetSettingRow(SettingId::WorldScale)),
+            "Turn on Immersive Mode to change it.");
+  EXPECT_EQ(GetLock(GetSettingRow(SettingId::WorldScale), state), Lock::ImmersiveOnly);
+}
+
+// Holding L3 toggles Immersive Mode: one switch a hold, each hold the other way; the controls
+// page says so while L3 Switches Immersive Mode is on.
+TEST(VRFrameUI, L3HoldTogglesImmersiveMode)
+{
+  Pad pad;
+  for (int hold = 1; hold <= 3; ++hold)
+  {
+    pad.raw[0].thumbstick_button = true;
+    pad.Run(1200);
+    EXPECT_EQ(pad.switches, hold);
+    pad.raw = {};
+    pad.Run(50);
+  }
+
+  const auto help = [](bool on) {
+    MenuState s;
+    s.tab = MenuTab::Controls;
+    s.controls_page = 1;  // Shortcuts
+    s.settings.l3_switches_display = on;
+    for (const MenuWidget& w : VrMenu::Layout(s))
+    {
+      if (w.value == "Hold L3 for 1 Second")
+        return w.label;
+    }
+    return std::string();
+  };
+  EXPECT_EQ(help(true), "Immersive Mode On or Off");
+  EXPECT_EQ(help(false), "");
 }
 
 TEST(VRFrameUI, ShaderRowFitsItsMenu)
@@ -1181,7 +1335,7 @@ TEST(VRFrameUI, GreyedRowsSayWhy)
   const MenuWidget* const lock = FindSetting(widgets, SettingId::LockScreen);
   ASSERT_NE(lock, nullptr);
   EXPECT_TRUE(lock->disabled);
-  EXPECT_EQ(lock->tooltip, "Only in Stereoscopic 3D.");
+  EXPECT_EQ(lock->tooltip, "Turn off Immersive Mode to change it.");
   EXPECT_EQ(VrMenu::At(widgets, 400.0f, lock->rect.Cy()), nullptr);
   EXPECT_EQ(VrMenu::At(widgets, 400.0f, lock->rect.Cy(), true), lock);
 
@@ -1544,8 +1698,7 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
 {
   for (const SettingRow& row : GetSettingRows())
   {
-    // (Immersive Mode is Display.)
-    if (row.id == SettingId::None || row.id == SettingId::ImmersiveMode)
+    if (row.id == SettingId::None)
       continue;
     const auto i = static_cast<std::size_t>(row.id);
     for (const SettingScope scope : {GLOBAL, PER_GAME})
@@ -1592,25 +1745,63 @@ TEST_F(VRFrameUISettings, EverySettingCanBeReadAndWritten)
   EXPECT_FALSE(File::Exists(VRFile()));
 }
 
-TEST_F(VRFrameUISettings, ImmersiveModeIsDisplay)
+// Immersive Mode is the saved display, with the Display row's key and values: a setting saved
+// before reads as the switch, and the switch writes what the Display row wrote, for every game
+// and for one.
+TEST_F(VRFrameUISettings, ImmersiveModeIsTheSavedDisplay)
 {
   constexpr auto SWITCH = static_cast<std::size_t>(SettingId::ImmersiveMode);
-  constexpr auto DISPLAY = static_cast<std::size_t>(SettingId::Display);
-  const auto stereo = static_cast<float>(OpenXRPresentationMode::StereoScreen);
-  const auto immersive = static_cast<float>(OpenXRPresentationMode::Immersive);
+  EXPECT_EQ(GetSettingLocation(SettingId::ImmersiveMode),
+            Config::GFX_VR_PRESENTATION_MODE.GetLocation());
+  EXPECT_EQ(GetSettingRow(SettingId::ImmersiveMode).store, SettingStore::VRFile);
+
+  // Saved before, for every game: Stereoscopic 3D is Off, Immersive On.
+  Config::SetBase(Config::GFX_VR_PRESENTATION_MODE, OpenXRPresentationMode::StereoScreen);
+  EXPECT_EQ(ReadSettings().global[SWITCH], 0.0f);
+  Config::SetBase(Config::GFX_VR_PRESENTATION_MODE, OpenXRPresentationMode::Immersive);
+  EXPECT_EQ(ReadSettings().global[SWITCH], 1.0f);
+  // And a game's own, in its file.
+  File::CreateFullPath(VRFile());
+  File::WriteStringToFile(
+      VRFile(), fmt::format("[Graphics.VR]\nPresentationMode = {}\n",
+                            static_cast<int>(OpenXRPresentationMode::StereoScreen)));
+  SConfig::GetInstance().ReloadGameVRConfigOverrides();
+  SettingValues values = ReadSettings();
+  EXPECT_EQ(values.game[SWITCH], 0.0f);
+  EXPECT_EQ(values.global[SWITCH], 1.0f);
+  EXPECT_TRUE(Has(values.own_value, SettingId::ImmersiveMode));
+  // The game's own goes from its file. The display shown stays until it is switched
+  // (VrUi::UseGlobalValues switches it); the game's next start has every game's.
+  UseGlobalValues(MenuSection::Immersive);
+  values = ReadSettings();
+  EXPECT_FALSE(Has(values.own_value, SettingId::ImmersiveMode));
+  EXPECT_EQ(Read(VRFile()).find("PresentationMode"), std::string::npos);
+  EndGame();
+  SConfig::GetInstance().SetRunningGameMetadata("GTST01");
+  EXPECT_EQ(ReadSettings().game[SWITCH], 1.0f);
+
+  // Written: the same values.
   for (const SettingScope scope : {GLOBAL, PER_GAME})
   {
     for (const bool on : {true, false, true})
     {
+      const OpenXRPresentationMode mode =
+          on ? OpenXRPresentationMode::Immersive : OpenXRPresentationMode::StereoScreen;
       WriteSetting(SettingId::ImmersiveMode, on ? 1.0f : 0.0f, scope, true);
-      SettingValues values = ReadSettings();
-      EXPECT_EQ(values.game[DISPLAY], on ? immersive : stereo);
-      EXPECT_EQ(values.game[SWITCH], on ? 1.0f : 0.0f);
-      WriteSetting(SettingId::Display, on ? stereo : immersive, scope, true);
       values = ReadSettings();
-      EXPECT_EQ(values.game[SWITCH], on ? 0.0f : 1.0f);
-      EXPECT_EQ(Has(values.own_value, SettingId::ImmersiveMode), scope == PER_GAME);
-      EXPECT_EQ(Has(values.own_value, SettingId::Display), scope == PER_GAME);
+      EXPECT_EQ(values.game[SWITCH], on ? 1.0f : 0.0f);
+      EXPECT_EQ(Config::Get(Config::GFX_VR_PRESENTATION_MODE), mode);
+      if (scope == GLOBAL)
+      {
+        EXPECT_EQ(Config::GetBase(Config::GFX_VR_PRESENTATION_MODE), mode);
+      }
+      else
+      {
+        EXPECT_TRUE(Has(values.own_value, SettingId::ImmersiveMode));
+        EXPECT_NE(Read(VRFile()).find(
+                      fmt::format("PresentationMode = {}", static_cast<int>(mode))),
+                  std::string::npos);
+      }
     }
   }
   // It can be turned on where the rest of the page is locked.
@@ -2160,8 +2351,7 @@ TEST_F(VRFrameUISettings, EveryRowIsOneConfigKey)
     EXPECT_FALSE(location.key.empty()) << row.label;
     EXPECT_TRUE(seen.insert(fmt::format("{}/{}/{}", static_cast<int>(location.system),
                                         location.section, location.key))
-                        .second ||
-                row.id == SettingId::ImmersiveMode)
+                    .second)
         << row.label;
     const float value = values.global[static_cast<std::size_t>(row.id)];
     if (!row.options.empty())
@@ -2235,6 +2425,7 @@ TEST(VRFrameUI, GrabHintIsInItsRow)
 TEST(VRFrameUI, OneDepthForEachDisplay)
 {
   SettingState s;
+  s.Set(SettingId::ScreenDepth, 100.0f);  // 3D Depth on (Off greys out Convergence)
   const SettingRow& screen = GetSettingRow(SettingId::ScreenDepth);
   const SettingRow& immersive = GetSettingRow(SettingId::Strength3D);
   EXPECT_EQ(screen.label, "3D Depth");

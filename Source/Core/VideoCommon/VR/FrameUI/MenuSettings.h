@@ -31,7 +31,6 @@ enum class SettingId : int
   None = -1,
 
   // Screen
-  Display,
   Distance,
   Size,
   ScreenCurve,
@@ -100,7 +99,7 @@ enum class SettingId : int
   PerformanceLog,
 
   // Immersive
-  ImmersiveMode,  // Display, as a switch
+  ImmersiveMode,  // GFX_VR_PRESENTATION_MODE: On is Immersive, Off Stereoscopic 3D
   WorldScale,
   Strength3D,
   LeanBackOn,
@@ -170,7 +169,7 @@ enum class Applies
 enum class RowDisplay
 {
   Any,
-  Screen,  // Stereoscopic 3D
+  Screen,  // Stereoscopic 3D: Immersive Mode off
   Immersive,
 };
 
@@ -260,6 +259,7 @@ enum class Lock
   SuperResolutionOff,
   FrameGenOff,
   BlackFrameInsertionOn,
+  DepthOff,  // 3D Depth is Off: plain 2D
 };
 
 const std::vector<SettingRow>& GetSettingRows();

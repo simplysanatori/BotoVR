@@ -30,9 +30,16 @@
   play, which stops the running game and boots the next in `MainWindow::PlayFromVR`. Covers are loaded on the draw thread,
   and folders are read there (`FileList.*`).
   Nothing is done for it while the tab is closed. Tests are `VRGamesTest`.
-- Display modes are called Stereoscopic 3D and Immersive. 3D Depth (`GFX_VR_SCREEN_DEPTH`) is a
+- Display modes are called Stereoscopic 3D and Immersive. There is no Display row (Azahar VR's layout):
+  the Immersive section's first row, Immersive Mode (a switch), is `GFX_VR_PRESENTATION_MODE`, On
+  Immersive and Off StereoScreen; in Qt it is Off/On in the Immersive group, and Flat (`Vulkan`) is a
+  check box at the top of the VR page. L3 held 1 s toggles it (`L3SwitchesDisplay`, "L3 Switches
+  Immersive Mode"). "Flat" only ever means the desktop window. 3D Depth (`GFX_VR_SCREEN_DEPTH`) is a
   percentage of natural 3D: the shift at infinity is eye distance / screen width
-  (`ScreenPlacement.h` `NaturalShift`), so it follows the headset's IPD and the screen's size.
+  (`ScreenPlacement.h` `NaturalShift`), so it follows the headset's IPD and the screen's size. At 0
+  (`Config::IsVRScreenDepthOff`) it is Off, plain 2D: `ScreenEyeShifts`/`HudEyeShifts` move neither
+  eye, `VideoConfig` turns HUD Depth and Window Parallax off for the video, and the menu greys out
+  Convergence, HUD Depth and Window Parallax. Both eyes are still drawn (the EFB keeps two layers).
 - Mods, patches, cheats and texture packs are `Core/GameMods/` (the catalogue is
   github.com/simplysanatori/gc-wii-game-fixes, shipped in `Data/Sys/GameMods/`). The VR menu's Mods
   tab and the Qt Mods page are its only users. `SetEnabled`/`Remove` read and write files: never call
@@ -250,7 +257,7 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
 - VR / Flat chord (both bumpers, View, Menu; Azahar VR's): `PadFilter` in VR (`vr_flat`, the menu's Switch to Flat),
   `VRModeSwitch::Poll` in Flat (Game Mode), both through `Common/VR/ChordLatch.h` (once per press; after a switch the
   four stay away until all are up, a second into the new mode). Frame controllers only: `PadFilter::SetVrFlatChord(false)`
-  for controllers made into the Frame's. 3D/Immersive is L3 held 1 s and the menu. The VR menu does not vibrate on
+  for controllers made into the Frame's. Immersive Mode is L3 held 1 s and the menu. The VR menu does not vibrate on
   hover (as Azahar VR); grabbing the screen or stats and Edit Controls still pulse.
 - The two screen options of Immersive are defaults, not locks, and bundled game profiles do not replace them.
 - Report a Problem is `UICommon/ProblemReport*` (no Qt; the report, the scrubbing, the zip, the sending),

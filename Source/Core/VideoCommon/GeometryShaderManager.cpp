@@ -695,26 +695,23 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
 #endif
       if (xfmem.projection.type == ProjectionType::Perspective)
       {
-        float offset = g_ActiveConfig.stereo_depth;
-        float window = 0.0f;
+        const float offset = g_ActiveConfig.stereo_depth;
+        float4 params{g_ActiveConfig.bStereoSwapEyes ? offset : -offset,
+                      g_ActiveConfig.bStereoSwapEyes ? -offset : offset,
+                      g_ActiveConfig.stereo_convergence, 0.0f};
 #ifdef ENABLE_VR
         if ((g_ActiveConfig.vr_stereo_screen && VR::g_openxr) ||
             g_ActiveConfig.vr_flat_side_by_side != 0)
         {
-          offset = NaturalScreenShift() * g_ActiveConfig.vr_screen_depth * 0.01f;
-          // Window Parallax: the head's move, the same in both eyes (Swap Eyes swaps the eyes'
-          // own shifts, not where the head is).
-          window = m_window_parallax * offset;
+          // 3D Depth of natural 3D, and Window Parallax's head move, the same in both eyes (Swap
+          // Eyes swaps the eyes' own shifts, not where the head is). 3D Depth Off: no shift.
+          const VR::UI::EyeShifts eyes =
+              VR::UI::ScreenEyeShifts(g_ActiveConfig.vr_screen_depth, NaturalScreenShift(),
+                                      m_window_parallax, g_ActiveConfig.bStereoSwapEyes);
+          params[0] = eyes.left;
+          params[1] = eyes.right;
         }
 #endif
-        float4 params{g_ActiveConfig.bStereoSwapEyes ? offset : -offset,
-                      g_ActiveConfig.bStereoSwapEyes ? -offset : offset,
-                      g_ActiveConfig.stereo_convergence, 0.0f};
-        if (window != 0.0f)
-        {
-          params[0] += window;
-          params[1] += window;
-        }
         // With HUD Depth this runs for every draw: upload only what changed.
         if (!screen_hud_depth || constants.stereoparams != params)
           dirty = true;
@@ -724,20 +721,21 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
       {
         // An orthographic draw is at the screen; with HUD Depth the HUD's is moved by the same
         // amount in every vertex (its w is 1), apart from the edges (GeometryShaderGen hud_edge).
-        float hud_shift = 0.0f;
+        float4 params{0.0f, 0.0f, 0.0f, 0.0f};
 #ifdef ENABLE_VR
         if (screen_hud_depth && screen_hud_draw &&
             (VR::g_openxr || g_ActiveConfig.vr_flat_side_by_side != 0))
         {
-          hud_shift =
-              VR::UI::HudDepthShift(g_ActiveConfig.vr_screen_hud_depth, NaturalScreenShift());
+          const VR::UI::EyeShifts eyes = VR::UI::HudEyeShifts(
+              g_ActiveConfig.vr_screen_depth, g_ActiveConfig.vr_screen_hud_depth,
+              NaturalScreenShift(), g_ActiveConfig.bStereoSwapEyes);
+          if (eyes.left != 0.0f || eyes.right != 0.0f)
+          {
+            params[0] = eyes.left;
+            params[1] = eyes.right;
+          }
         }
 #endif
-        const float4 params =
-            hud_shift != 0.0f ?
-                float4{g_ActiveConfig.bStereoSwapEyes ? hud_shift : -hud_shift,
-                       g_ActiveConfig.bStereoSwapEyes ? -hud_shift : hud_shift, 0.0f, 0.0f} :
-                float4{0.0f, 0.0f, 0.0f, 0.0f};
         if (!screen_hud_depth || constants.stereoparams != params)
           dirty = true;
         constants.stereoparams = params;

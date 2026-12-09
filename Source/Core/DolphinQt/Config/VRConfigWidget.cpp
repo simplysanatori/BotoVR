@@ -355,7 +355,7 @@ void VRConfigWidget::CreateWidgets()
       page->m_auto_native_efb_effects->setChecked(true);
     }
   };
-  connect(page->m_display, &QComboBox::currentIndexChanged, this,
+  connect(page->m_immersive_mode, &QComboBox::currentIndexChanged, this,
           [update_immersive_screen_options](int) { update_immersive_screen_options(); });
   connect(&Settings::Instance(), &Settings::ConfigChanged, this,
           update_immersive_screen_options);

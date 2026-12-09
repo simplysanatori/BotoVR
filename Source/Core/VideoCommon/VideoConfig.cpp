@@ -303,6 +303,13 @@ void VideoConfig::Refresh()
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MAX);
   vr_window_parallax = Config::Get(Config::GFX_VR_WINDOW_PARALLAX);
+  // 3D Depth Off: plain 2D. HUD Depth and Window Parallax stay as they are set, but do nothing.
+  if (Config::IsVRScreenDepthOff(vr_screen_depth))
+  {
+    vr_screen_depth = 0.0f;
+    vr_screen_hud_depth = 0.0f;
+    vr_window_parallax = false;
+  }
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);
   vr_toasts = Config::Get(Config::GFX_VR_TOASTS);
   vr_show_stats = Config::Get(Config::GFX_VR_SHOW_STATS);

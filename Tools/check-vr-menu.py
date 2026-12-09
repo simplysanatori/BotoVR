@@ -22,7 +22,8 @@ QT_CONFIG = os.path.join(CORE, "DolphinQt", "Config")
 NOTES = {
     "GFX_VR_SCREEN_CURVE": "a slider with the same seven stops; Qt has a list",
     "MAIN_AUTOSAVE_MINUTES": "a slider with the same five stops; Qt has a list",
-    "GFX_VR_PRESENTATION_MODE": "Flat is Switch to Flat on the menu's Main tab",
+    "GFX_VR_PRESENTATION_MODE": "Immersive Mode, a switch in the menu, Off and On in Qt; Flat is Switch to "
+                                "Flat on the menu's Main tab and a check box in Qt",
     "GFX_EFB_SCALE": "Auto and 1x to 4x of Dolphin's list; a higher one shows as it is",
     "GFX_ASPECT_RATIO": "Auto, 16:9 and 4:3 of Dolphin's list, and its Custom (Stretch) at 21:9, 16:10 or 3:2",
     "GFX_MSAA": "the MSAA modes of Dolphin's list that the GPU has; no SSAA",
@@ -104,7 +105,7 @@ def parse_menu():
     keys = {}
     for kind, sid, key in re.findall(r"(Bind|BindInverted)\(SettingId::(\w+), Config::(\w+)\)", text):
         keys[sid] = key
-    keys["Display"] = "GFX_VR_PRESENTATION_MODE"
+    keys["ImmersiveMode"] = "GFX_VR_PRESENTATION_MODE"
     keys["Shader"] = "GFX_ENHANCE_POST_SHADER"
 
     rows = {}
@@ -164,6 +165,9 @@ def parse_menu():
     # The switch of a slider has its store and display.
     for on, slider in re.findall(r"AddOptionalSlider\(\s*&rows, (\w+),\s*With\(MakeSlider\((\w+),", text):
         rows[on] = dict(rows[slider], id=on, maker="MakeRow", range=None, switch_of=slider)
+    # Immersive Mode, a switch: Off is Stereoscopic 3D, On Immersive (BindImmersiveMode).
+    rows["ImmersiveMode"]["choices"] = [("Off", "OpenXRPresentationMode::StereoScreen"),
+                                        ("On", "OpenXRPresentationMode::Immersive")]
     # The Immersive World Scale is put in a variable with its With().
     for row in rows.values():
         row["key"] = keys.get(row["id"])
@@ -218,11 +222,6 @@ def parse_pane():
                 controls[enable.group(1)] = dict(control, kind="AddBool", range=None)
         # Passthrough is there once for each system: the last one is Linux's.
         controls[key.group(1)] = control
-    display = re.search(r"ConfigChoiceMap<OpenXRPresentationMode>\(\s*\{(.*?)\},\s*Config::", text, re.S)
-    controls["GFX_VR_PRESENTATION_MODE"] = {
-        "kind": "AddChoice", "display": "ALL", "group": "AddDisplay", "range": None,
-        "choices": [(s, norm(v)) for s, v in
-                    re.findall(r'\{tr\("((?:[^"\\]|\\.)*)"\), ([^{}]+?)\}', display.group(1))]}
     # Background's list (AddBackground) also writes Passthrough. Linux's is last.
     background = re.search(r"VRSettingsPage::AddBackground\(.*?choices\{(.*?)\};", text, re.S)
     calls = re.findall(r"AddBackground\(layout, (\w+)\)", text)
@@ -272,8 +271,6 @@ def main():
                                 (key, row["display"], want, qt["display"]))
             menu_values = [v for _, v in row["choices"]] or row.get("stops") or []
             qt_values = [v for _, v in qt["choices"]] or qt.get("stops") or []
-            if key == "GFX_VR_PRESENTATION_MODE":
-                qt_values = qt_values[:2]
             if menu_values or qt_values:
                 if menu_values != qt_values:
                     problems.append("%s: choices %s in the menu and %s in Qt" % (key, menu_values, qt_values))

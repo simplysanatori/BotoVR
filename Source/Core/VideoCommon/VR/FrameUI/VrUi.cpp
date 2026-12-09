@@ -527,11 +527,11 @@ void QueueSwitchMode(bool to_immersive, std::optional<SettingScope> keep = std::
       if (!to_immersive)
         g_openxr->RequestFlatScreenReanchor();
       Config::SetCurrent(Config::GFX_VR_PRESENTATION_MODE, mode);
-      VrUi::PostToast(to_immersive ? "Immersive" : "Stereoscopic 3D", 2000);
+      VrUi::PostToast(to_immersive ? "Immersive Mode: On" : "Immersive Mode: Off", 2000);
     }
     if (keep)
     {
-      WriteSetting(SettingId::Display, static_cast<float>(mode), *keep, true);
+      WriteSetting(SettingId::ImmersiveMode, to_immersive ? 1.0f : 0.0f, *keep, true);
       GameSettingScope::SaveGlobal();
     }
   });
@@ -1615,9 +1615,7 @@ void VrUi::SetLiveSettings()
   const ScreenPlacement placement = m_manager->GetScreenPlacement();
   set(SettingId::Distance, placement.distance);
   set(SettingId::Size, placement.height);
-  values.game[static_cast<std::size_t>(SettingId::Display)] =
-      static_cast<float>(m_frame.has_screen ? OpenXRPresentationMode::StereoScreen :
-                                              OpenXRPresentationMode::Immersive);
+  // The display that is shown.
   values.game[static_cast<std::size_t>(SettingId::ImmersiveMode)] = m_frame.has_screen ? 0.0f : 1.0f;
 }
 
@@ -1683,7 +1681,8 @@ void VrUi::UseGlobalValues()
   const MenuSection section =
       m_menu.tab == MenuTab::Position ? MenuSection::Screen : m_menu.section;
   QueueConfig([section] { UI::UseGlobalValues(section); });
-  if (section == MenuSection::Screen)
+  // Immersive Mode's own value went: the global one is shown.
+  if (section == MenuSection::Immersive)
   {
     QueueJob([](Core::System&) {
       const OpenXRPresentationMode mode = Config::GetBase(Config::GFX_VR_PRESENTATION_MODE);
@@ -2127,17 +2126,7 @@ void VrUi::ChooseOption(const SettingRow& row, int option)
   const std::vector<SettingOption> options = GetOptions(row, m_menu.settings);
   if (option < 0 || option >= static_cast<int>(options.size()))
     return;
-  const float value = options[static_cast<std::size_t>(option)].value;
-  if (row.id == SettingId::Display)
-  {
-    QueueSwitchMode(value == static_cast<float>(OpenXRPresentationMode::Immersive),
-                    m_menu.settings.scope);
-    QueueReadSettings(++m_settings_serial);
-  }
-  else
-  {
-    ChangeSetting(row.id, value);
-  }
+  ChangeSetting(row.id, options[static_cast<std::size_t>(option)].value);
 }
 
 void VrUi::ChooseEdition(int pack, int option)

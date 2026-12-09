@@ -115,7 +115,7 @@ std::string FormatGamma(float value)
 
 std::string FormatDepth(float value)
 {
-  if (value < 0.5f)
+  if (Config::IsVRScreenDepthOff(value))
     return "Off";
   return value > 99.5f ? "Natural" : fmt::format("{:.0f}%", value);
 }
@@ -222,11 +222,9 @@ std::vector<SettingRow> MakeScreenRows()
                                 "Bends the screen so its sides come toward you.", {}, FormatCurve);
   for (const int degrees : SCREEN_CURVES)
     curve.options.push_back({fmt::format("{}", degrees), ToNumber(degrees)});
+  // No Display row: Immersive Mode, at the top of the Immersive section, is the display (as Azahar
+  // VR's).
   return {
-      With(MakeChoice(Display, SECTION, RowKind::Segmented, "Display", "How the game is shown.",
-                      {{"Stereoscopic 3D", ToNumber(OpenXRPresentationMode::StereoScreen)},
-                       {"Immersive", ToNumber(OpenXRPresentationMode::Immersive)}}),
-           SettingStore::VRFile),
       With(MakeSlider(Distance, SECTION, "Distance",
                       "How far away the screen is, or in Immersive the 2D parts' screen.",
                       {Config::GFX_VR_SCREEN_DISTANCE_MIN, Config::GFX_VR_SCREEN_DISTANCE_MAX,
@@ -324,8 +322,8 @@ std::vector<SettingRow> MakeGeneralRows()
   };
   // The controls, after Background and Key Color (and Controllers, below).
   rows.insert(rows.begin() + 2,
-              MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Display",
-                      "Holding L3 for 1 second switches between Stereoscopic 3D and Immersive."));
+              MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Immersive Mode",
+                      "Holding L3 for 1 second turns Immersive Mode on or off."));
   // As Azahar VR's, after Background and Key Color. The Frame has its own controllers.
   if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
   {
@@ -378,6 +376,7 @@ std::vector<SettingRow> MakeGraphicsRows()
   add_sizes(&middle_ring, VR::Foveation::MIN_MIDDLE_PCT, VR::Foveation::MAX_MIDDLE_PCT);
   const std::vector<SettingOption> RING_RATES = {
       {"Full", 0.0f}, {"1/2", 1.0f}, {"1/4", 2.0f}, {"1/8", 3.0f}, {"1/16", 4.0f}};
+  // As Azahar VR's: 3D Depth first, 0 is Off (plain 2D) and greys out the 3D rows under it (GetLock).
   return {
       MakeHeader(SECTION, "Stereoscopic 3D"),
       With(MakeSlider(ScreenDepth, SECTION, "3D Depth",
@@ -566,9 +565,9 @@ std::vector<SettingRow> MakeImmersiveRows()
   constexpr MenuSection SECTION = MenuSection::Immersive;
   constexpr RowDisplay DISPLAY = RowDisplay::Immersive;
   std::vector<SettingRow> rows;
+  // The display (GFX_VR_PRESENTATION_MODE): On is Immersive, Off Stereoscopic 3D.
   rows.push_back(With(MakeRow(ImmersiveMode, SECTION, RowKind::Switch, "Immersive Mode",
-                              "Draws a wider view of the game around you, the same as Display on "
-                              "Position."),
+                              "Draws the game world around you: turn your head to look around it."),
                       SettingStore::VRFile));
   SettingRow world = With(
       MakeSlider(WorldScale, SECTION, "World Scale",
@@ -720,23 +719,19 @@ Binding BindInverted(SettingId id, const Config::Info<bool>& info)
   return binding;
 }
 
-// The display that is shown stays until it is switched (QueueSwitchMode).
-Binding BindDisplay(SettingId id = SettingId::Display)
+// Immersive Mode is the display, GFX_VR_PRESENTATION_MODE: On is Immersive, Off Stereoscopic 3D
+// (the values the Display row wrote, so saved ones and a game's own stay). The display that is
+// shown stays until it is switched (QueueSwitchMode).
+Binding BindImmersiveMode()
 {
-  Binding binding = Bind(id, Config::GFX_VR_PRESENTATION_MODE);
-  binding.use_global = [location = binding.location] {
+  Binding display = Bind(SettingId::ImmersiveMode, Config::GFX_VR_PRESENTATION_MODE);
+  display.use_global = [location = display.location] {
     if (GameSettingScope::IsGameRunning() &&
         GameSettingScope::HasOwnValue(*location, SettingStore::VRFile))
     {
       GameSettingScope::RemoveFromVRFile(*location);
     }
   };
-  return binding;
-}
-
-Binding BindImmersiveMode()
-{
-  const Binding display = BindDisplay(SettingId::ImmersiveMode);
   const auto is_immersive = [](float mode) {
     return mode == ToNumber(OpenXRPresentationMode::Immersive) ? 1.0f : 0.0f;
   };
@@ -898,7 +893,6 @@ Binding BindBackground()
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
-      BindDisplay(),
       Bind(SettingId::Distance, Config::GFX_VR_SCREEN_DISTANCE),
       Bind(SettingId::Size, Config::GFX_VR_SCREEN_SIZE),
       Bind(SettingId::ScreenCurve, Config::GFX_VR_SCREEN_CURVE),
@@ -1082,9 +1076,15 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::ScreenOnly;
   if (row.display == RowDisplay::Immersive && !state.immersive)
     return Lock::ImmersiveOnly;
-  if ((row.id == SettingId::Display || row.id == SettingId::ImmersiveMode) &&
-      !state.can_switch_mode)
+  if (row.id == SettingId::ImmersiveMode && !state.can_switch_mode)
     return Lock::DisplayFixed;
+  // 3D Depth Off is plain 2D: the rest of Stereoscopic 3D does nothing.
+  if ((row.id == SettingId::Convergence || row.id == SettingId::ScreenHudDepth ||
+       row.id == SettingId::WindowParallax) &&
+      Config::IsVRScreenDepthOff(state.Get(SettingId::ScreenDepth)))
+  {
+    return Lock::DepthOff;
+  }
   if (row.id == SettingId::ScreenCurve && !state.can_curve)
     return Lock::CannotCurve;
   if ((row.id == SettingId::AutosaveEvery || row.id == SettingId::AutosaveKeep) &&
@@ -1117,11 +1117,11 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
   case Lock::GameValue:
     return "This game has its own value: choose Per-Game to change it.";
   case Lock::ScreenOnly:
-    return "Only in Stereoscopic 3D.";
+    return "Turn off Immersive Mode to change it.";
   case Lock::ImmersiveOnly:
-    return "Only in Immersive.";
+    return "Turn on Immersive Mode to change it.";
   case Lock::DisplayFixed:
-    return "Choose a Display on the VR settings page first.";
+    return "Choose Immersive Mode on the VR settings page first.";
   case Lock::AutosaveOff:
     return "Turn on Autosave to change it.";
   case Lock::SwitchedOff:
@@ -1136,6 +1136,8 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Turn on Frame Generation to change it.";
   case Lock::BlackFrameInsertionOn:
     return "Turn off Black Frame Insertion to use it.";
+  case Lock::DepthOff:
+    return "Turn up 3D Depth to change it.";
   case Lock::None:
     break;
   }

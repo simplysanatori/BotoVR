@@ -607,16 +607,16 @@ void HotkeyScheduler::Run()
                                 mode == OpenXRPresentationMode::StereoScreen;
         if (!VR::g_openxr || !VR::g_openxr->GetSwapchain() || !switchable)
         {
-          OSD::AddMessage("Stereoscopic 3D or Immersive: only while a game runs in one of them");
+          OSD::AddMessage("Immersive Mode: only while a game runs in the headset");
         }
         else if (VR::g_openxr->GetSwapchain()->HasFoveatedFramebuffers() ||
                  (g_framebuffer_manager && g_framebuffer_manager->IsEFBFoveated()))
         {
-          OSD::AddMessage("Stereoscopic 3D or Immersive: turn Foveated Rendering off to switch");
+          OSD::AddMessage("Immersive Mode: turn Foveated Rendering off to change it");
         }
         else if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
         {
-          OSD::AddMessage("Stereoscopic 3D or Immersive: turn Eye-Tracked Foveation off to switch");
+          OSD::AddMessage("Immersive Mode: turn Eye-Tracked Foveation off to change it");
         }
         else
         {
@@ -626,7 +626,7 @@ void HotkeyScheduler::Run()
           Config::SetCurrent(Config::GFX_VR_PRESENTATION_MODE,
                              to_stereo_screen ? OpenXRPresentationMode::StereoScreen :
                                                 OpenXRPresentationMode::Immersive);
-          OSD::AddMessage(to_stereo_screen ? "Stereoscopic 3D" : "Immersive");
+          OSD::AddMessage(to_stereo_screen ? "Immersive Mode: Off" : "Immersive Mode: On");
         }
       }
 #endif

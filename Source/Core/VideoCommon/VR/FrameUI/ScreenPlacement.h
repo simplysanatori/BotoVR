@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Core/Config/GraphicsSettings.h"
+
 #include "VideoCommon/VR/FrameUI/geometry.h"
 
 // Where the virtual screen is: a distance and a direction from where the player's head was when
@@ -64,6 +66,36 @@ constexpr float HudDepthShift(float hud_depth, float natural_shift)
 {
   const float depth = hud_depth < -50.0f ? -50.0f : (hud_depth > 50.0f ? 50.0f : hud_depth);
   return natural_shift > 0.0f ? depth * 0.01f * natural_shift : 0.0f;
+}
+
+// What each eye's picture is moved by, in NDC (GeometryShaderGen's stereoparams x and y).
+struct EyeShifts
+{
+  float left = 0.0f;
+  float right = 0.0f;
+
+  bool operator==(const EyeShifts&) const = default;
+};
+
+// Stereoscopic 3D, a game's 3D draw: at infinity each eye moves `depth` percent (3D Depth) of the
+// natural shift, the left eye left unless `swap` (Swap Eyes); Window Parallax adds the head's move
+// `window` (in those shifts) to both. 3D Depth Off moves neither: both eyes see the same picture.
+constexpr EyeShifts ScreenEyeShifts(float depth, float natural_shift, float window, bool swap)
+{
+  if (Config::IsVRScreenDepthOff(depth))
+    return {};
+  const float offset = natural_shift * depth * 0.01f;
+  const float head = window * offset;
+  return {(swap ? offset : -offset) + head, (swap ? -offset : offset) + head};
+}
+
+// The same for the HUD's 2D draws with HUD Depth (HudDepthShift); none with 3D Depth Off.
+constexpr EyeShifts HudEyeShifts(float depth, float hud_depth, float natural_shift, bool swap)
+{
+  if (Config::IsVRScreenDepthOff(depth))
+    return {};
+  const float shift = HudDepthShift(hud_depth, natural_shift);
+  return {swap ? shift : -shift, swap ? -shift : shift};
 }
 
 // A grip holding the screen: it stays under the beam, at its distance.

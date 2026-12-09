@@ -3,6 +3,7 @@
 
 #include "DolphinQt/Settings/VRPane.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -86,8 +87,11 @@ void SetChoiceTips(QComboBox* box, VR::UI::SettingId id)
 VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
 {
   static const std::map<Config::Location, Text> texts{
+      // Off is Stereoscopic 3D. Flat, the game in the window, is a check box of its own
+      // (AddDisplay).
       {Config::GFX_VR_PRESENTATION_MODE.GetLocation(),
-       {tr("Display"), tr("How the game is shown.")}},
+       {tr("Immersive Mode"),
+        tr("Draws the game world around you: turn your head to look around it.")}},
 
       // Screen
       {Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),
@@ -201,8 +205,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Controllers"), tr("Which controllers the controls, pictures and buttons are for. Automatic uses the ones "
           "SteamVR reports.")}},
       {Config::GFX_VR_L3_SWITCHES_DISPLAY.GetLocation(),
-       {tr("L3 Switches Display"),
-        tr("Holding L3 for 1 second switches between Stereoscopic 3D and Immersive.")}},
+       {tr("L3 Switches Immersive Mode"),
+        tr("Holding L3 for 1 second turns Immersive Mode on or off.")}},
       {Config::GFX_VR_MENU_SOUNDS.GetLocation(),
        {tr("Menu Sounds"),
         tr("Plays a sound when you point at, switch or toggle a menu control.")}},
@@ -406,7 +410,8 @@ void ImportLossless(QWidget* parent)
 
 VRSettingsPage::VRSettingsPage(QWidget* parent, QBoxLayout* layout, Config::Layer* layer,
                                Config::Layer* global_layer)
-    : QObject(parent), m_layout(layout), m_layer(layer), m_global_layer(global_layer)
+    : QObject(parent), m_layout(layout), m_layer(layer), m_global_layer(global_layer),
+      m_headset_display(OpenXRPresentationMode::StereoScreen)
 {
 }
 
@@ -498,24 +503,38 @@ ConfigFloatSlider* VRSettingsPage::AddSlider(QGridLayout* layout, unsigned displ
   return slider;
 }
 
+// No Display row (as the VR menu): Flat, the game in the window, is this check box; in the headset
+// Immersive Mode (AddImmersive) is Immersive or, off, Stereoscopic 3D. Both are
+// GFX_VR_PRESENTATION_MODE.
 void VRSettingsPage::AddDisplay()
 {
-  auto* const layout = AddGroup(tr("Display"), ALL);
+  m_flat = new QCheckBox(tr("Flat"));
+  m_flat->setToolTip(tr("Shows the game in the window, without the headset."));
+  m_flat->setFocusPolicy(Qt::StrongFocus);
+  if (m_global_layer && m_global_layer->Exists(Config::GFX_VR_PRESENTATION_MODE.GetLocation()))
+  {
+    QFont font = m_flat->font();
+    font.setItalic(true);
+    m_flat->setFont(font);
+  }
+  connect(m_flat, &QCheckBox::toggled, this, &VRSettingsPage::OnFlatToggled);
+  m_layout->addWidget(m_flat);
+}
 
-  // An old config can hold OpenXRPresentationMode::Legacy, which is not a choice here. It is shown
-  // as the display it gives (UpdateDisplay), and only another choice replaces it.
-  m_display = Prepare(new ConfigChoiceMap<OpenXRPresentationMode>(
-      {{tr("Stereoscopic 3D"), OpenXRPresentationMode::StereoScreen},
-       {tr("Immersive"), OpenXRPresentationMode::Immersive},
-       {tr("Flat"), OpenXRPresentationMode::Vulkan}},
-      Config::GFX_VR_PRESENTATION_MODE, m_layer, m_global_layer));
-  m_display->setPlaceholderText(tr("2D Screen"));
-  connect(m_display, &QComboBox::currentIndexChanged, this, &VRSettingsPage::OnDisplayChosen);
-  layout->addWidget(m_display, 0, 0, 1, 3);
-
-  m_display_text = new QLabel;
-  m_display_text->setWordWrap(true);
-  layout->addWidget(m_display_text, 1, 0, 1, 3);
+void VRSettingsPage::OnFlatToggled(bool flat)
+{
+  // Back from Flat: the headset's display it had on this page, or Stereoscopic 3D.
+  const OpenXRPresentationMode mode = flat ? OpenXRPresentationMode::Vulkan : m_headset_display;
+  if (m_layer)
+  {
+    m_layer->Set(Config::GFX_VR_PRESENTATION_MODE, mode);
+    Config::OnConfigChanged();
+  }
+  else
+  {
+    Config::SetBaseOrCurrent(Config::GFX_VR_PRESENTATION_MODE, mode);
+  }
+  OnDisplayChosen();
 }
 
 void VRSettingsPage::OnDisplayChosen()
@@ -563,39 +582,62 @@ void VRSettingsPage::UpdateDisplay()
 {
   const Display display = GetDisplay();
 
+  // An old config can hold OpenXRPresentationMode::Legacy, which is not a choice here. Immersive
+  // Mode shows the display it gives, and only a choice replaces it.
   int index = -1;
-  switch (display)
-  {
-  case Screen3D:
+  if (display == Screen3D)
     index = 0;
-    m_display_text->setText(tr("The game is on a 3D screen in the room."));
-    break;
-  case Immersive:
+  else if (display == Immersive)
     index = 1;
-    m_display_text->setText(tr("The game world is all around you."));
-    break;
-  case Flat:
-    index = 2;
-    m_display_text->setText(tr("The game is in a normal window, without VR."));
-    break;
-  case Screen2D:
-    m_display_text->setText(tr("The game is on a 2D screen in the room."));
-    break;
-  }
+  if (index >= 0)
   {
-    const QSignalBlocker blocker(m_display);
-    m_display->setCurrentIndex(index);
+    m_headset_display =
+        index == 1 ? OpenXRPresentationMode::Immersive : OpenXRPresentationMode::StereoScreen;
+  }
+  if (m_immersive_mode)
+  {
+    const QSignalBlocker blocker(m_immersive_mode);
+    m_immersive_mode->setCurrentIndex(index);
+  }
+  if (m_flat)
+  {
+    const QSignalBlocker blocker(m_flat);
+    m_flat->setChecked(display == Flat);
   }
 
   for (const auto& [displays, widget] : m_widgets)
     widget->setVisible((displays & display) != 0);
+
+  // 3D Depth Off is plain 2D: the rows of the rest of Stereoscopic 3D do nothing (as the VR menu).
+  const bool depth_on = !Config::IsVRScreenDepthOff(Read(Config::GFX_VR_SCREEN_DEPTH));
+  for (QWidget* const widget : m_needs_depth)
+    widget->setEnabled(depth_on);
+}
+
+void VRSettingsPage::NeedsDepth(QGridLayout* layout, QWidget* control)
+{
+  const int at = layout->indexOf(control);
+  if (at < 0)
+    return;
+  int row, column, rows, columns;
+  layout->getItemPosition(at, &row, &column, &rows, &columns);
+  for (int c = 0; c < layout->columnCount(); ++c)
+  {
+    QLayoutItem* const item = layout->itemAtPosition(row, c);
+    QWidget* const widget = item ? item->widget() : nullptr;
+    if (widget && std::find(m_needs_depth.begin(), m_needs_depth.end(), widget) ==
+                      m_needs_depth.end())
+    {
+      m_needs_depth.push_back(widget);
+    }
+  }
 }
 
 void VRSettingsPage::Finish()
 {
   m_layout->addStretch();
 
-  // After the controls' own handlers, as m_display's index is one of the things updated.
+  // After the controls' own handlers, as Immersive Mode's index is one of the things updated.
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, &VRSettingsPage::UpdateDisplay);
   UpdateDisplay();
 }
@@ -618,18 +660,20 @@ QGridLayout* VRSettingsPage::AddScreen()
                   {tr("60°"), 60},
                   {tr("75°"), 75},
                   {tr("90°"), 90}});
-  // Per game too, as in the VR menu.
+  // Per game too, as in the VR menu. 0 is Off, plain 2D, and greys out the 3D rows (NeedsDepth).
   AddSlider(layout, Screen3D, Config::GFX_VR_SCREEN_DEPTH, 0.0f, 100.0f, 5.0f, [](float value) {
-    if (value < 0.5f)
+    if (Config::IsVRScreenDepthOff(value))
       return tr("Off");
     return value > 99.5f ? tr("Natural") : QString::asprintf("%.0f%%", value);
   });
-  AddSlider(layout, Screen3D, Config::GFX_VR_SCREEN_HUD_DEPTH, Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
-            Config::GFX_VR_SCREEN_HUD_DEPTH_MAX, Config::GFX_VR_SCREEN_HUD_DEPTH_STEP,
-            [](float value) {
-              return std::abs(value) < 0.5f ? tr("Off") : QString::asprintf("%+.0f", value);
-            });
-  AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX);
+  NeedsDepth(layout, AddSlider(layout, Screen3D, Config::GFX_VR_SCREEN_HUD_DEPTH,
+                               Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
+                               Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
+                               Config::GFX_VR_SCREEN_HUD_DEPTH_STEP, [](float value) {
+                                 return std::abs(value) < 0.5f ? tr("Off") :
+                                                                 QString::asprintf("%+.0f", value);
+                               }));
+  NeedsDepth(layout, AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX));
   AddBool(layout, Screen3D, Config::GFX_VR_MOTION_CLARITY);
 #ifdef ENABLE_VR
   // Frame Generation waits for Black Frame Insertion to be off, as in the VR menu.
@@ -663,31 +707,40 @@ QGridLayout* VRSettingsPage::AddScreen()
 
 void VRSettingsPage::AddImmersive()
 {
-  auto* const layout = AddGroup(tr("Immersive"), Immersive);
+  // In the headset; its rows other than Immersive Mode only in Immersive (as the VR menu).
+  auto* const layout = AddGroup(tr("Immersive"), HEADSET);
 
-  AddSlider(layout, ALL, Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_UNITS_PER_METER_MIN,
+  // Off is Stereoscopic 3D. The saved values are the Display row's, so they stay.
+  m_immersive_mode = AddChoice<OpenXRPresentationMode>(
+      layout, ALL, Config::GFX_VR_PRESENTATION_MODE,
+      {{tr("Off"), OpenXRPresentationMode::StereoScreen},
+       {tr("On"), OpenXRPresentationMode::Immersive}});
+  connect(m_immersive_mode, &QComboBox::currentIndexChanged, this,
+          &VRSettingsPage::OnDisplayChosen);
+
+  AddSlider(layout, Immersive, Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_UNITS_PER_METER_MIN,
             Config::GFX_VR_UNITS_PER_METER_MAX, Config::GFX_VR_UNITS_PER_METER_STEP,
             FormatWorldScale, nullptr, ConfigFloatSlider::ScaleMode::Exponential);
-  AddSlider(layout, ALL, Config::GFX_VR_STEREO_SEPARATION, Config::GFX_VR_STEREO_SEPARATION_MIN,
+  AddSlider(layout, Immersive, Config::GFX_VR_STEREO_SEPARATION, Config::GFX_VR_STEREO_SEPARATION_MIN,
             Config::GFX_VR_STEREO_SEPARATION_MAX, Config::GFX_VR_STEREO_SEPARATION_STEP,
             [](float value) { return QString::asprintf("%.0f%%", value); });
-  AddSlider(layout, ALL, Config::GFX_VR_LEAN_BACK_ANGLE, Config::GFX_VR_LEAN_BACK_ANGLE_MIN,
+  AddSlider(layout, Immersive, Config::GFX_VR_LEAN_BACK_ANGLE, Config::GFX_VR_LEAN_BACK_ANGLE_MIN,
             Config::GFX_VR_LEAN_BACK_ANGLE_MAX, Config::GFX_VR_LEAN_BACK_ANGLE_STEP,
             [](float value) { return QString::asprintf("%.1f°", value); },
             &Config::GFX_VR_ENABLE_LEAN_BACK_ANGLE);
-  AddSlider(layout, ALL, Config::GFX_VR_CAMERA_FORWARD, Config::GFX_VR_CAMERA_FORWARD_MIN,
+  AddSlider(layout, Immersive, Config::GFX_VR_CAMERA_FORWARD, Config::GFX_VR_CAMERA_FORWARD_MIN,
             Config::GFX_VR_CAMERA_FORWARD_MAX, Config::GFX_VR_CAMERA_FORWARD_STEP, FormatMeters,
             &Config::GFX_VR_ENABLE_CAMERA_FORWARD);
-  AddSlider(layout, ALL, Config::GFX_VR_CAMERA_HEIGHT, Config::GFX_VR_CAMERA_HEIGHT_MIN,
+  AddSlider(layout, Immersive, Config::GFX_VR_CAMERA_HEIGHT, Config::GFX_VR_CAMERA_HEIGHT_MIN,
             Config::GFX_VR_CAMERA_HEIGHT_MAX, Config::GFX_VR_CAMERA_HEIGHT_STEP, FormatMeters,
             &Config::GFX_VR_ENABLE_CAMERA_HEIGHT);
-  AddBool(layout, ALL, Config::GFX_VR_ENABLE_CAMERA_ANCHOR);
-  AddSlider(layout, ALL, Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING,
+  AddBool(layout, Immersive, Config::GFX_VR_ENABLE_CAMERA_ANCHOR);
+  AddSlider(layout, Immersive, Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING,
             Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING_MIN, Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING_MAX,
             Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING_STEP,
             [](float value) { return QString::asprintf("%.2f", value); });
-  AddBool(layout, ALL, Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR);
-  AddBool(layout, ALL, Config::GFX_VR_REMOVE_BARS);
+  AddBool(layout, Immersive, Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR);
+  AddBool(layout, Immersive, Config::GFX_VR_REMOVE_BARS);
 }
 
 void VRSettingsPage::AddHeadset()
@@ -982,7 +1035,7 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
     m_page->m_exact_screen_depth->setChecked(GetVRExactScreenDepth(immersive_vr));
     m_page->m_auto_native_efb_effects->setChecked(GetVRAutoNativeEfbEffects(immersive_vr));
   };
-  connect(m_page->m_display, &QComboBox::currentIndexChanged, this,
+  connect(m_page->m_immersive_mode, &QComboBox::currentIndexChanged, this,
           [update_immersive_screen_options](int) { update_immersive_screen_options(); });
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, update_immersive_screen_options);
   update_immersive_screen_options();
@@ -1004,8 +1057,11 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
 void VRPane::AddScreenRows(QGridLayout* layout)
 {
   // A game's own is in its Properties, as Dolphin's Stereoscopy has it. Whole steps, as the VR menu.
-  m_page->AddSlider(layout, VRSettingsPage::Screen3D, Config::GFX_STEREO_CONVERGENCE, 0.0f,
-                    Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f, FormatPlain);
+  // 3D Depth Off greys it out.
+  m_page->NeedsDepth(layout, m_page->AddSlider(layout, VRSettingsPage::Screen3D,
+                                               Config::GFX_STEREO_CONVERGENCE, 0.0f,
+                                               Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f,
+                                               FormatPlain));
 
   constexpr unsigned screen = VRSettingsPage::Screen3D | VRSettingsPage::Screen2D;
   m_page->AddBool(layout, screen, Config::GFX_VR_LOCK_SCREEN);
@@ -1195,7 +1251,8 @@ void VRPane::AddTools(QVBoxLayout* layout)
 void VRPane::OnEmulationStateChanged(Core::State state)
 {
   const bool running = state != Core::State::Uninitialized;
-  m_page->m_display->setEnabled(!running);
+  m_page->m_flat->setEnabled(!running);
+  m_page->m_immersive_mode->setEnabled(!running);
   m_page->m_refresh_rate->setEnabled(!running);
   m_page->m_reference_space_mode->setEnabled(!running);
   m_page->m_multiview->setEnabled(!running);
