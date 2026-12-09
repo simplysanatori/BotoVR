@@ -431,6 +431,7 @@ struct VideoConfig final
   bool vr_non_blocking_perf_queries = false;
   bool vr_skip_overwritten_clears = false;
   bool vr_perf_log = false;
+  bool vr_motion_clarity = false;  // Black Frame Insertion, Stereoscopic 3D only
   bool vr_eager_heartbeat = true;  // Fill every HMD slot vs pace to game (PC SSW/ASW)
   int vr_requested_refresh_rate = 0;  // Hz; 0 means no request to the OpenXR runtime
   bool vr_remove_bars = true;       // Expand scissor/viewport to remove cinematic letterbox bars
@@ -443,6 +444,12 @@ struct VideoConfig final
   bool vr_dolphinxr_render_fixes = false;  // GFX_VR_DOLPHINXR_RENDER_FIXES
   bool vr_metroid_thermal_visor_fix = false;  // Preserve thermal EFB copy layers for MP1 Vulkan
   bool vr_metroid_d3d_thermal_palette_fix = false;  // Layered MP1 thermal palette conversion on D3D11
+  // Background: Chroma Key (VR::UI::VrUi::BuildBackdrop), in the screen modes only.
+  bool vr_chroma_key = false;
+  int vr_chroma_key_color = 0;
+  // Super Resolution: 0 Off, 1 AMD CAS, 2 SGSR 1; with OpenXR it is the post-processing shader.
+  int vr_super_resolution = 0;
+  float vr_super_resolution_sharpness = 0.75f;  // 0-1
   bool vr_passthrough = false;  // Show the headset camera feed behind unrendered (transparent) areas
   // Reveal EFB regions untouched by game color draws or clears. Off initializes coverage
   // opaque so only elements marked with Passthrough overrides make holes.

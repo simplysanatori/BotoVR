@@ -14,9 +14,13 @@ The first Boto VR release, with new art.
 - Grab the VR menu with a grip; a grip on the screen behind it moves the screen
 - Grip and stick up or down in Immersive: **World Scale**
 - **Move Screens** for Touch, Focus 3 and Index controllers, and **Controllers** to choose them
-- **Fast Forward Speed**: 150%, 200%, 300% or 400%
-- **Menu Pauses Game**
-- **Background**: Black or Passthrough
+- **Fast Forward Speed**: 150%, 200%, 300% or 400%, and **Fast Forward Audio**: Sped Up, Normal Pitch or Muted
+- **Menu Pauses Game** and **Menu Sounds**, both on by default
+- **Background**: Black, Passthrough or Chroma Key, with **Key Color**
+- **Aspect Ratio**: 21:9, 16:10 and 3:2 too
+- **Black Frame Insertion** for Stereoscopic 3D at 120 Hz, off by default
+- **Optimize**: 10 seconds of play set **Internal Resolution** and **Dynamic Resolution**
+- **Super Resolution**: AMD CAS or SGSR 1, with **Sharpness**, off by default
 - **Report a Problem** in the Help menu and in the VR menu's settings, with **Controls Page** and **About Boto VR**
 - **Download Game Covers** and **Download Thumbnails** in the VR menu's settings
 - Azahar VR's names and order: **Reset Position**, the rail and the Main tab

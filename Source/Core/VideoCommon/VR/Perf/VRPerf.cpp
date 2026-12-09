@@ -20,6 +20,7 @@
 #include "VideoCommon/FramebufferManager.h"
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/VR/Perf/DynamicResolution.h"
+#include "VideoCommon/VR/Perf/Optimize.h"
 #include "VideoCommon/VR/Perf/PerfTest.h"
 #include "VideoCommon/VR/Perf/Stats.h"
 #include "VideoCommon/VideoConfig.h"
@@ -89,7 +90,8 @@ void WriteLine(const Second& s)
 bool WantsGpuTime()
 {
   return g_ActiveConfig.vr_dynamic_resolution || g_ActiveConfig.vr_perf_log ||
-         g_ActiveConfig.vr_show_stats || s_test.load(std::memory_order_relaxed);
+         g_ActiveConfig.vr_show_stats || s_test.load(std::memory_order_relaxed) ||
+         Optimize::Running();
 }
 
 void AddGpuFrame(u64 us)
@@ -156,8 +158,11 @@ void Tick(bool fresh, bool empty, bool running, s64 period_ns, u64 wait_frame_us
   // First: it is what looks for a test.
   const bool test = Test::IsRequested();
   s_test.store(test, std::memory_order_relaxed);
-  if (!test && !stats && !g_ActiveConfig.vr_perf_log && !g_ActiveConfig.vr_dynamic_resolution)
+  if (!test && !stats && !g_ActiveConfig.vr_perf_log && !g_ActiveConfig.vr_dynamic_resolution &&
+      !Optimize::Running())
+  {
     return;
+  }
 
   Core::QueueHostJob([s](Core::System&) mutable {
     ReadEmulation(&s);
@@ -170,6 +175,7 @@ void Consume(const Second& second)
   if (Test::IsRequested() || g_ActiveConfig.vr_perf_log)
     WriteLine(second);
   DynamicResolution::OnSecond(second);
+  Optimize::OnSecond(second);
   if (g_ActiveConfig.vr_show_stats)
   {
     SetMeasuring(true);

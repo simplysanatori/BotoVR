@@ -242,6 +242,16 @@ void VideoConfig::Refresh()
     if (stereo_mode == StereoMode::OpenXR)
       stereo_mode = StereoMode::Off;
   }
+  // Super Resolution draws the headset's picture with its own shader, in place of the
+  // post-processing one (the setting is left as it is). PostProcessing sets its Sharpness.
+  vr_super_resolution =
+      vr_openxr_enabled ? std::clamp(Config::Get(Config::GFX_VR_SUPER_RESOLUTION), 0, 2) : 0;
+  vr_super_resolution_sharpness =
+      std::clamp(Config::Get(Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS), 0.0f, 100.0f) / 100.0f;
+  if (vr_super_resolution == 1)
+    sPostProcessingShader = "SuperResolution/CAS";
+  else if (vr_super_resolution == 2)
+    sPostProcessingShader = "SuperResolution/SGSR1";
   stereo_per_eye_resolution_full = Config::Get(Config::GFX_STEREO_PER_EYE_RESOLUTION_FULL);
   stereo_depth = Config::Get(Config::GFX_STEREO_DEPTH) *
                  Config::Get(Config::GFX_STEREO_DEPTH_PERCENTAGE) * 0.00001f;
@@ -313,6 +323,7 @@ void VideoConfig::Refresh()
   vr_use_openxr_play_space_center = Config::Get(Config::GFX_VR_USE_OPENXR_PLAY_SPACE_CENTER);
   vr_use_xr_pacing_thread = Config::Get(Config::GFX_VR_USE_XR_PACING_THREAD);
   vr_eager_heartbeat = Config::Get(Config::GFX_VR_EAGER_HEARTBEAT);
+  vr_motion_clarity = Config::Get(Config::GFX_VR_MOTION_CLARITY);
   vr_dynamic_resolution = Config::Get(Config::GFX_VR_DYNAMIC_RESOLUTION);
   vr_performance_hint = Config::Get(Config::GFX_VR_PERFORMANCE_HINT);
   vr_async_efb_copies = Config::Get(Config::GFX_VR_ASYNC_EFB_COPIES);
@@ -341,6 +352,9 @@ void VideoConfig::Refresh()
   vr_metroid_d3d_thermal_palette_fix =
       Config::Get(Config::GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX);
   vr_passthrough = Config::Get(Config::GFX_VR_PASSTHROUGH);
+  vr_chroma_key = Config::VRBackgroundOf(Config::Get(Config::GFX_VR_BACKGROUND),
+                                         Config::Get(Config::GFX_VR_PASSTHROUGH)) == 2;
+  vr_chroma_key_color = Config::Get(Config::GFX_VR_CHROMA_KEY_COLOR);
   vr_passthrough_remove_black_bg = Config::Get(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG);
   vr_passthrough_remove_black_clears =
       Config::Get(Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_CLEARS);

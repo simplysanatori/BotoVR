@@ -6,7 +6,9 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Common/CommonTypes.h"
@@ -17,6 +19,7 @@ namespace Config
 {
 struct Location;
 }
+enum class AspectMode : int;
 
 // The settings in the VR menu as data: what rows there are, where they are, what they say and the
 // config behind them. What a setting is called here is what it is called on the settings page
@@ -38,6 +41,7 @@ enum class SettingId : int
 
   // General
   Background,
+  KeyColor,
   Controllers,
   WindowScale,
   FastForwardSpeed,
@@ -50,14 +54,19 @@ enum class SettingId : int
   AutosaveEvery,
   AutosaveKeep,
   DownloadGameCovers,
+  FastForwardAudio,
+  MenuSounds,
 
   // Graphics
   ScreenDepth,
   Convergence,
   ScreenHudDepth,
   WindowParallax,
+  MotionClarity,
   InternalResolution,
   DynamicResolution,
+  SuperResolution,
+  SuperResolutionSharpness,
   TextureFiltering,
   AnisotropicFiltering,
   AntiAliasing,
@@ -232,6 +241,8 @@ enum class Lock
   AutosaveOff,
   SwitchedOff,
   CannotCurve,
+  NoChromaKey,
+  SuperResolutionOff,
 };
 
 const std::vector<SettingRow>& GetSettingRows();
@@ -269,6 +280,11 @@ float SliderValue(const SettingRow& row, float t);
 std::string FormatValue(const SettingRow& row, float value);
 // The same, with the options that depend on the state (GetOptions).
 std::string FormatValue(const SettingRow& row, float value, const SettingState& state);
+
+// Aspect Ratio's value for Dolphin's aspect mode and custom width and height, and the custom shape
+// (width, height) a value stands for.
+float AspectRatioValue(AspectMode mode, int width, int height);
+std::optional<std::pair<int, int>> AspectRatioShape(float value);
 
 // The config key of a row: the one its control on the Qt settings pages has
 // (Tools/check-vr-menu.py compares the two).

@@ -213,6 +213,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ClearAppliedVRSetting("ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ClearAppliedVRSetting("WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);
+  ClearAppliedVRSetting("MotionClarity", Config::GFX_VR_MOTION_CLARITY);
   ClearAppliedVRSetting("RequestedRefreshRate", Config::GFX_VR_REQUESTED_REFRESH_RATE);
   ClearAppliedVRSetting("HeadLockedCurvature", Config::GFX_VR_HEAD_LOCKED_CURVATURE);
   ClearAppliedVRSetting("DontClearScreen", Config::GFX_VR_DONT_CLEAR_SCREEN);
@@ -258,6 +259,10 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("FoveateEFB", Config::GFX_VR_EFB_FOVEATION);
   ClearAppliedVRSetting("SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
   ClearAppliedVRSetting("Passthrough", Config::GFX_VR_PASSTHROUGH);
+  ClearAppliedVRSetting("Background", Config::GFX_VR_BACKGROUND);
+  ClearAppliedVRSetting("ChromaKeyColor", Config::GFX_VR_CHROMA_KEY_COLOR);
+  ClearAppliedVRSetting("SuperResolution", Config::GFX_VR_SUPER_RESOLUTION);
+  ClearAppliedVRSetting("SuperResolutionSharpness", Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS);
   ClearAppliedVRSetting("ARMode", Config::GFX_VR_PASSTHROUGH);
   ClearAppliedVRSetting("PassthroughRemoveBlackBackground",
                         Config::GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG);
@@ -314,6 +319,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ApplyVRSetting(values, "ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ApplyVRSetting(values, "WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);
+  ApplyVRSetting(values, "MotionClarity", Config::GFX_VR_MOTION_CLARITY);
   ApplyVRSetting(values, "RequestedRefreshRate", Config::GFX_VR_REQUESTED_REFRESH_RATE);
   ApplyVRSetting(values, "HeadLockedCurvature", Config::GFX_VR_HEAD_LOCKED_CURVATURE);
   ApplyVRSetting(values, "DontClearScreen", Config::GFX_VR_DONT_CLEAR_SCREEN);
@@ -388,6 +394,10 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "SmartFoveateEFB", Config::GFX_VR_SMART_EFB_FOVEATION);
   const bool has_passthrough = values.find("Passthrough") != values.end();
   ApplyVRSetting(values, "Passthrough", Config::GFX_VR_PASSTHROUGH);
+  ApplyVRSetting(values, "Background", Config::GFX_VR_BACKGROUND);
+  ApplyVRSetting(values, "ChromaKeyColor", Config::GFX_VR_CHROMA_KEY_COLOR);
+  ApplyVRSetting(values, "SuperResolution", Config::GFX_VR_SUPER_RESOLUTION);
+  ApplyVRSetting(values, "SuperResolutionSharpness", Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS);
   // Legacy key from before the XR_FB_passthrough rework.
   if (!has_passthrough)
     ApplyVRSetting(values, "ARMode", Config::GFX_VR_PASSTHROUGH);

@@ -6,6 +6,7 @@
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -32,6 +33,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/FastForward.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/GameSettingScope.h"
 #include "Core/HW/GCPad.h"
@@ -53,7 +55,10 @@
 #include "VideoCommon/VR/FrameUI/cover_art.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
 #include "VideoCommon/VR/FrameUI/grab_rules.h"
+#include "VideoCommon/VR/FrameUI/ui_sound.h"
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/Perf/DynamicResolution.h"
+#include "VideoCommon/VR/Perf/Optimize.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
 
@@ -100,6 +105,8 @@ constexpr s32 STATS_TEX_WRIST_HEIGHT = static_cast<s32>(STATS_WRIST_HEIGHT * MEN
 constexpr SettingScope DEFAULT_SCOPE = SettingScope::PerGame;
 // How long the pointer rests before it says what it is on.
 constexpr s64 TOOLTIP_NS = 600'000'000;
+// Menu Sounds: the shortest time between two ticks of the beam (Azahar VR's).
+constexpr s64 HOVER_SOUND_NS = 65'000'000;
 // The autosave's picture is of the running game.
 constexpr s64 AUTOSAVE_PICTURE_NS = 250'000'000;
 
@@ -455,11 +462,7 @@ private:
 
 void QueueFastForward(bool on)
 {
-  QueueJob([on](Core::System&) {
-    const float normal = Config::GetBase(Config::MAIN_EMULATION_SPEED);
-    const float fast = static_cast<float>(Config::Get(Config::MAIN_FAST_FORWARD_SPEED)) / 100.0f;
-    Config::SetCurrent(Config::MAIN_EMULATION_SPEED, on ? fast : normal);
-  });
+  QueueJob([on](Core::System& system) { FastForward::Set(system, on); });
 }
 
 // What the pacing thread needs of the config, read where the config may be read. Host thread.
@@ -471,6 +474,7 @@ void ReadFlags()
 {
   s_autosave_on = Config::Get(Config::MAIN_AUTOSAVE_ENABLED);
   s_menu_pauses = Config::Get(Config::GFX_VR_MENU_PAUSES_GAME);
+  FrameXr::UiSound::SetEnabled(Config::Get(Config::GFX_VR_MENU_SOUNDS));
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
   s_can_switch_mode =
       mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
@@ -614,6 +618,7 @@ VrUi::~VrUi()
   }
   m_draw_cv.notify_one();
   m_draw_thread.join();
+  FrameXr::UiSound::Shutdown();
 
   // The game must not be left paused, or fast, without a menu to change that.
   QueueJob(ResumeFromMenu);
@@ -622,6 +627,21 @@ VrUi::~VrUi()
   // What the stats measure is for the headset only.
   if (Perf::IsMeasuring())
     QueueJob([](Core::System&) { Perf::SetMeasuring(false); });
+}
+
+// Internal Resolution in the menu's scope, Dynamic Resolution on, and the scale Dynamic Resolution starts
+// the game at (Azahar VR's MenuPanel::ApplyOptimize).
+void VrUi::ApplyOptimize()
+{
+  const std::optional<Optimize::Plan> plan = Optimize::TakePlan();
+  if (!plan)
+    return;
+  ChangeSetting(SettingId::InternalResolution, static_cast<float>(plan->setting));
+  ChangeSetting(SettingId::DynamicResolution, 1.0f);
+  Core::QueueHostJob([setting = plan->setting, scale = plan->scale](Core::System&) {
+    DynamicResolution::Seed(setting, scale);
+  });
+  PostToast(Optimize::ResultMessage(*plan), 4000);
 }
 
 void VrUi::PostToast(std::string text, u32 ms)
@@ -702,6 +722,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
+  ApplyOptimize();
   UpdateToasts(frame);
   if (!m_notice_asked && frame.head_valid)
   {
@@ -1212,6 +1233,7 @@ void VrUi::OpenMenu(const Frame& frame)
   m_aside = Aside::None;
   m_menu_grab_hand = -1;
   m_menu_grips_free = false;
+  FrameXr::UiSound::Prepare();
   m_press_down = false;
   m_press_item = MenuItem::None;
   EndDrag();
@@ -1495,8 +1517,44 @@ void VrUi::SetLiveSettings()
   values.game[static_cast<std::size_t>(SettingId::ImmersiveMode)] = m_frame.has_screen ? 0.0f : 1.0f;
 }
 
+void VrUi::PlayPressSound(const MenuWidget& widget)
+{
+  using FrameXr::UiSound::Cue;
+  switch (widget.item)
+  {
+  case MenuItem::TabMain:
+  case MenuItem::TabGames:
+  case MenuItem::TabPosition:
+  case MenuItem::TabStats:
+  case MenuItem::TabControls:
+  case MenuItem::TabMods:
+  case MenuItem::TabSettings:
+  case MenuItem::Section:
+  case MenuItem::ControlsPage:
+    FrameXr::UiSound::Play(Cue::Tab);
+    break;
+  case MenuItem::Resume:
+  case MenuItem::Back:
+    FrameXr::UiSound::Play(Cue::Back);
+    break;
+  case MenuItem::Setting:
+    // Its own sound when it is turned on (ChangeSetting).
+    if (static_cast<SettingId>(widget.index) != SettingId::MenuSounds)
+      FrameXr::UiSound::Play(Cue::Click);
+    break;
+  default:
+    FrameXr::UiSound::Play(Cue::Click);
+    break;
+  }
+}
+
 void VrUi::ChangeSetting(SettingId id, float value, bool save)
 {
+  if (id == SettingId::MenuSounds)
+  {
+    FrameXr::UiSound::SetEnabled(value != 0.0f);
+    FrameXr::UiSound::Play(FrameXr::UiSound::Cue::ToggleOn);
+  }
   m_menu.settings.Set(id, value);
   QueueConfig(
       [id, value, save, scope = m_menu.settings.scope] { WriteSetting(id, value, scope, save); },
@@ -1779,7 +1837,16 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
   const bool usable = hovered && !hovered->disabled && !beside;
   const int option = usable ? VrMenu::OptionAt(*hovered, x) : -1;
   if (hover != m_menu.hover || index != m_menu.hover_index)
+  {
     m_rest_since_ns = frame.time_ns;
+    // Menu Sounds: a tick on a new control, not more often than a fast sweep of the beam needs.
+    if (usable && !m_drag && hover != MenuItem::Scrollbar &&
+        frame.time_ns - m_hover_sound_ns >= HOVER_SOUND_NS)
+    {
+      m_hover_sound_ns = frame.time_ns;
+      FrameXr::UiSound::Play(FrameXr::UiSound::Cue::Hover);
+    }
+  }
   m_menu.hover = hover;
   m_menu.hover_index = index;
   m_menu.hover_option = option;
@@ -2437,6 +2504,7 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
 
 void VrUi::Activate(const MenuWidget& widget, int option)
 {
+  PlayPressSound(widget);
   PadEvents events;
   switch (widget.item)
   {
@@ -2698,6 +2766,11 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::ReportProblem:
     QueueReport();
+    break;
+  case MenuItem::Optimize:
+    CloseMenu();
+    if (!Optimize::Ask())
+      PostToast(Optimize::NO_GAME_MESSAGE, 3000);
     break;
   case MenuItem::Support:
     QueueSupportPage();
@@ -2988,6 +3061,72 @@ void VrUi::AddQuad(Group group, const Overlay& overlay, const Posef& pose, float
   quad.layer.size = {width, height};
   m_slots.Add(group, reinterpret_cast<u64>(overlay.GetSwapchain()), rect.extent.width,
               rect.extent.height, quad);
+}
+
+XrCompositionLayerBaseHeader* VrUi::BuildBackdrop(XrSpace view_space)
+{
+  // Azahar VR's: green, blue or magenta, 10 m ahead and 200 m across, so it fills any view.
+  constexpr std::array<std::array<u8, 4>, 3> COLORS{{
+      {0, 255, 0, 255},
+      {0, 0, 255, 255},
+      {255, 0, 255, 255},
+  }};
+  constexpr u32 SIZE = 8;
+  if (!g_ActiveConfig.vr_chroma_key || g_ActiveConfig.vr_passthrough ||
+      !g_ActiveConfig.vr_stereo_screen || view_space == XR_NULL_HANDLE || m_backdrop_failed)
+  {
+    return nullptr;
+  }
+  if (!m_backdrop)
+  {
+    m_backdrop = m_create_overlay(SIZE, SIZE);
+    m_backdrop_failed = !m_backdrop;
+    if (!m_backdrop)
+      return nullptr;
+  }
+  const int color = std::clamp(g_ActiveConfig.vr_chroma_key_color, 0, 2);
+  if (color != m_backdrop_color)
+  {
+    std::vector<u8> pixels(SIZE * SIZE * 4);
+    for (std::size_t i = 0; i < pixels.size(); i += 4)
+      std::ranges::copy(COLORS[static_cast<std::size_t>(color)], pixels.begin() + i);
+    m_backdrop->Upload(pixels.data());
+    m_backdrop_color = color;
+  }
+  m_backdrop->Poll();
+  if (!m_backdrop->HasImage())
+    return nullptr;
+  m_backdrop_layer = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+  // Opaque: no source alpha.
+  m_backdrop_layer.layerFlags = 0;
+  m_backdrop_layer.space = view_space;
+  m_backdrop_layer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+  m_backdrop_layer.subImage.swapchain = m_backdrop->GetSwapchain();
+  m_backdrop_layer.subImage.imageRect = {{0, 0}, {static_cast<s32>(SIZE), static_cast<s32>(SIZE)}};
+  m_backdrop_layer.pose.orientation.w = 1.0f;
+  m_backdrop_layer.pose.position = {0.0f, 0.0f, -10.0f};
+  m_backdrop_layer.size = {200.0f, 200.0f};
+  return reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_backdrop_layer);
+}
+
+XrSwapchain VrUi::PrepareBlack()
+{
+  if (m_black_failed)
+    return XR_NULL_HANDLE;
+  if (!m_black)
+  {
+    m_black = m_create_overlay(BLACK_SIZE, BLACK_SIZE);
+    m_black_failed = !m_black;
+    if (!m_black)
+      return XR_NULL_HANDLE;
+    // Opaque black: alpha 1, premultiplied.
+    std::vector<u8> pixels(BLACK_SIZE * BLACK_SIZE * 4, 0);
+    for (std::size_t i = 3; i < pixels.size(); i += 4)
+      pixels[i] = 255;
+    m_black->Upload(pixels.data());
+  }
+  m_black->Poll();
+  return m_black->HasImage() ? m_black->GetSwapchain() : XR_NULL_HANDLE;
 }
 
 void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,

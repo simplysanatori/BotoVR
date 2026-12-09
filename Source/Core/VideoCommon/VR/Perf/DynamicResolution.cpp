@@ -9,7 +9,9 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include <fmt/format.h>
 
@@ -74,6 +76,14 @@ Perf::ScaleWatch s_watch;
 std::string s_watched_game;
 const Mode* s_watched_mode = nullptr;
 Common::EventHook s_state_hook;
+
+// Optimize's (Seed).
+struct PendingSeed
+{
+  int setting = 0;
+  int scale = 0;
+};
+std::optional<PendingSeed> s_seed;
 
 constexpr u64 GAP_US = 3'000'000;
 
@@ -255,6 +265,7 @@ void OnSecond(const Perf::Second& second)
   {
     s_screen.game_floor = s_immersive.game_floor = 0;
     s_watch.Reset();
+    s_seed.reset();
   }
 
   const VideoConfig& config = g_ActiveConfig;
@@ -278,7 +289,18 @@ void OnSecond(const Perf::Second& second)
   const std::string key = StoreKey(game, immersive);
   const int last_up = mode->up.load(std::memory_order_relaxed);
   const int before = last_up == UNDECIDED ? max_up : last_up;
-  if (mode->game_floor == 0 || game != mode->game)
+  if (s_seed && floor == s_seed->setting)
+  {
+    const int scale = std::exchange(s_seed, std::nullopt)->scale;
+    Remember(key, scale);
+    mode->game = game;
+    mode->game_floor = floor;
+    if (!immersive)
+      s_ceiling = {};
+    mode->controller.Start(immersive ? ImmersiveStartUp(floor, scale, max_up) :
+                                       StartUp(floor, scale, max_up));
+  }
+  else if (mode->game_floor == 0 || game != mode->game)
   {
     mode->game = game;
     mode->game_floor = floor;
@@ -337,6 +359,17 @@ void OnSecond(const Perf::Second& second)
   }
   if (max_up > 0 && mode->controller.IsSettled())
     Remember(key, floor + mode->controller.Level());
+}
+
+void Seed(int setting, int scale)
+{
+  s_seed = PendingSeed{setting, scale};
+}
+
+int GetEyeCeiling()
+{
+  return EyeCeiling(s_eye_width.load(std::memory_order_relaxed),
+                    s_eye_height.load(std::memory_order_relaxed));
 }
 
 Status GetStatus()

@@ -230,6 +230,7 @@ const Info<bool> GFX_VR_POINTER_BEAMS{{System::GFX, "VR", "PointerBeams"}, false
 const Info<bool> GFX_VR_TOASTS{{System::GFX, "VR", "Toasts"}, true};
 const Info<bool> GFX_VR_MENU_PAUSES_GAME{{System::GFX, "VR", "MenuPausesGame"}, true};
 const Info<int> GFX_VR_CONTROLLERS{{System::GFX, "VR", "Controllers"}, 0};
+const Info<bool> GFX_VR_MENU_SOUNDS{{System::GFX, "VR", "MenuSounds"}, true};
 const Info<bool> GFX_VR_SHOW_STATS{{System::GFX, "VR", "ShowStats"}, false};
 const Info<int> GFX_VR_STATS_POSITION{{System::GFX, "VR", "StatsPosition"}, 0};
 const Info<float> GFX_VR_HEAD_LOCKED_CURVATURE{{System::GFX, "VR", "HeadLockedCurvature"}, 0.0f};
@@ -263,6 +264,7 @@ constexpr bool DEFAULT_VR_PIN_EMULATION_CORES = false;
 const Info<bool> GFX_VR_PIN_EMULATION_CORES{{System::GFX, "VR", "PinEmulationCores"},
                                             DEFAULT_VR_PIN_EMULATION_CORES};
 const Info<bool> GFX_VR_EAGER_HEARTBEAT{{System::GFX, "VR", "EagerHeartbeat"}, true};
+const Info<bool> GFX_VR_MOTION_CLARITY{{System::GFX, "VR", "MotionClarity"}, false};
 const Info<bool> GFX_VR_DYNAMIC_RESOLUTION{{System::GFX, "VR", "DynamicResolution"}, false};
 const Info<bool> GFX_VR_PERFORMANCE_HINT{{System::GFX, "VR", "PerformanceHint"}, false};
 const Info<bool> GFX_VR_ASYNC_EFB_COPIES{{System::GFX, "VR", "AsyncEFBCopies"}, false};
@@ -300,6 +302,11 @@ const Info<bool> GFX_VR_METROID_THERMAL_VISOR_FIX{
     {System::GFX, "VR", "MetroidThermalVisorFix"}, true};
 const Info<bool> GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX{
     {System::GFX, "VR", "MetroidD3DThermalPaletteFix"}, true};
+const Info<int> GFX_VR_BACKGROUND{{System::GFX, "VR", "Background"}, -1};
+const Info<int> GFX_VR_CHROMA_KEY_COLOR{{System::GFX, "VR", "ChromaKeyColor"}, 0};
+const Info<int> GFX_VR_SUPER_RESOLUTION{{System::GFX, "VR", "SuperResolution"}, 0};
+const Info<float> GFX_VR_SUPER_RESOLUTION_SHARPNESS{{System::GFX, "VR", "SuperResolutionSharpness"},
+                                                    75.0f};
 const Info<bool> GFX_VR_PASSTHROUGH{{System::GFX, "VR", "Passthrough"}, false};
 const Info<bool> GFX_VR_PASSTHROUGH_REMOVE_BLACK_BG{
     {System::GFX, "VR", "PassthroughRemoveBlackBackground"}, true};

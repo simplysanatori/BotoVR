@@ -34,7 +34,7 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | **Display** | **Stereoscopic 3D** or **Immersive**. **Flat** is in the window's settings |
 | **Distance**, **Size** | Of the screen. In Immersive, of the one for 2D parts |
 | **Screen Curve** | Off to 90°, in steps of 15°. Greyed where the VR runtime cannot curve a screen |
-| **Aspect Ratio** | Auto, 16:9 or 4:3 |
+| **Aspect Ratio** | Auto, 16:9, 4:3, 21:9, 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
 | **Lock Screen** | Keeps the grips from moving the screen |
 | **2D Parts on a Screen** | Immersive: menus, videos and the HUD on a screen in front of you |
 
@@ -90,15 +90,18 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 
 | Setting | What it does |
 |---|---|
-| **Background** | **Black** or **Passthrough**: your room around the screen, if the headset can |
+| **Background** | **Black**, **Passthrough** (your room, if the headset can) or **Chroma Key** (one colour for Virtual Desktop or OBS to remove). Per game too |
+| **Key Color** | **Green**, **Blue** or **Magenta**, for Chroma Key |
 | **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
 | **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
-| **Fast Forward Speed** | 150%, 200%, 300% or 400%: 200% by default. Also in Flat |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |
+| **Menu Sounds** | A tick when the beam points at a control, a click when you press one. Steam's own click when Steam is installed. On by default |
 | **Frame Pacing** | **Every Refresh**: a picture at each refresh of the headset. **Match Game**: one for each frame of the game, and SteamVR smooths the motion |
 | **Refresh Rate** | A multiple of the game's frame rate is smoothest, for example 120 Hz for 60 FPS |
+| **Fast Forward Speed** | 150%, 200%, 300% or 400%: 200% by default. Also in Flat |
+| **Fast Forward Audio** | **Sped Up**, **Normal Pitch** or **Muted**. Per game too |
 | **Autosave** | A state while you play and when you close the game. Off by default |
 | **Every** | Minutes of play between two autosaves: 5 by default |
 | **Keep** | How many: 3 by default |
@@ -113,11 +116,15 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 
 | Setting | What it does |
 |---|---|
+| **Optimize** | Watches 10 seconds of play, then sets **Internal Resolution** and turns **Dynamic Resolution** on, so the game starts at the most the GPU had room for. It takes **Per-Game** or **Global** as the menu shows. In the window it is under **Performance** |
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings the world nearer |
 | **HUD Depth** | Stereoscopic 3D: moves the 2D HUD off the screen, below 0 nearer and above 0 farther. **Off** at 0 |
 | **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, as through a window. Off by default |
+| **Black Frame Insertion** | Stereoscopic 3D at 120 Hz: a black frame after each picture of a 60 FPS game, for clearer motion. Dims the picture and may flicker. Games under 60 FPS show as without it. Off by default, per game too |
 | **Internal Resolution** | How sharp the game is drawn |
+| **Super Resolution** | Draws the headset's picture with **AMD CAS** (sharpens, light on the GPU) or **SGSR 1** (upscales with sharper edges). It takes the place of the post-processing shader while it is on. Off by default |
+| **Sharpness** | How strongly **Super Resolution** sharpens edges: 75% by default |
 | **Texture Filtering**, **Anisotropic Filtering**, **Anti-Aliasing** | |
 | **Shader Compilation** | Ubershaders stutter less. Exclusive and Hybrid need more of the GPU |
 | **Widescreen Hack** | More at the sides in games without widescreen. Objects can be missing there |
@@ -135,7 +142,7 @@ All are off by default. In the window they are under **Advanced**.
 
 | Setting | What it does | Where |
 |---|---|---|
-| **Dynamic Resolution** | Stereoscopic 3D: up to two steps over **Internal Resolution** while the GPU has room. Immersive is drawn two steps over it (no more than fills the eye image); this steps it down, to the setting at the least, while the GPU is the limit | both |
+| **Dynamic Resolution** | Stereoscopic 3D: up to two steps over **Internal Resolution** while the GPU has room. Immersive is drawn two steps over it (no more than fills the eye image); this steps it down, to the setting at the least, while the GPU is the limit. It remembers each game's level | both |
 | **Pin Emulation Threads** | Keeps the main emulation threads on the fastest CPU cores. From the next game start | both |
 | **Performance Hint** | Asks the VR runtime for high CPU and GPU speed. From the next game start | both |
 | **Non-Blocking EFB Copies** | Does not wait for the GPU when the game copies the picture to memory | both |

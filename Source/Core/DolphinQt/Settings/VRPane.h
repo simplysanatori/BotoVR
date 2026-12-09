@@ -67,6 +67,8 @@ public:
   QGridLayout* AddScreen();
   void AddImmersive();
   void AddHeadset();
+  // Background: Passthrough and Chroma Key in one row.
+  void AddBackground(QGridLayout* layout, unsigned displays);
   // Returns the layout for further groups in the collapsed part.
   QVBoxLayout* AddAdvanced();
   // Call once every row is there.
@@ -163,6 +165,7 @@ private:
   void AddScreenRows(QGridLayout* layout);
   void AddMenuAndPointers();
   void AddAutosave();
+  void AddFastForward();
   void AddTools(QVBoxLayout* layout);
 
   void OnEmulationStateChanged(Core::State state);

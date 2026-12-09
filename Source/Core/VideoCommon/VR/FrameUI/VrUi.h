@@ -50,6 +50,9 @@ void RequestSwitchToFlat();
 // has the buttons). It lives on the XR pacing thread and keeps going when the game is paused or has drawn
 // nothing yet. It never waits for another thread: what the rest of the emulator has to do is
 // queued as host jobs.
+// Black Frame Insertion's image: a square of this many pixels.
+constexpr u32 BLACK_SIZE = 8;
+
 class VrUi
 {
 public:
@@ -83,6 +86,13 @@ public:
   // The pointers are good until the next call.
   void BuildLayers(XrSpace space, std::size_t game_layers,
                    std::vector<XrCompositionLayerBaseHeader*>* layers);
+  // Background: Chroma Key. An opaque quad of one colour that fills the view, to go under every
+  // other layer (`view_space` is the head's), or nothing. Before BuildLayers, which counts it with
+  // the game's layers. Not under the video handoff lock; good until the next call.
+  XrCompositionLayerBaseHeader* BuildBackdrop(XrSpace view_space);
+  // Black Frame Insertion: an opaque black image for the screen's place, or XR_NULL_HANDLE until it
+  // is ready. Not under the video handoff lock.
+  XrSwapchain PrepareBlack();
 
   // Something is moving or can be pointed at: every refresh counts, whatever the game's pacing.
   bool IsActive() const;
@@ -147,6 +157,8 @@ private:
   bool MenuShown() const { return m_menu_open && m_aside == Aside::None; }
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
   void UpdateToasts(const Frame& frame);
+  // Optimize's result, once it has one (Optimize.h).
+  void ApplyOptimize();
   void HandleEvents(const PadEvents& events);
 
   void OpenMenu(const Frame& frame);
@@ -155,6 +167,8 @@ private:
   // What the game shows now, whatever the config has.
   void SetLiveSettings();
   void ChangeSetting(SettingId id, float value, bool save = true);
+  // Menu Sounds: the press's.
+  void PlayPressSound(const MenuWidget& widget);
   // The slider is let go: what it is at is kept.
   void EndDrag();
   bool HasPopup() const;
@@ -228,6 +242,13 @@ private:
   bool m_overlays_failed = false;
   bool m_menu_overlay_failed = false;
   bool m_stats_overlay_failed = false;
+  // Chroma Key's colour, from when it is first on.
+  std::unique_ptr<Overlay> m_backdrop;
+  bool m_backdrop_failed = false;
+  int m_backdrop_color = -1;
+  std::unique_ptr<Overlay> m_black;
+  bool m_black_failed = false;
+  XrCompositionLayerQuad m_backdrop_layer{XR_TYPE_COMPOSITION_LAYER_QUAD};
 
   Frame m_frame;
   s64 m_last_time_ns = 0;
@@ -322,6 +343,7 @@ private:
   u32 m_mappings_seen = 0;
   bool m_notice_asked = false;
   s64 m_rest_since_ns = 0;
+  s64 m_hover_sound_ns = 0;
   // Counts the menu's changes of settings.
   u32 m_settings_serial = 0;
   FrameXr::Menu::Scrolling::StickScroll m_stick_scroll;

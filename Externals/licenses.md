@@ -8,6 +8,8 @@ Dolphin includes or links code of the following third-party software projects:
    [LGPLv2.1+](http://bochs.sourceforge.net/cgi-bin/lxr/source/COPYING)
 - [bzip2](https://www.sourceware.org/bzip2/):
    [bzip2 license](https://www.sourceware.org/git/?p=bzip2.git;a=blob;f=LICENSE;hb=HEAD) (similar to 3-clause BSD)
+- [AMD FidelityFX CAS](https://github.com/GPUOpen-Effects/FidelityFX-CAS) (Super Resolution's AMD CAS shader, rewritten in Azahar VR):
+   [MIT](https://github.com/GPUOpen-Effects/FidelityFX-CAS/blob/master/LICENSE.txt)
 - [cpp-ipc](https://github.com/mutouyun/cpp-ipc):
    [MIT](https://github.com/mutouyun/cpp-ipc/blob/master/LICENSE)
 - [cubeb](https://github.com/kinetiknz/cubeb):
@@ -66,6 +68,8 @@ Dolphin includes or links code of the following third-party software projects:
    [LGPLv2.1+](http://cgit.freedesktop.org/pulseaudio/pulseaudio/tree/LICENSE)
 - [Qt5](http://qt-project.org/):
    [LGPLv3 and other licenses](http://doc.qt.io/qt-5/licensing.html)
+- [Qualcomm Snapdragon Game Super Resolution](https://github.com/SnapdragonStudios/snapdragon-gsr) (Super Resolution's SGSR 1 shader, rewritten in Azahar VR):
+   [BSD-3-Clause](https://github.com/SnapdragonStudios/snapdragon-gsr/blob/main/LICENSE)
 - [rangeset](https://github.com/AdmiralCurtiss/rangeset)
    [zlib license](https://github.com/AdmiralCurtiss/rangeset/blob/master/LICENSE)
 - [SDL](https://www.libsdl.org/):

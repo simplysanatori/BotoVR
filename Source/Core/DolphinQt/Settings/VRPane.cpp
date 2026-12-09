@@ -26,6 +26,7 @@
 #include "Core/System.h"
 
 #include "DolphinQt/Config/HideObjectAddEditDialog.h"
+#include "DolphinQt/Config/ToolTipControls/ToolTipComboBox.h"
 #include "DolphinQt/Debugger/CullingCodeFinderWidget.h"
 #include "DolphinQt/Debugger/ShaderHunterWidget.h"
 #include "DolphinQt/Settings.h"
@@ -34,6 +35,7 @@
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/Perf/Optimize.h"
 #endif
 
 namespace
@@ -76,6 +78,12 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_HUD_THICKNESS.GetLocation(),
        {tr("HUD Layer Separation"), tr("Spreads the layers of the HUD apart in depth. Flat menus "
                                        "and videos stay flat.")}},
+      {Config::GFX_VR_SUPER_RESOLUTION.GetLocation(),
+       {tr("Super Resolution"), tr("Sharpens or upscales the game's picture in the headset.")}},
+      {Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS.GetLocation(),
+       {tr("Sharpness"), tr("How strongly Super Resolution sharpens edges.")}},
+      {Config::GFX_VR_MOTION_CLARITY.GetLocation(),
+       {tr("Black Frame Insertion"), tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(),
        {tr("3D Depth"),
         tr("How deep the picture is. Natural follows the distance between your eyes and the "
@@ -139,7 +147,11 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
         tr("Every Refresh shows a picture at each refresh of the headset. Match Game shows one "
            "for each frame of the game, and lets SteamVR smooth the motion.")}},
       {Config::GFX_VR_PASSTHROUGH.GetLocation(),
+       {tr("Passthrough"), tr("Shows your room around the game, if the headset can.")}},
+      {Config::GFX_VR_BACKGROUND.GetLocation(),
        {tr("Background"), tr("What shows behind the screen.")}},
+      {Config::GFX_VR_CHROMA_KEY_COLOR.GetLocation(),
+       {tr("Key Color"), tr("The colour Virtual Desktop or OBS removes to show your room.")}},
       {Config::GFX_VR_GAMMA.GetLocation(),
        {tr("Gamma"), tr("Darkens a picture that is too bright.")}},
       {Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
@@ -164,6 +176,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_CONTROLLERS.GetLocation(),
        {tr("Controllers"), tr("Which controllers the buttons are for. Automatic uses the ones "
                               "SteamVR reports.")}},
+      {Config::GFX_VR_MENU_SOUNDS.GetLocation(),
+       {tr("Menu Sounds"),
+        tr("Plays a sound when you point at, switch or toggle a VR menu control.")}},
       {Config::GFX_VR_SHOW_STATS.GetLocation(),
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
@@ -178,6 +193,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Every"), tr("Minutes of play between two autosaves.")}},
       {Config::MAIN_AUTOSAVE_KEEP.GetLocation(),
        {tr("Keep"), tr("Older ones are deleted.")}},
+
+      // Fast Forward
+      {Config::MAIN_FAST_FORWARD_AUDIO.GetLocation(),
+       {tr("Fast Forward Audio"), tr("What the game's sound does during Fast Forward.")}},
 
       // Advanced
       {Config::GFX_VR_REFERENCE_SPACE_MODE.GetLocation(),
@@ -544,6 +563,7 @@ QGridLayout* VRSettingsPage::AddScreen()
               return std::abs(value) < 0.5f ? tr("Off") : QString::asprintf("%+.0f", value);
             });
   AddBool(layout, Screen3D, Config::GFX_VR_WINDOW_PARALLAX);
+  AddBool(layout, Screen3D, Config::GFX_VR_MOTION_CLARITY);
   AddSlider(layout, Immersive, Config::GFX_VR_HUD_THICKNESS, Config::GFX_VR_HUD_THICKNESS_MIN,
             Config::GFX_VR_HUD_THICKNESS_MAX, Config::GFX_VR_HUD_THICKNESS_STEP, [](float value) {
               return value <= 0.001f ? tr("Off") : QString::asprintf("%.2f m", value);
@@ -604,18 +624,64 @@ void VRSettingsPage::AddHeadset()
             Config::GFX_VR_GAMMA_MAX, Config::GFX_VR_GAMMA_STEP, [](float value) {
               return value <= 1.01f ? tr("Off") : QString::asprintf("%.1f", value);
             });
+  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION,
+                 {{tr("Off"), 0}, {tr("AMD CAS"), 1}, {tr("SGSR 1"), 2}});
+  AddSlider(layout, TWO_EYES, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS, 0.0f, 100.0f, 5.0f,
+            [](float value) { return QStringLiteral("%1%").arg(value, 0, 'f', 0); });
   AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
   AddBool(layout, Immersive, Config::GFX_VR_FOVEATION_DYNAMIC);
   // On Linux, Immersive's picture is always opaque (VulkanOpenXR turns coverage off there), so
   // only the room around a screen can be seen.
 #if defined(_WIN32)
-  AddChoice<bool>(layout, TWO_EYES, Config::GFX_VR_PASSTHROUGH,
-                  {{tr("Black"), false}, {tr("Passthrough"), true}});
+  AddBackground(layout, TWO_EYES);
+  AddChoice<int>(layout, TWO_EYES, Config::GFX_VR_CHROMA_KEY_COLOR,
+                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
 #else
-  AddChoice<bool>(layout, Screen3D, Config::GFX_VR_PASSTHROUGH,
-                  {{tr("Black"), false}, {tr("Passthrough"), true}});
+  AddBackground(layout, Screen3D);
+  AddChoice<int>(layout, Screen3D, Config::GFX_VR_CHROMA_KEY_COLOR,
+                 {{tr("Green"), 0}, {tr("Blue"), 1}, {tr("Magenta"), 2}});
 #endif
+}
+
+void VRSettingsPage::AddBackground(QGridLayout* layout, unsigned displays)
+{
+  // As the VR menu's Background: unset, Passthrough says; Passthrough is written with it.
+  const std::vector<std::pair<QString, int>> choices{
+      {tr("Black"), 0}, {tr("Passthrough"), 1}, {tr("Chroma Key"), 2}};
+  auto* const background = new ToolTipComboBox;
+  for (const auto& [name, value] : choices)
+    background->addItem(name, value);
+  const Text text = GetText(Config::GFX_VR_BACKGROUND.GetLocation());
+  background->SetTitle(text.label);
+  background->SetDescription(text.description);
+  background->setFocusPolicy(Qt::StrongFocus);
+  background->installEventFilter(this);
+  const auto refresh = [this, background] {
+    const int value =
+        Config::VRBackgroundOf(Read(Config::GFX_VR_BACKGROUND), Read(Config::GFX_VR_PASSTHROUGH));
+    const QSignalBlocker blocker(background);
+    background->setCurrentIndex(background->findData(value));
+  };
+  connect(background, &QComboBox::currentIndexChanged, this, [this, background](int index) {
+    const int value = background->itemData(index).toInt();
+    const auto set = [this](const auto& setting, auto number) {
+      if (m_layer)
+        m_layer->Set(setting, number);
+      else
+        Config::SetBaseOrCurrent(setting, number);
+    };
+    {
+      Config::ConfigChangeCallbackGuard guard;
+      set(Config::GFX_VR_PASSTHROUGH, value == 1);
+      set(Config::GFX_VR_BACKGROUND, value);
+    }
+    if (m_layer)
+      Config::OnConfigChanged();
+  });
+  connect(&Settings::Instance(), &Settings::ConfigChanged, background, refresh);
+  refresh();
+  AddRow(layout, displays, MakeLabel(Config::GFX_VR_BACKGROUND.GetLocation()), background);
 }
 
 QVBoxLayout* VRSettingsPage::AddAdvanced()
@@ -730,6 +796,14 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
 
   auto* const performance = AddGroup(tr("Performance"), TWO_EYES, box_layout);
   AddBool(performance, TWO_EYES, Config::GFX_VR_DYNAMIC_RESOLUTION);
+  if (!m_layer)  // it writes the VR menu's scope
+  {
+    auto* const optimize = new QPushButton(tr("Optimize"));
+    optimize->setToolTip(tr("Watches 10 seconds of play in VR, then sets Internal Resolution and "
+                            "Dynamic Resolution."));
+    connect(optimize, &QPushButton::clicked, this, [] { VR::Optimize::Ask(); });
+    AddRow(performance, TWO_EYES, nullptr, optimize);
+  }
   if (!m_layer)  // not per game: these are read once, or are a log
   {
     AddBool(performance, TWO_EYES, Config::GFX_VR_PIN_EMULATION_CORES);
@@ -757,6 +831,7 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
   m_page->AddHeadset();
   AddMenuAndPointers();
   AddAutosave();
+  AddFastForward();
   AddTools(m_page->AddAdvanced());
 
   connect(m_page->m_forced_vbi_frequency, &QComboBox::currentIndexChanged, this,
@@ -819,6 +894,7 @@ void VRPane::AddMenuAndPointers()
                          {{tr("100%"), 100}, {tr("150%"), 150}, {tr("200%"), 200}});
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_POINTER_BEAMS);
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_TOASTS);
+  m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_SOUNDS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_SPEED,
                          {{tr("150%"), 150}, {tr("200%"), 200}, {tr("300%"), 300}, {tr("400%"), 400}});
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_PAUSES_GAME);
@@ -875,6 +951,15 @@ void VRPane::AddAutosave()
   connect(enabled, &QCheckBox::toggled, this, update);
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, update);
   update();
+}
+
+void VRPane::AddFastForward()
+{
+  auto* const layout = m_page->AddGroup(tr("Fast Forward"), VRSettingsPage::ALL);
+  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_AUDIO,
+                         {{tr("Sped Up"), 0},
+                          {tr("Normal Pitch"), 1},
+                          {tr("Muted"), 2}});
 }
 
 void VRPane::AddTools(QVBoxLayout* layout)
@@ -1014,7 +1099,7 @@ void VRPane::ResetSettings()
   reset(Config::GFX_VR_VIRTUAL_SCREEN, Config::GFX_VR_SCREEN_DISTANCE, Config::GFX_VR_SCREEN_SIZE,
         Config::GFX_VR_SCREEN_YAW, Config::GFX_VR_SCREEN_PITCH, Config::GFX_VR_HUD_THICKNESS,
         Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE, Config::GFX_VR_SCREEN_HUD_DEPTH,
-        Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_LOCK_SCREEN);
+        Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_MOTION_CLARITY, Config::GFX_VR_LOCK_SCREEN);
 
   // Immersive
   reset(Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_STEREO_SEPARATION,
@@ -1028,11 +1113,13 @@ void VRPane::ResetSettings()
   // Headset
   reset(Config::GFX_VR_REQUESTED_REFRESH_RATE, Config::GFX_VR_RESOLUTION_SCALE,
         Config::GFX_VR_EAGER_HEARTBEAT, Config::GFX_VR_GAMMA, Config::GFX_VR_FOVEATION_LEVEL,
-        Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH);
+        Config::GFX_VR_FOVEATION_DYNAMIC, Config::GFX_VR_PASSTHROUGH, Config::GFX_VR_BACKGROUND,
+        Config::GFX_VR_CHROMA_KEY_COLOR, Config::GFX_VR_SUPER_RESOLUTION,
+        Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS);
 
   // Menu and Pointers
-  reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_SHOW_STATS,
-        Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
+  reset(Config::GFX_VR_POINTER_BEAMS, Config::GFX_VR_TOASTS, Config::GFX_VR_MENU_SOUNDS,
+        Config::GFX_VR_SHOW_STATS, Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
         Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS);
 
   // Advanced

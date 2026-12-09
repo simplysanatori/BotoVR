@@ -8,6 +8,7 @@
 #include <cmath>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -183,6 +184,30 @@ SettingRow With(SettingRow row, SettingStore store, RowDisplay display = RowDisp
 
 constexpr std::array SCREEN_CURVES{0, 15, 30, 45, 60, 75, 90};
 
+// Aspect Ratio: Dolphin's Auto, 16:9 and 4:3, then shapes for games and codes that draw wider or
+// narrower (Custom (Stretch) with this width and height).
+struct ScreenShape
+{
+  int width;
+  int height;
+};
+constexpr std::array<ScreenShape, 3> SCREEN_SHAPES{{{21, 9}, {16, 10}, {3, 2}}};
+// The row's value of SCREEN_SHAPES[0]; the others follow it.
+constexpr float FIRST_SHAPE = 10.0f;
+
+std::vector<SettingOption> AspectRatioOptions()
+{
+  std::vector<SettingOption> options{{"Auto", ToNumber(AspectMode::Auto)},
+                                     {"16:9", ToNumber(AspectMode::ForceWide)},
+                                     {"4:3", ToNumber(AspectMode::ForceStandard)}};
+  for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
+  {
+    options.push_back({fmt::format("{}:{}", SCREEN_SHAPES[i].width, SCREEN_SHAPES[i].height),
+                       FIRST_SHAPE + ToNumber(i)});
+  }
+  return options;
+}
+
 std::vector<SettingRow> MakeScreenRows()
 {
   using enum SettingId;
@@ -209,11 +234,8 @@ std::vector<SettingRow> MakeScreenRows()
                       FormatMeters),
            SettingStore::VRFile),
       With(std::move(curve), SettingStore::VRFile, RowDisplay::Screen),
-      With(MakeChoice(AspectRatio, SECTION, RowKind::Segmented, "Aspect Ratio",
-                      "The shape of the picture.",
-                      {{"Auto", ToNumber(AspectMode::Auto)},
-                       {"16:9", ToNumber(AspectMode::ForceWide)},
-                       {"4:3", ToNumber(AspectMode::ForceStandard)}}),
+      With(MakeChoice(AspectRatio, SECTION, RowKind::Dropdown, "Aspect Ratio",
+                      "The shape of the picture.", AspectRatioOptions()),
            SettingStore::LocalGame, RowDisplay::Screen),
       With(MakeRow(LockScreen, SECTION, RowKind::Switch, "Lock Screen",
                    "Keeps the grips from moving the screen."),
@@ -233,25 +255,32 @@ std::vector<SettingRow> MakeGeneralRows()
   for (const int minutes : {1, 2, 5, 10, 15})
     every.options.push_back({fmt::format("{}", minutes), ToNumber(minutes)});
   std::vector<SettingRow> rows{
-      // The Passthrough setting: Black is off. A choice, so that more can come.
+      // Passthrough and Chroma Key, as Azahar VR's Background.
       With(MakeChoice(Background, SECTION, RowKind::Segmented, "Background",
                       "What shows behind the screen.",
-                      {{"Black", 0.0f, "Black behind the screen."},
-                       {"Passthrough", 1.0f, "Your room behind the screen, if the headset can show it."}}),
+                      {{"Black", 0.0f, "A black space around the screen."},
+                       {"Passthrough", 1.0f, "The headset's cameras show your room around the screen."},
+                       {"Chroma Key", 2.0f,
+                        "One flat colour around the screen, for Virtual Desktop or OBS to remove."}}),
+           SettingStore::VRFile, PASSTHROUGH_DISPLAY),
+      With(MakeChoice(KeyColor, SECTION, RowKind::Segmented, "Key Color",
+                      "The colour Virtual Desktop or OBS removes to show your room.",
+                      {{"Green", 0.0f, "The usual key colour."},
+                       {"Blue", 1.0f, "For games with a lot of green."},
+                       {"Magenta", 2.0f, "For games with a lot of green and blue."}}),
            SettingStore::VRFile, PASSTHROUGH_DISPLAY),
       With(MakeChoice(WindowScale, SECTION, RowKind::Segmented, "Window Scale",
                       "The size of text and buttons in Boto VR's window.",
                       {{"100%", 100.0f}, {"150%", 150.0f}, {"200%", 200.0f}}),
            SettingStore::Global, RowDisplay::Any, Applies::NextStart),
-      MakeChoice(FastForwardSpeed, SECTION, RowKind::Segmented, "Fast Forward Speed",
-                 "How fast Fast Forward runs the game.",
-                 {{"150%", 150.0f}, {"200%", 200.0f}, {"300%", 300.0f}, {"400%", 400.0f}}),
       MakeRow(MenuPausesGame, SECTION, RowKind::Switch, "Menu Pauses Game",
               "Stops the game while the menu is open."),
       MakeRow(PointerBeams, SECTION, RowKind::Switch, "Pointer Beams",
               "Shows where the controllers point during a game. The menu always shows them."),
       MakeRow(Messages, SECTION, RowKind::Switch, "Messages",
               "Shows short messages, for example Quick Saved."),
+      MakeRow(MenuSounds, SECTION, RowKind::Switch, "Menu Sounds",
+              "Plays a sound when you point at, switch or toggle a menu control."),
       With(MakeChoice(FramePacing, SECTION, RowKind::Segmented, "Frame Pacing",
                       "Every Refresh shows a picture at each refresh of the headset. Match Game "
                       "shows one for each frame of the game.",
@@ -266,6 +295,15 @@ std::vector<SettingRow> MakeGeneralRows()
                        {"90 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_90)},
                        {"120 Hz", ToNumber(Config::GFX_VR_REQUESTED_REFRESH_RATE_120)}}),
            SettingStore::VRFile, RowDisplay::Any, Applies::NextGame),
+      MakeChoice(FastForwardSpeed, SECTION, RowKind::Segmented, "Fast Forward Speed",
+                 "How fast Fast Forward runs the game.",
+                 {{"150%", 150.0f}, {"200%", 200.0f}, {"300%", 300.0f}, {"400%", 400.0f}}),
+      With(MakeChoice(FastForwardAudio, SECTION, RowKind::Segmented, "Fast Forward Audio",
+                      "What the game's sound does during Fast Forward.",
+                      {{"Sped Up", 0.0f, "The sound plays faster and higher."},
+                       {"Normal Pitch", 1.0f, "The sound plays faster at its own pitch."},
+                       {"Muted", 2.0f, "No sound while fast forwarding."}}),
+           SettingStore::LocalGame),
       MakeHeader(SECTION, "Saves"),
       With(MakeRow(Autosave, SECTION, RowKind::Switch, "Autosave",
                    "Saves a state while you play and when you close the game."),
@@ -275,10 +313,10 @@ std::vector<SettingRow> MakeGeneralRows()
                       {1.0f, 10.0f, 1.0f}, FormatNumber),
            SettingStore::LocalGame),
   };
-  // As Azahar VR's, after Background. The Frame has its own controllers.
+  // As Azahar VR's, after Background and Key Color. The Frame has its own controllers.
   if (Config::VR_CONTROLLERS_CAN_BE_CHOSEN)
   {
-    rows.insert(rows.begin() + 1,
+    rows.insert(rows.begin() + 2,
                 MakeChoice(Controllers, SECTION, RowKind::Dropdown, "Controllers",
                            "Which controllers the buttons are for. Automatic uses the ones SteamVR "
                            "reports.",
@@ -323,6 +361,9 @@ std::vector<SettingRow> MakeGraphicsRows()
                    "Moving your head sideways slides near things against far ones, as through a "
                    "window."),
            SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(MotionClarity, SECTION, RowKind::Switch, "Black Frame Insertion",
+                   "A black frame after each picture, for clearer motion at 120 Hz."),
+           SettingStore::VRFile, RowDisplay::Screen),
       MakeHeader(SECTION, "Picture"),
       With(MakeChoice(InternalResolution, SECTION, RowKind::Dropdown, "Internal Resolution",
                       "How sharp the game is drawn. Higher needs more of the GPU.",
@@ -331,6 +372,17 @@ std::vector<SettingRow> MakeGraphicsRows()
       With(MakeRow(DynamicResolution, SECTION, RowKind::Switch, "Dynamic Resolution",
                    "Stereoscopic 3D: up to two steps over Internal Resolution while the GPU has "
                    "room. Immersive: steps down while the GPU is the limit."),
+           SettingStore::VRFile),
+      // Azahar VR's Super Resolution, without SGSR 2 (it needs the frames before).
+      With(MakeChoice(SuperResolution, SECTION, RowKind::Segmented, "Super Resolution",
+                      "Sharpens or upscales the game's picture in the headset.",
+                      {{"Off", 0.0f, "The picture as it is drawn."},
+                       {"AMD CAS", 1.0f, "Sharpens the picture. Light on the GPU."},
+                       {"SGSR 1", 2.0f, "Upscales the picture with sharper edges."}}),
+           SettingStore::VRFile),
+      With(MakeSlider(SuperResolutionSharpness, SECTION, "Sharpness",
+                      "How strongly Super Resolution sharpens edges.", {0.0f, 100.0f, 5.0f},
+                      FormatPercent),
            SettingStore::VRFile),
       With(MakeChoice(TextureFiltering, SECTION, RowKind::Dropdown, "Texture Filtering",
                       "Default is the game's own. Nearest shows pixels, Linear smooths.",
@@ -703,6 +755,67 @@ Binding BindShader()
           [&info, store] { GameSettingScope::UseGlobal(info, store); }};
 }
 
+// Aspect Ratio's shapes are Custom (Stretch) with their width and height.
+Binding BindAspectRatio()
+{
+  const Binding mode = Bind(SettingId::AspectRatio, Config::GFX_ASPECT_RATIO);
+  // The row's key is the mode's (Tools/check-vr-menu.py).
+  constexpr SettingId SHAPE = SettingId::AspectRatio;
+  const Binding width = Bind(SHAPE, Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH);
+  const Binding height = Bind(SHAPE, Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT);
+  const auto value = [](float aspect, float w, float h) {
+    return AspectRatioValue(static_cast<AspectMode>(std::lround(aspect)),
+                            static_cast<int>(std::lround(w)), static_cast<int>(std::lround(h)));
+  };
+  Binding binding = mode;
+  binding.read = [=] { return value(mode.read(), width.read(), height.read()); };
+  binding.read_base = [=] {
+    return value(mode.read_base(), width.read_base(), height.read_base());
+  };
+  binding.write = [=](float number, SettingScope scope, bool save) {
+    const std::optional<std::pair<int, int>> shape = AspectRatioShape(number);
+    if (!shape)
+    {
+      mode.write(number, scope, save);
+      return;
+    }
+    width.write(ToNumber(shape->first), scope, save);
+    height.write(ToNumber(shape->second), scope, save);
+    mode.write(ToNumber(AspectMode::CustomStretch), scope, save);
+  };
+  binding.use_global = [=] {
+    mode.use_global();
+    width.use_global();
+    height.use_global();
+  };
+  return binding;
+}
+
+// Background: Black, Passthrough or Chroma Key. Unset, Passthrough says; Passthrough is written
+// with it, for the code that reads that.
+Binding BindBackground()
+{
+  const Binding background = Bind(SettingId::Background, Config::GFX_VR_BACKGROUND);
+  // The row's key is Background's (Tools/check-vr-menu.py).
+  constexpr SettingId KEY = SettingId::Background;
+  const Binding passthrough = Bind(KEY, Config::GFX_VR_PASSTHROUGH);
+  const auto value = [](float choice, float on) {
+    return ToNumber(Config::VRBackgroundOf(static_cast<int>(std::lround(choice)), on != 0.0f));
+  };
+  Binding binding = background;
+  binding.read = [=] { return value(background.read(), passthrough.read()); };
+  binding.read_base = [=] { return value(background.read_base(), passthrough.read_base()); };
+  binding.write = [=](float number, SettingScope scope, bool save) {
+    passthrough.write(std::lround(number) == 1 ? 1.0f : 0.0f, scope, save);
+    background.write(number, scope, save);
+  };
+  binding.use_global = [=] {
+    background.use_global();
+    passthrough.use_global();
+  };
+  return binding;
+}
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -710,14 +823,16 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::Distance, Config::GFX_VR_SCREEN_DISTANCE),
       Bind(SettingId::Size, Config::GFX_VR_SCREEN_SIZE),
       Bind(SettingId::ScreenCurve, Config::GFX_VR_SCREEN_CURVE),
-      Bind(SettingId::AspectRatio, Config::GFX_ASPECT_RATIO),
+      BindAspectRatio(),
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
-      Bind(SettingId::Background, Config::GFX_VR_PASSTHROUGH),
+      BindBackground(),
+      Bind(SettingId::KeyColor, Config::GFX_VR_CHROMA_KEY_COLOR),
       Bind(SettingId::Controllers, Config::GFX_VR_CONTROLLERS),
       Bind(SettingId::FastForwardSpeed, Config::MAIN_FAST_FORWARD_SPEED),
       Bind(SettingId::MenuPausesGame, Config::GFX_VR_MENU_PAUSES_GAME),
+      Bind(SettingId::MotionClarity, Config::GFX_VR_MOTION_CLARITY),
       Bind(SettingId::PointerBeams, Config::GFX_VR_POINTER_BEAMS),
       Bind(SettingId::Messages, Config::GFX_VR_TOASTS),
       Bind(SettingId::FramePacing, Config::GFX_VR_EAGER_HEARTBEAT),
@@ -726,12 +841,16 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::AutosaveEvery, Config::MAIN_AUTOSAVE_MINUTES),
       Bind(SettingId::AutosaveKeep, Config::MAIN_AUTOSAVE_KEEP),
       Bind(SettingId::DownloadGameCovers, Config::MAIN_USE_GAME_COVERS),
+      Bind(SettingId::FastForwardAudio, Config::MAIN_FAST_FORWARD_AUDIO),
+      Bind(SettingId::MenuSounds, Config::GFX_VR_MENU_SOUNDS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
       Bind(SettingId::WindowParallax, Config::GFX_VR_WINDOW_PARALLAX),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
       Bind(SettingId::DynamicResolution, Config::GFX_VR_DYNAMIC_RESOLUTION),
+      Bind(SettingId::SuperResolution, Config::GFX_VR_SUPER_RESOLUTION),
+      Bind(SettingId::SuperResolutionSharpness, Config::GFX_VR_SUPER_RESOLUTION_SHARPNESS),
       Bind(SettingId::TextureFiltering, Config::GFX_ENHANCE_FORCE_TEXTURE_FILTERING),
       Bind(SettingId::AnisotropicFiltering, Config::GFX_ENHANCE_MAX_ANISOTROPY),
       Bind(SettingId::AntiAliasing, Config::GFX_MSAA),
@@ -865,6 +984,10 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
   }
   if (row.turned_on_by != SettingId::None && !state.IsOn(row.turned_on_by))
     return Lock::SwitchedOff;
+  if (row.id == SettingId::KeyColor && state.Get(SettingId::Background) != 2.0f)
+    return Lock::NoChromaKey;
+  if (row.id == SettingId::SuperResolutionSharpness && state.Get(SettingId::SuperResolution) == 0.0f)
+    return Lock::SuperResolutionOff;
   if (row.id != SettingId::None && state.scope == SettingScope::Global &&
       state.values.game_value[Index(row.id)])
   {
@@ -891,6 +1014,10 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return fmt::format("Turn on {} to change it.", row.label);
   case Lock::CannotCurve:
     return "This VR runtime cannot curve the screen.";
+  case Lock::NoChromaKey:
+    return "Choose Chroma Key as the Background to change it.";
+  case Lock::SuperResolutionOff:
+    return "Choose AMD CAS or SGSR 1 as Super Resolution to change it.";
   case Lock::None:
     break;
   }
@@ -1047,6 +1174,28 @@ std::string FormatValue(const SettingRow& row, float value, const SettingState& 
       return options[static_cast<std::size_t>(option)].label;
   }
   return FormatValue(row, value);
+}
+
+float AspectRatioValue(AspectMode mode, int width, int height)
+{
+  if (mode == AspectMode::CustomStretch)
+  {
+    for (std::size_t i = 0; i < SCREEN_SHAPES.size(); ++i)
+    {
+      if (SCREEN_SHAPES[i].width == width && SCREEN_SHAPES[i].height == height)
+        return FIRST_SHAPE + ToNumber(i);
+    }
+  }
+  return ToNumber(mode);
+}
+
+std::optional<std::pair<int, int>> AspectRatioShape(float value)
+{
+  const long i = std::lround(value - FIRST_SHAPE);
+  if (i < 0 || i >= static_cast<long>(SCREEN_SHAPES.size()))
+    return std::nullopt;
+  const ScreenShape& shape = SCREEN_SHAPES[static_cast<std::size_t>(i)];
+  return std::pair{shape.width, shape.height};
 }
 
 const Config::Location& GetSettingLocation(SettingId id)

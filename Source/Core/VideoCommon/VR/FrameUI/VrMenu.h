@@ -104,6 +104,7 @@ enum class MenuItem
   DownloadThumbnails,
   ControlsLink,
   About,
+  Optimize,       // in Settings, Graphics
   Support,
   Scrollbar,
   Popup,

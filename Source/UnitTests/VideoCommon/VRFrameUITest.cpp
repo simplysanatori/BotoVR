@@ -1015,11 +1015,13 @@ TEST(VRFrameUI, BackgroundIsAChoice)
   const SettingRow& row = GetSettingRow(SettingId::Background);
   EXPECT_EQ(row.label, "Background");
   EXPECT_EQ(row.kind, RowKind::Segmented);
-  ASSERT_EQ(row.options.size(), 2u);
+  ASSERT_EQ(row.options.size(), 3u);
   EXPECT_EQ(row.options[0].label, "Black");
   EXPECT_EQ(row.options[0].value, 0.0f);
   EXPECT_EQ(row.options[1].label, "Passthrough");
   EXPECT_EQ(row.options[1].value, 1.0f);
+  EXPECT_EQ(row.options[2].label, "Chroma Key");
+  EXPECT_EQ(row.options[2].value, 2.0f);
   for (const SettingOption& option : row.options)
     EXPECT_FALSE(option.tooltip.empty()) << option.label;
 }
@@ -1084,6 +1086,16 @@ TEST(VRFrameUI, AChoiceCanHaveItsOwnTooltip)
   {
     if (option.kind == MenuWidget::Kind::Option)
       EXPECT_TRUE(option.tooltip.empty());
+  }
+}
+
+TEST(VRFrameUI, ChoicesThatNeedItAreExplained)
+{
+  for (const SettingId id :
+       {SettingId::Background, SettingId::KeyColor, SettingId::FastForwardAudio})
+  {
+    for (const SettingOption& option : GetSettingRow(id).options)
+      EXPECT_FALSE(option.tooltip.empty()) << GetSettingRow(id).label << ": " << option.label;
   }
 }
 
@@ -2140,4 +2152,86 @@ TEST(VRFrameUI, WorldScaleHandKeepsItsGripAndStick)
   // The rest is the game's.
   EXPECT_EQ(seen[0].thumbstick_y, 0.9f);
   EXPECT_TRUE(seen[1].primary_button);
+}
+
+TEST_F(VRFrameUISettings, AspectRatioShapesAreCustomStretch)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::AspectRatio);
+  const std::vector<SettingOption>& options = GetSettingRow(SettingId::AspectRatio).options;
+  ASSERT_EQ(options.size(), 6u);
+  EXPECT_EQ(options[3].label, "21:9");
+
+  WriteSetting(SettingId::AspectRatio, options[3].value, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::CustomStretch);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH), 21);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT), 9);
+  EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
+
+  WriteSetting(SettingId::AspectRatio, options[4].value, PER_GAME, true);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_WIDTH), 16);
+  EXPECT_EQ(Config::Get(Config::GFX_CUSTOM_ASPECT_RATIO_HEIGHT), 10);
+  EXPECT_EQ(ReadSettings().game[ROW], options[4].value);
+  EXPECT_EQ(ReadSettings().global[ROW], options[3].value);
+
+  WriteSetting(SettingId::AspectRatio, options[1].value, PER_GAME, true);
+  EXPECT_EQ(Config::Get(Config::GFX_ASPECT_RATIO), AspectMode::ForceWide);
+
+  // A shape from Dolphin's own page that is not one of these.
+  EXPECT_EQ(AspectRatioValue(AspectMode::CustomStretch, 5, 4),
+            static_cast<float>(AspectMode::CustomStretch));
+  EXPECT_FALSE(AspectRatioShape(static_cast<float>(AspectMode::ForceStandard)));
+  EXPECT_EQ(AspectRatioShape(options[5].value), std::make_pair(3, 2));
+}
+
+TEST_F(VRFrameUISettings, BackgroundIsPassthroughOrChromaKey)
+{
+  constexpr auto ROW = static_cast<std::size_t>(SettingId::Background);
+  // Unset, Passthrough says.
+  Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, true);
+  EXPECT_EQ(ReadSettings().global[ROW], 1.0f);
+  Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
+  EXPECT_EQ(ReadSettings().global[ROW], 0.0f);
+
+  WriteSetting(SettingId::Background, 2.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 2);
+  EXPECT_FALSE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  EXPECT_EQ(ReadSettings().global[ROW], 2.0f);
+
+  WriteSetting(SettingId::Background, 1.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 1);
+  EXPECT_TRUE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  EXPECT_EQ(ReadSettings().global[ROW], 1.0f);
+
+  WriteSetting(SettingId::Background, 0.0f, GLOBAL, true);
+  EXPECT_EQ(Config::Get(Config::GFX_VR_BACKGROUND), 0);
+  EXPECT_FALSE(Config::Get(Config::GFX_VR_PASSTHROUGH));
+  // Passthrough decides: turned off where it cannot run, or the only key of an old game file.
+  EXPECT_EQ(Config::VRBackgroundOf(-1, true), 1);
+  EXPECT_EQ(Config::VRBackgroundOf(1, false), 0);
+  EXPECT_EQ(Config::VRBackgroundOf(0, true), 1);
+  EXPECT_EQ(Config::VRBackgroundOf(2, false), 2);
+  EXPECT_EQ(Config::VRBackgroundOf(2, true), 1);
+
+  // Key Color waits for Chroma Key.
+  SettingState state;
+  state.values = ReadSettings();
+  state.scope = SettingScope::Global;
+  const SettingRow& color = GetSettingRow(SettingId::KeyColor);
+  EXPECT_EQ(GetLock(color, state), Lock::NoChromaKey);
+  state.Set(SettingId::Background, 2.0f);
+  EXPECT_NE(GetLock(color, state), Lock::NoChromaKey);
+}
+
+TEST(VRFrameUI, SharpnessWaitsForSuperResolution)
+{
+  SettingState state;
+  state.scope = SettingScope::Global;
+  const SettingRow& sharpness = GetSettingRow(SettingId::SuperResolutionSharpness);
+  state.Set(SettingId::SuperResolution, 0.0f);
+  EXPECT_EQ(GetLock(sharpness, state), Lock::SuperResolutionOff);
+  EXPECT_FALSE(ExplainLock(Lock::SuperResolutionOff, sharpness).empty());
+  state.Set(SettingId::SuperResolution, 2.0f);
+  EXPECT_EQ(GetLock(sharpness, state), Lock::None);
+  for (const SettingOption& option : GetSettingRow(SettingId::SuperResolution).options)
+    EXPECT_FALSE(option.tooltip.empty()) << option.label;
 }

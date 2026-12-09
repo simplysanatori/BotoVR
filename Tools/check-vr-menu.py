@@ -24,7 +24,7 @@ NOTES = {
     "MAIN_AUTOSAVE_MINUTES": "a slider with the same five stops; Qt has a list",
     "GFX_VR_PRESENTATION_MODE": "Flat is Switch to Flat on the menu's Main tab",
     "GFX_EFB_SCALE": "Auto and 1x to 4x of Dolphin's list; a higher one shows as it is",
-    "GFX_ASPECT_RATIO": "Auto, 16:9 and 4:3 of Dolphin's list",
+    "GFX_ASPECT_RATIO": "Auto, 16:9 and 4:3 of Dolphin's list, and its Custom (Stretch) at 21:9, 16:10 or 3:2",
     "GFX_MSAA": "the MSAA modes of Dolphin's list that the GPU has; no SSAA",
 }
 # Config keys of Dolphin's own pages: where they are in Qt.
@@ -128,9 +128,9 @@ def parse_menu():
         row = {"id": sid, "maker": maker, "section": section, "label": name[1:-1],
                "store": "Global", "display": "Any", "choices": [], "range": None}
         if maker == "MakeChoice":
-            # A choice's own tooltip, after its value, is not compared.
-            row["choices"] = [(s, norm(v.split(",")[0])) for s, v in
-                              re.findall(r'\{"((?:[^"\\]|\\.)*)", ([^{}]+?)\}', body)]
+            # {"label", value} or {"label", value, "the choice's tooltip"}
+            row["choices"] = [(s, norm(v)) for s, v in re.findall(
+                r'\{"((?:[^"\\]|\\.)*)", ([^{},]+?)(?:,\s*(?:"(?:[^"\\]|\\.)*"\s*)+)?\}', body)]
         if maker == "MakeSlider":
             r = re.search(r"\{([^{}\"]*)\}", body)
             if r and r.group(1).strip():
@@ -223,6 +223,13 @@ def parse_pane():
         "kind": "AddChoice", "display": "ALL", "group": "AddDisplay", "range": None,
         "choices": [(s, norm(v)) for s, v in
                     re.findall(r'\{tr\("((?:[^"\\]|\\.)*)"\), ([^{}]+?)\}', display.group(1))]}
+    # Background's list (AddBackground) also writes Passthrough. Linux's is last.
+    background = re.search(r"VRSettingsPage::AddBackground\(.*?choices\{(.*?)\};", text, re.S)
+    calls = re.findall(r"AddBackground\(layout, (\w+)\)", text)
+    controls["GFX_VR_BACKGROUND"] = {
+        "kind": "AddChoice", "display": calls[-1], "group": "AddHeadset", "range": None,
+        "choices": [(s, norm(v)) for s, v in
+                    re.findall(r'\{tr\("((?:[^"\\]|\\.)*)"\), ([^{}]+?)\}', background.group(1))]}
     minutes = re.search(r"for \(const u32 m : \{([^}]*)\}\)", text)
     controls["MAIN_AUTOSAVE_MINUTES"] = {
         "kind": "AddChoice", "display": "ALL", "group": "AddAutosave", "range": None,

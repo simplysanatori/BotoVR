@@ -349,12 +349,15 @@ if(ENABLE_VR)
     VR/FrameUI/list_scroll.cpp
     VR/FrameUI/list_scroll.h
     VR/FrameUI/md3.cpp
+    VR/FrameUI/motion_clarity.h
     VR/FrameUI/stats_place.cpp
     VR/FrameUI/stats_place.h
     VR/FrameUI/toast_corner.cpp
     VR/FrameUI/toast_corner.h
     VR/FrameUI/stb_truetype.cpp
     VR/FrameUI/ui_canvas.cpp
+    VR/FrameUI/ui_sound.cpp
+    VR/FrameUI/ui_sound.h
     VR/FrameUI/ui_ttf.cpp
     VR/CameraAnchorMath.cpp
     VR/CameraAnchorMath.h
@@ -373,6 +376,8 @@ if(ENABLE_VR)
     VR/PatchHides.h
     VR/Perf/DynamicResolution.cpp
     VR/Perf/DynamicResolution.h
+    VR/Perf/Optimize.cpp
+    VR/Perf/Optimize.h
     VR/Perf/PerfTest.cpp
     VR/Perf/PerfTest.h
     VR/Perf/Stats.cpp
