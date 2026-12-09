@@ -74,7 +74,7 @@ first.
   OpenXR loader is linked in and uses the system's active runtime. Built on Ubuntu 24.04 with Qt 6.8,
   so glibc 2.39 or newer.
 - Windows: `botovr-<ver>-windows-x64.zip`, `BotoVR.exe` with Qt, `Sys` and the licences. Qt is
-  Externals/Qt (6.5.1), as dolphinXR builds it.
+  Externals/Qt (6.8.3), as dolphinXR builds it.
 - No Steam entry on PC: start it from the desktop, then put the headset on.
 - Updates: a versioned CI build is a release build and checks GitHub once a day. The AppImage replaces itself when
   Boto VR closes, if its folder is writable. Windows and the tarball open the release page: the Windows build hasn't
