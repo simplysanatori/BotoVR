@@ -238,7 +238,7 @@
 Technical detail moved out of the README. The README is for players and stays short, in Azahar for Frame's layout; the
 rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `docs/CHANGELOG.md`.
 
-- thejerf's Baiji (github.com/thejerf/baijiSteamVR) inspired me to start this; Boto VR is my own project, kept
+- Boto VR is based on thejerf's Baiji (github.com/thejerf/baijiSteamVR), with its history; it is now its own project, kept
   maintained, with features shared with Azahar VR.
 - Boto VR (2026-12-08): renamed; program in ~/botovr (binaries `botovr`, `botovr-nogui`, `botovr-tool`, launcher
   `boto-vr`, uninstaller `boto-vr-uninstall`), user data in ~/.config/botovr, ~/.local/share/botovr and

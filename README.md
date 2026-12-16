@@ -2,13 +2,13 @@
 
 GC and Wii games in VR on the Steam Frame, Meta Quest (2, 3, 3S, Pro), VIVE XR Elite and PC VR (Windows, Linux).
 
-Built on the work of [DolphinVR Redux](https://github.com/iChris4/dolphinXR) and inspired by [Baiji VR](https://github.com/thejerf/baijiSteamVR).
+Based on thejerf's [Baiji VR](https://github.com/thejerf/baijiSteamVR), which is based on [DolphinVR Redux](https://github.com/iChris4/dolphinXR) and [Dolphin](https://github.com/dolphin-emu/dolphin).
 
 I also make [Azahar VR](https://github.com/simplysanatori/AzaharVR), a 3DS, DS, GBA and GB/GBC emulator with various 3D modes and other QoL features.
 
 ![Boto VR](docs/images/cover.jpg)
 
-Not released yet.
+0.1.0 is out as a [pre-release](https://github.com/simplysanatori/BotoVR/releases) for testing.
 
 ## Features
 
@@ -140,7 +140,7 @@ In the window, choose **Help** > **Report a Problem**, then **Save Report**. Or 
 
 ## Credits
 
-thejerf's [Baiji VR](https://github.com/thejerf/baijiSteamVR) inspired me to start this. I wanted a GC and Wii emulator for VR that's actively maintained and has good QoL features. I was already doing a lot of this work in [Azahar VR](https://github.com/simplysanatori/AzaharVR), so now it can be shared across systems and emulators instead of done twice.
+Boto VR started from the code of thejerf's [Baiji VR](https://github.com/thejerf/baijiSteamVR), which is what got me going on this. I wanted a GC and Wii emulator for VR that's actively maintained and has good QoL features. I was already doing a lot of this work in [Azahar VR](https://github.com/simplysanatori/AzaharVR), so now it can be shared across systems and emulators instead of done twice.
 
 - [DolphinVR Redux](https://github.com/iChris4/dolphinXR) by iChris4: the VR modes, VR Patches and Wii Remote motion
 - [Dolphin](https://dolphin-emu.org/): the emulator
