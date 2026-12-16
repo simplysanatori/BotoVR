@@ -147,9 +147,11 @@ public:
   bool SupportsTimelineSemaphores() const { return m_timeline_semaphore_enabled; }
   // True when VK_EXT_fragment_density_map was enabled at device creation (VR foveation).
   bool SupportsFragmentDensityMap() const { return m_fragment_density_map_enabled; }
-  // Frame Generation (VKFrameGen): its features, enabled only when it was on at the game's start.
+  // Frame Generation (VKFrameGen): its features, enabled when it was on at the game's start, or
+  // could be turned on during the game (Lossless.dll is there).
+  static bool WantsFrameGen();
   bool SupportsFrameGen() const { return m_frame_gen_enabled; }
-  // It was on at the game's start (SupportsFrameGen: and the GPU has what it needs).
+  // The device was made for it (SupportsFrameGen: and the GPU has what it needs).
   bool AskedForFrameGen() const { return m_frame_gen_asked; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.

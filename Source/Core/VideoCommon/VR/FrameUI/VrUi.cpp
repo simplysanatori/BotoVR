@@ -519,11 +519,6 @@ void QueueSwitchMode(bool to_immersive, std::optional<SettingScope> keep = std::
         VrUi::PostToast("Turn Foveated Rendering Off to Switch", 5000);
         return;
       }
-      if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
-      {
-        VrUi::PostToast("Turn Foveated Rendering Off to Switch", 5000);
-        return;
-      }
       if (!to_immersive)
         g_openxr->RequestFlatScreenReanchor();
       Config::SetCurrent(Config::GFX_VR_PRESENTATION_MODE, mode);

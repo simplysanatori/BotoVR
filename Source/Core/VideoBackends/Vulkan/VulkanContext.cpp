@@ -13,6 +13,9 @@
 
 #include "VideoCommon/DriverDetails.h"
 #include "VideoCommon/VideoCommon.h"
+#ifdef ENABLE_VR
+#include "VideoCommon/VR/FrameGen.h"
+#endif
 
 namespace Vulkan
 {
@@ -778,6 +781,14 @@ std::unique_ptr<VulkanContext> VulkanContext::Create(
   return context;
 }
 
+#ifdef ENABLE_VR
+bool VulkanContext::WantsFrameGen()
+{
+  return g_Config.VRSessionActive() &&
+         (g_Config.vr_frame_gen != 0 || !VR::FrameGen::FindDll().empty());
+}
+#endif
+
 bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
 {
   u32 extension_count = 0;
@@ -857,8 +868,10 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   // the resource that owned it. Diagnostic companion to VK_EXT_device_fault.
   AddExtension(VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME, false);
 
-  // Frame Generation's compute shaders (VKFrameGen), only when it is on at the game's start.
-  if (g_Config.vr_frame_gen != 0)
+  // Frame Generation's compute shaders (VKFrameGen): also with it off when Lossless.dll is there, so
+  // that it can be turned on during a game, or with Immersive Mode switched off.
+  m_frame_gen_asked = WantsFrameGen();
+  if (m_frame_gen_asked)
   {
     AddExtension(VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME, false);
     AddExtension(VK_EXT_ROBUSTNESS_2_EXTENSION_NAME, false);
@@ -1080,8 +1093,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
   bool use_frame_gen = false;
 #ifdef ENABLE_VR
-  m_frame_gen_asked = g_Config.vr_frame_gen != 0;
-  if (g_Config.vr_frame_gen != 0 && m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
+  if (m_frame_gen_asked && m_device_info.apiVersion >= VK_API_VERSION_1_1 &&
       vkGetPhysicalDeviceFeatures2 &&
       Common::Contains(m_device_extensions, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME) &&
       (m_device_info.apiVersion >= VK_API_VERSION_1_2 ||
@@ -1125,7 +1137,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       device_features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
     }
   }
-  else if (g_Config.vr_frame_gen != 0)
+  else if (m_frame_gen_asked)
   {
     WARN_LOG_FMT(VIDEO, "Frame Generation: this GPU lacks VK_EXT_robustness2 or float16.");
   }

@@ -186,6 +186,11 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
       reuse_vr_context = false;
       INFO_LOG_FMT(VIDEO, "OpenXR Vulkan: Eye-Tracked Foveation changed; recreating the device.");
     }
+    else if (!s_persisted_vr_context->AskedForFrameGen() && VulkanContext::WantsFrameGen())
+    {
+      reuse_vr_context = false;
+      INFO_LOG_FMT(VIDEO, "OpenXR Vulkan: Frame Generation is new; recreating the device.");
+    }
   }
 
   if (reuse_vr_context)

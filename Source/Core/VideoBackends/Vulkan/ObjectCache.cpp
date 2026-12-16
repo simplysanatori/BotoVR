@@ -1184,9 +1184,13 @@ VkImageView ObjectCache::GetEFBShadingRateView(u32 fb_width, u32 fb_height, u32 
 ObjectCache::EFBRateInputs ObjectCache::GetEFBRateInputs() const
 {
   EFBRateInputs inputs;
-  inputs.rings = VR::Foveation::ClampRings(
-      g_ActiveConfig.vr_foveation_inner_ring, g_ActiveConfig.vr_foveation_middle_ring,
-      g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate);
+  // Turned off during the game: the image stays, at full detail.
+  const bool active = g_ActiveConfig.vr_eye_tracked_foveation;
+  inputs.rings =
+      active ? VR::Foveation::ClampRings(
+                   g_ActiveConfig.vr_foveation_inner_ring, g_ActiveConfig.vr_foveation_middle_ring,
+                   g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate) :
+               VR::Foveation::FULL_DETAIL;
 
   // As the density map of Smart Foveated EFB: the game's 3D view spans the displayed frame region
   // with each eye's whole field of view, so tangents of an eye are a point of that region.
@@ -1210,7 +1214,8 @@ ObjectCache::EFBRateInputs ObjectCache::GetEFBRateInputs() const
                      std::tan(fov.angleDown)};
       }
     }
-    gaze = VR::g_openxr->GetEyeGaze();
+    if (active)
+      gaze = VR::g_openxr->GetEyeGaze();
   }
   const VR::VRFrameRegion frame_region = VR::GetVRFrameRegion();
   if (frame_region.valid && frame_region.width > 0 && frame_region.height > 0)

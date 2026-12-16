@@ -781,7 +781,8 @@ void VRSettingsPage::AddHeadset()
 #endif
   // One row, as the VR menu and Azahar VR: it follows the eyes where the headset and GPU can,
   // with its rings under it (only shown there), and is fixed elsewhere.
-  AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
+  [[maybe_unused]] auto* const foveation =
+      AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
 #ifdef ENABLE_VR
   if (VR::OpenXRManager::CanOfferEyeTrackedFoveation())
@@ -809,6 +810,26 @@ void VRSettingsPage::AddHeadset()
     };
     connect(&Settings::Instance(), &Settings::ConfigChanged, rings.front(), lock_rings);
     lock_rings();
+    // A level sets its rings, as in the VR menu.
+    connect(foveation, &QComboBox::activated, this, [this] {
+      const auto preset = VR::Foveation::PresetRings(Read(Config::GFX_VR_FOVEATION_LEVEL));
+      if (!preset)
+        return;
+      const auto set = [this](const Config::Info<int>& setting, u32 value) {
+        if (m_layer)
+          m_layer->Set(setting, static_cast<int>(value));
+        else
+          Config::SetBaseOrCurrent(setting, static_cast<int>(value));
+      };
+      {
+        const Config::ConfigChangeCallbackGuard guard;
+        set(Config::GFX_VR_FOVEATION_INNER_RING, preset->inner_pct);
+        set(Config::GFX_VR_FOVEATION_MIDDLE_RING, preset->middle_pct);
+        set(Config::GFX_VR_FOVEATION_MIDDLE_RATE, preset->middle_rate);
+        set(Config::GFX_VR_FOVEATION_OUTER_RATE, preset->outer_rate);
+      }
+      Config::OnConfigChanged();
+    });
   }
 #endif
   AddBool(layout, Immersive, Config::GFX_VR_FOVEATION_DYNAMIC);

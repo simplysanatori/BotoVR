@@ -428,7 +428,7 @@ std::vector<SettingRow> MakeGraphicsRows()
                        {"60", 3.0f, "Adds frames up to 60 FPS."},
                        {"90", 4.0f, "Adds frames up to 90 FPS."},
                        {"120", 5.0f, "Adds frames up to 120 FPS."}}),
-           SettingStore::VRFile, RowDisplay::Screen, Applies::NextGame),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(FrameGenFlow, SECTION, "Flow Scale",
                       "How finely LSFG tracks motion; lower uses less GPU.",
                       {25.0f, 100.0f, 5.0f}, FormatPercent),
@@ -838,8 +838,21 @@ Binding BindShader()
 Binding BindFoveatedRendering()
 {
   Binding binding = Bind(SettingId::FoveatedRendering, Config::GFX_VR_FOVEATION_LEVEL);
-  binding.write = [level = binding.write](float number, SettingScope scope, bool save) {
+  // A level sets its rings too, as Azahar VR's: they are what the eye-tracked one draws with.
+  const std::array<Binding, 4> rings{
+      Bind(SettingId::FoveationInnerRing, Config::GFX_VR_FOVEATION_INNER_RING),
+      Bind(SettingId::FoveationMiddleRing, Config::GFX_VR_FOVEATION_MIDDLE_RING),
+      Bind(SettingId::FoveationMiddleRate, Config::GFX_VR_FOVEATION_MIDDLE_RATE),
+      Bind(SettingId::FoveationOuterRate, Config::GFX_VR_FOVEATION_OUTER_RATE)};
+  binding.write = [level = binding.write, rings](float number, SettingScope scope, bool save) {
     level(number, scope, save);
+    if (const auto preset = Foveation::PresetRings(static_cast<int>(std::lround(number))))
+    {
+      rings[0].write(static_cast<float>(preset->inner_pct), scope, save);
+      rings[1].write(static_cast<float>(preset->middle_pct), scope, save);
+      rings[2].write(static_cast<float>(preset->middle_rate), scope, save);
+      rings[3].write(static_cast<float>(preset->outer_rate), scope, save);
+    }
     const Config::Location& old = Config::GFX_VR_EYE_TRACKED_FOVEATION.GetLocation();
     if (save && GameSettingScope::IsGameRunning() &&
         GameSettingScope::HasOwnValue(old, SettingStore::VRFile))

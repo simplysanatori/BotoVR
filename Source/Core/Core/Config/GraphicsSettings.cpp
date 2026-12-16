@@ -338,7 +338,11 @@ constexpr float DEFAULT_VR_RESOLUTION_SCALE = 0.85f;
 constexpr int DEFAULT_VR_FOVEATION_LEVEL = 2;  // Medium fixed foveated rendering
 #else
 constexpr float DEFAULT_VR_RESOLUTION_SCALE = 1.0f;
+#if defined(BOTOVR_STEAMVR) && !defined(BOTOVR_PC)
+constexpr int DEFAULT_VR_FOVEATION_LEVEL = 1;  // The Steam Frame: Low, eye-tracked, as Azahar VR
+#else
 constexpr int DEFAULT_VR_FOVEATION_LEVEL = 0;  // Off; few PC runtimes expose XR_FB_foveation
+#endif
 #endif
 const Info<float> GFX_VR_RESOLUTION_SCALE{{System::GFX, "VR", "ResolutionScale"},
                                           DEFAULT_VR_RESOLUTION_SCALE};

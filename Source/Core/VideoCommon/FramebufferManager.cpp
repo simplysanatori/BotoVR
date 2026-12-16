@@ -299,13 +299,17 @@ bool FramebufferManager::CreateEFBFramebuffer(int efb_scale)
   // Opt-in via FoveateEFB: the density map forces Adreno into binned rendering, so
   // games that split the EFB pass with frequent EFB copies lose more to per-split GMEM
   // load/store than foveation saves in fragment work.
+  const bool multiview_efb =
+      CalculateEFBLayers() == 2 && g_ActiveConfig.iMultisamples == 1 &&
+      g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
+      g_ActiveConfig.vr_use_vulkan_multiview && g_backend_info.bSupportsMultiview;
+  // Not latched: Immersive Mode can change during a game, which makes the EFB and the pipelines
+  // again. The multiview bit of their framebuffer state changes with it.
+  m_efb_multiview = multiview_efb;
   if (!m_efb_foveated.has_value())
   {
-    const bool multiview_efb =
-        CalculateEFBLayers() == 2 && g_ActiveConfig.iMultisamples == 1 &&
-        g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
-        g_ActiveConfig.vr_use_vulkan_multiview && g_backend_info.bSupportsMultiview;
-    m_efb_shading_rate = multiview_efb && g_backend_info.bSupportsVRShadingRateEFB &&
+    // Also for a game that starts in Stereoscopic 3D, for when it goes to Immersive.
+    m_efb_shading_rate = g_backend_info.bSupportsVRShadingRateEFB &&
                          g_ActiveConfig.vr_eye_tracked_foveation;
     m_efb_foveated = !*m_efb_shading_rate && multiview_efb &&
                      g_backend_info.bSupportsVRFoveatedEFB &&

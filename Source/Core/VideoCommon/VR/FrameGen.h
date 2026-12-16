@@ -201,7 +201,7 @@ enum class State : int
 {
   Off,          // not chosen, or not in Stereoscopic 3D
   Running,      // makes in-between frames
-  NextGame,     // chosen during a game: the GPU's features for it come with the next start
+  NextGame,     // Lossless.dll came during a game: the GPU's features for it come with the next start
   NoDll,        // no Lossless.dll found
   Unsupported,  // this GPU or this headset's pictures cannot have it
   Error,        // Lossless.dll could not be read, or the shaders could not be made

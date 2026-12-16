@@ -80,7 +80,7 @@ public:
   bool IsEFBFoveated() const { return m_efb_foveated.value_or(false); }
   // Eye-Tracked Foveation: the EFB render passes take a shading rate image whose rings follow the
   // eyes (Vulkan), in place of the density map. Latched with IsEFBFoveated, which it excludes.
-  bool IsEFBShadingRate() const { return m_efb_shading_rate.value_or(false); }
+  bool IsEFBShadingRate() const { return m_efb_shading_rate.value_or(false) && m_efb_multiview; }
 
   // EFB coordinate conversion functions
   // Use this to convert a whole native EFB rect to backbuffer coordinates
@@ -221,6 +221,8 @@ protected:
   // See IsEFBFoveated(). Latched by the first CreateEFBFramebuffer of the session.
   std::optional<bool> m_efb_foveated;
   std::optional<bool> m_efb_shading_rate;
+  // The current EFB is drawn with multiview: Immersive. The only one with a shading rate image.
+  bool m_efb_multiview = false;
 
   std::unique_ptr<AbstractTexture> m_efb_color_texture;
   std::unique_ptr<AbstractTexture> m_efb_convert_color_texture;

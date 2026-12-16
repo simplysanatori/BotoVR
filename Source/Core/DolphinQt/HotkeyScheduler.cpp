@@ -601,7 +601,8 @@ void HotkeyScheduler::Run()
         // Switch between Immersive VR and the stereo screen mid-game. This only writes the
         // setting for this run; the video thread rebuilds the EFB and shaders through the usual
         // config-change path (CheckForConfigChanges). Both modes use the same eye swapchains,
-        // except when foveation is on, which is decided at boot, so refuse then.
+        // except when fixed foveation is on, which is decided at boot, so refuse then. (Eye-tracked
+        // foveation is only on the Immersive EFB.)
         const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
         const bool switchable = mode == OpenXRPresentationMode::Immersive ||
                                 mode == OpenXRPresentationMode::StereoScreen;
@@ -611,10 +612,6 @@ void HotkeyScheduler::Run()
         }
         else if (VR::g_openxr->GetSwapchain()->HasFoveatedFramebuffers() ||
                  (g_framebuffer_manager && g_framebuffer_manager->IsEFBFoveated()))
-        {
-          OSD::AddMessage("Immersive Mode: turn Foveated Rendering off to change it");
-        }
-        else if (g_framebuffer_manager && g_framebuffer_manager->IsEFBShadingRate())
         {
           OSD::AddMessage("Immersive Mode: turn Foveated Rendering off to change it");
         }

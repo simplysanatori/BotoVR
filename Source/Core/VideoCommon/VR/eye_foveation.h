@@ -35,6 +35,25 @@ struct Rings
   bool operator==(const Rings&) const = default;
 };
 
+// The rings of Foveated Rendering's Low, Medium and High (Azahar VR's). Nothing for Off.
+constexpr std::optional<Rings> PresetRings(int level)
+{
+  switch (level)
+  {
+  case 1:
+    return Rings{55, 85, 1, 2};
+  case 2:
+    return Rings{40, 70, 2, 4};
+  case 3:
+    return Rings{20, 45, 2, 4};
+  default:
+    return std::nullopt;
+  }
+}
+
+// Full detail everywhere: Foveated Rendering was turned off during the game.
+constexpr Rings FULL_DETAIL{MAX_INNER_PCT, MAX_MIDDLE_PCT, 0, 0};
+
 constexpr Rings ClampRings(int inner_pct, int middle_pct, int middle_rate, int outer_rate)
 {
   const auto in = [](int value, std::uint32_t low, std::uint32_t high) {

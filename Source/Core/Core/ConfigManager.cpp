@@ -56,6 +56,7 @@
 #include "Core/WC24PatchEngine.h"
 
 #include "VideoCommon/HiresTextures.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/VideoConfig.h"
 
 #include "DiscIO/Enums.h"
@@ -501,6 +502,25 @@ void SConfig::LoadSettings()
                     Config::FoveationLevelOf(Config::Get(Config::GFX_VR_FOVEATION_LEVEL), true));
     Config::SetBase(Config::GFX_VR_EYE_TRACKED_FOVEATION, false);
   }
+
+#ifdef ENABLE_VR
+  // Low and High once left the rings at Medium's, which are the settings' defaults: they get their
+  // own (as Azahar VR does for Low).
+  const int level = Config::Get(Config::GFX_VR_FOVEATION_LEVEL);
+  const VR::Foveation::Rings rings = VR::Foveation::ClampRings(
+      Config::Get(Config::GFX_VR_FOVEATION_INNER_RING),
+      Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RING),
+      Config::Get(Config::GFX_VR_FOVEATION_MIDDLE_RATE),
+      Config::Get(Config::GFX_VR_FOVEATION_OUTER_RATE));
+  const auto preset = VR::Foveation::PresetRings(level);
+  if (preset && *preset != rings && rings == VR::Foveation::PresetRings(2))
+  {
+    Config::SetBase(Config::GFX_VR_FOVEATION_INNER_RING, static_cast<int>(preset->inner_pct));
+    Config::SetBase(Config::GFX_VR_FOVEATION_MIDDLE_RING, static_cast<int>(preset->middle_pct));
+    Config::SetBase(Config::GFX_VR_FOVEATION_MIDDLE_RATE, static_cast<int>(preset->middle_rate));
+    Config::SetBase(Config::GFX_VR_FOVEATION_OUTER_RATE, static_cast<int>(preset->outer_rate));
+  }
+#endif
 }
 
 void SConfig::ResetAllSettings()
