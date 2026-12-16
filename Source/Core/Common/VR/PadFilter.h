@@ -96,14 +96,19 @@ private:
 
   void Swallow(Controllers* controllers, const Controllers& raw);
   void SwallowHeld(const Controllers& controllers);
+  static bool IsChordForming(const Controllers& raw);
+  // True once, as the VR / Flat chord is made.
+  bool UpdateChord(const Controllers& raw, s64 now_ns);
   void UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events);
 
   MenuState m_menu = MenuState::Idle;
   s64 m_menu_since = 0;
   s64 m_menu_pulse_until = 0;
+  bool m_menu_cancelled = false;
 
   bool m_view_down = false;
   bool m_view_used = false;
+  bool m_view_cancelled = false;
   s64 m_view_since = 0;
   s64 m_view_pulse_until = 0;
   bool m_right_bumper_down = false;

@@ -91,6 +91,26 @@ void PadFilter::Reset()
   m_l3_switches_display = l3_switches_display;
 }
 
+// Both bumpers with View or Menu, or View and Menu: no other shortcut of the Frame's controllers has
+// these together.
+bool PadFilter::IsChordForming(const Controllers& raw)
+{
+  const bool bumpers = raw[LEFT].bumper_button && raw[RIGHT].bumper_button;
+  const bool view = raw[LEFT].view_button || raw[RIGHT].view_button;
+  const bool menu = raw[LEFT].menu_button || raw[RIGHT].menu_button;
+  return (bumpers && (view || menu)) || (view && menu);
+}
+
+bool PadFilter::UpdateChord(const Controllers& raw, s64 now_ns)
+{
+  if (!m_vr_flat_chord)
+    return false;
+  const bool left = raw[LEFT].bumper_button, right = raw[RIGHT].bumper_button;
+  const bool view = raw[LEFT].view_button || raw[RIGHT].view_button;
+  const bool menu = raw[LEFT].menu_button || raw[RIGHT].menu_button;
+  return m_chord.Update(left && right && view && menu, left || right || view || menu, now_ns);
+}
+
 void PadFilter::UpdateMenuChords(const Controllers& raw, s64 now_ns, PadEvents* events)
 {
   MenuChords& c = m_chords;
@@ -198,12 +218,16 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     const bool counts = view && m_blocked && m_view_down;
     const bool used = counts && m_view_used;
     const s64 since = counts ? m_view_since : now_ns;
+    // The VR / Flat chord works over the menu, and keeps its latch as the menu opens and closes.
+    const Common::VR::ChordLatch chord = m_chord;
     Reset();
+    m_chord = chord;
     m_blocked = true;
     m_view_down = view;
     m_view_since = since;
-    m_view_used = used;
-    if (view && !used)
+    m_view_used = used || IsChordForming(raw);
+    events.vr_flat = UpdateChord(raw, now_ns);
+    if (view && !m_view_used)
     {
       events.stop = now_ns - since >= STOP_NS;
       events.stopping = !events.stop && now_ns - since >= STOP_NS / 2;
@@ -232,11 +256,10 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
   // ---- Both bumpers, View and Menu: VR or Flat ----
   if (m_vr_flat_chord)
   {
-    const bool view = raw[LEFT].view_button || raw[RIGHT].view_button;
-    const bool menu = raw[LEFT].menu_button || raw[RIGHT].menu_button;
-    const bool all = raw[LEFT].bumper_button && raw[RIGHT].bumper_button && view && menu;
-    const bool any = raw[LEFT].bumper_button || raw[RIGHT].bumper_button || view || menu;
-    if (m_chord.Update(all, any, now_ns))
+    const bool any = raw[LEFT].bumper_button || raw[RIGHT].bumper_button ||
+                     raw[LEFT].view_button || raw[RIGHT].view_button || raw[LEFT].menu_button ||
+                     raw[RIGHT].menu_button;
+    if (UpdateChord(raw, now_ns))
     {
       events.vr_flat = true;
       m_menu = MenuState::Idle;
@@ -259,6 +282,9 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
 
   // ---- Menu ----
   const bool menu = right.menu_button || left.menu_button;
+  const bool chord_forming = IsChordForming(raw);
+  // The game keeps its Menu, but the VR menu does not open in the middle of the chord.
+  m_menu_cancelled |= m_vr_flat_chord && chord_forming;
   switch (m_menu)
   {
   case MenuState::Idle:
@@ -266,6 +292,7 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     {
       m_menu = MenuState::Waiting;
       m_menu_since = now_ns;
+      m_menu_cancelled = false;
     }
     break;
   case MenuState::Waiting:
@@ -284,7 +311,7 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     {
       m_menu = MenuState::Idle;
     }
-    else if (now_ns - m_menu_since >= MENU_HOLD_NS)
+    else if (!m_menu_cancelled && now_ns - m_menu_since >= MENU_HOLD_NS)
     {
       m_menu = MenuState::Done;
       events.open_menu = true;
@@ -307,6 +334,7 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
   {
     m_view_since = now_ns;
     m_view_used = false;
+    m_view_cancelled = false;
     m_left_bumper_done = false;
     m_right_bumper_down = false;
     m_left_bumper_down = false;
@@ -325,7 +353,12 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     const bool left_bumper = left_bumper_raw && !m_left_bumper_ignored;
     const bool right_trigger = right_trigger_raw && !m_right_trigger_ignored;
 
-    if (m_right_bumper_down && !right_bumper)
+    // The VR / Flat chord being made, in any order and as slowly as it takes: this View neither
+    // stops the game nor saves or loads, also not as the buttons are let go.
+    if (chord_forming)
+      m_view_used = m_view_cancelled = true;
+
+    if (m_right_bumper_down && !right_bumper && !m_view_cancelled)
       events.quick_save = true;
     m_view_used |= right_bumper;
     m_right_bumper_down = right_bumper;
@@ -339,7 +372,8 @@ PadEvents PadFilter::Update(Controllers* controllers, s64 now_ns, bool blocked, 
     if (left_bumper)
     {
       m_view_used = true;
-      if (!m_left_bumper_done && now_ns - m_left_bumper_since >= QUICK_LOAD_NS)
+      if (!m_view_cancelled && !m_left_bumper_done &&
+          now_ns - m_left_bumper_since >= QUICK_LOAD_NS)
       {
         m_left_bumper_done = true;
         events.quick_load = true;

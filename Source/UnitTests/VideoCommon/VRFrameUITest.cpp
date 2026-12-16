@@ -35,6 +35,7 @@
 #include "VideoCommon/VR/FrameUI/geometry.h"
 #include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/FrameUI/window_parallax.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/PostProcessing.h"
 #include "VideoCommon/VideoConfig.h"
 #include "UICommon/UICommon.h"
@@ -309,6 +310,64 @@ TEST(VRFrameUI, VrFlatChord)
   chord(true);
   pad.Run(100);
   EXPECT_EQ(pad.vr_flats, 3);
+}
+
+// In every order and slowly, it only switches: nothing is stopped, saved or loaded.
+TEST(VRFrameUI, VrFlatChordSlowlyInAnyOrder)
+{
+  std::array<int, 4> order{0, 1, 2, 3};
+  do
+  {
+    for (const int gap : {50, 2000})
+    {
+      Pad pad;
+      const std::array<bool*, 4> buttons{&pad.raw[0].bumper_button, &pad.raw[1].bumper_button,
+                                         &pad.raw[0].view_button, &pad.raw[1].menu_button};
+      // Two that are a shortcut of their own are not held long alone.
+      const auto is_shortcut = [&] {
+        const bool bumper = pad.raw[0].bumper_button != pad.raw[1].bumper_button;
+        const bool view = pad.raw[0].view_button, menu = pad.raw[1].menu_button;
+        return view != menu && !(pad.raw[0].bumper_button && pad.raw[1].bumper_button) &&
+               (bumper || !pad.raw[0].bumper_button);
+      };
+      for (const int button : order)
+      {
+        *buttons[button] = true;
+        pad.Run(is_shortcut() ? 50 : gap);
+      }
+      for (const int button : order)
+      {
+        *buttons[button] = false;
+        pad.Run(100);
+      }
+      EXPECT_EQ(pad.vr_flats, 1);
+      EXPECT_EQ(pad.stops, 0);
+      EXPECT_EQ(pad.saves, 0);
+      EXPECT_EQ(pad.loads, 0);
+      EXPECT_EQ(pad.menus, 0);
+    }
+  } while (std::next_permutation(order.begin(), order.end()));
+}
+
+TEST(VRFrameUI, VrFlatChordOverTheMenu)
+{
+  Pad pad;
+  pad.blocked = true;
+  pad.Run(100);
+  pad.raw[0].bumper_button = pad.raw[1].bumper_button = true;
+  pad.Run(100);
+  pad.raw[0].view_button = true;
+  pad.Run(2000);
+  EXPECT_EQ(pad.stops, 0);
+  pad.raw[1].menu_button = true;
+  pad.Run(500);
+  EXPECT_EQ(pad.vr_flats, 1);
+  // Closing the menu does not make it again.
+  pad.blocked = false;
+  pad.Run(1500);
+  EXPECT_EQ(pad.vr_flats, 1);
+  EXPECT_EQ(pad.stops, 0);
+  EXPECT_FALSE(pad.game_bumper);
 }
 
 // Held as a session begins (the switch back to VR): no switch until let go and a second has passed.
@@ -1268,6 +1327,21 @@ TEST(VRFrameUI, EveryRowHasItsPlaceAndWords)
   EXPECT_EQ(seen.contains(SettingId::CheckForUpdates), SelfUpdate::IsAvailable());
   // Its binding reads a left-out row as a global one.
   EXPECT_EQ(GetSettingRow(SettingId::CheckForUpdates).store, SettingStore::Global);
+}
+
+// A level sets its rings, which are what the eye-tracked one draws with.
+TEST(VRFrameUI, FoveationLevelsHaveTheirOwnRings)
+{
+  const auto low = VR::Foveation::PresetRings(1);
+  const auto medium = VR::Foveation::PresetRings(2);
+  const auto high = VR::Foveation::PresetRings(3);
+  EXPECT_FALSE(VR::Foveation::PresetRings(0));
+  ASSERT_TRUE(low && medium && high);
+  EXPECT_EQ(*medium, VR::Foveation::Rings{});
+  EXPECT_GT(low->inner_pct, medium->inner_pct);
+  EXPECT_GT(medium->inner_pct, high->inner_pct);
+  // Turned off during a game: full detail to the corners.
+  EXPECT_EQ(VR::Foveation::RateForDistance(VR::Foveation::FULL_DETAIL, 3.0f), 0);
 }
 
 // As Azahar VR's: one Foveated Rendering row, its rings under it while it is on, where it follows
