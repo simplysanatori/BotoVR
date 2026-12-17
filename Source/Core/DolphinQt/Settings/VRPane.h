@@ -174,6 +174,7 @@ private:
   void AddScreenRows(QGridLayout* layout);
   void AddMenuAndPointers();
   void AddAutosave();
+  void AddOnline();
   void AddFastForward();
   void AddTools(QVBoxLayout* layout);
 

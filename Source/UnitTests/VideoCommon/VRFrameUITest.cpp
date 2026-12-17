@@ -131,7 +131,9 @@ std::vector<MenuState> GetPages(bool immersive)
   {
     MenuState s = base;
     s.section = static_cast<MenuSection>(i);
-    s.tab = s.section == MenuSection::Screen ? MenuTab::Position : MenuTab::Settings;
+    s.tab = s.section == MenuSection::Screen ? MenuTab::Position :
+            s.section == MenuSection::Online ? MenuTab::Online :
+                                               MenuTab::Settings;
     const float most = VrMenu::GetList(s)->bar.max_scroll;
     for (const float scroll : {0.0f, most * 0.5f, most})
     {
@@ -1061,7 +1063,7 @@ TEST(VRFrameUI, Rail)
     EXPECT_LE(w.rect.y1, VrMenu::HEIGHT);
   }
   EXPECT_EQ(labels, (std::vector<std::string>{"Main", "Games", "Position", "Controls", "Mods",
-                                              "Stats", "Settings"}));
+                                              "Stats", "Online", "Settings"}));
 }
 
 TEST(VRFrameUI, TheGameGoesOnWhereItsSettingsShow)
@@ -1208,7 +1210,9 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
     s.settings.can_eye_track = true;  // every row shown: the rings while Foveated Rendering is on
     s.settings.Set(SettingId::FoveatedRendering, 2.0f);
     s.section = static_cast<MenuSection>(i);
-    s.tab = s.section == MenuSection::Screen ? MenuTab::Position : MenuTab::Settings;
+    s.tab = s.section == MenuSection::Screen ? MenuTab::Position :
+            s.section == MenuSection::Online ? MenuTab::Online :
+                                               MenuTab::Settings;
     std::set<int> found;
     for (float scroll = 0.0f;; scroll += 8.0f)
     {

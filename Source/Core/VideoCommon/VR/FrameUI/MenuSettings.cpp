@@ -23,6 +23,8 @@
 #include "Common/FileUtil.h"
 #include "Common/StringUtil.h"
 
+#include "Core/AchievementManager.h"
+#include "Core/Config/AchievementSettings.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/UISettings.h"
@@ -657,6 +659,44 @@ std::vector<SettingRow> MakeImmersiveRows()
   return rows;
 }
 
+// Accounts and what comes from them.
+std::vector<SettingRow> MakeOnlineRows()
+{
+#ifdef USE_RETRO_ACHIEVEMENTS
+  using enum SettingId;
+  constexpr MenuSection SECTION = MenuSection::Online;
+  return {
+      MakeHeader(SECTION, "RetroAchievements"),
+      MakeRow(Achievements, SECTION, RowKind::Switch, "Achievements",
+              "Earns achievements in games with your RetroAchievements account."),
+      With(MakeRow(AchievementsHardcore, SECTION, RowKind::Switch, "Hardcore Mode",
+                   "Turns off save states, cheats, VR patches and switching between VR and Flat."),
+           SettingStore::Global, RowDisplay::Any, Applies::NextGame),
+      MakeRow(AchievementPopUps, SECTION, RowKind::Switch, "Pop-Ups",
+              "Shows a pop-up when you unlock an achievement."),
+      MakeChoice(AchievementPopUpPosition, SECTION, RowKind::Dropdown, "Pop-Up Position",
+                 "Where the pop-ups show.",
+                 {{"Top Left", 0.0f},
+                  {"Top Middle", 1.0f},
+                  {"Top Right", 2.0f},
+                  {"Centre", 3.0f},
+                  {"Bottom Left", 4.0f},
+                  {"Bottom Middle", 5.0f},
+                  {"Bottom Right", 6.0f}}),
+      MakeRow(AchievementSound, SECTION, RowKind::Switch, "Unlock Sound",
+              "Plays a sound when you unlock an achievement."),
+      MakeRow(AchievementProgress, SECTION, RowKind::Switch, "Progress",
+              "Shows a bar when you get closer to an achievement."),
+      MakeRow(AchievementChallenges, SECTION, RowKind::Switch, "Challenges",
+              "Shows the badge of a challenge while you are in it."),
+      MakeRow(LeaderboardTimer, SECTION, RowKind::Switch, "Leaderboard Attempts",
+              "Shows your time or score during a leaderboard attempt."),
+  };
+#else
+  return {};
+#endif
+}
+
 std::vector<SettingRow> MakeStatsRows()
 {
   using enum SettingId;
@@ -924,6 +964,22 @@ Binding BindBackground()
   return binding;
 }
 
+#ifdef USE_RETRO_ACHIEVEMENTS
+// The client runs only while Achievements is on. Host thread, as every write.
+Binding BindAchievements()
+{
+  Binding binding = Bind(SettingId::Achievements, Config::RA_ENABLED);
+  binding.write = [plain = binding.write](float on, SettingScope scope, bool save) {
+    plain(on, scope, save);
+    if (on != 0.0f)
+      AchievementManager::GetInstance().Init(nullptr);
+    else
+      AchievementManager::GetInstance().Shutdown();
+  };
+  return binding;
+}
+#endif
+
 const std::vector<Binding>& GetBindings()
 {
   static const std::vector<Binding> bindings{
@@ -1006,6 +1062,16 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::WiimoteMotionPitch, Config::GFX_VR_WIIMOTE_MOTION_PITCH),
       Bind(SettingId::PerEyeScreenCopies, Config::GFX_VR_PER_EYE_SCREEN_COPIES),
       Bind(SettingId::SkipBackgroundFill, Config::GFX_VR_SKIP_BACKGROUND_FILL),
+#ifdef USE_RETRO_ACHIEVEMENTS
+      BindAchievements(),
+      Bind(SettingId::AchievementsHardcore, Config::RA_HARDCORE_ENABLED),
+      Bind(SettingId::AchievementPopUps, Config::RA_POPUPS_ENABLED),
+      Bind(SettingId::AchievementPopUpPosition, Config::RA_POPUP_POSITION),
+      Bind(SettingId::AchievementSound, Config::RA_SOUND_ENABLED),
+      Bind(SettingId::AchievementProgress, Config::RA_PROGRESS_ENABLED),
+      Bind(SettingId::AchievementChallenges, Config::RA_CHALLENGE_INDICATORS_ENABLED),
+      Bind(SettingId::LeaderboardTimer, Config::RA_LEADERBOARD_TRACKER_ENABLED),
+#endif
       Bind(SettingId::ShowStats, Config::GFX_VR_SHOW_STATS),
       Bind(SettingId::StatsPosition, Config::GFX_VR_STATS_POSITION),
   };
@@ -1018,7 +1084,7 @@ const std::vector<SettingRow>& GetSettingRows()
   static const std::vector<SettingRow> rows = [] {
     std::vector<SettingRow> all;
     for (const auto& part : {MakeScreenRows(), MakeGeneralRows(), MakeGraphicsRows(),
-                             MakeImmersiveRows(), MakeStatsRows(), MakeEditControlsRows()})
+                             MakeImmersiveRows(), MakeOnlineRows(), MakeStatsRows(), MakeEditControlsRows()})
       all.insert(all.end(), part.begin(), part.end());
     return all;
   }();
@@ -1138,6 +1204,16 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::BlackFrameInsertionOn;
   if (row.id == SettingId::FrameGenFlow && !state.IsOn(SettingId::FrameGen))
     return Lock::FrameGenOff;
+  if (row.section == MenuSection::Online && row.id > SettingId::Achievements &&
+      row.id <= SettingId::LeaderboardTimer && !state.IsOn(SettingId::Achievements))
+  {
+    return Lock::AchievementsOff;
+  }
+  if ((row.id == SettingId::AchievementPopUpPosition || row.id == SettingId::AchievementSound) &&
+      !state.IsOn(SettingId::AchievementPopUps))
+  {
+    return Lock::PopUpsOff;
+  }
   if (row.id != SettingId::None && state.scope == SettingScope::Global &&
       state.values.game_value[Index(row.id)])
   {
@@ -1172,6 +1248,10 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Turn on Frame Generation to change it.";
   case Lock::BlackFrameInsertionOn:
     return "Turn off Black Frame Insertion to use it.";
+  case Lock::AchievementsOff:
+    return "Turn on Achievements to change it.";
+  case Lock::PopUpsOff:
+    return "Turn on Pop-Ups to change it.";
   case Lock::DepthOff:
     return "Turn up 3D Depth to change it.";
   case Lock::CannotFoveate:

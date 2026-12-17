@@ -16,6 +16,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -23,6 +24,8 @@
 #include <QVBoxLayout>
 
 #include "Common/Config/Config.h"
+#include "Core/AchievementManager.h"
+#include "Core/Config/AchievementSettings.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
@@ -36,6 +39,7 @@
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Settings.h"
+#include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/HideObjectEngine.h"
 #include "VideoCommon/ShaderHunter.h"
 #include "VideoCommon/VideoConfig.h"
@@ -214,6 +218,27 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Show Stats"), tr("Shows the stats while you play.")}},
       {Config::GFX_VR_STATS_POSITION.GetLocation(),
        {tr("Stats Position"), tr("Where the stats show: in front of you, or on your left wrist.")}},
+
+#ifdef USE_RETRO_ACHIEVEMENTS
+      // Online
+      {Config::RA_ENABLED.GetLocation(),
+       {tr("Achievements"), tr("Earns achievements in games with your RetroAchievements account.")}},
+      {Config::RA_HARDCORE_ENABLED.GetLocation(),
+       {tr("Hardcore Mode"),
+        tr("Turns off save states, cheats, VR patches and switching between VR and Flat.")}},
+      {Config::RA_POPUPS_ENABLED.GetLocation(),
+       {tr("Pop-Ups"), tr("Shows a pop-up when you unlock an achievement.")}},
+      {Config::RA_POPUP_POSITION.GetLocation(),
+       {tr("Pop-Up Position"), tr("Where the pop-ups show.")}},
+      {Config::RA_SOUND_ENABLED.GetLocation(),
+       {tr("Unlock Sound"), tr("Plays a sound when you unlock an achievement.")}},
+      {Config::RA_PROGRESS_ENABLED.GetLocation(),
+       {tr("Progress"), tr("Shows a bar when you get closer to an achievement.")}},
+      {Config::RA_CHALLENGE_INDICATORS_ENABLED.GetLocation(),
+       {tr("Challenges"), tr("Shows the badge of a challenge while you are in it.")}},
+      {Config::RA_LEADERBOARD_TRACKER_ENABLED.GetLocation(),
+       {tr("Leaderboard Attempts"), tr("Shows your time or score during a leaderboard attempt.")}},
+#endif
 
       // Autosave
       {Config::MAIN_AUTOSAVE_ENABLED.GetLocation(),
@@ -1043,6 +1068,7 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
   m_page->AddHeadset();
   AddMenuAndPointers();
   AddAutosave();
+  AddOnline();
   AddFastForward();
   AddTools(m_page->AddAdvanced());
 
@@ -1130,6 +1156,58 @@ void VRPane::AddMenuAndPointers()
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_SHOW_STATS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_STATS_POSITION,
                          {{tr("In Front"), 0}, {tr("On Wrist"), 1}});
+}
+
+// The Online tab of the VR menu. Signing in is in Tools > Achievements.
+void VRPane::AddOnline()
+{
+  auto* const layout = m_page->AddGroup(tr("Online"), VRSettingsPage::ALL);
+#ifdef USE_RETRO_ACHIEVEMENTS
+  auto* const enabled = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_ENABLED);
+  // The client runs only while it is on.
+  connect(enabled, &QCheckBox::toggled, this, [this](bool on) {
+    if (on)
+      AchievementManager::GetInstance().Init(reinterpret_cast<void*>(window()->winId()));
+    else
+      AchievementManager::GetInstance().Shutdown();
+  });
+  auto* const hardcore = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_HARDCORE_ENABLED);
+  auto* const popups = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_POPUPS_ENABLED);
+  auto* const position = m_page->AddChoice<int>(layout, VRSettingsPage::ALL,
+                                                Config::RA_POPUP_POSITION,
+                                                {{tr("Top Left"), 0},
+                                                 {tr("Top Middle"), 1},
+                                                 {tr("Top Right"), 2},
+                                                 {tr("Centre"), 3},
+                                                 {tr("Bottom Left"), 4},
+                                                 {tr("Bottom Middle"), 5},
+                                                 {tr("Bottom Right"), 6}});
+  auto* const sound = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_SOUND_ENABLED);
+  auto* const progress = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_PROGRESS_ENABLED);
+  auto* const challenges =
+      m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_CHALLENGE_INDICATORS_ENABLED);
+  auto* const leaderboard =
+      m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_LEADERBOARD_TRACKER_ENABLED);
+  const auto update = [=] {
+    const bool on = enabled->isChecked();
+    for (QWidget* const w : std::initializer_list<QWidget*>{hardcore, popups, progress, challenges,
+                                                            leaderboard})
+      w->setEnabled(on);
+    position->setEnabled(on && popups->isChecked());
+    sound->setEnabled(on && popups->isChecked());
+  };
+  connect(enabled, &QCheckBox::toggled, this, update);
+  connect(popups, &QCheckBox::toggled, this, update);
+  update();
+#endif
+
+  auto* const key_label = new QLabel(tr("SteamGridDB Key"));
+  auto* const key = new QLineEdit(QString::fromStdString(VR::UI::GetSteamGridDbKey()));
+  key->setEchoMode(QLineEdit::PasswordEchoOnEdit);
+  key->setToolTip(tr("Finds covers on SteamGridDB with your own key, from its API page."));
+  connect(key, &QLineEdit::editingFinished, this,
+          [key] { VR::UI::SetSteamGridDbKey(key->text().toStdString()); });
+  m_page->AddRow(layout, VRSettingsPage::ALL, key_label, key);
 }
 
 void VRPane::AddAutosave()
@@ -1346,6 +1424,13 @@ void VRPane::ResetSettings()
         Config::GFX_VR_SHOW_STATS, Config::GFX_VR_STATS_POSITION, Config::MAIN_FAST_FORWARD_SPEED,
         Config::GFX_VR_MENU_PAUSES_GAME, Config::GFX_VR_CONTROLLERS,
         Config::GFX_VR_L3_SWITCHES_DISPLAY);
+
+#ifdef USE_RETRO_ACHIEVEMENTS
+  // Online: the account and the SteamGridDB key stay.
+  reset(Config::RA_HARDCORE_ENABLED, Config::RA_POPUPS_ENABLED, Config::RA_POPUP_POSITION,
+        Config::RA_SOUND_ENABLED, Config::RA_PROGRESS_ENABLED,
+        Config::RA_CHALLENGE_INDICATORS_ENABLED, Config::RA_LEADERBOARD_TRACKER_ENABLED);
+#endif
 
   // Advanced
   reset(Config::GFX_VR_REFERENCE_SPACE_MODE, Config::GFX_VR_TRACKING_MODE,

@@ -4,6 +4,7 @@
 #include "Common/Version.h"
 
 #include <string>
+#include <string_view>
 
 #include "Common/scmrev.h"
 
@@ -11,11 +12,11 @@ namespace Common
 {
 #ifdef BOTOVR_STEAMVR
 #define EMULATOR_NAME "Boto VR"
-#define USER_AGENT_NAME "BotoVR"
 #else
 #define EMULATOR_NAME "Dolphin"
-#define USER_AGENT_NAME "Dolphin"
 #endif
+// On every platform: RetroAchievements and others must not take this for Dolphin.
+#define USER_AGENT_NAME "BotoVR"
 
 #ifdef _DEBUG
 #define BUILD_TYPE_STR "Debug "
@@ -61,7 +62,13 @@ const std::string& GetScmBranchStr()
 
 const std::string& GetUserAgentStr()
 {
-  static const std::string user_agent_str = USER_AGENT_NAME "/" SCM_DESC_STR;
+  // "BotoVR/0.1.0": the version is a number, without the tag's "v".
+  static const std::string user_agent_str = [] {
+    std::string_view version = SCM_DESC_STR;
+    if (version.starts_with('v'))
+      version.remove_prefix(1);
+    return std::string(USER_AGENT_NAME "/").append(version);
+  }();
   return user_agent_str;
 }
 

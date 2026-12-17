@@ -166,6 +166,10 @@ private:
   void RefreshMenuState();
   // The update's state for the Games tab, and a toast for a failure (Core/SelfUpdate).
   void WatchUpdate();
+  // The page a name, a password or a key is typed on.
+  void StartTextEntry(TextPurpose purpose);
+  void FinishTextEntry();
+  void LeaveTextEntry();
   // What the game shows now, whatever the config has.
   void SetLiveSettings();
   void ChangeSetting(SettingId id, float value, bool save = true);

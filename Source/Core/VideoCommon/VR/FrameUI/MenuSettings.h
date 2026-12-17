@@ -117,6 +117,16 @@ enum class SettingId : int
   PerEyeScreenCopies,
   SkipBackgroundFill,
 
+  // Online
+  Achievements,
+  AchievementsHardcore,
+  AchievementPopUps,
+  AchievementPopUpPosition,
+  AchievementSound,
+  AchievementProgress,
+  AchievementChallenges,
+  LeaderboardTimer,
+
   // Stats
   ShowStats,
   StatsPosition,
@@ -134,6 +144,7 @@ enum class MenuSection
   General,
   Graphics,
   Immersive,
+  Online,
   Stats,
   EditControls,  // on its page, not in a list
   Count,
@@ -259,6 +270,8 @@ enum class Lock
   SuperResolutionOff,
   FrameGenOff,
   BlackFrameInsertionOn,
+  AchievementsOff,
+  PopUpsOff,
   DepthOff,  // 3D Depth is Off: plain 2D
   CannotFoveate,
 };

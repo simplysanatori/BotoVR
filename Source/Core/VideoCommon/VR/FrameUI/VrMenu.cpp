@@ -25,7 +25,7 @@ using namespace FrameXr::Menu;
 using Kind = MenuWidget::Kind;
 
 constexpr float RAIL_W = 104.0f;
-constexpr float RAIL_ITEM_H = 72.0f;
+constexpr float RAIL_ITEM_H = 64.0f;
 // Where Kit::RailItem has its icon.
 constexpr float RAIL_ICON_Y = RAIL_ITEM_H * 0.5f - (32.0f + 4.0f + 14.0f * 1.4f) * 0.5f + 16.0f;
 constexpr float MARGIN = 16.0f;
@@ -133,13 +133,15 @@ void AddRail(Builder* builder, const MenuState& state)
       {MenuTab::Controls, MenuItem::TabControls, Icon::kStadiaController, "Controls"},
       {MenuTab::Mods, MenuItem::TabMods, Icon::kExtension, "Mods"},
       {MenuTab::Stats, MenuItem::TabStats, Icon::kMonitoring, "Stats"},
+      {MenuTab::Online, MenuItem::TabOnline, Icon::kCloudDownload, "Online"},
       {MenuTab::Settings, MenuItem::TabSettings, Icon::kSettings, "Settings"},
   };
-  const std::size_t count = state.home ? 1 : std::size(ITEMS);
+  // Without a game: the games, and the accounts to sign in to before one.
+  const std::size_t count = state.home ? 2 : std::size(ITEMS);
   float y = (VrMenu::HEIGHT - RAIL_ITEM_H * count) * 0.5f;
   for (const RailItem& item : ITEMS)
   {
-    if (state.home && item.tab != MenuTab::Games)
+    if (state.home && item.tab != MenuTab::Games && item.tab != MenuTab::Online)
       continue;
     MenuWidget& w = builder->Add(Kind::Rail, item.item);
     w.rect = {0.0f, y, RAIL_W, y + RAIL_ITEM_H};
@@ -305,6 +307,8 @@ std::optional<MenuSection> GetSection(const MenuState& state)
     return MenuSection::Screen;
   if (state.tab == MenuTab::Settings)
     return state.section;
+  if (state.tab == MenuTab::Online && state.page == MenuPage::Main)
+    return MenuSection::Online;
   return std::nullopt;
 }
 
@@ -500,6 +504,49 @@ void AddImportLossless(Builder* builder, float y)
               "use it.";
 }
 
+// Under Achievements, and at the end of Online: the accounts (Online.h).
+constexpr int ACCOUNT_ROWS = 1;
+constexpr int COVER_KEY_ROWS = 2;
+
+MenuWidget* AddAction(Builder* builder, MenuItem item, float y, const char* label)
+{
+  if (y + ROW_H <= LIST.y0 || y >= LIST.y1)
+    return nullptr;
+  MenuWidget& w = builder->Add(Kind::Action, item);
+  w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
+  w.label = label;
+  return &w;
+}
+
+void AddAchievementsAccount(Builder* builder, const MenuState& state, float y)
+{
+  MenuWidget* const w = AddAction(builder, MenuItem::AchievementsAccount, y, "Account");
+  if (!w)
+    return;
+  const OnlineView& online = state.online;
+  const bool signed_in = !online.achievements_user.empty();
+  w->value = online.signing_in ? "Signing In" : signed_in ? "Sign Out" : "Sign In";
+  w->disabled = online.signing_in;
+  w->tooltip = signed_in ? fmt::format("Signed in as {}.", online.achievements_user) :
+                           "Signs in with your retroachievements.org account.";
+}
+
+void AddCoverKey(Builder* builder, const MenuState& state, float y)
+{
+  if (y + ROW_H > LIST.y0 && y < LIST.y1)
+  {
+    MenuWidget& header = builder->Add(Kind::Header, MenuItem::None);
+    header.rect = {LEFT, y, RIGHT, y + ROW_H};
+    header.label = "Game Covers";
+  }
+  if (MenuWidget* const w =
+          AddAction(builder, MenuItem::SteamGridDbKey, y + ROW_H, "SteamGridDB Key"))
+  {
+    w->value = state.online.has_steamgriddb_key ? "Remove" : "Add";
+    w->tooltip = "Finds covers on SteamGridDB with your own key, from its API page.";
+  }
+}
+
 // The menu of a drop-down control, under it or over it.
 // `tooltips`: each option's, or `fallback` for an empty one (none at all when there are none).
 void AddMenu(Builder* builder, const Rect& anchor, float width, std::vector<std::string> options,
@@ -547,7 +594,14 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
       AddImportLossless(builder, y);
       y += ROW_H * IMPORT_ROWS;
     }
+    if (row->id == SettingId::Achievements)
+    {
+      AddAchievementsAccount(builder, state, y);
+      y += ROW_H * ACCOUNT_ROWS;
+    }
   }
+  if (section == MenuSection::Online)
+    AddCoverKey(builder, state, y);
   if (section == MenuSection::General)
     AddHelp(builder, state, y);
   builder->Clip(first, LIST);
@@ -1538,6 +1592,76 @@ void AddFiles(Builder* builder, const MenuState& state)
   }
 }
 
+// A name, a password or a key: the field, and a keyboard with all of ASCII.
+void AddTextEntry(Builder* builder, const MenuState& state)
+{
+  const TextEntry& entry = state.text;
+  MenuWidget& back = builder->Add(Kind::Back, MenuItem::Back);
+  back.rect = {LEFT - 4.0f, TOP, LEFT + 44.0f, TOP + 48.0f};
+  MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
+  headline.rect = {LEFT + 56.0f, TOP, RIGHT, TOP + 48.0f};
+  headline.label = entry.GetTitle();
+
+  constexpr float FIELD_Y0 = 156.0f;
+  constexpr float FIELD_Y1 = FIELD_Y0 + 56.0f;
+  constexpr float BUTTON_W = 104.0f;
+  float right = kGamesX1;
+  const auto add_button = [&](MenuItem item, const char* label, const char* tooltip) {
+    MenuWidget& w = builder->Add(Kind::Button, item);
+    w.rect = {right - BUTTON_W, FIELD_Y0 + 4.0f, right, FIELD_Y1 - 4.0f};
+    w.label = label;
+    w.tooltip = tooltip;
+    right -= BUTTON_W + 8.0f;
+  };
+  if (state.can_paste)
+    add_button(MenuItem::TextPaste, "Paste", "Pastes what you copied on this PC.");
+  if (entry.IsSecret())
+    add_button(MenuItem::TextShow, entry.show ? "Hide" : "Show", "Shows or hides what you typed.");
+  MenuWidget& field = builder->Add(Kind::TextField, MenuItem::None);
+  field.rect = {kGamesX0, FIELD_Y0, right, FIELD_Y1};
+  field.label = entry.GetShown();
+
+  const float pitch = (kGamesX1 - kGamesX0 + kGamesKeyGap) / kGamesKeyColumns;
+  for (int row = 0; row < TEXT_KEY_ROWS; ++row)
+  {
+    const float y = kGamesKeysY0 + static_cast<float>(row) * (kGamesKeyH + kGamesKeyGap);
+    const std::string_view keys = GetTextKeys(entry, row);
+    for (std::size_t i = 0; i < keys.size(); ++i)
+    {
+      const char key = keys[i];
+      if (key == '\0')
+        continue;
+      const float x = kGamesX0 + static_cast<float>(i) * pitch;
+      MenuWidget& w = builder->Add(Kind::Key, MenuItem::TextKey);
+      w.index = key;
+      w.rect = {x, y, x + pitch - kGamesKeyGap, y + kGamesKeyH};
+      w.active = key == KEY_DONE || (key == KEY_SHIFT && entry.shift);
+      w.disabled = key == KEY_DONE && entry.text.empty();
+      if (key == KEY_BACKSPACE)
+      {
+        w.icon = Icon::kBackspace;
+        w.tooltip = "Backspace";
+      }
+      else
+      {
+        w.label = key == KEY_DONE    ? "Done" :
+                  key == KEY_SHIFT   ? "Shift" :
+                  key == KEY_SYMBOLS ? (entry.symbols ? "ABC" : "#+=") :
+                  key == ' '         ? "Space" :
+                                       std::string(1, key);
+      }
+    }
+  }
+}
+
+void AddOnline(Builder* builder, const MenuState& state)
+{
+  MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
+  headline.rect = {LEFT, TOP, RIGHT, TOP + CONTROL_H};
+  headline.label = "Online";
+  AddList(builder, state, MenuSection::Online);
+}
+
 void AddSettings(Builder* builder, const MenuState& state)
 {
   MenuWidget& section = builder->Add(Kind::Segmented, MenuItem::Section);
@@ -1621,6 +1745,7 @@ bool ShowsGame(MenuTab tab, MenuSection section)
   case MenuTab::Stats:
   case MenuTab::Controls:
   case MenuTab::Mods:
+  case MenuTab::Online:
     break;
   }
   return false;
@@ -1755,6 +1880,12 @@ std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
     else
       AddMods(&builder, state);
     break;
+  case MenuTab::Online:
+    if (state.page == MenuPage::TextEntry)
+      AddTextEntry(&builder, state);
+    else
+      AddOnline(&builder, state);
+    break;
   case MenuTab::Settings:
     AddSettings(&builder, state);
     break;
@@ -1773,6 +1904,9 @@ bool VrMenu::CanFocus(const MenuWidget& w, bool popup)
   case MenuItem::Back:
   case MenuItem::GamesSearchClear:
   case MenuItem::GamesKey:
+  case MenuItem::TextKey:
+  case MenuItem::TextShow:
+  case MenuItem::TextPaste:
   case MenuItem::FilePlace:
   case MenuItem::FileRow:
   case MenuItem::FileAdd:
@@ -1830,6 +1964,8 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
     return std::nullopt;
   const int help = *section == MenuSection::General  ? HELP_ROWS :
                    *section == MenuSection::Graphics ? OPTIMIZE_ROWS + IMPORT_ROWS :
+                   *section == MenuSection::Online ?
+                       COVER_KEY_ROWS + (state.online.has_achievements ? ACCOUNT_ROWS : 0) :
                                                        0;
   const float height =
       ROW_H * static_cast<float>(static_cast<int>(GetRows(*section, state.settings).size()) + help);
@@ -2263,6 +2399,25 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
       else
         kit->TextMid(text_x, w.rect.Cy(), Type::Body, Tok::kOnSurface, text);
       const float caret = text_x + kit->TextWidth(Type::Body, text) + 2.0f;
+      kit->Line(caret, w.rect.Cy() - 11.0f, caret, w.rect.Cy() + 11.0f, 2.0f, Tok::kPrimary);
+      break;
+    }
+    case Kind::TextField:
+    {
+      constexpr float EDGE = 20.0f;
+      kit->Fill(w.rect, 12.0f, Tok::kSurfaceContainerHigh);
+      kit->Stroke(w.rect, 12.0f, 2.0f, Tok::kPrimary);
+      // Its end, when it is longer than the field; a dot is three bytes.
+      std::string text = w.label;
+      while (!text.empty() && kit->TextWidth(Type::Body, text) > w.rect.W() - EDGE * 2.0f)
+      {
+        std::size_t next = 1;
+        while (next < text.size() && (static_cast<u8>(text[next]) & 0xC0) == 0x80)
+          ++next;
+        text.erase(0, next);
+      }
+      kit->TextMid(w.rect.x0 + EDGE, w.rect.Cy(), Type::Body, Tok::kOnSurface, text);
+      const float caret = w.rect.x0 + EDGE + kit->TextWidth(Type::Body, text) + 2.0f;
       kit->Line(caret, w.rect.Cy() - 11.0f, caret, w.rect.Cy() + 11.0f, 2.0f, Tok::kPrimary);
       break;
     }

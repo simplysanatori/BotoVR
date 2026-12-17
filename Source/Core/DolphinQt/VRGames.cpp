@@ -12,6 +12,8 @@
 
 #include <fmt/format.h>
 
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QImage>
 #include <QTimer>
 
@@ -70,7 +72,8 @@ VRGames::VRGames(GameListModel& model, Play play, QObject* parent)
              OSD::AddMessage("Downloading Thumbnails", MESSAGE_MS);
              m_model.GetTracker().DownloadCovers();
            },
-       .publish = [this] { Publish(); }});
+       .publish = [this] { Publish(); },
+       .clipboard = [] { return QGuiApplication::clipboard()->text().toStdString(); }});
   connect(&m_model.GetTracker(), &GameTracker::CoversDownloaded, this,
           &VRGames::OnCoversDownloaded);
   connect(&m_model.GetTracker(), &GameTracker::CoverDownloaded, this, &VRGames::OnCoverDownloaded);

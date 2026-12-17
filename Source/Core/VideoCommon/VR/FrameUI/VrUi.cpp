@@ -472,6 +472,7 @@ void QueueFastForward(bool on)
 // What the pacing thread needs of the config, read where the config may be read. Host thread.
 std::atomic<bool> s_autosave_on{false};
 std::atomic<bool> s_can_switch_mode{true};
+std::atomic<bool> s_can_paste{false};
 std::atomic<bool> s_menu_pauses{true};
 std::atomic<bool> s_l3_switches_display{true};
 
@@ -482,11 +483,16 @@ void ReadFlags()
   s_l3_switches_display = Config::Get(Config::GFX_VR_L3_SWITCHES_DISPLAY);
   FrameXr::UiSound::SetEnabled(Config::Get(Config::GFX_VR_MENU_SOUNDS));
   const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
+  const GamesHost* const host = GetGamesHost();
+  s_can_paste = host && host->clipboard;
   s_can_switch_mode =
       mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
 }
 
 // Reads the settings after all that was queued before.
+// What Paste read, for the text entry page. Under s_settings_mutex.
+std::optional<std::string> s_pasted;
+
 void QueueReadSettings(u32 serial)
 {
   QueueJob([serial](Core::System&) {
@@ -1320,6 +1326,7 @@ void VrUi::OpenMenu(const Frame& frame)
   m_press_down = false;
   m_press_item = MenuItem::None;
   EndDrag();
+  LeaveTextEntry();
   m_menu.tab = MenuTab::Main;
   m_menu.page = MenuPage::Main;
   m_menu.autosave_list = false;
@@ -1519,6 +1526,7 @@ void VrUi::CloseMenu()
   if (!m_menu_open || m_home)
     return;
   m_edit.Cancel();
+  LeaveTextEntry();
   m_menu_open = false;
   m_aside = Aside::None;
   m_menu_grab_hand = -1;
@@ -1579,9 +1587,59 @@ void VrUi::RefreshMenuState()
     RequestBindings();
   if (m_menu.tab == MenuTab::Stats)
     m_menu.stats = GetStatsGroups(Perf::GetStats());
+  if (m_menu.page != MenuPage::TextEntry && m_menu.text.purpose != TextPurpose::None)
+    LeaveTextEntry();
+  m_menu.can_paste = s_can_paste;
+  m_menu.online = GetOnlineView();
   WatchUpdate();
   SetLiveSettings();
   QueueReadSettings(m_settings_serial);
+}
+
+void VrUi::StartTextEntry(TextPurpose purpose)
+{
+  LeaveTextEntry();
+  m_menu.text.purpose = purpose;
+  m_menu.page = MenuPage::TextEntry;
+}
+
+void VrUi::LeaveTextEntry()
+{
+  // Nothing of a password stays.
+  m_menu.text.Take();
+  std::lock_guard lock(s_settings_mutex);
+  s_pasted.reset();
+}
+
+void VrUi::FinishTextEntry()
+{
+  const TextPurpose purpose = m_menu.text.purpose;
+  std::string user = m_menu.text.user;
+  std::string text = m_menu.text.Take();
+  m_menu.page = MenuPage::Main;
+  m_last_refresh_ns = 0;
+  if (text.empty())
+    return;
+  switch (purpose)
+  {
+  case TextPurpose::AchievementsUser:
+    StartTextEntry(TextPurpose::AchievementsPassword);
+    m_menu.text.user = std::move(text);
+    break;
+  case TextPurpose::AchievementsPassword:
+    QueueConfig([user = std::move(user), password = std::move(text)] {
+      SignInToAchievements(user, password);
+    });
+    break;
+  case TextPurpose::SteamGridDbKey:
+    QueueJob([key = std::move(text)](Core::System&) {
+      PostAnswer(SetSteamGridDbKey(key) ? "SteamGridDB Key Saved" :
+                                          "SteamGridDB Key Not Saved");
+    });
+    break;
+  case TextPurpose::None:
+    break;
+  }
 }
 
 void VrUi::WatchUpdate()
@@ -1626,6 +1684,7 @@ void VrUi::PlayPressSound(const MenuWidget& widget)
   case MenuItem::TabStats:
   case MenuItem::TabControls:
   case MenuItem::TabMods:
+  case MenuItem::TabOnline:
   case MenuItem::TabSettings:
   case MenuItem::Section:
   case MenuItem::ControlsPage:
@@ -1802,6 +1861,9 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
       SetLiveSettings();
     }
     s_settings.reset();
+    if (s_pasted && m_menu.page == MenuPage::TextEntry)
+      m_menu.text.Paste(*s_pasted);
+    s_pasted.reset();
   }
   if (m_draw_mutex.try_lock())
   {
@@ -1866,6 +1928,7 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
     }
     else if (controllers[1].secondary_button && m_menu.page != MenuPage::Main)
     {
+      LeaveTextEntry();
       m_menu.page = MenuPage::Main;
     }
     else
@@ -2741,6 +2804,12 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     });
     RequestMods();
     break;
+  case MenuItem::TabOnline:
+    LeaveTextEntry();
+    m_menu.tab = MenuTab::Online;
+    m_menu.page = MenuPage::Main;
+    m_menu.online = GetOnlineView();
+    break;
   case MenuItem::TabSettings:
     m_menu.tab = MenuTab::Settings;
     m_menu.page = MenuPage::Main;
@@ -2825,7 +2894,41 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     RequestSaves();
     break;
   case MenuItem::Back:
+    LeaveTextEntry();
     m_menu.page = MenuPage::Main;
+    break;
+  case MenuItem::AchievementsAccount:
+    if (m_menu.online.achievements_user.empty())
+      StartTextEntry(TextPurpose::AchievementsUser);
+    else
+      QueueConfig([] { SignOutOfAchievements(); });
+    m_last_refresh_ns = 0;
+    break;
+  case MenuItem::SteamGridDbKey:
+    if (m_menu.online.has_steamgriddb_key)
+      QueueJob([](Core::System&) { SetSteamGridDbKey({}); });
+    else
+      StartTextEntry(TextPurpose::SteamGridDbKey);
+    m_last_refresh_ns = 0;
+    break;
+  case MenuItem::TextKey:
+    if (widget.index == KEY_DONE)
+      FinishTextEntry();
+    else
+      m_menu.text.Type(static_cast<char>(widget.index));
+    break;
+  case MenuItem::TextShow:
+    m_menu.text.show = !m_menu.text.show;
+    break;
+  case MenuItem::TextPaste:
+    QueueJob([](Core::System&) {
+      const GamesHost* const host = GetGamesHost();
+      if (!host || !host->clipboard)
+        return;
+      std::string text = host->clipboard();
+      std::lock_guard lock(s_settings_mutex);
+      s_pasted = std::move(text);
+    });
     break;
   case MenuItem::Slot:
     if (m_menu.page == MenuPage::Save)

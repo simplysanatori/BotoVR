@@ -13,6 +13,7 @@
 #include "Common/CommonTypes.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/SelfUpdate/SelfUpdate.h"
+#include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/VR/FrameUI/FileList.h"
 #include "VideoCommon/VR/FrameUI/MenuSettings.h"
 #include "VideoCommon/VR/FrameUI/PadArt.h"
@@ -35,6 +36,7 @@ enum class MenuTab
   Stats,
   Controls,
   Mods,
+  Online,
   Settings,
 };
 
@@ -47,6 +49,7 @@ enum class MenuItem
   TabStats,
   TabControls,
   TabMods,
+  TabOnline,
   TabSettings,
   Resume,
   SaveState,
@@ -114,6 +117,11 @@ enum class MenuItem
   Optimize,       // in Settings, Graphics
   ImportLossless,  // in Settings, Graphics, under Frame Generation
   Support,
+  AchievementsAccount,  // on the Online tab
+  SteamGridDbKey,
+  TextKey,  // the index is the letter, as TextEntry::Type
+  TextShow,
+  TextPaste,
   Scrollbar,
   Popup,
   PopupOption,
@@ -127,6 +135,7 @@ enum class MenuPage
   Load,
   EditControls,  // on the Controls tab
   Files,         // on the Games tab: Add Folder, Use My Own Image; on Mods: Add from File
+  TextEntry,     // on the Online tab: a name, a password or a key
 };
 
 constexpr int NUM_SLOTS = 10;
@@ -260,6 +269,9 @@ struct MenuState
 
   MenuGames games;
   MenuFiles files;
+  OnlineView online;
+  TextEntry text;
+  bool can_paste = false;
   // A newer Boto VR (Core/SelfUpdate): a line at the foot of the Games tab.
   SelfUpdate::View update;
   // The hovered one is where the D-Pad is.
@@ -324,6 +336,7 @@ struct MenuWidget
     GamesCount,
     RoundButton,
     SearchField,
+    TextField,
     SearchChip,
     NoMatches,
     Key,
