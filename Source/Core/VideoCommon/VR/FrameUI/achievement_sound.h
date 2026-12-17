@@ -32,6 +32,10 @@ Clip SynthesizeUnlock(int rate = 48000);
 std::optional<Clip> DecodeWav(const std::vector<uint8_t>& bytes, float gain, int max_ms,
                               int fade_ms);
 
+/// The files are of all loudnesses, and some start with a second of nothing: without its leading
+/// silence, at most `max_ms` long with a fade, and as loud as the others (pure, unit tested).
+Clip Tidy(Clip clip, int max_ms, int fade_ms);
+
 /// On or off (default on). Any thread.
 void SetEnabled(bool on);
 bool IsEnabled();

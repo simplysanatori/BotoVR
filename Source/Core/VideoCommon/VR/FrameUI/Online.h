@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <array>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -129,6 +130,7 @@ struct OnlineView
   bool has_achievements = false;  // in this build
   bool signing_in = false;
   std::string achievements_user;  // empty: signed out
+  std::array<int, 2> unlock_sounds{};  // GameCube, Wii: UnlockSound
   bool has_steamgriddb_key = false;
   bool has_romm = false;  // in this build
   RomMView romm;

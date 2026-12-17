@@ -211,6 +211,34 @@ TEST(VROnline, TheRomMPageFits)
   }
 }
 
+TEST(VROnline, EveryUnlockSoundCanBePressed)
+{
+  MenuState state;
+  state.tab = MenuTab::Online;
+  state.page = MenuPage::UnlockSounds;
+  state.online.has_achievements = true;
+  state.online.unlock_sounds = {8, 11};
+  for (const bool wii : {false, true})
+  {
+    state.unlock_sounds_wii = wii;
+    const auto widgets = VrMenu::Layout(state);
+    int count = 0;
+    for (const MenuWidget& w : widgets)
+    {
+      if (w.item != MenuItem::UnlockSoundChoice && w.item != MenuItem::UnlockSoundConsole)
+        continue;
+      EXPECT_EQ(VrMenu::At(widgets, w.rect.Cx(), w.rect.Cy()), &w) << w.label;
+      EXPECT_LE(w.rect.y1, VrMenu::HEIGHT - 24.0f) << w.label;
+      if (w.item == MenuItem::UnlockSoundChoice)
+      {
+        EXPECT_EQ(w.active, w.index == (wii ? 11 : 8)) << w.label;
+        ++count;
+      }
+    }
+    EXPECT_EQ(count, 15);
+  }
+}
+
 #ifdef USE_RETRO_ACHIEVEMENTS
 // With a real account, by hand: BOTOVR_RA_TEST is a folder with "login" (the name, then the password,
 // a line each). The session is left in its Config folder, as the app leaves it.

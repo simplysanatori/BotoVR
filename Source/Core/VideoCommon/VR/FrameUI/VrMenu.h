@@ -119,6 +119,9 @@ enum class MenuItem
   Support,
   AchievementsAccount,  // on the Online tab
   SteamGridDbKey,
+  UnlockSounds,        // opens the page
+  UnlockSoundConsole,  // on it: GameCube, Wii
+  UnlockSoundChoice,
   RomMServer,
   RomMGames,    // opens the page
   RomMSignIn,   // on it: or stops waiting
@@ -146,6 +149,7 @@ enum class MenuPage
   Files,         // on the Games tab: Add Folder, Use My Own Image; on Mods: Add from File
   TextEntry,     // on the Online tab: a name, a password or a key
   RomM,          // on the Online tab: the server's games
+  UnlockSounds,  // on the Online tab
 };
 
 constexpr int NUM_SLOTS = 10;
@@ -280,6 +284,7 @@ struct MenuState
   MenuGames games;
   MenuFiles files;
   OnlineView online;
+  bool unlock_sounds_wii = false;  // which of them the page shows
   TextEntry text;
   bool can_paste = false;
   // A newer Boto VR (Core/SelfUpdate): a line at the foot of the Games tab.

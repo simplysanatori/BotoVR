@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
+#include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 
 #include <algorithm>
 #include <cmath>
@@ -506,6 +507,7 @@ void AddImportLossless(Builder* builder, float y)
 
 // Under Achievements, and at the end of Online: the accounts (Online.h).
 constexpr int ACCOUNT_ROWS = 1;
+constexpr int UNLOCK_SOUND_ROWS = 1;
 constexpr int COVER_KEY_ROWS = 2;
 constexpr int ROMM_ROWS = 3;
 
@@ -517,6 +519,21 @@ MenuWidget* AddAction(Builder* builder, MenuItem item, float y, const char* labe
   w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
   w.label = label;
   return &w;
+}
+
+void AddUnlockSound(Builder* builder, const MenuState& state, float y)
+{
+  MenuWidget* const w = AddAction(builder, MenuItem::UnlockSounds, y, "Unlock Sound");
+  if (!w)
+    return;
+  const auto name = [&](std::size_t console) {
+    return GetUnlockSounds()[static_cast<std::size_t>(
+                                 ToUnlockSound(state.online.unlock_sounds[console]))].name;
+  };
+  w->value = name(0) == name(1) ? std::string(name(0)) : fmt::format("{}, {}", name(0), name(1));
+  w->disabled = !state.settings.IsOn(SettingId::Achievements);
+  w->tooltip = w->disabled ? "Turn on Achievements to change it." :
+                             "Plays when you unlock an achievement, for GameCube and for Wii.";
 }
 
 void AddAchievementsAccount(Builder* builder, const MenuState& state, float y)
@@ -625,6 +642,11 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     {
       AddImportLossless(builder, y);
       y += ROW_H * IMPORT_ROWS;
+    }
+    if (row->id == SettingId::AchievementPopUpPosition)
+    {
+      AddUnlockSound(builder, state, y);
+      y += ROW_H * UNLOCK_SOUND_ROWS;
     }
     if (row->id == SettingId::Achievements)
     {
@@ -1691,6 +1713,55 @@ void AddTextEntry(Builder* builder, const MenuState& state)
 }
 
 // The server's games, or the code to allow this headset with.
+// Each plays when it is pressed.
+void AddUnlockSoundsPage(Builder* builder, const MenuState& state)
+{
+  MenuWidget& back = builder->Add(Kind::Back, MenuItem::Back);
+  back.rect = {LEFT - 4.0f, TOP, LEFT + 44.0f, TOP + 48.0f};
+  MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
+  headline.rect = {LEFT + 56.0f, TOP, RIGHT - 252.0f, TOP + 48.0f};
+  headline.label = "Unlock Sound";
+  MenuWidget& console = builder->Add(Kind::Segmented, MenuItem::UnlockSoundConsole);
+  console.rect = {RIGHT - 240.0f, TOP, RIGHT, TOP + 48.0f};
+  console.control = console.rect;
+  console.options = {"GameCube", "Wii"};
+  console.selected = state.unlock_sounds_wii ? 1 : 0;
+
+  constexpr int COLUMNS = 4;
+  constexpr float GAP = 8.0f;
+  constexpr float WIDTH = (RIGHT - LEFT - GAP * (COLUMNS - 1)) / COLUMNS;
+  constexpr float HEADER_H = 60.0f;
+  const std::span<const UnlockSoundInfo> sounds = GetUnlockSounds();
+  const int chosen = state.online.unlock_sounds[state.unlock_sounds_wii ? 1 : 0];
+  float y = TOP + 64.0f;
+  int column = 0;
+  for (std::size_t i = 0; i < sounds.size(); ++i)
+  {
+    if (i > 0 && sounds[i].group != sounds[i - 1].group)
+    {
+      y += CONTROL_H;
+      column = 0;
+      MenuWidget& header = builder->Add(Kind::Header, MenuItem::None);
+      header.rect = {LEFT, y, RIGHT, y + HEADER_H};
+      header.label = sounds[i].group == UnlockSoundGroup::Emulators ? "Emulators" : "Consoles";
+      y += HEADER_H;
+    }
+    else if (column == COLUMNS)
+    {
+      y += CONTROL_H + GAP;
+      column = 0;
+    }
+    const float x = LEFT + (WIDTH + GAP) * static_cast<float>(column++);
+    MenuWidget& w = builder->Add(Kind::Button, MenuItem::UnlockSoundChoice);
+    w.index = static_cast<int>(i);
+    w.rect = {x, y, x + WIDTH, y + CONTROL_H};
+    w.label = sounds[i].name;
+    w.active = w.index == chosen;
+    if (static_cast<UnlockSound>(i) == UnlockSound::Custom)
+      w.tooltip = "Your own sound, Achievements/unlock.wav in the user folder.";
+  }
+}
+
 void AddRomMPage(Builder* builder, const MenuState& state)
 {
   const RomMView& romm = state.online.romm;
@@ -2034,6 +2105,8 @@ std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
       AddTextEntry(&builder, state);
     else if (state.page == MenuPage::RomM)
       AddRomMPage(&builder, state);
+    else if (state.page == MenuPage::UnlockSounds)
+      AddUnlockSoundsPage(&builder, state);
     else
       AddOnline(&builder, state);
     break;
@@ -2058,6 +2131,7 @@ bool VrMenu::CanFocus(const MenuWidget& w, bool popup)
   case MenuItem::TextKey:
   case MenuItem::TextShow:
   case MenuItem::TextPaste:
+  case MenuItem::UnlockSoundChoice:
   case MenuItem::RomMSignIn:
   case MenuItem::RomMSearch:
   case MenuItem::RomMRow:
@@ -2121,7 +2195,7 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   const int help = *section == MenuSection::General  ? HELP_ROWS :
                    *section == MenuSection::Graphics ? OPTIMIZE_ROWS + IMPORT_ROWS :
                    *section == MenuSection::Online ?
-                       COVER_KEY_ROWS + (state.online.has_achievements ? ACCOUNT_ROWS : 0) +
+                       COVER_KEY_ROWS + (state.online.has_achievements ? ACCOUNT_ROWS + UNLOCK_SOUND_ROWS : 0) +
                            (state.online.has_romm ? ROMM_ROWS : 0) :
                                                        0;
   const float height =

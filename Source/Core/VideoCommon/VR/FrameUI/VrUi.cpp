@@ -2947,6 +2947,19 @@ void VrUi::Activate(const MenuWidget& widget, int option)
       QueueJob([](Core::System&) { GetRomMHost()->set_server({}); });
     m_last_refresh_ns = 0;
     break;
+  case MenuItem::UnlockSounds:
+    m_menu.page = MenuPage::UnlockSounds;
+    m_menu.unlock_sounds_wii = Core::System::GetInstance().IsWii();
+    break;
+  case MenuItem::UnlockSoundConsole:
+    if (option >= 0)
+      m_menu.unlock_sounds_wii = option == 1;
+    break;
+  case MenuItem::UnlockSoundChoice:
+    m_menu.online.unlock_sounds[m_menu.unlock_sounds_wii ? 1 : 0] = widget.index;
+    m_popup.Preview(ToUnlockSound(widget.index));
+    QueueConfig([wii = m_menu.unlock_sounds_wii, sound = widget.index] { SetUnlockSound(wii, sound); });
+    break;
   case MenuItem::RomMGames:
     m_menu.page = MenuPage::RomM;
     if (m_menu.online.romm.signed_in)

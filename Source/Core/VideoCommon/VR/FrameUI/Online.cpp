@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "VideoCommon/VR/FrameUI/Online.h"
+#include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 
 #include <algorithm>
 #include <array>
@@ -172,6 +173,7 @@ OnlineView GetOnlineView()
   OnlineView view;
 #ifdef USE_RETRO_ACHIEVEMENTS
   view.has_achievements = true;
+  view.unlock_sounds = GetChosenUnlockSounds();
   view.signing_in = s_signing_in;
   if (!Config::Get(Config::RA_API_TOKEN).empty())
     view.achievements_user = Config::Get(Config::RA_USERNAME);

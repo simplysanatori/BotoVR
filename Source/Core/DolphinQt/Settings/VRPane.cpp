@@ -40,6 +40,7 @@
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Settings.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
+#include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 #include "VideoCommon/HideObjectEngine.h"
 #include "VideoCommon/ShaderHunter.h"
 #include "VideoCommon/VideoConfig.h"
@@ -230,9 +231,10 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Pop-Ups"), tr("Shows a pop-up when you unlock an achievement.")}},
       {Config::RA_POPUP_POSITION.GetLocation(),
        {tr("Pop-Up Position"), tr("Where the pop-ups show.")}},
-      {Config::RA_UNLOCK_SOUND.GetLocation(),
-       {tr("Unlock Sound"), tr("Plays when you unlock an achievement. Custom is "
-                               "Achievements/unlock.wav in the user folder.")}},
+      {Config::RA_UNLOCK_SOUND_GAMECUBE.GetLocation(),
+       {tr("GameCube Unlock Sound"), tr("Plays when you unlock an achievement.")}},
+      {Config::RA_UNLOCK_SOUND_WII.GetLocation(),
+       {tr("Wii Unlock Sound"), tr("Plays when you unlock an achievement.")}},
       {Config::RA_PROGRESS_ENABLED.GetLocation(),
        {tr("Progress"), tr("Shows a bar when you get closer to an achievement.")}},
       {Config::RA_CHALLENGE_INDICATORS_ENABLED.GetLocation(),
@@ -1183,16 +1185,14 @@ void VRPane::AddOnline()
                                                  {tr("Bottom Left"), 4},
                                                  {tr("Bottom Middle"), 5},
                                                  {tr("Bottom Right"), 6}});
-  auto* const sound = m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::RA_UNLOCK_SOUND,
-                                             {{tr("Off"), 0},
-                                              {tr("Level Up"), 1},
-                                              {tr("Chime"), 2},
-                                              {tr("Dolphin"), 3},
-                                              {tr("DuckStation"), 4},
-                                              {tr("PPSSPP"), 5},
-                                              {tr("RetroArch"), 6},
-                                              {tr("Xbox 360"), 7},
-                                              {tr("Custom"), 8}});
+  // Names: most are products, the same in every language.
+  std::vector<std::pair<QString, int>> sounds;
+  for (const VR::UI::UnlockSoundInfo& info : VR::UI::GetUnlockSounds())
+    sounds.emplace_back(QString::fromUtf8(info.name), static_cast<int>(sounds.size()));
+  auto* const gamecube_sound = m_page->AddChoice<int>(layout, VRSettingsPage::ALL,
+                                                      Config::RA_UNLOCK_SOUND_GAMECUBE, sounds);
+  auto* const wii_sound =
+      m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::RA_UNLOCK_SOUND_WII, sounds);
   auto* const progress = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_PROGRESS_ENABLED);
   auto* const challenges =
       m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_CHALLENGE_INDICATORS_ENABLED);
@@ -1200,7 +1200,7 @@ void VRPane::AddOnline()
       m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_LEADERBOARD_TRACKER_ENABLED);
   const auto update = [=] {
     const bool on = enabled->isChecked();
-    for (QWidget* const w : std::initializer_list<QWidget*>{hardcore, popups, sound, progress,
+    for (QWidget* const w : std::initializer_list<QWidget*>{hardcore, popups, gamecube_sound, wii_sound, progress,
                                                             challenges, leaderboard})
       w->setEnabled(on);
     position->setEnabled(on && popups->isChecked());
@@ -1437,7 +1437,7 @@ void VRPane::ResetSettings()
 #ifdef USE_RETRO_ACHIEVEMENTS
   // Online: the account and the SteamGridDB key stay.
   reset(Config::RA_HARDCORE_ENABLED, Config::RA_POPUPS_ENABLED, Config::RA_POPUP_POSITION,
-        Config::RA_UNLOCK_SOUND, Config::RA_PROGRESS_ENABLED,
+        Config::RA_UNLOCK_SOUND_GAMECUBE, Config::RA_UNLOCK_SOUND_WII, Config::RA_PROGRESS_ENABLED,
         Config::RA_CHALLENGE_INDICATORS_ENABLED, Config::RA_LEADERBOARD_TRACKER_ENABLED);
 #endif
 

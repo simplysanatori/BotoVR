@@ -18,7 +18,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/FileUtil.h"
-#include "VideoCommon/VR/FrameUI/AchievementPopUp.h"
+#include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 #include "VideoCommon/VR/FrameUI/achievement_sound.h"
 
 using namespace FrameXr::Achievements::Sound;
@@ -162,23 +162,70 @@ TEST(AchievementSound, RefusesWhatItCannotPlay)
   EXPECT_FALSE(DecodeWav(Wav(1, 1, 48000, 16, {}), 1.0f, 2000, 0).has_value()) << "no samples";
 }
 
-// Without this, a file that does not decode would be the chime and nobody would know.
-TEST(AchievementSound, TheShippedSoundsDecode)
+double Loudness(const Clip& clip)
 {
-  using VR::UI::UnlockSound;
-  for (const UnlockSound sound : {UnlockSound::LevelUp, UnlockSound::Dolphin, UnlockSound::DuckStation,
-                                  UnlockSound::PPSSPP, UnlockSound::RetroArch})
+  const std::size_t window = clip.rate / 10;
+  double most = 0.0;
+  for (std::size_t start = 0; start + window <= clip.samples.size() / 2; start += window / 4)
   {
+    double sum = 0.0;
+    for (std::size_t k = start * 2; k < (start + window) * 2; ++k)
+      sum += static_cast<double>(clip.samples[k]) * clip.samples[k];
+    most = std::max(most, sum / static_cast<double>(window * 2));
+  }
+  return std::sqrt(most);
+}
+
+TEST(AchievementSound, TidyTakesTheSilenceAndEvensTheLoudness)
+{
+  for (const double level : {500.0, 8000.0, 30000.0})
+  {
+    Clip clip{48000, std::vector<int16_t>(48000 * 2)};  // a second of nothing
+    for (int f = 0; f < 48000 * 4; ++f)
+    {
+      const auto v = static_cast<int16_t>(level * std::sin(f * 0.06));
+      clip.samples.push_back(v);
+      clip.samples.push_back(v);
+    }
+    const Clip tidy = Tidy(clip, 2000, 200);
+    EXPECT_EQ(tidy.samples.size() / 2, 96000u);
+    EXPECT_NEAR(Loudness(tidy), 0.18 * 32768, 150) << level;
+    EXPECT_LT(std::abs(tidy.samples[tidy.samples.size() - 2]), 200);
+    EXPECT_GT(*std::max_element(tidy.samples.begin(), tidy.samples.begin() + 960), 1000) << level;
+  }
+  EXPECT_TRUE(Tidy({48000, {}}, 2000, 200).samples.empty());
+  EXPECT_EQ(Tidy({48000, {0, 0, 0, 0}}, 2000, 200).samples.size(), 4u);
+}
+
+// Without this, a file that does not decode would be the chime and nobody would know.
+// BOTOVR_SOUNDS: a user folder with the downloaded ones, by hand.
+TEST(AchievementSound, TheUnlockSoundsDecode)
+{
+  const char* const own = std::getenv("BOTOVR_SOUNDS");
+  const std::string before = File::GetUserPath(D_USER_IDX);
+  if (own)
+    File::SetUserPath(D_USER_IDX, own);
+  for (int i = 0; i < VR::UI::NUM_UNLOCK_SOUNDS; ++i)
+  {
+    const auto& info = VR::UI::GetUnlockSounds()[i];
+    const auto sound = VR::UI::ToUnlockSound(i);
     const std::string path = VR::UI::GetUnlockSoundPath(sound);
+    EXPECT_EQ(path.empty(), info.file == nullptr) << info.name;
+    EXPECT_EQ(info.url == nullptr, info.sha1 == nullptr) << info.name;
+    if (path.empty() || sound == VR::UI::UnlockSound::Custom || (info.url && !own))
+      continue;
     std::string bytes;
     ASSERT_TRUE(File::ReadFileToString(path, bytes)) << path;
-    const auto clip = DecodeWav({bytes.begin(), bytes.end()}, 1.0f, 2000, 200);
+    auto clip = DecodeWav({bytes.begin(), bytes.end()}, 1.0f, 10000, 0);
     ASSERT_TRUE(clip.has_value()) << path;
+    clip = Tidy(std::move(*clip), 6000, 200);
     const double seconds = static_cast<double>(clip->samples.size()) / 2 / clip->rate;
-    EXPECT_GT(seconds, 0.2) << path;
-    EXPECT_LT(seconds, 1.2) << path;
-    EXPECT_GT(*std::ranges::max_element(clip->samples), 2000) << path;
+    EXPECT_GT(seconds, 0.15) << path;
+    EXPECT_LE(seconds, 6.0) << path;
+    EXPECT_GT(Loudness(*clip), 2000) << path;
+    EXPECT_LT(Loudness(*clip), 7000) << path;
   }
+  File::SetUserPath(D_USER_IDX, before);
 }
 
 TEST(AchievementSound, VolumeIsClampedAndOnByDefault)

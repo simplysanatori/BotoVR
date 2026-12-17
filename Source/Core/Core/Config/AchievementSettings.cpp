@@ -31,7 +31,9 @@ const Info<bool> RA_PROGRESS_ENABLED{{System::Achievements, "Achievements", "Pro
                                      true};
 const Info<bool> RA_POPUPS_ENABLED{{System::Achievements, "Achievements", "PopUpsEnabled"}, true};
 const Info<int> RA_POPUP_POSITION{{System::Achievements, "Achievements", "PopUpPosition"}, 2};
-const Info<int> RA_UNLOCK_SOUND{{System::Achievements, "Achievements", "UnlockSound"}, 1};
+const Info<int> RA_UNLOCK_SOUND_GAMECUBE{
+    {System::Achievements, "Achievements", "UnlockSoundGameCube"}, 1};
+const Info<int> RA_UNLOCK_SOUND_WII{{System::Achievements, "Achievements", "UnlockSoundWii"}, 1};
 }  // namespace Config
 
 #endif  // USE_RETRO_ACHIEVEMENTS

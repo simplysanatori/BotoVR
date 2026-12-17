@@ -10,7 +10,6 @@
 #include <atomic>
 #include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "Common/CommonTypes.h"
@@ -18,26 +17,11 @@
 
 #include "VideoCommon/VR/FrameUI/achievement_draw.h"
 #include "VideoCommon/VR/FrameUI/achievement_place.h"
+#include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 #include "VideoCommon/VR/FrameUI/achievement_toast.h"
 
 namespace VR::UI
 {
-// Config::RA_UNLOCK_SOUND.
-enum class UnlockSound : int
-{
-  Off,
-  LevelUp,
-  Chime,
-  Dolphin,
-  DuckStation,
-  PPSSPP,
-  RetroArch,
-  Xbox360,  // not in the app: downloaded when it is first chosen
-  Custom,   // the player's own file
-};
-// Its file, there or not; empty for Off and Chime.
-std::string GetUnlockSoundPath(UnlockSound sound);
-
 class AchievementPopUp
 {
 public:
@@ -55,6 +39,9 @@ public:
 
   AchievementPopUp();
   ~AchievementPopUp();
+
+  // Any thread. Plays it, when it is there.
+  void Preview(UnlockSound sound) { m_preview = static_cast<int>(sound); }
 
   // Pacing thread. Whether it is time for another picture.
   bool WantsDraw(s64 now_ns);
@@ -75,9 +62,9 @@ private:
     std::vector<std::string> attempts;
   };
 
-  // The drawing thread. The sound that is chosen; a new choice in the menu plays.
-  void UpdateSound(bool play);
-  void DownloadSound(std::string path);
+  // The drawing thread. Downloads what is chosen, plays what was pressed in the menu.
+  void UpdateSounds();
+  void PlaySound(UnlockSound sound);
 
   bool ReadIndicators();
   void DrawIndicators(frame_xr::ui::Canvas* canvas, FrameXr::Achievements::Spot spot) const;
@@ -87,11 +74,13 @@ private:
   std::atomic<bool> m_moving = false;  // a notice shows or waits
   s64 m_asked_ns = 0;
 
-  std::optional<int> m_sound;  // the drawing thread's
-  std::thread m_download;
-  std::atomic<bool> m_downloading = false;
-  std::atomic<bool> m_downloaded = false;
-  std::atomic<bool> m_quit = false;
+  std::atomic<int> m_preview = -1;      // pressed in the menu
+  std::atomic<bool> m_unlocked = false;  // with Pop-Ups off
+  // The drawing thread's.
+  UnlockSoundDownloads m_downloads;
+  std::array<int, 2> m_chosen{};
+  int m_preview_waits = -1;  // for its file
+  std::optional<std::string> m_loaded;
 
   // The drawing thread's.
   Indicators m_indicators;

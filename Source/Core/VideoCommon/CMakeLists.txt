@@ -360,6 +360,8 @@ if(ENABLE_VR)
     VR/FrameUI/motion_clarity.h
     VR/FrameUI/AchievementPopUp.cpp
     VR/FrameUI/AchievementPopUp.h
+    VR/FrameUI/UnlockSounds.cpp
+    VR/FrameUI/UnlockSounds.h
     VR/FrameUI/Online.cpp
     VR/FrameUI/Online.h
     VR/FrameUI/stats_place.cpp

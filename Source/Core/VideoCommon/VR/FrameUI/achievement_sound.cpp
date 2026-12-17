@@ -36,7 +36,8 @@ namespace FrameXr::Achievements::Sound {
 namespace {
 
 constexpr int kRate = 48000;
-constexpr int kMaxMs = 2000;   // a file's sound is cut here
+constexpr int kReadMs = 10000;  // of a file
+constexpr int kMaxMs = 6000;   // its sound is cut here
 constexpr int kFadeMs = 200;   // and fades over its last part
 constexpr std::size_t kVoices = 8;
 constexpr auto kIdle = std::chrono::seconds(10);
@@ -88,8 +89,8 @@ std::shared_ptr<const Clip> LoadOrSynth(const std::string& path) {
         if (f) {
             const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f),
                                              std::istreambuf_iterator<char>()};
-            if (auto clip = DecodeWav(bytes, 1.0f, kMaxMs, kFadeMs)) {
-                return std::make_shared<const Clip>(std::move(*clip));
+            if (auto clip = DecodeWav(bytes, 1.0f, kReadMs, 0)) {
+                return std::make_shared<const Clip>(Tidy(std::move(*clip), kMaxMs, kFadeMs));
             }
         }
     }
@@ -356,6 +357,65 @@ std::optional<Clip> DecodeWav(const std::vector<uint8_t>& bytes, float gain, int
             const float v = std::round(static_cast<float>(s) * g);
             clip.samples[f * 2 + static_cast<std::size_t>(c)] =
                 static_cast<int16_t>(std::clamp(v, -32768.0f, 32767.0f));
+        }
+    }
+    return clip;
+}
+
+Clip Tidy(Clip clip, int max_ms, int fade_ms) {
+    const std::size_t frames_in = clip.samples.size() / 2;
+    const auto loud = [&](std::size_t f) {
+        return std::max(std::abs(static_cast<int>(clip.samples[f * 2])),
+                        std::abs(static_cast<int>(clip.samples[f * 2 + 1])));
+    };
+    int peak = 0;
+    for (std::size_t f = 0; f < frames_in; ++f) {
+        peak = std::max(peak, loud(f));
+    }
+    if (peak == 0 || clip.rate <= 0) {
+        return clip;
+    }
+    std::size_t first = 0;
+    while (loud(first) * 50 < peak) {
+        ++first;
+    }
+    first -= std::min(first, static_cast<std::size_t>(clip.rate) / 200); // 5 ms before it
+    clip.samples.erase(clip.samples.begin(),
+                       clip.samples.begin() + static_cast<std::ptrdiff_t>(first * 2));
+    const auto ms = [&](int n) {
+        return static_cast<std::size_t>(clip.rate) * static_cast<std::size_t>(std::max(0, n)) / 1000;
+    };
+    const std::size_t whole = clip.samples.size() / 2;
+    const std::size_t frames = std::min(whole, std::max<std::size_t>(1, ms(max_ms)));
+    clip.samples.resize(frames * 2);
+
+    // The loudest tenth of a second is what one hears as its loudness.
+    constexpr float kLoudness = 0.18f * 32768.0f;
+    const std::size_t window = std::min(frames, std::max<std::size_t>(1, ms(100)));
+    double sum = 0.0, most = 0.0;
+    const auto power = [&](std::size_t f) {
+        const double l = clip.samples[f * 2], r = clip.samples[f * 2 + 1];
+        return (l * l + r * r) * 0.5;
+    };
+    for (std::size_t f = 0; f < frames; ++f) {
+        sum += power(f);
+        if (f >= window) {
+            sum -= power(f - window);
+        }
+        most = std::max(most, sum);
+    }
+    const float rms = static_cast<float>(std::sqrt(most / static_cast<double>(window)));
+    const float gain = std::min(rms > 0.0f ? kLoudness / rms : 1.0f,
+                                0.95f * 32768.0f / static_cast<float>(peak));
+    const std::size_t fade = std::min(frames, ms(fade_ms));
+    for (std::size_t f = 0; f < frames; ++f) {
+        float g = gain;
+        if (frames < whole && f >= frames - fade) {
+            g *= static_cast<float>(frames - f) / static_cast<float>(fade + 1);
+        }
+        for (std::size_t c = 0; c < 2; ++c) {
+            auto& s = clip.samples[f * 2 + c];
+            s = static_cast<int16_t>(std::lround(static_cast<float>(s) * g));
         }
     }
     return clip;

@@ -122,7 +122,6 @@ enum class SettingId : int
   AchievementsHardcore,
   AchievementPopUps,
   AchievementPopUpPosition,
-  AchievementSound,
   AchievementProgress,
   AchievementChallenges,
   LeaderboardTimer,
