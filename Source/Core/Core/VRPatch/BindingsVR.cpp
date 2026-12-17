@@ -226,6 +226,22 @@ int VRViewUnitsPerMeter(lua_State* L)
   return VRUnitsPerMeter(L);
 }
 
+// vr.eye_view(eye) -> valid, left, right, up, down, qx, qy, qz, qw: the field of view of eye 0
+// (left) or 1 (right) as half-angles in degrees from its axis (left and down negative) and its
+// orientation relative to the "view" poses' (the left eye's); valid false before the headset
+// reports its views.
+int VREyeView(lua_State* L)
+{
+  const EyeViewInput& eye = Input(L).eyes[CheckHand(L, 1)];
+  lua_pushboolean(L, eye.valid);
+  constexpr double DEGREES = 57.29577951308232;
+  for (const float angle : eye.fov)
+    lua_pushnumber(L, angle * DEGREES);
+  for (const float value : eye.orientation)
+    lua_pushnumber(L, value);
+  return 9;
+}
+
 // vr.refresh_rate() -> the headset's refresh rate in Hz, or nil without a VR session or before
 // the runtime reports it.
 int VRRefreshRate(lua_State* L)
@@ -432,6 +448,44 @@ bool ReadStickField(lua_State* L, CAM::Stick* out)
   return ok;
 }
 
+// The list field `key` of the table at 1: shader family signatures, 16 hexadecimal digits each,
+// at most out->size(). False when it is not such a list. No C++ object outlives a Lua error here.
+bool ReadShaderFamilyList(lua_State* L, const char* key, std::array<u64, CAM::MAX_HIDE_KEEP>* out)
+{
+  out->fill(0);
+  const int type = lua_getfield(L, 1, key);
+  bool ok = type == LUA_TNIL;
+  if (type == LUA_TTABLE)
+  {
+    const lua_Integer count = luaL_len(L, -1);
+    ok = count >= 0 && static_cast<size_t>(count) <= out->size();
+    for (lua_Integer i = 1; ok && i <= count; ++i)
+    {
+      lua_geti(L, -1, i);
+      size_t length = 0;
+      const char* text = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &length) : nullptr;
+      u64 value = 0;
+      ok = text != nullptr && length == 16;
+      for (size_t c = 0; ok && c < length; ++c)
+      {
+        const char ch = text[c];
+        const int digit = ch >= '0' && ch <= '9' ? ch - '0' :
+                          ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 :
+                          ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 :
+                                                   -1;
+        ok = digit >= 0;
+        value = (value << 4) | static_cast<u64>(digit & 0xF);
+      }
+      ok = ok && value != 0;
+      if (ok)
+        (*out)[static_cast<size_t>(i - 1)] = value;
+      lua_pop(L, 1);
+    }
+  }
+  lua_pop(L, 1);
+  return ok;
+}
+
 // The number field `key` of the table at 1, or nullopt when absent. False when it is not a
 // finite number.
 bool ReadNumberField(lua_State* L, const char* key, std::optional<double>* out)
@@ -452,8 +506,8 @@ bool ReadNumberField(lua_State* L, const char* key, std::optional<double>* out)
 
 // vr.set_camera_anchor_options{rotation=, yaw=, right=, up=, forward=, upm=, up_axis=,
 // forward_axis=, bone_up_axis=, smoothing=, heading_smoothing=, hide_radius=, hide_below=,
-// stick=, stick_lead=, stick_turn_speed=}: how the anchors of vr.set_camera_anchor_matrices are
-// composed. Restarts the smoothing.
+// hide_keep=, stick=, stick_lead=, stick_turn_speed=}: how the anchors of
+// vr.set_camera_anchor_matrices are composed. Restarts the smoothing.
 int VRSetCameraAnchorOptions(lua_State* L)
 {
   luaL_checktype(L, 1, LUA_TTABLE);
@@ -497,6 +551,12 @@ int VRSetCameraAnchorOptions(lua_State* L)
   options.yaw_deg = static_cast<float>(yaw.value_or(0.0));
   options.hide_radius = static_cast<float>(hide_radius.value_or(0.0));
   options.hide_below = static_cast<float>(hide_below.value_or(-1.0));
+  if (!ReadShaderFamilyList(L, "hide_keep", &options.hide_keep))
+  {
+    return luaL_argerror(L, 1,
+                         "hide_keep is a list of up to 4 shader family signatures (16 "
+                         "hexadecimal digits each)");
+  }
   options.stick_lead = static_cast<float>(std::clamp(stick_lead.value_or(0.0), 0.0, 4.0));
   options.stick_turn_speed =
       static_cast<float>(std::clamp(stick_turn_speed.value_or(0.0), 0.0, 720.0));
@@ -785,6 +845,7 @@ void RegisterVRBindings(lua_State* L)
       {"menu_open", VRMenuOpen},
       {"units_per_meter", VRUnitsPerMeter},
       {"view_units_per_meter", VRViewUnitsPerMeter},
+      {"eye_view", VREyeView},
       {"refresh_rate", VRRefreshRate},
       {"haptic", VRHaptic},
       {"setting", VRSettingGet},

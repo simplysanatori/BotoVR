@@ -3111,6 +3111,30 @@ void OpenXRManager::UpdateInputActions()
     ComputeRigPose(center, &head_rig_pose);
   }
 
+  // Each eye's field of view and its orientation relative to the left eye's (conjugate(q0) * qi),
+  // for the patches' vr.eye_view.
+  std::array<Common::VR::OpenXREyeViewState, 2> eye_views{};
+  if (head_pose.valid)
+  {
+    const XrQuaternionf& q0 = m_eye_views[0].pose.orientation;
+    for (size_t i = 0; i < eye_views.size(); ++i)
+    {
+      const XrQuaternionf& q = m_eye_views[i].pose.orientation;
+      const XrFovf& fov = m_eye_views[i].fov;
+      Common::VR::OpenXREyeViewState& eye = eye_views[i];
+      eye.valid = (m_view_state_flags & XR_VIEW_STATE_ORIENTATION_VALID_BIT) != 0 &&
+                  fov.angleRight > fov.angleLeft && fov.angleUp > fov.angleDown;
+      eye.angle_left = fov.angleLeft;
+      eye.angle_right = fov.angleRight;
+      eye.angle_up = fov.angleUp;
+      eye.angle_down = fov.angleDown;
+      eye.orientation = {q0.w * q.x - q0.x * q.w - q0.y * q.z + q0.z * q.y,
+                         q0.w * q.y + q0.x * q.z - q0.y * q.w - q0.z * q.x,
+                         q0.w * q.z - q0.x * q.y + q0.y * q.x - q0.z * q.w,
+                         q0.w * q.w + q0.x * q.x + q0.y * q.y + q0.z * q.z};
+    }
+  }
+
   std::array<std::string, 2> profile_strings;
   for (size_t hand = 0; hand < 2; ++hand)
     profile_strings[hand] = PathToString(m_instance, m_logged_interaction_profiles[hand]);
@@ -3123,7 +3147,7 @@ void OpenXRManager::UpdateInputActions()
 
   Common::VR::OpenXRInputState::SetControllers(
       controllers, true, head_pose, profile_strings, m_session_focused, input_time,
-      head_view_pose, GetPublishedUnitsPerMeter(), head_rig_pose);
+      head_view_pose, GetPublishedUnitsPerMeter(), head_rig_pose, eye_views);
 
   UpdateHaptics();
 }

@@ -553,6 +553,41 @@ TEST(VRPatch, LogsAreRateLimited)
   EXPECT_LE(script.TakeLog().size(), 60u);
 }
 
+// vr.eye_view: each eye's field of view in degrees and its orientation relative to the view pose.
+TEST(VRPatch, ReadsEyeViews)
+{
+  Harness h;
+  constexpr float RAD = 0.01745329252f;
+  const float s = std::sin(5 * RAD), c = std::cos(5 * RAD);
+  h.input.eyes[0] = {true, {-61.5f * RAD, 43.4f * RAD, 53.0f * RAD, -53.0f * RAD}, {0, 0, 0, 1}};
+  h.input.eyes[1] = {true, {-43.4f * RAD, 61.5f * RAD, 53.0f * RAD, -53.0f * RAD}, {0, -s, 0, c}};
+  PatchScript script("eyes");
+  ASSERT_TRUE(h.Load(script, R"(
+    function on_frame()
+      local function near(a, b) return math.abs(a - b) < 1e-3 end
+      local ok, l, r, u, d, qx, qy, qz, qw = vr.eye_view(0)
+      assert(ok and near(l, -61.5) and near(r, 43.4) and near(u, 53) and near(d, -53))
+      assert(qx == 0 and qy == 0 and qz == 0 and qw == 1)
+      ok, l, r, u, d, qx, qy, qz, qw = vr.eye_view("right")
+      assert(ok and near(l, -43.4) and near(r, 61.5))
+      assert(near(qy, -math.sin(math.rad(5))) and near(qw, math.cos(math.rad(5))))
+      assert(not pcall(vr.eye_view, 2))
+    end
+  )")) << script.Error();
+  EXPECT_TRUE(script.Call(Hook::OnFrame, h.env)) << script.Error();
+
+  // Before the headset reports its views.
+  h.input.eyes = {};
+  PatchScript none("none");
+  ASSERT_TRUE(h.Load(none, R"(
+    function on_frame()
+      local ok, l = vr.eye_view(1)
+      assert(ok == false and l == 0)
+    end
+  )")) << none.Error();
+  EXPECT_TRUE(none.Call(Hook::OnFrame, h.env)) << none.Error();
+}
+
 TEST(VRPatch, HoldsControllerInput)
 {
   Harness h;
@@ -805,6 +840,28 @@ TEST(VRPatch, ScratchLayout)
   EXPECT_FALSE(FindOverlap(b, std::vector<AddressRange>{{0x80002020, 0x80002030}}));
 }
 
+TEST(VRPatch, LowScratchLeavesTheTopBlocksWhereTheyWere)
+{
+  // Sonic Adventure DX: interpolation-scopes (0x200) and wide-culling (0x180) take the top blocks;
+  // first-person, added later and first in id order, takes its block from the bottom, and theirs
+  // stay where savestates made before it expect them.
+  const std::optional<u32> first_person = AllocateScratch({}, 0x180, true);
+  ASSERT_TRUE(first_person);
+  EXPECT_EQ(*first_person, SCRATCH_FLOOR);
+  std::vector<AddressRange> used = {{*first_person, *first_person + 0x180}};
+  const std::optional<u32> scopes = AllocateScratch(used, 0x200);
+  ASSERT_TRUE(scopes);
+  EXPECT_EQ(*scopes, 0x80002DF0u);
+  used.push_back({*scopes, *scopes + 0x200});
+  EXPECT_EQ(AllocateScratch(used, 0x180), 0x80002C70u);
+  // The bottom block skips what is in the way, 16-aligned.
+  const std::vector<AddressRange> low_used = {{SCRATCH_FLOOR, SCRATCH_FLOOR + 0x24}};
+  EXPECT_EQ(AllocateScratch(low_used, 0x40, true), SCRATCH_FLOOR + 0x30);
+  EXPECT_FALSE(
+      AllocateScratch(std::vector<AddressRange>{{SCRATCH_FLOOR, SCRATCH_TOP}}, 0x10, true));
+  EXPECT_EQ(GeckoCodeListEnd(used), SCRATCH_FLOOR);
+}
+
 TEST(VRPatch, IntegerSettingsAndCleanErrors)
 {
   Harness h;
@@ -1039,6 +1096,34 @@ TEST(VRPatch, CameraAnchorHideRadius)
   // The view is 1 m (1.5 units) above the head; the hide stays on the head.
   ExpectNearArray(anchor->position, {1, 3.5f, -7});
   ExpectFrame("assert(not pcall(vr.set_camera_anchor_options, {hide_radius = 'big'}))");
+}
+
+// hide_keep: the shader families the hide region leaves alone travel with the anchor.
+TEST(VRPatch, CameraAnchorHideKeep)
+{
+  Harness h;
+  WriteMtx(h.memory, 0x80010000, {1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3});
+  WriteMtx(h.memory, 0x80010100, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -10});
+  PatchScript script("anchor");
+  ASSERT_TRUE(h.Load(script, R"(
+    function on_load()
+      vr.set_camera_anchor_options{hide_radius = 5, hide_keep = {"49e5f87e14eb6b09", "00000000000000AB"}}
+    end
+    function on_frame() vr.set_camera_anchor_matrices(0x80010000, 0x80010100) end
+  )")) << script.Error();
+  ASSERT_TRUE(script.Call(Hook::OnLoad, h.env)) << script.Error();
+  ASSERT_TRUE(script.Call(Hook::OnFrame, h.env)) << script.Error();
+  const auto anchor = script.TakeCameraAnchor();
+  ASSERT_TRUE(anchor);
+  EXPECT_EQ(anchor->hide_keep[0], 0x49e5f87e14eb6b09u);
+  EXPECT_EQ(anchor->hide_keep[1], 0xABu);
+  EXPECT_EQ(anchor->hide_keep[2], 0u);
+  ExpectFrame("assert(not pcall(vr.set_camera_anchor_options, {hide_keep = {'49e5f87e'}}))");
+  ExpectFrame(
+      "assert(not pcall(vr.set_camera_anchor_options, {hide_keep = {'zze5f87e14eb6b09'}}))");
+  ExpectFrame("assert(not pcall(vr.set_camera_anchor_options, {hide_keep = '49e5f87e14eb6b09'}))");
+  ExpectFrame("assert(not pcall(vr.set_camera_anchor_options, {hide_keep = {'1111111111111111', "
+              "'2222222222222222', '3333333333333333', '4444444444444444', '5555555555555555'}}))");
 }
 
 // stick = "view": the anchor turns the stick from the game camera's heading to the view's, on the

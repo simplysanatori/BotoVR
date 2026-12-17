@@ -477,6 +477,14 @@ VRInputFrame CaptureInput()
   copy_pose(snapshot.head_view_pose, &input.head_view);
   input.view_units_per_meter = snapshot.view_units_per_meter;
   copy_pose(snapshot.head_rig_pose, &input.head_rig);
+  for (size_t i = 0; i < input.eyes.size(); ++i)
+  {
+    const Common::VR::OpenXREyeViewState& from = snapshot.eye_views[i];
+    EyeViewInput& to = input.eyes[i];
+    to.valid = from.valid;
+    to.fov = {from.angle_left, from.angle_right, from.angle_up, from.angle_down};
+    to.orientation = from.orientation;
+  }
   for (size_t i = 0; i < input.hands.size(); ++i)
   {
     const Common::VR::OpenXRControllerState& from = snapshot.controllers[i];
@@ -959,7 +967,8 @@ void StartPatch(const std::string& id, SourceChoice choice, const PatchValues& v
     std::vector<AddressRange> occupied = used;
     for (const AddressRange& range : manifest.reserve)
       occupied.push_back(range);
-    const std::optional<u32> base = AllocateScratch(occupied, manifest.scratch_bytes);
+    const std::optional<u32> base =
+        AllocateScratch(occupied, manifest.scratch_bytes, manifest.scratch_low);
     if (!base)
     {
       fail(PatchState::Blocked,
