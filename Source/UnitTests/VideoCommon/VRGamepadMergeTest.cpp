@@ -206,6 +206,38 @@ TEST(VRGamepadMerge, AnUnknownPadsStickWaitsForTheControllers)
   EXPECT_FLOAT_EQ(rest[0].thumbstick_x, 1.0f);
 }
 
+TEST(VRGamepadMerge, PaddlesAreNotTheGrips)
+{
+  GamepadMerger merger;
+  GamepadState pad = MakePad(10, 0x28de, 0x1302, true);
+  pad.controllers[0].squeeze_button = pad.controllers[1].squeeze_button = true;
+  pad.controllers[0].squeeze_value = pad.controllers[1].squeeze_value = 1.0f;
+  Controllers c = Connected();
+  merger.Merge(&c, {pad}, MS);
+  EXPECT_FALSE(c[0].squeeze_button);
+  EXPECT_FALSE(c[1].squeeze_button);
+  EXPECT_FLOAT_EQ(c[1].squeeze_value, 0.0f);
+}
+
+TEST(VRGamepadMerge, OnlyAPadInHandRumbles)
+{
+  constexpr s64 S = 1000 * MS;
+  GamepadMerger merger;
+  GamepadState pad = MakePad(11, 0x28de, 0x1302, true);
+  Controllers c = Connected();
+  // Connected and never touched: it plays, and does not rumble.
+  EXPECT_EQ(merger.Merge(&c, {pad}, 1 * S), std::vector<int>{11});
+  EXPECT_TRUE(merger.GetInHand(1 * S).empty());
+  pad.controllers[0].thumbstick_x = 0.5f;
+  merger.Merge(&c, {pad}, 2 * S);
+  EXPECT_EQ(merger.GetInHand(2 * S), std::vector<int>{11});
+  pad.controllers[0].thumbstick_x = 0.0f;
+  merger.Merge(&c, {pad}, 50 * S);
+  EXPECT_EQ(merger.GetInHand(50 * S), std::vector<int>{11});
+  merger.Merge(&c, {pad}, 70 * S);
+  EXPECT_TRUE(merger.GetInHand(70 * S).empty());
+}
+
 TEST(VRGamepadMerge, NamesLoseSerialNumbers)
 {
   GamepadMerger merger;

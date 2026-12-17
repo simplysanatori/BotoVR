@@ -40,8 +40,6 @@ enum Bit : u32
   Down = 1u << 14,
   Left = 1u << 15,
   Right = 1u << 16,
-  LeftGrip = 1u << 17,
-  RightGrip = 1u << 18,
 };
 
 float Length(float x, float y)
@@ -142,8 +140,6 @@ u32 GetButtonBits(const std::array<OpenXRControllerState, 2>& controllers)
   set(l.dpad_down || r.dpad_down, Down);
   set(l.dpad_left || r.dpad_left, Left);
   set(l.dpad_right || r.dpad_right, Right);
-  set(l.squeeze_button, LeftGrip);
-  set(r.squeeze_button, RightGrip);
   return bits;
 }
 
@@ -184,16 +180,6 @@ void KeepButtonBits(std::array<OpenXRControllerState, 2>* controllers, u32 bits)
     c->dpad_down &= keep(Down);
     c->dpad_left &= keep(Left);
     c->dpad_right &= keep(Right);
-  }
-  if (!keep(LeftGrip))
-  {
-    l.squeeze_button = false;
-    l.squeeze_value = 0.0f;
-  }
-  if (!keep(RightGrip))
-  {
-    r.squeeze_button = false;
-    r.squeeze_value = 0.0f;
   }
 }
 
@@ -324,6 +310,12 @@ std::vector<int> GamepadMerger::Merge(std::array<OpenXRControllerState, 2>* cont
         KeepButtonBits(&in, allowed);
     }
     playing.push_back(pad.id);
+    const bool busy = GetButtonBits(in) != 0 ||
+                      Length(in[0].thumbstick_x, in[0].thumbstick_y) > REST ||
+                      Length(in[1].thumbstick_x, in[1].thumbstick_y) > REST ||
+                      in[0].trigger_value > REST || in[1].trigger_value > REST;
+    if (busy)
+      entry.used_ns = std::max<s64>(now_ns, 1);
 
     for (std::size_t hand = 0; hand < 2; ++hand)
     {
@@ -349,11 +341,6 @@ std::vector<int> GamepadMerger::Merge(std::array<OpenXRControllerState, 2>* cont
         c.trigger_button |= p.trigger_button;
         c.trigger_value = std::max(c.trigger_value, p.trigger_value);
       }
-      if (known || own[hand].squeeze_value < REST)
-      {
-        c.squeeze_button |= p.squeeze_button;
-        c.squeeze_value = std::max(c.squeeze_value, p.squeeze_value);
-      }
       if ((known || Length(own[hand].thumbstick_x, own[hand].thumbstick_y) < REST) &&
           Length(p.thumbstick_x, p.thumbstick_y) > Length(c.thumbstick_x, c.thumbstick_y))
       {
@@ -363,6 +350,17 @@ std::vector<int> GamepadMerger::Merge(std::array<OpenXRControllerState, 2>* cont
     }
   }
   return playing;
+}
+
+std::vector<int> GamepadMerger::GetInHand(s64 now_ns) const
+{
+  std::vector<int> ids;
+  for (const auto& [id, entry] : m_entries)
+  {
+    if (entry.used_ns != 0 && now_ns - entry.used_ns <= IN_HAND_NS)
+      ids.push_back(id);
+  }
+  return ids;
 }
 
 std::vector<std::string> GamepadMerger::TakeNotes()
