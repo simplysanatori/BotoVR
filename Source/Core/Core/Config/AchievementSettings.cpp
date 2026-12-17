@@ -28,7 +28,7 @@ const Info<bool> RA_CHALLENGE_INDICATORS_ENABLED{
 const Info<bool> RA_DISCORD_PRESENCE_ENABLED{
     {System::Achievements, "Achievements", "DiscordPresenceEnabled"}, false};
 const Info<bool> RA_PROGRESS_ENABLED{{System::Achievements, "Achievements", "ProgressEnabled"},
-                                     false};
+                                     true};
 const Info<bool> RA_POPUPS_ENABLED{{System::Achievements, "Achievements", "PopUpsEnabled"}, true};
 const Info<int> RA_POPUP_POSITION{{System::Achievements, "Achievements", "PopUpPosition"}, 2};
 const Info<bool> RA_SOUND_ENABLED{{System::Achievements, "Achievements", "SoundEnabled"}, true};

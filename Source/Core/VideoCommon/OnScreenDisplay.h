@@ -42,6 +42,9 @@ constexpr u32 VERY_LONG = 10000;
 // On-screen message display (colored yellow by default)
 void AddMessage(std::string message, u32 ms = Duration::SHORT, u32 argb = Color::YELLOW,
                 const VideoCommon::CustomTextureData::ArraySlice::Level* icon = nullptr);
+// The same, in the window only: the headset shows it in its own way.
+void AddWindowMessage(std::string message, u32 ms = Duration::SHORT, u32 argb = Color::YELLOW,
+                      const VideoCommon::CustomTextureData::ArraySlice::Level* icon = nullptr);
 void AddTypedMessage(MessageType type, std::string message, u32 ms = Duration::SHORT,
                      u32 argb = Color::YELLOW,
                      const VideoCommon::CustomTextureData::ArraySlice::Level* icon = nullptr);

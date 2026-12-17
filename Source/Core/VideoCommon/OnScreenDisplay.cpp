@@ -157,6 +157,12 @@ void AddMessage(std::string message, u32 ms, u32 argb,
   if (VR::g_openxr)
     VR::UI::VrUi::PostEmulatorMessage(message, ms);
 #endif
+  AddWindowMessage(std::move(message), ms, argb, icon);
+}
+
+void AddWindowMessage(std::string message, u32 ms, u32 argb,
+                      const VideoCommon::CustomTextureData::ArraySlice::Level* icon)
+{
   std::lock_guard lock{s_messages_mutex};
   s_messages.emplace(MessageType::Typeless, Message(std::move(message), ms, argb, std::move(icon)));
 }

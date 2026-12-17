@@ -1086,30 +1086,41 @@ void AchievementManager::DisplayWelcomeMessage()
   const u32 color =
       rc_client_get_hardcore_enabled(m_client) ? OSD::Color::YELLOW : OSD::Color::CYAN;
 
-  OSD::AddMessage("", OSD::Duration::VERY_LONG, OSD::Color::GREEN, &GetGameBadge());
+  OSD::AddWindowMessage("", OSD::Duration::VERY_LONG, OSD::Color::GREEN, &GetGameBadge());
   auto info = rc_client_get_game_info(m_client);
   if (!info)
   {
     ERROR_LOG_FMT(ACHIEVEMENTS, "Attempting to welcome player to game not running.");
     return;
   }
-  OSD::AddMessage(info->title, OSD::Duration::VERY_LONG, OSD::Color::GREEN);
+  OSD::AddWindowMessage(info->title, OSD::Duration::VERY_LONG, OSD::Color::GREEN);
   rc_client_user_game_summary_t summary;
   rc_client_get_user_game_summary(m_client, &summary);
-  OSD::AddMessage(fmt::format("You have {}/{} achievements worth {}/{} points",
+  OSD::AddWindowMessage(fmt::format("You have {}/{} achievements worth {}/{} points",
                               summary.num_unlocked_achievements, summary.num_core_achievements,
                               summary.points_unlocked, summary.points_core),
                   OSD::Duration::VERY_LONG, color);
+  // A game without any has nothing to show.
+  if (summary.num_core_achievements > 0)
+  {
+    notice_event.Trigger({.kind = Notice::Kind::GameStart,
+                          .hardcore = rc_client_get_hardcore_enabled(m_client) != 0,
+                          .title = info->title,
+                          .unlocked = summary.num_unlocked_achievements,
+                          .total = summary.num_core_achievements,
+                          .points = summary.points_core,
+                          .badge = &GetGameBadge()});
+  }
   if (summary.num_unsupported_achievements > 0)
   {
-    OSD::AddMessage(
+    OSD::AddWindowMessage(
         fmt::format("{} achievements unsupported", summary.num_unsupported_achievements),
         OSD::Duration::VERY_LONG, OSD::Color::RED);
   }
-  OSD::AddMessage(
+  OSD::AddWindowMessage(
       fmt::format("Hardcore mode is {}", rc_client_get_hardcore_enabled(m_client) ? "ON" : "OFF"),
       OSD::Duration::VERY_LONG, color);
-  OSD::AddMessage(fmt::format("Leaderboard submissions are {}",
+  OSD::AddWindowMessage(fmt::format("Leaderboard submissions are {}",
                               rc_client_get_hardcore_enabled(m_client) ? "ON" : "OFF"),
                   OSD::Duration::VERY_LONG, color);
 }
@@ -1118,12 +1129,23 @@ void AchievementManager::HandleAchievementTriggeredEvent(const rc_client_event_t
 {
   auto& instance = AchievementManager::GetInstance();
 
-  OSD::AddMessage(fmt::format("Unlocked: {} ({})", client_event->achievement->title,
+  OSD::AddWindowMessage(fmt::format("Unlocked: {} ({})", client_event->achievement->title,
                               client_event->achievement->points),
                   OSD::Duration::VERY_LONG,
                   (rc_client_get_hardcore_enabled(instance.m_client)) ? OSD::Color::YELLOW :
                                                                         OSD::Color::CYAN,
                   &instance.GetAchievementBadge(client_event->achievement->id, false));
+  {
+    std::lock_guard lg{instance.m_lock};
+    instance.notice_event.Trigger(
+        {.kind = Notice::Kind::Unlocked,
+         .id = client_event->achievement->id,
+         .hardcore = rc_client_get_hardcore_enabled(instance.m_client) != 0,
+         .title = client_event->achievement->title,
+         .description = client_event->achievement->description,
+         .points = client_event->achievement->points,
+         .badge = &instance.GetAchievementBadge(client_event->achievement->id, false)});
+  }
   instance.update_event.Trigger(UpdatedItems{.achievements = {client_event->achievement->id}});
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
   switch (rc_client_raintegration_get_achievement_state(instance.m_client,
@@ -1131,18 +1153,18 @@ void AchievementManager::HandleAchievementTriggeredEvent(const rc_client_event_t
   {
   case RC_CLIENT_RAINTEGRATION_ACHIEVEMENT_STATE_LOCAL:
     // Achievement only exists locally and has not been uploaded.
-    OSD::AddMessage("Local achievement; not submitted to site.", OSD::Duration::VERY_LONG,
+    OSD::AddWindowMessage("Local achievement; not submitted to site.", OSD::Duration::VERY_LONG,
                     OSD::Color::GREEN);
     break;
   case RC_CLIENT_RAINTEGRATION_ACHIEVEMENT_STATE_MODIFIED:
     // Achievement has been modified locally and differs from the one on the site.
-    OSD::AddMessage("Modified achievement; not submitted to site.", OSD::Duration::VERY_LONG,
+    OSD::AddWindowMessage("Modified achievement; not submitted to site.", OSD::Duration::VERY_LONG,
                     OSD::Color::GREEN);
     break;
   case RC_CLIENT_RAINTEGRATION_ACHIEVEMENT_STATE_INSECURE:
     // The player has done something that we consider cheating like modifying the RAM while playing.
     // Just indicate that the achievement was only unlocked locally, but don't clarify why.
-    OSD::AddMessage("Achievement not submitted to site.", OSD::Duration::VERY_LONG,
+    OSD::AddWindowMessage("Achievement not submitted to site.", OSD::Duration::VERY_LONG,
                     OSD::Color::GREEN);
     break;
   default:
@@ -1153,7 +1175,10 @@ void AchievementManager::HandleAchievementTriggeredEvent(const rc_client_event_t
 
 void AchievementManager::HandleLeaderboardStartedEvent(const rc_client_event_t* client_event)
 {
-  OSD::AddMessage(fmt::format("Attempting leaderboard: {} - {}", client_event->leaderboard->title,
+  GetInstance().notice_event.Trigger({.kind = Notice::Kind::LeaderboardStarted,
+                                      .id = client_event->leaderboard->id,
+                                      .title = client_event->leaderboard->title});
+  OSD::AddWindowMessage(fmt::format("Attempting leaderboard: {} - {}", client_event->leaderboard->title,
                               client_event->leaderboard->description),
                   OSD::Duration::VERY_LONG, OSD::Color::GREEN);
   AchievementManager::GetInstance().FetchBoardInfo(client_event->leaderboard->id);
@@ -1161,7 +1186,10 @@ void AchievementManager::HandleLeaderboardStartedEvent(const rc_client_event_t* 
 
 void AchievementManager::HandleLeaderboardFailedEvent(const rc_client_event_t* client_event)
 {
-  OSD::AddMessage(fmt::format("Failed leaderboard: {}", client_event->leaderboard->title),
+  GetInstance().notice_event.Trigger({.kind = Notice::Kind::LeaderboardFailed,
+                                      .id = client_event->leaderboard->id,
+                                      .title = client_event->leaderboard->title});
+  OSD::AddWindowMessage(fmt::format("Failed leaderboard: {}", client_event->leaderboard->title),
                   OSD::Duration::VERY_LONG, OSD::Color::RED);
   AchievementManager::GetInstance().FetchBoardInfo(client_event->leaderboard->id);
 }
@@ -1169,10 +1197,14 @@ void AchievementManager::HandleLeaderboardFailedEvent(const rc_client_event_t* c
 void AchievementManager::HandleLeaderboardSubmittedEvent(const rc_client_event_t* client_event)
 {
   auto& instance = AchievementManager::GetInstance();
-  OSD::AddMessage(fmt::format("Scored {} on leaderboard: {}",
+  OSD::AddWindowMessage(fmt::format("Scored {} on leaderboard: {}",
                               client_event->leaderboard->tracker_value,
                               client_event->leaderboard->title),
                   OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
+  instance.notice_event.Trigger({.kind = Notice::Kind::LeaderboardSubmitted,
+                                 .id = client_event->leaderboard->id,
+                                 .title = client_event->leaderboard->title,
+                                 .value = client_event->leaderboard->tracker_value});
   instance.FetchBoardInfo(client_event->leaderboard->id);
   instance.update_event.Trigger(UpdatedItems{.leaderboards = {client_event->leaderboard->id}});
 }
@@ -1227,12 +1259,25 @@ void AchievementManager::HandleAchievementChallengeIndicatorHideEvent(
 void AchievementManager::HandleAchievementProgressIndicatorShowEvent(
     const rc_client_event_t* client_event)
 {
+  if (!Config::Get(Config::RA_PROGRESS_ENABLED))
+    return;
   auto& instance = AchievementManager::GetInstance();
+  {
+    std::lock_guard lg{instance.m_lock};
+    instance.notice_event.Trigger(
+        {.kind = Notice::Kind::Progress,
+         .id = client_event->achievement->id,
+         .hardcore = rc_client_get_hardcore_enabled(instance.m_client) != 0,
+         .title = client_event->achievement->title,
+         .value = client_event->achievement->measured_progress,
+         .percent = client_event->achievement->measured_percent,
+         .badge = &instance.GetAchievementBadge(client_event->achievement->id, false)});
+  }
   auto current_time = std::chrono::steady_clock::now();
   const auto message_wait_time = std::chrono::milliseconds{OSD::Duration::SHORT};
   if (current_time - instance.m_last_progress_message < message_wait_time)
     return;
-  OSD::AddMessage(fmt::format("{} {}", client_event->achievement->title,
+  OSD::AddWindowMessage(fmt::format("{} {}", client_event->achievement->title,
                               client_event->achievement->measured_progress),
                   OSD::Duration::SHORT, OSD::Color::GREEN,
                   &instance.GetAchievementBadge(client_event->achievement->id, false));
@@ -1251,7 +1296,20 @@ void AchievementManager::HandleGameCompletedEvent(const rc_client_event_t* clien
     return;
   }
   bool hardcore = rc_client_get_hardcore_enabled(client);
-  OSD::AddMessage(fmt::format("Congratulations, {}! You have {} {}", user_info->display_name,
+  {
+    auto& instance = AchievementManager::GetInstance();
+    std::lock_guard lg{instance.m_lock};
+    rc_client_user_game_summary_t summary;
+    rc_client_get_user_game_summary(client, &summary);
+    instance.notice_event.Trigger({.kind = Notice::Kind::Mastered,
+                                   .hardcore = hardcore,
+                                   .title = game_info->title,
+                                   .unlocked = summary.num_unlocked_achievements,
+                                   .total = summary.num_core_achievements,
+                                   .points = summary.points_core,
+                                   .badge = &instance.GetGameBadge()});
+  }
+  OSD::AddWindowMessage(fmt::format("Congratulations, {}! You have {} {}", user_info->display_name,
                               hardcore ? "mastered" : "completed", game_info->title),
                   OSD::Duration::VERY_LONG, hardcore ? OSD::Color::YELLOW : OSD::Color::CYAN,
                   &AchievementManager::GetInstance().GetGameBadge());

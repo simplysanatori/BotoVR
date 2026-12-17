@@ -116,6 +116,34 @@ public:
   Common::HookableEvent<const UpdatedItems&> update_event;
   Common::HookableEvent<int> login_event;
 
+  // What happened, for the pop-ups of the headset. Triggered with the lock held, on the thread it
+  // happened on: what listens copies it and returns.
+  struct Notice
+  {
+    enum class Kind
+    {
+      Unlocked,
+      Progress,
+      GameStart,
+      Mastered,
+      LeaderboardStarted,
+      LeaderboardFailed,
+      LeaderboardSubmitted,
+    };
+    Kind kind = Kind::Unlocked;
+    u32 id = 0;
+    bool hardcore = false;
+    std::string title;
+    std::string description;
+    std::string value;      // "12/50", or a leaderboard's score
+    float percent = 0.0f;   // of Progress, 0 to 100
+    u32 unlocked = 0;
+    u32 total = 0;
+    u32 points = 0;
+    const Badge* badge = nullptr;
+  };
+  Common::HookableEvent<const Notice&> notice_event;
+
   static AchievementManager& GetInstance();
   void Init(void* hwnd);
   void Login(const std::string& password);
