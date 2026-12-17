@@ -458,6 +458,8 @@ add_executable(dolphin-emu
   TAS/WiiTASInputWindow.cpp
   TAS/WiiTASInputWindow.h
   TheaterDock.cpp
+  VRHomeDriver.cpp
+  VRHomeDriver.h
   TheaterDock.h
   ToolBar.cpp
   ToolBar.h

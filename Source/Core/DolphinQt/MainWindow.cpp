@@ -132,6 +132,7 @@
 #include "DolphinQt/TAS/GCTASInputWindow.h"
 #include "DolphinQt/TAS/WiiTASInputWindow.h"
 #include "DolphinQt/TheaterDock.h"
+#include "DolphinQt/VRHomeDriver.h"
 #include "DolphinQt/ToolBar.h"
 #ifdef ENABLE_VR
 #include "DolphinQt/VRGames.h"
@@ -281,12 +282,19 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
       GameModeWindows::Install(this);
       GamepadNavigation::Install(this, m_game_list);
       m_theater_dock = TheaterDock::Install(this);
-      if (m_theater_dock)
-        m_theater_dock->Show();
     }
     else
       show();
   }
+  // With VR chosen and no game the window is in Boto VR's own VR home, else on the theater screen.
+  m_vr_home = VRHomeDriver::Install(
+      this, m_system, m_vr_mode_switch, m_theater_dock,
+      [this] {
+        return Core::IsUninitialized(m_system) && m_pending_boot == nullptr && !m_exit_requested;
+      },
+      nullptr);
+  if (m_theater_dock && !(m_vr_home && m_vr_home->Wanted()))
+    m_theater_dock->Show();
 
   InitControllers();
   ConnectHotkeys();
@@ -999,7 +1007,7 @@ void MainWindow::OnStopComplete()
     StartGame(std::move(m_pending_boot));
     m_pending_boot.reset();
   }
-  else if (m_theater_dock && !m_exit_requested)
+  else if (m_theater_dock && !m_exit_requested && !(m_vr_home && m_vr_home->Wanted()))
   {
     m_theater_dock->Show();
   }
@@ -1417,6 +1425,9 @@ void MainWindow::StartGame(std::unique_ptr<BootParameters>&& parameters)
 
 void MainWindow::BootGame(std::unique_ptr<BootParameters>&& parameters)
 {
+  // The game's session (or its flat window) takes the headset from the VR home.
+  if (m_vr_home)
+    m_vr_home->BeforeGame();
   // We need the render widget before booting.
   ShowRenderWidget();
 

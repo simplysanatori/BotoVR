@@ -57,6 +57,8 @@ public:
 
   // From the save to the check of the load.
   bool IsSwitching() const { return m_phase != Phase::Idle; }
+  // The game's mode while one runs, else the one games start in.
+  ModeSwitch::Mode GetMode() const;
 
   // MainWindow::StartGame, around BootManager::BootCore.
   void BeforeBoot(const BootParameters& boot);
@@ -123,7 +125,6 @@ private:
 
   void OnCoreState(Core::State state);
 
-  ModeSwitch::Mode GetMode() const;
   void UpdateButton();
   void CycleSideBySide();
   void Poll();

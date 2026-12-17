@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -149,6 +150,8 @@ bool Session::InitializeVulkan()
     std::string text(length, '\0');
     if (XR_FAILED(function(instance, system, length, &length, text.data())))
       return false;
+    // The count includes the closing NUL: it must not become a name of its own.
+    text.resize(std::strlen(text.c_str()));
     *out = SplitList(text);
     return true;
   };
@@ -336,8 +339,13 @@ void Session::Run()
       },
       layers);
   m_ui->SetHome(true);
+#ifdef ANDROID
   // No game to switch to Flat.
   m_ui->SetVrFlatChord(false);
+#else
+  // The chord chooses Flat: the window goes back to SteamVR's theater (DolphinQt/VRHomeDriver).
+  m_ui->SetVrFlatChord(true);
+#endif
   m_manager->SetMenuAlwaysOpen(true);
   m_host_thread = std::thread(&Session::HostThread, this);
 
