@@ -100,6 +100,10 @@ constexpr float TRIGGER_ON = 0.55f;
 constexpr float TRIGGER_OFF = 0.40f;
 
 constexpr s64 REFRESH_NS = 250'000'000;
+const u32 POPUP_TEX_WIDTH =
+    static_cast<u32>(FrameXr::Achievements::CardPixelsW(AchievementPopUp::PX_PER_DP));
+const u32 POPUP_TEX_HEIGHT =
+    static_cast<u32>(FrameXr::Achievements::CardPixelsH(AchievementPopUp::PX_PER_DP));
 constexpr u32 STATS_TEX_WIDTH = static_cast<u32>(STATS_WIDTH * MENU_PX_PER_DP);
 constexpr u32 STATS_TEX_HEIGHT = static_cast<u32>(STATS_HEIGHT * MENU_PX_PER_DP);
 constexpr s32 STATS_TEX_WRIST_HEIGHT = static_cast<s32>(STATS_WRIST_HEIGHT * MENU_PX_PER_DP);
@@ -779,6 +783,7 @@ void VrUi::PostEmulatorMessage(std::string_view message, u32 ms)
 bool VrUi::IsActive() const
 {
   return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_scale_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
+         m_popup_picture.shown ||
          m_beams[0].visible || m_beams[1].visible;
 }
 
@@ -3317,6 +3322,48 @@ void VrUi::UploadStats()
     m_stats_image = m_stats_queued;
 }
 
+void VrUi::UploadPopUp()
+{
+  if (m_home || m_popup_failed)
+    return;
+  bool ready = false;
+  bool ask = false;
+  {
+    std::lock_guard lock(m_draw_mutex);
+    if (std::exchange(m_popup_ready, false))
+    {
+      m_popup_upload.swap(m_popup_drawn);
+      m_popup_queued = m_popup_drawn_picture;
+      ready = true;
+    }
+    if (!m_popup_request && m_popup.WantsDraw(m_frame.time_ns))
+    {
+      m_popup_request.emplace(m_frame.time_ns, MenuShown());
+      ask = true;
+    }
+  }
+  if (ask)
+    m_draw_cv.notify_one();
+  if (ready && !m_popup_queued.shown)
+    m_popup_picture = m_popup_queued;
+  if (ready && m_popup_queued.shown)
+  {
+    if (!m_popup_overlay)
+    {
+      m_popup_overlay = m_create_overlay(POPUP_TEX_WIDTH, POPUP_TEX_HEIGHT);
+      m_popup_failed = !m_popup_overlay;
+      if (m_popup_failed)
+        return;
+    }
+    m_popup_overlay->Upload(reinterpret_cast<const u8*>(m_popup_upload.data()));
+  }
+  if (!m_popup_overlay)
+    return;
+  m_popup_overlay->Poll();
+  if (m_popup_overlay->HasImage() && !m_popup_overlay->IsBusy())
+    m_popup_picture = m_popup_queued;
+}
+
 void VrUi::ShowToast(std::string text, s64 duration_ns)
 {
   if (!m_frame.head_valid || text.empty())
@@ -3511,6 +3558,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   if (m_menu_overlay)
     m_menu_overlay->Poll();
   UploadStats();
+  UploadPopUp();
 
   // ---- Quads, in drawing order ----
   m_slots.Begin(static_cast<u32>(game_layers) * 2 + (MenuShown() ? 1 : 0));
@@ -3534,6 +3582,16 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     constexpr float height = Vis::kWristWidth * STATS_WRIST_HEIGHT / STATS_WIDTH;
     AddQuad(Group::Ui, *m_stats_overlay, m_wrist_pose, Vis::kWristWidth, height,
             {{0, 0}, {static_cast<s32>(STATS_TEX_WIDTH), STATS_TEX_WRIST_HEIGHT}});
+  }
+
+  if (m_popup_picture.shown && m_popup_overlay && m_frame.head_valid)
+  {
+    const PanelQuad screen = m_frame.has_screen ? m_manager->GetScreenQuad() : PanelQuad{};
+    const FrameXr::Vis::Toast::Placed popup =
+        m_popup.Place(m_popup_picture, m_frame.time_ns, m_manager->LocateEyes(), m_frame.head,
+                      m_frame.has_screen ? &screen : nullptr);
+    AddQuad(Group::Toast, *m_popup_overlay, popup.pose, popup.width, popup.height,
+            {{0, 0}, {static_cast<s32>(POPUP_TEX_WIDTH), static_cast<s32>(POPUP_TEX_HEIGHT)}});
   }
 
   if (m_toasts->HasImage() && !m_toasts->IsBusy())
@@ -3642,6 +3700,8 @@ void VrUi::DrawThread()
   FrameXr::Menu::Canvas canvas;
   canvas.Init(static_cast<int>(MENU_TEX_WIDTH), static_cast<int>(MENU_TEX_HEIGHT));
   FrameXr::Menu::Canvas stats_canvas;
+  FrameXr::Menu::Canvas popup_canvas;
+  std::vector<u32> popup_scratch;
   // What is handed over: copied without the lock, swapped under it.
   std::vector<u32> menu_scratch;
   std::vector<u32> stats_scratch;
@@ -3654,10 +3714,27 @@ void VrUi::DrawThread()
   {
     m_draw_cv.wait(lock, [this, &covers] {
       return m_draw_exit || m_saves_request || m_mods_request || m_files_request ||
-             m_stats_request || m_draw_request.has_value() || covers.IsWaiting();
+             m_stats_request || m_popup_request || m_draw_request.has_value() || covers.IsWaiting();
     });
     if (m_draw_exit)
       return;
+    if (m_popup_request)
+    {
+      const auto [now_ns, hold] = *std::exchange(m_popup_request, std::nullopt);
+      lock.unlock();
+      AchievementPopUp::Picture picture;
+      const bool drawn = m_popup.Draw(now_ns, hold, &popup_canvas, &picture);
+      if (drawn && picture.shown)
+        popup_scratch = popup_canvas.px;
+      lock.lock();
+      if (drawn)
+      {
+        m_popup_drawn.swap(popup_scratch);
+        m_popup_drawn_picture = picture;
+        m_popup_ready = true;
+      }
+      continue;
+    }
     if (m_saves_request)
     {
       m_saves_request = false;

@@ -358,6 +358,8 @@ if(ENABLE_VR)
     VR/FrameUI/list_scroll.h
     VR/FrameUI/md3.cpp
     VR/FrameUI/motion_clarity.h
+    VR/FrameUI/AchievementPopUp.cpp
+    VR/FrameUI/AchievementPopUp.h
     VR/FrameUI/Online.cpp
     VR/FrameUI/Online.h
     VR/FrameUI/stats_place.cpp

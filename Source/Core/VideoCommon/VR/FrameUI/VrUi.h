@@ -20,6 +20,7 @@
 #include <openxr/openxr.h>
 
 #include "Common/CommonTypes.h"
+#include "VideoCommon/VR/FrameUI/AchievementPopUp.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
 #include "Common/VR/PadFilter.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
@@ -233,6 +234,7 @@ private:
   void DrawToastRow(int row, const std::string& text);
   void DrawGrabHint();
   void UploadStats();
+  void UploadPopUp();
   void AddQuad(FrameXr::LayerSlots::Group group, const Overlay& overlay,
                const FrameXr::Input::Posef& pose, float width, float height, XrRect2Di rect);
 
@@ -382,6 +384,19 @@ private:
 
   bool m_watch_install = false;
   s64 m_last_watch_ns = 0;
+
+
+  // RetroAchievements. The drawn one changes hands under m_draw_mutex.
+  AchievementPopUp m_popup;
+  std::unique_ptr<Overlay> m_popup_overlay;
+  bool m_popup_failed = false;
+  std::optional<std::pair<s64, bool>> m_popup_request;  // when, and whether the menu is open
+  std::vector<u32> m_popup_drawn;
+  std::vector<u32> m_popup_upload;
+  AchievementPopUp::Picture m_popup_drawn_picture;
+  AchievementPopUp::Picture m_popup_queued;   // uploading
+  AchievementPopUp::Picture m_popup_picture;  // on the overlay
+  bool m_popup_ready = false;
 
   std::thread m_draw_thread;
   std::mutex m_draw_mutex;
