@@ -15,6 +15,8 @@
 #include <variant>
 #include <vector>
 
+#include "Common/CommonPaths.h"
+#include "Common/FileUtil.h"
 #include "Core/VRPatch/GeckoRegion.h"
 #include "Core/VRPatch/MemoryAccess.h"
 #include "Core/VRPatch/PatchIni.h"
@@ -1254,4 +1256,42 @@ TEST(VRPatch, StickLeftAndRightTurnTheView)
   EXPECT_EQ(status.stickY, 228);
   StickTurn::Set(std::nullopt);
   EXPECT_EQ(StickTurn::TakeTurnDegrees(), 0.0f);
+}
+
+// The game patches shipped in Data/Sys/VRPatches for the DolphinVR Redux port: each one's manifest
+// reads for its game, and its script loads with the bindings.
+TEST(VRPatch, ShippedGamePatchesLoad)
+{
+  struct Shipped
+  {
+    const char* folder;
+    const char* id;
+    const char* game;
+  };
+  const std::array<Shipped, 8> shipped = {{
+      {"GM2E8P", "first-person", "GM2E8P"},
+      {"GMBE8P", "first-person", "GMBE8P"},
+      {"GXS", "first-person", "GXSE8P"},
+      {"GXS", "game-state", "GXSE8P"},
+      {"GXS", "wide-culling", "GXSE8P"},
+      {"GSN", "wide-culling", "GSNE8P"},
+      {"G9S", "wide-culling", "G9SE8P"},
+      {"SBV", "wide-culling", "SBVE78"},
+  }};
+  for (const Shipped& patch : shipped)
+  {
+    SCOPED_TRACE(std::string(patch.folder) + "/" + patch.id);
+    std::string source;
+    File::ReadFileToString(File::GetSysDirectory() + VRPATCHES_DIR "/" + patch.folder + "/" +
+                               patch.id + ".lua",
+                           source);
+    ASSERT_FALSE(source.empty()) << "Sys/VRPatches/" << patch.folder << "/" << patch.id
+                                 << ".lua is missing";
+    const auto read = ReadManifest(source, patch.id);
+    ASSERT_TRUE(std::holds_alternative<Manifest>(read)) << std::get<std::string>(read);
+    EXPECT_EQ(std::get<Manifest>(read).games, std::vector<std::string>{patch.game});
+    Harness h;
+    PatchScript script(patch.id);
+    EXPECT_TRUE(h.Load(script, source)) << script.Error();
+  }
 }
