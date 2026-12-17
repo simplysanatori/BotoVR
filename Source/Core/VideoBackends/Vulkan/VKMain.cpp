@@ -116,6 +116,18 @@ static std::unique_ptr<VulkanContext>& s_persisted_vr_context =
     *new std::unique_ptr<VulkanContext>();
 #endif
 
+#ifdef ENABLE_VR
+std::unique_ptr<VulkanContext> TakePersistedVRContext()
+{
+  return std::move(s_persisted_vr_context);
+}
+
+void PersistVRContext(std::unique_ptr<VulkanContext> context)
+{
+  s_persisted_vr_context = std::move(context);
+}
+#endif
+
 bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
 {
 #ifdef ENABLE_VR

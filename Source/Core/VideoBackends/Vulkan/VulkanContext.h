@@ -312,4 +312,11 @@ private:
 
 extern std::unique_ptr<VulkanContext> g_vulkan_context;
 
+#ifdef ENABLE_VR
+// The Vulkan device kept between VR games (VKMain.cpp), with its instance. The VR home takes it
+// while it runs and gives it back, so SteamVR's compositor never sees it destroyed.
+std::unique_ptr<VulkanContext> TakePersistedVRContext();
+void PersistVRContext(std::unique_ptr<VulkanContext> context);
+#endif
+
 }  // namespace Vulkan

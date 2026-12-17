@@ -354,6 +354,8 @@ if(ENABLE_VR)
     VR/FrameUI/grab_rules.h
     VR/FrameUI/grid_focus.h
     VR/FrameUI/geometry.cpp
+    VR/FrameUI/home_mirror.cpp
+    VR/FrameUI/home_mirror.h
     VR/FrameUI/list_scroll.cpp
     VR/FrameUI/list_scroll.h
     VR/FrameUI/md3.cpp

@@ -5,6 +5,8 @@
 
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 
+#include "Common/VR/HomePanel.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -76,6 +78,8 @@ namespace ui = frame_xr::ui;
 
 constexpr float MENU_DISTANCE = 1.2f;
 constexpr float MENU_DROP = 0.08f;
+// The window on the VR home's panel: this much wider per metre away (Azahar VR, kMenuWidthPerMetre).
+constexpr float MIRROR_WIDTH_PER_METRE = 0.8f;
 constexpr float MENU_PX_PER_DP = 1.5f;
 constexpr u32 MENU_TEX_WIDTH = static_cast<u32>(VrMenu::WIDTH * MENU_PX_PER_DP);
 constexpr u32 MENU_TEX_HEIGHT = static_cast<u32>(VrMenu::HEIGHT * MENU_PX_PER_DP);
@@ -712,6 +716,9 @@ VrUi::~VrUi()
   m_draw_cv.notify_one();
   m_draw_thread.join();
   FrameXr::UiSound::Shutdown();
+  m_mirror.Hide();
+  if (m_home)
+    Common::VR::HomePanel::SetShown(false);
 
   // The game must not be left paused, or fast, without a menu to change that.
   QueueJob(ResumeFromMenu);
@@ -801,6 +808,11 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
     OpenMenu(frame);
     OpenGames();
   }
+  m_mirror_wanted = m_home && Common::VR::HomePanel::HasHandler();
+  if (!MirrorOn())
+    m_mirror.Hide();
+  if (m_home)
+    Common::VR::HomePanel::SetShown(MirrorOn() && MenuShown());
 
   const Controllers raw = *controllers;
   WatchInstall();
@@ -835,6 +847,12 @@ void VrUi::SetHome(bool home)
   m_home = home;
   m_menu.home = home;
   s_home = home;
+  if (!home)
+  {
+    m_mirror.Hide();
+    m_mirror_wanted = false;
+    Common::VR::HomePanel::SetShown(false);
+  }
 }
 
 void VrUi::OnFocusLost()
@@ -1302,10 +1320,82 @@ float VrUi::NearerThanScreen(float distance) const
   return std::clamp(screen * 0.85f, 0.35f, distance);
 }
 
+void VrUi::UpdateMirror(const Controllers& controllers)
+{
+  if (!MenuShown() || !m_mirror_overlay || !m_mirror_overlay->HasImage())
+  {
+    m_mirror.Hide();
+    return;
+  }
+  HomeMirror::Input in;
+  in.time_ns = m_frame.time_ns;
+  for (std::size_t hand = 0; hand < 2; ++hand)
+  {
+    const auto& c = controllers[hand];
+    in.hands[hand].active = c.aim_pose.valid;
+    if (c.aim_pose.valid)
+      in.hands[hand].aim = ToPose(c.aim_pose);
+    in.hands[hand].trigger = c.trigger_value;
+    in.hands[hand].stick_y = c.thumbstick_y;
+  }
+  in.a = controllers[1].primary_button;
+  in.b = controllers[1].secondary_button;
+  in.right_stick_click = controllers[1].thumbstick_button;
+  in.right_stick_x = controllers[1].thumbstick_x;
+  in.moving = m_menu_grab_hand >= 0;
+  const HomeMirror::Result result = m_mirror.Update(GetMenuQuad(), in);
+  if (result.recentre)
+  {
+    m_menu_pose = m_menu_placed_pose;
+    m_menu_grab_hand = -1;
+  }
+}
+
+// The newest image of the window to the panel's swapchain, made again when the size changes.
+void VrUi::UploadMirror()
+{
+  const std::shared_ptr<const Common::VR::HomePanelImage> image =
+      Common::VR::HomePanel::GetImage();
+  if (image && image != m_mirror_image && image->width > 0 && image->height > 0 &&
+      image->rgba.size() >= std::size_t{image->width} * image->height * 4)
+  {
+    if (m_mirror_overlay && (m_mirror_overlay->GetWidth() != image->width ||
+                             m_mirror_overlay->GetHeight() != image->height))
+    {
+      m_mirror_overlay.reset();
+      m_mirror_failed = false;
+    }
+    if (!m_mirror_overlay && !m_mirror_failed)
+    {
+      m_mirror_overlay = m_create_overlay(image->width, image->height);
+      m_mirror_failed = !m_mirror_overlay;
+      if (m_mirror_overlay)
+        INFO_LOG_FMT(OPENXR, "VR home: the window's panel {}x{}", image->width, image->height);
+    }
+    if (m_mirror_overlay)
+    {
+      m_mirror_overlay->Upload(image->rgba.data());
+      m_mirror_image = image;
+      m_mirror_aspect = static_cast<float>(image->height) / static_cast<float>(image->width);
+      m_mirror_scale = std::clamp(image->panel_scale, 1.0f, 3.0f);
+    }
+  }
+  if (m_mirror_overlay)
+    m_mirror_overlay->Poll();
+}
+
 PanelQuad VrUi::GetMenuQuad() const
 {
   PanelQuad quad;
   quad.pose = m_menu_pose;
+  if (MirrorOn())
+  {
+    // As wide as Azahar VR's: 0.8 of its distance, wider for a larger window or dialog.
+    quad.width_m = MIRROR_WIDTH_PER_METRE * MENU_DISTANCE * m_menu_scale * m_mirror_scale;
+    quad.height_m = quad.width_m * m_mirror_aspect;
+    quad.visible = MenuShown() && m_mirror_overlay && m_mirror_overlay->HasImage();
+    return quad;
+  }
   quad.width_m = VrMenu::WIDTH * VrMenu::METRES_PER_DP * m_menu_scale;
   quad.height_m = VrMenu::HEIGHT * VrMenu::METRES_PER_DP * m_menu_scale;
   quad.visible = MenuShown();
@@ -1322,6 +1412,7 @@ void VrUi::OpenMenu(const Frame& frame)
   const float distance = GrabRules::MenuOpenDistance(screen);
   m_menu_scale = distance / MENU_DISTANCE;
   m_menu_pose = PlaceAhead(distance, MENU_DROP * m_menu_scale);
+  m_menu_placed_pose = m_menu_pose;
   m_menu_open = true;
   m_menu_armed = false;
   m_aside = Aside::None;
@@ -1924,6 +2015,11 @@ void VrUi::UpdateMenu(const Frame& frame, const Controllers& controllers, float 
     UpdateMenuGrab(frame, controllers);
     if (m_aside != Aside::None)
       return;
+  }
+  if (MirrorOn())
+  {
+    UpdateMirror(controllers);
+    return;
   }
 
   const bool back = controllers[1].secondary_button || controllers[1].menu_button ||
@@ -3545,14 +3641,16 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     m_toasts->Upload(reinterpret_cast<const u8*>(m_toast_canvas.px.data()));
     m_toasts_dirty = false;
   }
-  if (m_menu_open && !m_menu_overlay && !m_menu_overlay_failed)
+  if (MirrorOn())
+    UploadMirror();
+  if (m_menu_open && !MirrorOn() && !m_menu_overlay && !m_menu_overlay_failed)
   {
     m_menu_overlay = m_create_overlay(MENU_TEX_WIDTH, MENU_TEX_HEIGHT);
     m_menu_overlay_failed = !m_menu_overlay;
   }
   if (m_menu_overlay)
   {
-    if (m_menu_open)
+    if (m_menu_open && !MirrorOn())
       RequestMenuDraw();
     bool ready = false;
     {
@@ -3576,7 +3674,18 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   // ---- Quads, in drawing order ----
   m_slots.Begin(static_cast<u32>(game_layers) * 2 + (MenuShown() ? 1 : 0));
 
-  if (MenuShown() && m_menu_overlay && m_menu_overlay->HasImage())
+  if (MirrorOn())
+  {
+    const PanelQuad quad = GetMenuQuad();
+    if (quad.visible)
+    {
+      AddQuad(Group::Ui, *m_mirror_overlay, quad.pose, quad.width_m, quad.height_m,
+              {{0, 0},
+               {static_cast<s32>(m_mirror_overlay->GetWidth()),
+                static_cast<s32>(m_mirror_overlay->GetHeight())}});
+    }
+  }
+  else if (MenuShown() && m_menu_overlay && m_menu_overlay->HasImage())
   {
     const PanelQuad quad = GetMenuQuad();
     AddQuad(Group::Ui, *m_menu_overlay, quad.pose, quad.width_m, quad.height_m,
