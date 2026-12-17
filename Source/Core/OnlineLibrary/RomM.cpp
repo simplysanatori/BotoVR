@@ -405,7 +405,7 @@ Result<ServerInfo> Client::Heartbeat() {
       return root.error();
     }
     ServerInfo info;
-    if (!root.value().GetString("VERSION", &info.version) || info.version.empty() || info.version.size() > 64) {
+    if (!root.value().Member("SYSTEM").GetString("VERSION", &info.version) || info.version.empty() || info.version.size() > 64) {
       return BadBody();
     }
     return info;

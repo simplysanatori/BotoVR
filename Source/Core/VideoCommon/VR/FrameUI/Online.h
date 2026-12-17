@@ -6,8 +6,10 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Common/CommonTypes.h"
 
@@ -19,6 +21,8 @@ enum class TextPurpose
   AchievementsUser,
   AchievementsPassword,
   SteamGridDbKey,
+  RomMServer,
+  RomMSearch,
 };
 
 // Keys that are not letters.
@@ -57,12 +61,77 @@ struct TextEntry
 constexpr int TEXT_KEY_ROWS = 4;
 std::string_view GetTextKeys(const TextEntry& entry, int row);
 
+// A game of the player's RomM server.
+struct RomMGame
+{
+  enum class State
+  {
+    Ready,
+    Present,    // in the games folder
+    Unplayable,  // a zip, or several files
+  };
+  std::string name;
+  u64 size = 0;  // 0: not known
+  State state = State::Ready;
+
+  bool operator==(const RomMGame&) const = default;
+};
+
+constexpr int ROMM_PER_PAGE = 6;
+
+struct RomMView
+{
+  std::string server;  // its host's name; empty: none
+  bool signed_in = false;
+  bool connecting = false;
+  // Waits for the player to allow it on the server's page: the code, and where to type it.
+  std::string code;
+  std::string code_address;
+
+  // The page of games.
+  bool wii = false;
+  std::string search;
+  int page = 0;
+  int total = 0;
+  bool loading = false;
+  std::string failure;
+  std::vector<RomMGame> games;
+
+  int downloading = -1;  // in games, or -1
+  bool is_downloading = false;  // also a game of another page
+  int percent = 0;
+
+  bool operator==(const RomMView&) const = default;
+};
+
+// Host thread; each returns at once (UICommon/RomMSession).
+struct RomMHost
+{
+  std::function<void(const std::string& address)> set_server;  // and signs in; empty: forgets it
+  std::function<void()> sign_in;  // or stops waiting for it
+  std::function<void()> sign_out;
+  std::function<void(bool wii, int page, const std::string& search)> browse;
+  std::function<void(int index)> download;
+  std::function<void()> cancel_download;
+  std::function<RomMView()> get_view;  // any thread
+};
+
+// Once, at start.
+void SetRomMHost(RomMHost host);
+// Null: none.
+const RomMHost* GetRomMHost();
+
+// Writes a file that only the player can read, where there are such rights.
+bool WritePrivateFile(const std::string& path, std::string_view text);
+
 struct OnlineView
 {
   bool has_achievements = false;  // in this build
   bool signing_in = false;
   std::string achievements_user;  // empty: signed out
   bool has_steamgriddb_key = false;
+  bool has_romm = false;  // in this build
+  RomMView romm;
 
   bool operator==(const OnlineView&) const = default;
 };

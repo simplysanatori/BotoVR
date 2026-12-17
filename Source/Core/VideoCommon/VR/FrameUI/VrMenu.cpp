@@ -507,6 +507,7 @@ void AddImportLossless(Builder* builder, float y)
 // Under Achievements, and at the end of Online: the accounts (Online.h).
 constexpr int ACCOUNT_ROWS = 1;
 constexpr int COVER_KEY_ROWS = 2;
+constexpr int ROMM_ROWS = 3;
 
 MenuWidget* AddAction(Builder* builder, MenuItem item, float y, const char* label)
 {
@@ -545,6 +546,37 @@ void AddCoverKey(Builder* builder, const MenuState& state, float y)
     w->value = state.online.has_steamgriddb_key ? "Remove" : "Add";
     w->tooltip = "Finds covers on SteamGridDB with your own key, from its API page.";
   }
+}
+
+void AddRomM(Builder* builder, const MenuState& state, float y)
+{
+  if (y + ROW_H > LIST.y0 && y < LIST.y1)
+  {
+    MenuWidget& header = builder->Add(Kind::Header, MenuItem::None);
+    header.rect = {LEFT, y, RIGHT, y + ROW_H};
+    header.label = "RomM";
+  }
+  const RomMView& romm = state.online.romm;
+  if (MenuWidget* const w = AddAction(builder, MenuItem::RomMServer, y + ROW_H, "Server"))
+  {
+    w->value = romm.server.empty() ? "Add" : "Remove";
+    w->tooltip = romm.server.empty() ? "Your own RomM server, for downloading your games." :
+                                       fmt::format("{}.", romm.server);
+  }
+  if (MenuWidget* const w = AddAction(builder, MenuItem::RomMGames, y + ROW_H * 2.0f, "Games"))
+  {
+    w->value = romm.signed_in ? "Browse" : "Sign In";
+    w->disabled = romm.server.empty();
+    w->tooltip = romm.server.empty() ? "Add a server first." : "Your server's GameCube and Wii games.";
+  }
+}
+
+std::string SizeText(u64 bytes)
+{
+  if (bytes == 0)
+    return {};
+  const double mb = static_cast<double>(bytes) / (1024.0 * 1024.0);
+  return mb >= 1024.0 ? fmt::format("{:.1f} GB", mb / 1024.0) : fmt::format("{:.0f} MB", mb);
 }
 
 // The menu of a drop-down control, under it or over it.
@@ -601,7 +633,11 @@ void AddList(Builder* builder, const MenuState& state, MenuSection section)
     }
   }
   if (section == MenuSection::Online)
+  {
     AddCoverKey(builder, state, y);
+    if (state.online.has_romm)
+      AddRomM(builder, state, y + ROW_H * COVER_KEY_ROWS);
+  }
   if (section == MenuSection::General)
     AddHelp(builder, state, y);
   builder->Clip(first, LIST);
@@ -1654,6 +1690,117 @@ void AddTextEntry(Builder* builder, const MenuState& state)
   }
 }
 
+// The server's games, or the code to allow this headset with.
+void AddRomMPage(Builder* builder, const MenuState& state)
+{
+  const RomMView& romm = state.online.romm;
+  MenuWidget& back = builder->Add(Kind::Back, MenuItem::Back);
+  back.rect = {LEFT - 4.0f, TOP, LEFT + 44.0f, TOP + 48.0f};
+  const float left = LEFT + 56.0f;
+
+  if (!romm.signed_in)
+  {
+    MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
+    headline.rect = {left, TOP, RIGHT - 160.0f, TOP + 48.0f};
+    headline.label = "Sign In to RomM";
+    MenuWidget& button = builder->Add(Kind::Button, MenuItem::RomMSignIn);
+    button.rect = {RIGHT - 144.0f, TOP, RIGHT, TOP + 48.0f};
+    button.label = romm.connecting ? "Cancel" : "Sign In";
+    button.active = !romm.connecting;
+    const auto line = [&](float y, std::string label, std::string value) {
+      MenuWidget& text = builder->Add(Kind::Text, MenuItem::None);
+      text.rect = {LEFT, y, RIGHT, y + 48.0f};
+      text.label = std::move(label);
+      text.value = std::move(value);
+    };
+    const float y = TOP + 76.0f;
+    if (!romm.code.empty())
+    {
+      line(y, "Open on any device", romm.code_address);
+      line(y + 56.0f, "Code", romm.code);
+    }
+    else if (romm.connecting)
+    {
+      line(y, "Connecting", romm.server);
+    }
+    return;
+  }
+
+  MenuWidget& console = builder->Add(Kind::Segmented, MenuItem::RomMConsole);
+  console.rect = {left, TOP, left + 240.0f, TOP + 48.0f};
+  console.control = console.rect;
+  console.options = {"GameCube", "Wii"};
+  console.selected = romm.wii ? 1 : 0;
+  MenuWidget& out = builder->Add(Kind::Button, MenuItem::RomMSignOut);
+  out.rect = {RIGHT - 120.0f, TOP, RIGHT, TOP + 48.0f};
+  out.label = "Sign Out";
+  MenuWidget& search = builder->Add(Kind::Button, MenuItem::RomMSearch);
+  search.rect = {left + 252.0f, TOP, out.rect.x0 - 12.0f, TOP + 48.0f};
+  search.label = romm.search.empty() ? "Search" : romm.search;
+  search.active = !romm.search.empty();
+
+  const float top = TOP + 60.0f;
+  const float footer = PANE.y1 - 16.0f - 48.0f;
+  if (romm.games.empty())
+  {
+    MenuWidget& text = builder->Add(Kind::Text, MenuItem::None);
+    text.rect = {LEFT, top, RIGHT, top + 48.0f};
+    text.label = romm.loading          ? "Loading" :
+                 !romm.failure.empty() ? romm.failure :
+                                         "No Games Found";
+    return;
+  }
+  for (std::size_t i = 0; i < romm.games.size(); ++i)
+  {
+    const RomMGame& game = romm.games[i];
+    const float y = top + FILE_ROW_H * static_cast<float>(i);
+    MenuWidget& w = builder->Add(Kind::FileRow, MenuItem::RomMRow);
+    w.index = static_cast<int>(i);
+    w.rect = {LEFT - 12.0f, y, RIGHT, y + FILE_ROW_H};
+    w.label = game.name;
+    w.icon = Icon::kDownload;
+    w.value = SizeText(game.size);
+    if (romm.downloading == w.index)
+    {
+      w.icon = Icon::kClose;
+      w.value = fmt::format("Downloading · {}%", romm.percent);
+      w.tooltip = "Stops the download.";
+    }
+    else if (game.state == RomMGame::State::Present)
+    {
+      w.icon = Icon::kCheck;
+      w.value = "In Games";
+      w.disabled = true;
+    }
+    else if (game.state == RomMGame::State::Unplayable)
+    {
+      w.icon = Icon::kInfo;
+      w.disabled = true;
+      w.tooltip = "Not a disc image that Boto VR opens.";
+    }
+    else if (romm.is_downloading)
+    {
+      w.disabled = true;
+      w.tooltip = "Another game is downloading.";
+    }
+  }
+
+  const int pages = (romm.total + ROMM_PER_PAGE - 1) / ROMM_PER_PAGE;
+  if (pages <= 1)
+    return;
+  MenuWidget& next = builder->Add(Kind::IconButton, MenuItem::RomMNext);
+  next.rect = {RIGHT - 48.0f, footer, RIGHT, footer + 48.0f};
+  next.icon = Icon::kChevronRight;
+  next.disabled = romm.page + 1 >= pages;
+  MenuWidget& text = builder->Add(Kind::Text, MenuItem::None);
+  text.rect = {RIGHT - 140.0f, footer, RIGHT - 60.0f, footer + 48.0f};
+  text.value = fmt::format("{} / {}", romm.page + 1, pages);
+  MenuWidget& previous = builder->Add(Kind::IconButton, MenuItem::RomMPrevious);
+  previous.rect = {RIGHT - 200.0f, footer, RIGHT - 152.0f, footer + 48.0f};
+  previous.icon = Icon::kArrowBack;
+  previous.disabled = romm.page == 0;
+}
+
 void AddOnline(Builder* builder, const MenuState& state)
 {
   MenuWidget& headline = builder->Add(Kind::Headline, MenuItem::None);
@@ -1883,6 +2030,8 @@ std::vector<MenuWidget> VrMenu::Layout(const MenuState& state)
   case MenuTab::Online:
     if (state.page == MenuPage::TextEntry)
       AddTextEntry(&builder, state);
+    else if (state.page == MenuPage::RomM)
+      AddRomMPage(&builder, state);
     else
       AddOnline(&builder, state);
     break;
@@ -1907,6 +2056,11 @@ bool VrMenu::CanFocus(const MenuWidget& w, bool popup)
   case MenuItem::TextKey:
   case MenuItem::TextShow:
   case MenuItem::TextPaste:
+  case MenuItem::RomMSignIn:
+  case MenuItem::RomMSearch:
+  case MenuItem::RomMRow:
+  case MenuItem::RomMPrevious:
+  case MenuItem::RomMNext:
   case MenuItem::FilePlace:
   case MenuItem::FileRow:
   case MenuItem::FileAdd:
@@ -1965,7 +2119,8 @@ std::optional<MenuList> VrMenu::GetList(const MenuState& state)
   const int help = *section == MenuSection::General  ? HELP_ROWS :
                    *section == MenuSection::Graphics ? OPTIMIZE_ROWS + IMPORT_ROWS :
                    *section == MenuSection::Online ?
-                       COVER_KEY_ROWS + (state.online.has_achievements ? ACCOUNT_ROWS : 0) :
+                       COVER_KEY_ROWS + (state.online.has_achievements ? ACCOUNT_ROWS : 0) +
+                           (state.online.has_romm ? ROMM_ROWS : 0) :
                                                        0;
   const float height =
       ROW_H * static_cast<float>(static_cast<int>(GetRows(*section, state.settings).size()) + help);

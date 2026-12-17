@@ -48,6 +48,7 @@ std::string HostOf(const std::string& url)
 }
 
 std::mutex s_hosts_mutex;
+std::string s_key_used;  // of SteamGridDB
 std::map<std::string, Clock::time_point> s_down_until;
 
 bool IsDown(const std::string& host)
@@ -107,6 +108,12 @@ bool StoreGridCover(const CoverQuery& query, const std::string& path)
 {
   constexpr const char* HOST = "www.steamgriddb.com";
   const std::string key = GetKey();
+  // Another key than the one that failed: at once.
+  {
+    std::lock_guard lk{s_hosts_mutex};
+    if (std::exchange(s_key_used, key) != key)
+      s_down_until.erase(HOST);
+  }
   if (key.empty() || query.title.empty() || IsDown(HOST) ||
       IsMarkedLately(GridMissingPath(query.game_id)))
   {

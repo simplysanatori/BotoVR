@@ -73,6 +73,7 @@ VRGames::VRGames(GameListModel& model, Play play, QObject* parent)
              m_model.GetTracker().DownloadCovers();
            },
        .publish = [this] { Publish(); },
+       .rescan = [] { Settings::Instance().RefreshGameList(); },
        .clipboard = [] { return QGuiApplication::clipboard()->text().toStdString(); }});
   connect(&m_model.GetTracker(), &GameTracker::CoversDownloaded, this,
           &VRGames::OnCoversDownloaded);

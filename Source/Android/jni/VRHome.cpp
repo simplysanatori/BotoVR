@@ -318,7 +318,8 @@ void SetHost()
              VR::UI::VrUi::PostToast("Downloading Thumbnails", MESSAGE_MS);
              DownloadCovers(std::move(lacking), UICommon::CoverKind::Box, false);
            },
-       .publish = [] { s_games->Publish(); }});
+       .publish = [] { s_games->Publish(); },
+       .rescan = [] { Scan(); }});
   Scan();
   // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
   SelfUpdate::Check();

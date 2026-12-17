@@ -49,6 +49,8 @@ public:
 
   void SetCookies(const std::string& cookies);
   void UseIPv4();
+  // Keeps addresses and replies out of the log: a player's own server.
+  void SetPrivate();
   void FollowRedirects(long max = 1);
   s32 GetLastResponseCode() const;
   std::string EscapeComponent(const std::string& string);
@@ -57,8 +59,9 @@ public:
                AllowedReturnCodes codes = AllowedReturnCodes::Ok_Only);
   // Streams a 200 reply that is not a web page into file (*wrote tells); any other reply is
   // returned, up to 512 KB. Redirects are not followed: redirect gets the address to go to.
+  // With resume_from (and a Range header), a 206 goes on where file is; a 200 starts it over.
   Response GetToFile(const std::string& url, File::IOFile* file, bool* wrote, std::string* redirect,
-                     const Headers& headers = {});
+                     const Headers& headers = {}, u64 resume_from = 0);
   Response Post(const std::string& url, const std::vector<u8>& payload, const Headers& headers = {},
                 AllowedReturnCodes codes = AllowedReturnCodes::Ok_Only);
   Response Post(const std::string& url, const std::string& payload, const Headers& headers = {},

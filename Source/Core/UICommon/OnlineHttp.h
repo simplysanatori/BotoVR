@@ -10,6 +10,6 @@
 
 namespace UICommon
 {
-// For answers in memory only (an API's JSON, a picture); a request with an output_path fails.
+// Addresses are not logged: the server may be the player's own.
 OnlineLibrary::HttpResponse OnlineRequest(const OnlineLibrary::HttpRequest& request);
 }  // namespace UICommon

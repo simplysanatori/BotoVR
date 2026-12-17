@@ -48,6 +48,7 @@
 #include "UICommon/GameCovers.h"
 
 #ifdef ENABLE_VR
+#include "UICommon/RomMSession.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
 #endif
 #include "VideoCommon/Statistics.h"
@@ -149,12 +150,16 @@ void Init()
   RefreshConfig();
 #ifdef ENABLE_VR
   SetSteamGridDbKeySource(&VR::UI::GetSteamGridDbKey);
+  RomM::Init();
 #endif
 }
 
 void Shutdown()
 {
   GameMods::Shutdown();
+#ifdef ENABLE_VR
+  RomM::Shutdown();
+#endif
   Config::RemoveConfigChangedCallback(s_config_changed_callback_id);
 
   Statistics::Shutdown();

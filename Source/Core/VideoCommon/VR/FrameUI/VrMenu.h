@@ -119,6 +119,15 @@ enum class MenuItem
   Support,
   AchievementsAccount,  // on the Online tab
   SteamGridDbKey,
+  RomMServer,
+  RomMGames,    // opens the page
+  RomMSignIn,   // on it: or stops waiting
+  RomMSignOut,
+  RomMConsole,  // GameCube, Wii
+  RomMSearch,
+  RomMRow,      // the index is in the page's games
+  RomMPrevious,
+  RomMNext,
   TextKey,  // the index is the letter, as TextEntry::Type
   TextShow,
   TextPaste,
@@ -136,6 +145,7 @@ enum class MenuPage
   EditControls,  // on the Controls tab
   Files,         // on the Games tab: Add Folder, Use My Own Image; on Mods: Add from File
   TextEntry,     // on the Online tab: a name, a password or a key
+  RomM,          // on the Online tab: the server's games
 };
 
 constexpr int NUM_SLOTS = 10;

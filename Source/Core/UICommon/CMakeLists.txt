@@ -91,7 +91,7 @@ if(ENABLE_TESTS AND NOT BOTOVR_RELEASE_BUILD)
 endif()
 
 if(ENABLE_VR)
-  target_sources(uicommon PRIVATE VRGames.cpp VRGames.h)
+  target_sources(uicommon PRIVATE RomMSession.cpp RomMSession.h VRGames.cpp VRGames.h)
 endif()
 
 if(X11_FOUND)

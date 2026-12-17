@@ -39,6 +39,8 @@ struct GamesHost
   std::function<void()> download_thumbnails;
   // The list again, where something of it may have changed.
   std::function<void()> publish;
+  // Looks for new games in the directories.
+  std::function<void()> rescan;
   // The text that was copied on this PC. Null: there is no clipboard here.
   std::function<std::string()> clipboard;
 };

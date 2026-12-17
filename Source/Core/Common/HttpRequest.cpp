@@ -23,6 +23,7 @@ struct FileTarget
   CURL* curl = nullptr;
   File::IOFile* file = nullptr;
   std::vector<u8>* buffer = nullptr;
+  u64 resume_from = 0;
   bool decided = false;
   bool to_file = false;
 };
@@ -42,13 +43,14 @@ public:
   std::string GetHeaderValue(std::string_view name) const;
   void SetCookies(const std::string& cookies);
   void UseIPv4();
+  void SetPrivate() { m_private = true; }
   void FollowRedirects(long max);
   s32 GetLastResponseCode();
   Response Fetch(const std::string& url, Method method, const Headers& headers, const u8* payload,
                  size_t size, AllowedReturnCodes codes = AllowedReturnCodes::Ok_Only,
                  std::span<Multiform> multiform = {}, FileTarget* target = nullptr);
   Response GetToFile(const std::string& url, File::IOFile* file, bool* wrote, std::string* redirect,
-                     const Headers& headers);
+                     const Headers& headers, u64 resume_from);
 
   static int CurlProgressCallback(Impl* impl, curl_off_t dltotal, curl_off_t dlnow,
                                   curl_off_t ultotal, curl_off_t ulnow);
@@ -60,6 +62,7 @@ private:
   Headers m_response_headers;
   std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> m_curl{nullptr, curl_easy_cleanup};
   std::string m_error_string;
+  bool m_private = false;
 };
 
 HttpRequest::HttpRequest(std::chrono::milliseconds timeout_ms, ProgressCallback callback)
@@ -82,6 +85,11 @@ void HttpRequest::SetCookies(const std::string& cookies)
 void HttpRequest::UseIPv4()
 {
   m_impl->UseIPv4();
+}
+
+void HttpRequest::SetPrivate()
+{
+  m_impl->SetPrivate();
 }
 
 void HttpRequest::FollowRedirects(long max)
@@ -112,9 +120,9 @@ HttpRequest::Response HttpRequest::Get(const std::string& url, const Headers& he
 
 HttpRequest::Response HttpRequest::GetToFile(const std::string& url, File::IOFile* file,
                                              bool* wrote, std::string* redirect,
-                                             const Headers& headers)
+                                             const Headers& headers, u64 resume_from)
 {
-  return m_impl->GetToFile(url, file, wrote, redirect, headers);
+  return m_impl->GetToFile(url, file, wrote, redirect, headers, resume_from);
 }
 
 HttpRequest::Response HttpRequest::Post(const std::string& url, const std::vector<u8>& payload,
@@ -271,7 +279,14 @@ static size_t CurlFileWriteCallback(char* data, size_t size, size_t nmemb, void*
     curl_easy_getinfo(target->curl, CURLINFO_CONTENT_TYPE, &type);
     const std::string_view type_view = type ? type : "";
     target->decided = true;
-    target->to_file = code == 200 && !(type_view.size() >= 9 && type_view.substr(0, 9) == "text/html");
+    target->to_file = (code == 200 || (code == 206 && target->resume_from != 0)) &&
+                      !(type_view.size() >= 9 && type_view.substr(0, 9) == "text/html");
+    // All of it again.
+    if (target->to_file && code == 200 && target->resume_from != 0 &&
+        (!target->file->Seek(0, File::SeekOrigin::Begin) || !target->file->Resize(0)))
+    {
+      return 0;
+    }
   }
   if (target->to_file)
     return target->file->WriteBytes(data, actual_size) ? actual_size : 0;
@@ -363,7 +378,11 @@ HttpRequest::Response HttpRequest::Impl::Fetch(const std::string& url, Method me
   const CURLcode res = curl_easy_perform(m_curl.get());
   if (res != CURLE_OK)
   {
-    ERROR_LOG_FMT(COMMON, "Failed to {} {}: {}", type, url, m_error_string);
+    // curl's own text has the host's name in it.
+    if (m_private)
+      ERROR_LOG_FMT(COMMON, "Failed to {}: {}", type, curl_easy_strerror(res));
+    else
+      ERROR_LOG_FMT(COMMON, "Failed to {} {}: {}", type, url, m_error_string);
     return {};
   }
 
@@ -374,7 +393,11 @@ HttpRequest::Response HttpRequest::Impl::Fetch(const std::string& url, Method me
   curl_easy_getinfo(m_curl.get(), CURLINFO_RESPONSE_CODE, &response_code);
   if (response_code != 200)
   {
-    if (buffer.empty())
+    if (m_private)
+    {
+      ERROR_LOG_FMT(COMMON, "Failed to {}: server replied with code {}", type, response_code);
+    }
+    else if (buffer.empty())
     {
       ERROR_LOG_FMT(COMMON, "Failed to {} {}: server replied with code {}", type, url,
                     response_code);
@@ -393,10 +416,11 @@ HttpRequest::Response HttpRequest::Impl::Fetch(const std::string& url, Method me
 
 HttpRequest::Response HttpRequest::Impl::GetToFile(const std::string& url, File::IOFile* file,
                                                    bool* wrote, std::string* redirect,
-                                                   const Headers& headers)
+                                                   const Headers& headers, u64 resume_from)
 {
   FileTarget target;
   target.file = file;
+  target.resume_from = resume_from;
   auto response = Fetch(url, Method::GET, headers, nullptr, 0, AllowedReturnCodes::All, {}, &target);
   *wrote = target.to_file;
   redirect->clear();

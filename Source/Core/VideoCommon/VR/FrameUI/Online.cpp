@@ -37,6 +37,7 @@ constexpr const char* KEY_FILE = "SteamGridDB.key";
 std::mutex s_key_mutex;
 std::optional<std::string> s_key;
 std::atomic<bool> s_signing_in = false;
+RomMHost s_romm;
 
 std::string GetKeyPath()
 {
@@ -106,6 +107,10 @@ std::string TextEntry::GetTitle() const
     return "RetroAchievements Password";
   case TextPurpose::SteamGridDbKey:
     return "SteamGridDB Key";
+  case TextPurpose::RomMServer:
+    return "RomM Server Address";
+  case TextPurpose::RomMSearch:
+    return "Search RomM";
   case TextPurpose::None:
     break;
   }
@@ -139,6 +144,29 @@ std::string_view GetTextKeys(const TextEntry& entry, int row)
   return rows[static_cast<std::size_t>(row)];
 }
 
+void SetRomMHost(RomMHost host)
+{
+  s_romm = std::move(host);
+}
+
+const RomMHost* GetRomMHost()
+{
+  return s_romm.get_view ? &s_romm : nullptr;
+}
+
+bool WritePrivateFile(const std::string& path, std::string_view text)
+{
+  // The rights first, then what is secret.
+  if (!File::WriteStringToFile(path, {}))
+    return false;
+  std::error_code error;
+  std::filesystem::permissions(StringToPath(path),
+                               std::filesystem::perms::owner_read |
+                                   std::filesystem::perms::owner_write,
+                               error);
+  return File::WriteStringToFile(path, text);
+}
+
 OnlineView GetOnlineView()
 {
   OnlineView view;
@@ -149,6 +177,11 @@ OnlineView GetOnlineView()
     view.achievements_user = Config::Get(Config::RA_USERNAME);
 #endif
   view.has_steamgriddb_key = !GetSteamGridDbKey().empty();
+  if (const RomMHost* const romm = GetRomMHost())
+  {
+    view.has_romm = true;
+    view.romm = romm->get_view();
+  }
   return view;
 }
 
@@ -212,14 +245,8 @@ bool SetSteamGridDbKey(std::string_view key)
     s_key.emplace();
     return File::Delete(path, File::IfAbsentBehavior::NoConsoleWarning);
   }
-  if (!File::WriteStringToFile(path, text))
+  if (!WritePrivateFile(path, text))
     return false;
-  // The player's alone, where there are such rights.
-  std::error_code error;
-  std::filesystem::permissions(StringToPath(path),
-                               std::filesystem::perms::owner_read |
-                                   std::filesystem::perms::owner_write,
-                               error);
   s_key = text;
   return true;
 }

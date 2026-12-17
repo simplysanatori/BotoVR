@@ -90,7 +90,7 @@ void ExpectTokenOnlyInAuthorization(const FakeHost& host) {
 
 TEST(RomMHeartbeat, ReadsVersion) {
   FakeHost host;
-  host.Add(Method::Get, "/api/heartbeat", Json(200, R"({"VERSION":"5.5.2","SYSTEM":{"PLATFORMS_LOADED":true}})"));
+  host.Add(Method::Get, "/api/heartbeat", Json(200, R"({"SYSTEM":{"VERSION":"5.5.2","SHOW_SETUP_WIZARD":false}})"));
   auto client = MakeClient(host, false);
   ASSERT_TRUE(client.ok());
   auto info = client.value().Heartbeat();
@@ -100,7 +100,7 @@ TEST(RomMHeartbeat, ReadsVersion) {
 
 TEST(RomMHeartbeat, WrongTypesAndRootShapeAreBadResponses) {
   FakeHost host;
-  host.Add(Method::Get, "/api/heartbeat", Json(200, R"({"VERSION":5})"));
+  host.Add(Method::Get, "/api/heartbeat", Json(200, R"({"SYSTEM":{"VERSION":5}})"));
   auto client = MakeClient(host, false);
   ASSERT_TRUE(client.ok());
   EXPECT_EQ(client.value().Heartbeat().error().code, ErrorCode::BadResponse);
