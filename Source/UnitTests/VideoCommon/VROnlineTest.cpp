@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <chrono>
 #include <set>
 #include <string>
+#include <thread>
 
 #include <cstdlib>
 #include <fmt/format.h>
@@ -13,6 +15,10 @@
 #include "VideoCommon/VR/FrameUI/md3.h"
 
 #include "Common/FileUtil.h"
+#include "Common/Config/Config.h"
+#include "Core/AchievementManager.h"
+#include "Core/Config/AchievementSettings.h"
+#include "Core/ConfigLoaders/BaseConfigLoader.h"
 #include "UICommon/UICommon.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
@@ -204,3 +210,37 @@ TEST(VROnline, TheRomMPageFits)
     }
   }
 }
+
+#ifdef USE_RETRO_ACHIEVEMENTS
+// With a real account, by hand: BOTOVR_RA_TEST is a folder with "login" (the name, then the password,
+// a line each). The session is left in its Config folder, as the app leaves it.
+TEST(VROnline, SignsInToRetroAchievements)
+{
+  const char* const folder = std::getenv("BOTOVR_RA_TEST");
+  if (!folder)
+    GTEST_SKIP() << "BOTOVR_RA_TEST is not set";
+  std::string login;
+  ASSERT_TRUE(File::ReadFileToString(std::string(folder) + "/login", login));
+  const std::size_t line = login.find('\n');
+  ASSERT_NE(line, std::string::npos);
+
+  const std::string before = File::GetUserPath(D_USER_IDX);
+  UICommon::SetUserDirectory(folder);
+  File::CreateFullPath(File::GetUserPath(D_CONFIG_IDX));
+  File::CreateFullPath(File::GetUserPath(D_RETROACHIEVEMENTSCACHE_IDX));
+  Config::Init();
+  Config::AddLayer(ConfigLoaders::GenerateBaseConfigLoader());
+  SignInToAchievements(login.substr(0, line), login.substr(line + 1));
+  for (int i = 0; i < 300 && GetOnlineView().signing_in; ++i)
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  std::this_thread::sleep_for(std::chrono::seconds(3));
+  EXPECT_FALSE(GetOnlineView().signing_in);
+  EXPECT_FALSE(GetOnlineView().achievements_user.empty());
+  // Never the token itself in a message.
+  EXPECT_TRUE(!Config::Get(Config::RA_API_TOKEN).empty());
+  AchievementManager::GetInstance().Shutdown();
+  Config::Save();
+  Config::Shutdown();
+  UICommon::SetUserDirectory(before);
+}
+#endif
