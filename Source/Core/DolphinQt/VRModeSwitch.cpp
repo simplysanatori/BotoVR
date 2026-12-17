@@ -62,6 +62,10 @@ namespace
 constexpr int POLL_MS = 50;
 constexpr u32 MESSAGE_MS = 6000;
 
+// The corner buttons, as Azahar VR's VR, FLAT and 2D: bold, the mode switch in its blue.
+const QString BOLD_STYLE = QStringLiteral("QToolButton { font-weight: bold; }");
+const QString ACCENT_STYLE = QStringLiteral("QToolButton { font-weight: bold; color: #1a9fff; }");
+
 // The VR display that Flat was switched to from. Vulkan: none.
 const Config::Info<OpenXRPresentationMode> LAST_VR_MODE{
     {Config::System::GFX, "VR", "LastVRMode"}, OpenXRPresentationMode::Vulkan};
@@ -224,6 +228,7 @@ VRModeSwitch::VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_b
   {
     m_button = new QToolButton(corner);
     m_button->setFocusPolicy(Qt::NoFocus);
+    m_button->setStyleSheet(ACCENT_STYLE);
     corner_layout->addWidget(m_button);
     connect(m_button, &QAbstractButton::clicked, this,
             [this] { Request(GetMode() == Mode::VR ? Mode::Flat : Mode::VR); });
@@ -714,7 +719,8 @@ void VRModeSwitch::UpdateButton()
   {
     // VR has its own 3D.
     m_side_by_side_button->setVisible(!in_vr);
-    switch (Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE))
+    const int side_by_side = Config::Get(Config::GFX_VR_FLAT_SIDE_BY_SIDE);
+    switch (side_by_side)
     {
     case 1:
       m_side_by_side_button->setText(QStringLiteral("SBS"));
@@ -726,6 +732,9 @@ void VRModeSwitch::UpdateButton()
       m_side_by_side_button->setText(QStringLiteral("2D"));
       break;
     }
+    // Azahar VR's look: bold, and coloured while there is 3D.
+    m_side_by_side_button->setStyleSheet(side_by_side == 1 || side_by_side == 2 ? ACCENT_STYLE :
+                                                                                  BOLD_STYLE);
   }
   if (!m_button)
     return;
