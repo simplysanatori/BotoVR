@@ -44,6 +44,10 @@ public:
   void SetCookies(const std::string& cookies);
   void UseIPv4();
   void SetPrivate() { m_private = true; }
+  void SetProxy(const std::string& proxy)
+  {
+    curl_easy_setopt(m_curl.get(), CURLOPT_PROXY, proxy.c_str());
+  }
   void FollowRedirects(long max);
   s32 GetLastResponseCode();
   Response Fetch(const std::string& url, Method method, const Headers& headers, const u8* payload,
@@ -90,6 +94,11 @@ void HttpRequest::UseIPv4()
 void HttpRequest::SetPrivate()
 {
   m_impl->SetPrivate();
+}
+
+void HttpRequest::SetProxy(const std::string& proxy)
+{
+  m_impl->SetProxy(proxy);
 }
 
 void HttpRequest::FollowRedirects(long max)

@@ -19,6 +19,7 @@
 #include "Core/AchievementManager.h"
 #include "Core/Config/AchievementSettings.h"
 #include "Core/ConfigLoaders/BaseConfigLoader.h"
+#include "UICommon/OnlineHttp.h"
 #include "UICommon/UICommon.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
@@ -240,6 +241,22 @@ TEST(VROnline, EveryUnlockSoundCanBePressed)
 }
 
 #ifdef USE_RETRO_ACHIEVEMENTS
+TEST(VROnline, KnowsTailnetAddresses)
+{
+  using UICommon::IsTailnetAddress;
+  EXPECT_TRUE(IsTailnetAddress("https://pc.tail1234.ts.net:8444/api/roms?x=1"));
+  EXPECT_TRUE(IsTailnetAddress("https://user@PC.Tail1234.TS.net"));
+  EXPECT_TRUE(IsTailnetAddress("http://100.64.0.1:8080"));
+  EXPECT_TRUE(IsTailnetAddress("100.127.255.255"));
+  EXPECT_FALSE(IsTailnetAddress("http://100.128.0.1"));
+  EXPECT_FALSE(IsTailnetAddress("http://100.63.0.1"));
+  EXPECT_FALSE(IsTailnetAddress("https://romm.example/pc.ts.net"));
+  EXPECT_FALSE(IsTailnetAddress("https://ts.net.example"));
+  EXPECT_FALSE(IsTailnetAddress("https://192.168.0.12:8080"));
+  EXPECT_FALSE(IsTailnetAddress("https://[fd7a:115c:a1e0::1]:8444"));
+  EXPECT_FALSE(IsTailnetAddress(""));
+}
+
 // With a real account, by hand: BOTOVR_RA_TEST is a folder with "login" (the name, then the password,
 // a line each). The session is left in its Config folder, as the app leaves it.
 TEST(VROnline, SignsInToRetroAchievements)

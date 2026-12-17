@@ -51,6 +51,8 @@ public:
   void UseIPv4();
   // Keeps addresses and replies out of the log: a player's own server.
   void SetPrivate();
+  // "socks5h://127.0.0.1:1055": every request of this one goes through it.
+  void SetProxy(const std::string& proxy);
   void FollowRedirects(long max = 1);
   s32 GetLastResponseCode() const;
   std::string EscapeComponent(const std::string& string);
