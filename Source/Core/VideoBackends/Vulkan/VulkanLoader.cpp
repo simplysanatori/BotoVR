@@ -9,7 +9,18 @@
 #include <dlfcn.h>
 #endif
 
+#if defined(__linux__) && !defined(ANDROID)
+#include <dlfcn.h>
+#include <link.h>
+
+#include <algorithm>
+#include <string>
+#include <string_view>
+#include <vector>
+#endif
+
 #include "Common/DynamicLibrary.h"
+#include "Common/Logging/Log.h"
 #if defined(__APPLE__)
 #include "Common/FileUtil.h"
 #elif defined(ANDROID) && _M_ARM_64
@@ -132,8 +143,43 @@ void UnloadVulkanLibrary()
     ResetVulkanLibraryFunctionPointers();
 }
 
+#if defined(__linux__) && !defined(ANDROID)
+// The Vulkan loader, its layers and the driver stay in memory once an instance has been made.
+// Otherwise the loader unloads the driver with the game's last instance, and a thread that used the
+// driver still runs the driver's thread-key destructors when it ends. On the Steam Frame, Turnip's
+// then jump into unmapped code: the Video thread crashed on every Flat to VR switch.
+static void PinVulkanLibraries()
+{
+  std::vector<std::string> names;
+  dl_iterate_phdr(
+      [](dl_phdr_info* info, size_t, void* data) {
+        const std::string_view name = info->dlpi_name ? info->dlpi_name : "";
+        const std::string_view file = name.substr(name.rfind('/') + 1);
+        if (file.starts_with("libvulkan") || file.starts_with("libVkLayer"))
+          static_cast<std::vector<std::string>*>(data)->emplace_back(name);
+        return 0;
+      },
+      &names);
+  for (const std::string& name : names)
+  {
+    // RTLD_NOLOAD: only what is in memory now. Each call adds a reference that is never let go.
+    static std::vector<std::string> s_pinned;
+    if (std::ranges::find(s_pinned, name) != s_pinned.end())
+      continue;
+    if (dlopen(name.c_str(), RTLD_NOW | RTLD_NOLOAD | RTLD_NODELETE))
+    {
+      s_pinned.push_back(name);
+      INFO_LOG_FMT(HOST_GPU, "Vulkan: kept in memory: {}", name);
+    }
+  }
+}
+#endif
+
 bool LoadVulkanInstanceFunctions(VkInstance instance)
 {
+#if defined(__linux__) && !defined(ANDROID)
+  PinVulkanLibraries();
+#endif
   bool required_functions_missing = false;
   auto LoadFunction = [&](PFN_vkVoidFunction* func_ptr, const char* name, bool is_required) {
     *func_ptr = vkGetInstanceProcAddr(instance, name);
