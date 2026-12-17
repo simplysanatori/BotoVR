@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Common/FileUtil.h"
+#include "Common/Logging/Log.h"
 
 #include "Core/AchievementManager.h"
 #include "Core/Config/AchievementSettings.h"
@@ -310,6 +311,14 @@ FrameXr::Vis::Toast::Placed AchievementPopUp::Place(const Picture& picture, s64 
                                                  0.0f, 0.1f));
     m_pose_ns = now_ns;
     placed.pose = m_pose;
+  }
+
+  if (choose)
+  {
+    INFO_LOG_FMT(ACHIEVEMENTS, "Pop-up {}: spot {} of {}, {}, at {:.2f} {:.2f} {:.2f}, {:.2f} m wide",
+                 picture.notice, static_cast<int>(m_spot), static_cast<int>(picture.spot),
+                 screen ? "on the screen" : "in view", placed.pose.position.x,
+                 placed.pose.position.y, placed.pose.position.z, placed.width);
   }
 
   if (picture.notice != 0)

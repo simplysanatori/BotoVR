@@ -1190,11 +1190,10 @@ void VRPane::AddOnline()
       m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_LEADERBOARD_TRACKER_ENABLED);
   const auto update = [=] {
     const bool on = enabled->isChecked();
-    for (QWidget* const w : std::initializer_list<QWidget*>{hardcore, popups, progress, challenges,
-                                                            leaderboard})
+    for (QWidget* const w : std::initializer_list<QWidget*>{hardcore, popups, sound, progress,
+                                                            challenges, leaderboard})
       w->setEnabled(on);
     position->setEnabled(on && popups->isChecked());
-    sound->setEnabled(on && popups->isChecked());
   };
   connect(enabled, &QCheckBox::toggled, this, update);
   connect(popups, &QCheckBox::toggled, this, update);

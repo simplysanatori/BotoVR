@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 
+#include "Common/FileUtil.h"
 #include "VideoCommon/VR/FrameUI/achievement_sound.h"
 
 using namespace FrameXr::Achievements::Sound;
@@ -158,6 +159,18 @@ TEST(AchievementSound, RefusesWhatItCannotPlay)
   EXPECT_FALSE(DecodeWav(Wav(3, 1, 48000, 16, {1, 2}), 1.0f, 2000, 0).has_value()) << "float";
   EXPECT_FALSE(DecodeWav(Wav(1, 3, 48000, 16, {1, 2, 3}), 1.0f, 2000, 0).has_value()) << "3 channels";
   EXPECT_FALSE(DecodeWav(Wav(1, 1, 48000, 16, {}), 1.0f, 2000, 0).has_value()) << "no samples";
+}
+
+// Without this, a file that does not decode would be the chime and nobody would know.
+TEST(AchievementSound, TheShippedSoundDecodes)
+{
+  std::string bytes;
+  ASSERT_TRUE(File::ReadFileToString(File::GetSysDirectory() + "Achievements/unlock.wav", bytes));
+  const auto clip = DecodeWav({bytes.begin(), bytes.end()}, 1.0f, 2000, 200);
+  ASSERT_TRUE(clip.has_value());
+  EXPECT_EQ(clip->rate, 44100);
+  EXPECT_NEAR(static_cast<double>(clip->samples.size()) / 2 / clip->rate, 1.1, 0.01);
+  EXPECT_GT(*std::ranges::max_element(clip->samples), 3000);
 }
 
 TEST(AchievementSound, VolumeIsClampedAndOnByDefault)
