@@ -177,6 +177,8 @@ if(ENABLE_VR)
   target_sources(common PRIVATE
     VR/ChordLatch.h
     VR/FlatShortcuts.h
+    VR/HomePanel.cpp
+    VR/HomePanel.h
     VR/PadFilter.cpp
     VR/PadFilter.h
   )
