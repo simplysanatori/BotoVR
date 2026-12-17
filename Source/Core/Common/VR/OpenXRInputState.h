@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace Common::VR
 {
@@ -109,6 +111,19 @@ struct OpenXRInputSnapshot
   int64_t sample_time_ns = 0;
 };
 
+// A gamepad beside the VR controllers, laid out as them by position (controllers: left, right).
+struct GamepadState
+{
+  int id = 0;  // SDL's, while it is connected
+  std::string name;
+  // The real controller's where Steam says which is behind its pad.
+  uint16_t vendor = 0;
+  uint16_t product = 0;
+  // One of Steam Input's pads (28de:11ff).
+  bool steam_virtual = false;
+  std::array<OpenXRControllerState, 2> controllers{};
+};
+
 struct OpenXRHapticsState
 {
   std::array<float, 2> amplitude{};
@@ -194,7 +209,41 @@ public:
     std::lock_guard lk(s_state_mutex);
     s_state = {};
     s_haptics = {};
+    {
+      std::lock_guard gamepads(s_gamepad_mutex);
+      s_playing_gamepads.clear();
+    }
     ++s_state.generation;
+  }
+
+  // The gamepads as the input devices read them, for the XR thread to merge into the controllers
+  // (GamepadMerge.h). Older than half a second, nobody reads them any more: none.
+  static void SetGamepads(std::vector<GamepadState> pads)
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    s_gamepads = std::move(pads);
+    s_gamepads_time = std::chrono::steady_clock::now();
+  }
+
+  static std::vector<GamepadState> GetGamepads()
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    if (std::chrono::steady_clock::now() - s_gamepads_time > std::chrono::milliseconds(500))
+      return {};
+    return s_gamepads;
+  }
+
+  // The ones that play in the controllers of the snapshot (their ids).
+  static void SetPlayingGamepads(std::vector<int> ids)
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    s_playing_gamepads = std::move(ids);
+  }
+
+  static std::vector<int> GetPlayingGamepads()
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    return s_playing_gamepads;
   }
 
   // The Wii Remote's Home button, pressed from the VR menu.
@@ -264,6 +313,10 @@ private:
 
   static inline std::atomic<std::chrono::steady_clock::time_point> s_home_until{};
   static inline std::mutex s_state_mutex;
+  static inline std::mutex s_gamepad_mutex;
+  static inline std::vector<GamepadState> s_gamepads;
+  static inline std::chrono::steady_clock::time_point s_gamepads_time{};
+  static inline std::vector<int> s_playing_gamepads;
   static inline OpenXRInputSnapshot s_state{};
   static inline OpenXRHapticsState s_haptics{};
 };

@@ -13,6 +13,8 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "Common/Logging/Log.h"
 #include "Common/MathUtil.h"
@@ -67,9 +69,12 @@ public:
   Core::DeviceRemoval UpdateInput() override
   {
     m_snapshot = Common::VR::OpenXRInputState::GetSnapshot();
+    // With a VR session the gamepads go to it, which merges them into the controllers ahead of
+    // the VR menu: the snapshot has them then, as it has the VR controllers.
+    const std::vector<int> playing = PublishGamepads(m_snapshot.runtime_active);
     const bool has_openxr_controller = m_snapshot.runtime_active &&
                                        (m_snapshot.controllers[0].connected ||
-                                        m_snapshot.controllers[1].connected);
+                                        m_snapshot.controllers[1].connected || !playing.empty());
     if (!has_openxr_controller)
     {
       if (const auto gamepad = FindSteamInputGamepad())
@@ -172,6 +177,52 @@ public:
   }
 
 private:
+  static bool IsGamepad(const ciface::Core::Device& device)
+  {
+    return device.GetSource() == "SDL" && device.FindInput("Button S") &&
+           device.FindInput("Left X+") && device.FindInput("Right X+");
+  }
+
+  // The gamepads of now for the VR session (none without one). Returns the ones that play in the
+  // snapshot, and keeps them for rumble.
+  std::vector<int> PublishGamepads(bool session)
+  {
+    std::vector<Common::VR::GamepadState> pads;
+    std::vector<std::shared_ptr<ciface::Core::Device>> devices;
+    if (session)
+    {
+      for (const auto& device : m_controller_interface.GetAllDevices())
+      {
+        const auto hardware = device->GetHardwareId();
+        if (!hardware || !IsGamepad(*device))
+          continue;
+        Common::VR::GamepadState pad;
+        pad.id = hardware->id;
+        pad.name = device->GetName();
+        pad.vendor = hardware->vendor;
+        pad.product = hardware->product;
+        pad.steam_virtual = hardware->steam_virtual;
+        pad.controllers = MakeGamepadSnapshot(*device).controllers;
+        for (auto& controller : pad.controllers)
+          controller.connected = false;
+        pads.push_back(std::move(pad));
+        devices.push_back(device);
+      }
+    }
+    std::vector<int> playing = session ? Common::VR::OpenXRInputState::GetPlayingGamepads() :
+                                         std::vector<int>{};
+    std::vector<std::shared_ptr<ciface::Core::Device>> rumbling;
+    for (std::size_t i = 0; i < pads.size(); ++i)
+    {
+      if (std::find(playing.begin(), playing.end(), pads[i].id) != playing.end())
+        rumbling.push_back(devices[i]);
+    }
+    Common::VR::OpenXRInputState::SetGamepads(std::move(pads));
+    std::lock_guard lock(m_gamepad_mutex);
+    m_playing_gamepads = std::move(rumbling);
+    return playing;
+  }
+
   std::shared_ptr<ciface::Core::Device> FindSteamInputGamepad() const
   {
     const auto devices = m_controller_interface.GetAllDevices();
@@ -180,11 +231,8 @@ private:
     // Frame-only build deliberately binds the first SDL gamepad to its single logical controller.
     for (const auto& device : devices)
     {
-      if (device->GetSource() == "SDL" && device->FindInput("Button S") &&
-          device->FindInput("Left X+") && device->FindInput("Right X+"))
-      {
+      if (IsGamepad(*device))
         return device;
-      }
     }
 
     return {};
@@ -286,9 +334,23 @@ private:
   {
     const float amplitude = std::clamp(static_cast<float>(state), 0.0f, 1.0f);
     std::shared_ptr<ciface::Core::Device> gamepad;
+    std::vector<std::shared_ptr<ciface::Core::Device>> playing;
     {
       std::lock_guard lock(m_gamepad_mutex);
       gamepad = m_steam_input_gamepad;
+      playing = m_playing_gamepads;
+    }
+    // A gamepad that plays beside the VR controllers rumbles with them.
+    for (const auto& pad : playing)
+    {
+      const auto set = [&pad, amplitude](std::string_view name) {
+        if (auto* const output = pad->FindOutput(name))
+          output->SetState(amplitude);
+      };
+      if (target != RumbleTarget::Right)
+        set("Motor L");
+      if (target != RumbleTarget::Left)
+        set("Motor R");
     }
 
     if (gamepad)
@@ -814,6 +876,7 @@ private:
   ControllerInterface& m_controller_interface;
   std::mutex m_gamepad_mutex;
   std::shared_ptr<ciface::Core::Device> m_steam_input_gamepad;
+  std::vector<std::shared_ptr<ciface::Core::Device>> m_playing_gamepads;
   bool m_gamepad_logged = false;
   bool m_openxr_logged = false;
   std::chrono::steady_clock::time_point m_last_sdl_sensor_log{};
