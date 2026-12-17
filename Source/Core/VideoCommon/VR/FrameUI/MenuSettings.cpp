@@ -1209,8 +1209,7 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
   {
     return Lock::AchievementsOff;
   }
-  if ((row.id == SettingId::AchievementPopUpPosition || row.id == SettingId::AchievementSound) &&
-      !state.IsOn(SettingId::AchievementPopUps))
+  if (row.id == SettingId::AchievementPopUpPosition && !state.IsOn(SettingId::AchievementPopUps))
   {
     return Lock::PopUpsOff;
   }

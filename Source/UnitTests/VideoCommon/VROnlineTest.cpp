@@ -5,7 +5,12 @@
 #include <set>
 #include <string>
 
+#include <cstdlib>
+#include <fmt/format.h>
 #include <gtest/gtest.h>
+
+#include "Common/Image.h"
+#include "VideoCommon/VR/FrameUI/md3.h"
 
 #include "Common/FileUtil.h"
 #include "UICommon/UICommon.h"
@@ -127,4 +132,75 @@ TEST(VROnline, TheKeyIsInItsOwnFile)
   EXPECT_FALSE(File::Exists(File::GetUserPath(D_CONFIG_IDX) + "SteamGridDB.key"));
   UICommon::SetUserDirectory(before);
   File::DeleteDirRecursively(folder);
+}
+
+TEST(VROnline, TheRomMPageFits)
+{
+  MenuState state;
+  state.tab = MenuTab::Online;
+  state.page = MenuPage::RomM;
+  state.online.has_romm = true;
+  RomMView& romm = state.online.romm;
+  romm.server = "romm.example:8443";
+
+  std::vector<RomMView> views;
+  views.push_back(romm);
+  romm.connecting = true;
+  romm.code = "ABCD2345";
+  romm.code_address = "https://romm.example:8443/a/long/base/pair/device";
+  views.push_back(romm);
+  romm = {.server = romm.server, .signed_in = true, .loading = true};
+  views.push_back(romm);
+  romm.loading = false;
+  romm.total = 1000 * ROMM_PER_PAGE;
+  romm.page = 999;
+  romm.search = "a search that is much longer than its button";
+  for (int i = 0; i < ROMM_PER_PAGE; ++i)
+  {
+    romm.games.push_back({.name = fmt::format("{} A Game With Quite a Long Name, and a Subtitle of Its Own "
+                                              "That Goes On (USA) (Rev 1)", i),
+                          .size = u64{1459978240} * static_cast<u64>(i),
+                          .state = i == 1 ? RomMGame::State::Present :
+                                   i == 2 ? RomMGame::State::Unplayable :
+                                            RomMGame::State::Ready});
+  }
+  romm.is_downloading = true;
+  romm.downloading = 3;
+  romm.percent = 42;
+  views.push_back(romm);
+
+  const char* const folder = std::getenv("BOTOVR_MENU_PICTURES");
+  for (std::size_t v = 0; v < views.size(); ++v)
+  {
+    romm = views[v];
+    const std::vector<MenuWidget> widgets = VrMenu::Layout(state);
+    std::vector<const MenuWidget*> page;
+    for (const MenuWidget& w : widgets)
+    {
+      EXPECT_GE(w.rect.y0, 0.0f);
+      EXPECT_LE(w.rect.x1, VrMenu::WIDTH);
+      EXPECT_LE(w.rect.y1, VrMenu::HEIGHT);
+      if (w.item != MenuItem::None && w.kind != MenuWidget::Kind::Rail)
+        page.push_back(&w);
+    }
+    for (std::size_t i = 0; i < page.size(); ++i)
+    {
+      for (std::size_t j = i + 1; j < page.size(); ++j)
+      {
+        const auto &a = page[i]->rect, &b = page[j]->rect;
+        EXPECT_FALSE(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) << v << i << j;
+      }
+    }
+    if (folder)
+    {
+      FrameXr::Menu::Kit kit(1.5f);
+      FrameXr::Menu::Canvas canvas;
+      canvas.Init(static_cast<int>(VrMenu::WIDTH * 1.5f), static_cast<int>(VrMenu::HEIGHT * 1.5f));
+      VrMenu::Draw(&kit, &canvas, state, [](const std::string&) { return nullptr; });
+      Common::SavePNG(fmt::format("{}/romm{}.png", folder, v),
+                      reinterpret_cast<const u8*>(canvas.px.data()), Common::ImageByteFormat::RGBA,
+                      static_cast<u32>(canvas.w), static_cast<u32>(canvas.h),
+                      static_cast<u32>(canvas.w) * 4);
+    }
+  }
 }

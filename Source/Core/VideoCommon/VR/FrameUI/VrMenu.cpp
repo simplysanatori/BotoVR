@@ -1716,7 +1716,7 @@ void AddRomMPage(Builder* builder, const MenuState& state)
     const float y = TOP + 76.0f;
     if (!romm.code.empty())
     {
-      line(y, "Open on any device", romm.code_address);
+      line(y, "Address", romm.code_address);
       line(y + 56.0f, "Code", romm.code);
     }
     else if (romm.connecting)
@@ -1736,7 +1736,9 @@ void AddRomMPage(Builder* builder, const MenuState& state)
   out.label = "Sign Out";
   MenuWidget& search = builder->Add(Kind::Button, MenuItem::RomMSearch);
   search.rect = {left + 252.0f, TOP, out.rect.x0 - 12.0f, TOP + 48.0f};
-  search.label = romm.search.empty() ? "Search" : romm.search;
+  search.label = romm.search.empty() ? "Search" : "Clear Search";
+  if (!romm.search.empty())
+    search.tooltip = fmt::format("Searched for \"{}\".", romm.search);
   search.active = !romm.search.empty();
 
   const float top = TOP + 60.0f;

@@ -30,7 +30,8 @@ constexpr float kBadge = 64.0f;
 constexpr float kBarX0 = kTextX;         ///< a progress bar's track
 constexpr float kBarW = 120.0f;
 constexpr float kBarH = 6.0f;
-constexpr float kLabelX = kBarX0 + kBarW + 10.0f;
+constexpr float kBarGap = 10.0f;
+constexpr float kBarMinW = 60.0f;
 
 // Baselines (dp from the card's top).
 constexpr float kHeadingY = 38.0f;
@@ -201,20 +202,26 @@ void DrawNotice(frame_xr::ui::Canvas& canvas, float px_per_dp, const Notice& n, 
                   kBodyLineH, 16.0f, true, Tok::kOnSurface, a);
         break;
     case Kind::Progress: {
-        // The bar, and beside it "12/50 · 24%" (the measured text, then the percentage).
+        // The bar, and beside it "12/50 · 24%": the bar gives way to a long text, and what is cut
+        // is the measured text, never the percentage.
         const float fill = std::clamp(frame.fill, 0.0f, 1.0f);
-        kit.Fill({kBarX0, kBarY, kBarX0 + kBarW, kBarY + kBarH}, kBarH * 0.5f,
+        const int pct = static_cast<int>(std::lround(std::clamp(n.fraction, 0.0f, 1.0f) * 100.0f));
+        const std::string pct_text = (n.value.empty() ? "" : " \xC2\xB7 ") + Count(pct) + "%";
+        const float pct_w = kit.TextWidthSized(kBodyPt, true, pct_text);
+        const float room = kTextW - kBarMinW - kBarGap - pct_w;
+        const std::vector<std::string> value =
+            n.value.empty() ? std::vector<std::string>{}
+                            : Lines(kit, Printable(n.value), kBodyPt, true, room, 1);
+        const std::string label = (value.empty() ? std::string() : value[0]) + pct_text;
+        const float bar_w =
+            std::min(kBarW, kTextW - kBarGap - kit.TextWidthSized(kBodyPt, true, label));
+        kit.Fill({kBarX0, kBarY, kBarX0 + bar_w, kBarY + kBarH}, kBarH * 0.5f,
                  Tok::kSurfaceContainerHighest, a);
         if (fill > 0.0f) {
-            const float w = std::max(kBarH, kBarW * fill); // round at the least
+            const float w = std::max(kBarH, bar_w * fill); // round at the least
             kit.Fill({kBarX0, kBarY, kBarX0 + w, kBarY + kBarH}, kBarH * 0.5f, accent, a);
         }
-        const int pct = static_cast<int>(std::lround(std::clamp(n.fraction, 0.0f, 1.0f) * 100.0f));
-        const std::string pct_text = Count(pct) + "%";
-        const std::string label =
-            n.value.empty() ? pct_text : Printable(n.value) + " \xC2\xB7 " + pct_text;
-        DrawLines(kit, Lines(kit, label, kBodyPt, true, kTextRight - kLabelX, 1), kLabelX, kLabelY,
-                  kBodyLineH, kBodyPt, true, Tok::kOnSurface, a);
+        kit.TextSized(kBarX0 + bar_w + kBarGap, kLabelY, kBodyPt, true, Tok::kOnSurface, label, 0, a);
         if (!n.description.empty()) {
             DrawLines(kit, Lines(kit, Printable(n.description), kBodyPt, false, kTextW, 1), kTextX,
                       kBodyY, kBodyLineH, kBodyPt, false, Tok::kOnSurfaceVariant, a);
