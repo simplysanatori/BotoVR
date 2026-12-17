@@ -336,6 +336,14 @@ if(ENABLE_VR)
     VR/FrameUI/VrMenu.h
     VR/FrameUI/VrUi.cpp
     VR/FrameUI/VrUi.h
+    VR/FrameUI/achievement_draw.cpp
+    VR/FrameUI/achievement_draw.h
+    VR/FrameUI/achievement_place.cpp
+    VR/FrameUI/achievement_place.h
+    VR/FrameUI/achievement_sound.cpp
+    VR/FrameUI/achievement_sound.h
+    VR/FrameUI/achievement_toast.cpp
+    VR/FrameUI/achievement_toast.h
     VR/FrameUI/beam.cpp
     VR/FrameUI/cover_art.cpp
     VR/FrameUI/cover_art.h
