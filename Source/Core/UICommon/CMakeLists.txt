@@ -7,6 +7,8 @@ add_library(uicommon
   DiscordPresence.h
   GameCovers.cpp
   GameCovers.h
+  OnlineHttp.cpp
+  OnlineHttp.h
   GameFile.cpp
   GameFile.h
   GameFileCache.cpp
@@ -34,6 +36,8 @@ PUBLIC
   cpp-optparse
   MINIZIP::minizip-ng
   pugixml
+
+  OnlineLibrary
 
 PRIVATE
   fmt::fmt

@@ -45,7 +45,11 @@
 #include "InputCommon/GCAdapter.h"
 
 #include "UICommon/DiscordPresence.h"
+#include "UICommon/GameCovers.h"
 
+#ifdef ENABLE_VR
+#include "VideoCommon/VR/FrameUI/Online.h"
+#endif
 #include "VideoCommon/Statistics.h"
 #include "VideoCommon/VideoBackendBase.h"
 #include "VideoCommon/VideoConfig.h"
@@ -143,6 +147,9 @@ void Init()
   Statistics::Init();
 
   RefreshConfig();
+#ifdef ENABLE_VR
+  SetSteamGridDbKeySource(&VR::UI::GetSteamGridDbKey);
+#endif
 }
 
 void Shutdown()

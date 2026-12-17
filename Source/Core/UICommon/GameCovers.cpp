@@ -24,6 +24,8 @@
 #include "Common/StringUtil.h"
 #include "Common/Swap.h"
 
+#include "UICommon/OnlineHttp.h"
+
 namespace UICommon
 {
 namespace
@@ -73,11 +75,76 @@ std::string MissingPath(const std::string& game_id, CoverKind kind)
   return File::GetUserPath(D_COVERCACHE_IDX) + game_id + GetSuffix(kind) + ".missing";
 }
 
-bool IsKnownMissing(const std::string& game_id, CoverKind kind)
+bool IsMarkedLately(const std::string& path)
 {
   std::error_code ec;
-  const auto time = std::filesystem::last_write_time(StringToPath(MissingPath(game_id, kind)), ec);
+  const auto time = std::filesystem::last_write_time(StringToPath(path), ec);
   return !ec && std::filesystem::file_time_type::clock::now() - time < MISSING_TIME;
+}
+
+bool IsKnownMissing(const std::string& game_id, CoverKind kind)
+{
+  return IsMarkedLately(MissingPath(game_id, kind));
+}
+
+// SteamGridDB has no such game: with a name of its own, so that a new key looks at once.
+std::string GridMissingPath(const std::string& game_id)
+{
+  return File::GetUserPath(D_COVERCACHE_IDX) + game_id + ".sgdb.missing";
+}
+
+std::mutex s_key_mutex;
+std::function<std::string()> s_get_key;
+
+std::string GetKey()
+{
+  std::lock_guard lk{s_key_mutex};
+  return s_get_key ? s_get_key() : std::string{};
+}
+
+// A box from SteamGridDB, with the player's key.
+bool StoreGridCover(const CoverQuery& query, const std::string& path)
+{
+  constexpr const char* HOST = "www.steamgriddb.com";
+  const std::string key = GetKey();
+  if (key.empty() || query.title.empty() || IsDown(HOST) ||
+      IsMarkedLately(GridMissingPath(query.game_id)))
+  {
+    return false;
+  }
+  using namespace OnlineLibrary;
+  const auto failed = [&](const Error& error) {
+    INFO_LOG_FMT(COMMON, "Covers: SteamGridDB: {}", error.message);
+    // Wrong key, too many requests, no connection: not for every game of the list.
+    SetDown(HOST);
+    return false;
+  };
+  auto client = SteamGridDB::Client::Create(key, OnlineRequest);
+  if (!client)
+    return failed(client.error());
+  const auto game = client.value().FindGame(query.title);
+  if (!game)
+    return failed(game.error());
+  if (game.value())
+  {
+    const auto grids = client.value().ListGrids(game.value()->id);
+    if (!grids)
+      return failed(grids.error());
+    if (const auto grid = PickGrid(grids.value()))
+    {
+      const auto picture = client.value().DownloadPicture(*grid, MAX_COVER_BYTES);
+      if (!picture)
+        return failed(picture.error());
+      const std::string& bytes = picture.value();
+      if (StoreCover({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}, path))
+      {
+        INFO_LOG_FMT(COMMON, "Covers: {} from SteamGridDB", query.game_id);
+        return true;
+      }
+    }
+  }
+  File::WriteStringToFile(GridMissingPath(query.game_id), "");
+  return false;
 }
 
 std::string UrlEncode(std::string_view text)
@@ -248,7 +315,9 @@ bool NeedsCover(const CoverState& state)
 void FillCoverCacheState(CoverState* state, CoverKind kind)
 {
   state->has_cached = !state->game_id.empty() && File::Exists(GetCoverPath(state->game_id, kind));
-  state->known_missing = !state->game_id.empty() && IsKnownMissing(state->game_id, kind);
+  state->known_missing = !state->game_id.empty() && IsKnownMissing(state->game_id, kind) &&
+                         (kind != CoverKind::Box || GetKey().empty() ||
+                          IsMarkedLately(GridMissingPath(state->game_id)));
 }
 
 std::optional<std::string> LinkTarget(const std::string& url, std::string_view body)
@@ -319,8 +388,9 @@ bool EnsureCover(const CoverQuery& query)
   const std::string path = GetCoverPath(query.game_id, query.kind);
   if (File::Exists(path))
     return true;
+  const bool is_box = query.kind == CoverKind::Box;
   if (IsKnownMissing(query.game_id, query.kind))
-    return false;
+    return is_box && StoreGridCover(query, path);
 
   bool all_answered = true;
   std::vector<std::string> urls = CoverUrls(query, KnownName(query));
@@ -368,8 +438,32 @@ bool EnsureCover(const CoverQuery& query)
       return true;
     }
   }
-  if (all_answered)
-    File::WriteStringToFile(MissingPath(query.game_id, query.kind), "");
-  return false;
+  if (!all_answered)
+    return false;
+  // Not in libretro-thumbnails: the real box is better than most of SteamGridDB's pictures.
+  File::WriteStringToFile(MissingPath(query.game_id, query.kind), "");
+  return is_box && StoreGridCover(query, path);
+}
+
+void SetSteamGridDbKeySource(std::function<std::string()> get_key)
+{
+  std::lock_guard lk{s_key_mutex};
+  s_get_key = std::move(get_key);
+}
+
+std::optional<OnlineLibrary::SteamGridDB::Grid>
+PickGrid(const std::vector<OnlineLibrary::SteamGridDB::Grid>& grids)
+{
+  using OnlineLibrary::SteamGridDB::StyleRank;
+  const OnlineLibrary::SteamGridDB::Grid* best = nullptr;
+  for (const auto& grid : grids)
+  {
+    const int rank = StyleRank(grid.style);
+    if (grid.mime != "image/png" || rank < 0)
+      continue;
+    if (!best || rank < StyleRank(best->style))
+      best = &grid;
+  }
+  return best ? std::optional(*best) : std::nullopt;
 }
 }  // namespace UICommon

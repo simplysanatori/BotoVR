@@ -7,7 +7,6 @@ project(OnlineLibrary LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
 
 # The library itself: standard library plus the vendored picojson header, nothing else.
 add_library(OnlineLibrary STATIC
@@ -17,9 +16,14 @@ add_library(OnlineLibrary STATIC
   RomM.cpp
   SteamGridDB.cpp
 )
-target_include_directories(OnlineLibrary PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# The headers are included as "OnlineLibrary/RomM.h": their names alone ("Common.h", "Hash.h") could
+# hide a host's.
+target_include_directories(OnlineLibrary
+  PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..
+  PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-  target_compile_options(OnlineLibrary PRIVATE -Wall -Wextra)
+  # It catches its own exceptions; a host may have them off (Dolphin).
+  target_compile_options(OnlineLibrary PRIVATE -Wall -Wextra -fexceptions)
 endif()
 
 # Standalone tests. Point ONLINELIBRARY_GTEST_DIR at a GoogleTest source tree (the folder
@@ -42,6 +46,7 @@ if(ONLINELIBRARY_BUILD_TESTS)
     tests/test_live.cpp
     tests/curl_host.cpp
   )
+  target_include_directories(OnlineLibraryTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(OnlineLibraryTests PRIVATE OnlineLibrary gtest gtest_main)
   target_compile_options(OnlineLibraryTests PRIVATE -Wall -Wextra)
   target_compile_definitions(OnlineLibraryTests PRIVATE

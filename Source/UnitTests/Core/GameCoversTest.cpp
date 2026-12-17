@@ -140,3 +140,17 @@ TEST(GameCovers, Store)
   EXPECT_FALSE(File::Exists(dir + "/bad.png"));
   File::DeleteDirRecursively(dir);
 }
+
+TEST(GameCovers, PicksAGridItCanStore)
+{
+  using OnlineLibrary::SteamGridDB::Grid;
+  EXPECT_FALSE(PickGrid({}));
+  const std::vector<Grid> grids{{.id = 1, .style = "alternate", .mime = "image/jpeg"},
+                                {.id = 2, .style = "blurred", .mime = "image/png"},
+                                {.id = 3, .style = "alternate", .mime = "image/png"},
+                                {.id = 4, .style = "alternate", .mime = "image/png"},
+                                {.id = 5, .style = "something new", .mime = "image/png"}};
+  EXPECT_EQ(PickGrid(grids)->id, 3);
+  EXPECT_EQ(PickGrid(std::vector(grids.begin(), grids.begin() + 2))->id, 2);
+  EXPECT_FALSE(PickGrid({grids[0], grids[4]}));
+}

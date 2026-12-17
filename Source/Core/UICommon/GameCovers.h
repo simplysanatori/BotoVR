@@ -5,6 +5,7 @@
 
 #include <array>
 #include <functional>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -18,6 +19,8 @@
 // Covers for the VR menu and the window, and banners for the window: one PNG of each per game ID in
 // the cover cache, from libretro-thumbnails on GitHub (by name). EnsureCover blocks on the network,
 // so it is called from the game list's own thread.
+#include "OnlineLibrary/SteamGridDB.h"
+
 namespace UICommon
 {
 // While false there is no question, no automatic download whatever UseGameCovers says, and no
@@ -60,6 +63,13 @@ bool NeedsCover(const CoverState& state);
 // The cache's side of a CoverState, from the files on disk.
 void FillCoverCacheState(CoverState* state, CoverKind kind = CoverKind::Box);
 
+// The player's own SteamGridDB key, "" for none. Read whenever a game has no box in
+// libretro-thumbnails; any thread. Set once, at start.
+void SetSteamGridDbKeySource(std::function<std::string()> get_key);
+// The PNG to use of a game's grids, best first by the library's order, or nothing.
+std::optional<OnlineLibrary::SteamGridDB::Grid>
+PickGrid(const std::vector<OnlineLibrary::SteamGridDB::Grid>& grids);
+
 // True when the cover is in the cache (it was, or it is now).
 bool EnsureCover(const CoverQuery& query);
 
@@ -75,6 +85,6 @@ std::optional<std::string> LinkTarget(const std::string& url, std::string_view b
 
 // Halves a picture until it is at most COVER_MAX_HEIGHT high, and writes it as PNG. False for
 // anything that is not a sane PNG.
-constexpr u32 COVER_MAX_HEIGHT = 400;
+constexpr u32 COVER_MAX_HEIGHT = 450;  // half of SteamGridDB's 600x900
 bool StoreCover(std::span<const u8> png, const std::string& path);
 }  // namespace UICommon
