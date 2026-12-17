@@ -133,6 +133,9 @@
 #include "DolphinQt/TAS/WiiTASInputWindow.h"
 #include "DolphinQt/TheaterDock.h"
 #include "DolphinQt/VRHomeDriver.h"
+#ifdef ENABLE_VR
+#include "DolphinQt/VRMirror.h"
+#endif
 #include "DolphinQt/ToolBar.h"
 #ifdef ENABLE_VR
 #include "DolphinQt/VRGames.h"
@@ -292,7 +295,15 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
       [this] {
         return Core::IsUninitialized(m_system) && m_pending_boot == nullptr && !m_exit_requested;
       },
-      nullptr);
+      [this](bool on) {
+#ifdef ENABLE_VR
+        // The window itself on the home's panel, as Azahar VR's.
+        if (!m_vr_mirror && on)
+          m_vr_mirror = new VRMirror(this, Host::IsGameMode());
+        if (m_vr_mirror)
+          m_vr_mirror->SetActive(on);
+#endif
+      });
   if (m_theater_dock && !(m_vr_home && m_vr_home->Wanted()))
     m_theater_dock->Show();
 
