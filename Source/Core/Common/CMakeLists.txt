@@ -179,6 +179,7 @@ if(ENABLE_VR)
     VR/FlatShortcuts.h
     VR/HomePanel.cpp
     VR/HomePanel.h
+    VR/HomePanelLayout.h
     VR/PadFilter.cpp
     VR/PadFilter.h
   )

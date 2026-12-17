@@ -497,7 +497,14 @@ if (NOT WIN32)
 endif()
 
 if(ENABLE_VR)
-  target_sources(dolphin-emu PRIVATE VRGames.cpp VRGames.h)
+  target_sources(dolphin-emu PRIVATE
+    VRGames.cpp
+    VRGames.h
+    VRMirror.cpp
+    VRMirror.h
+    VROffscreen.cpp
+    VROffscreen.h
+  )
 endif()
 
 target_compile_definitions(dolphin-emu
