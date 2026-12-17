@@ -62,6 +62,9 @@ public:
     bool textureCompressionBC;
     bool shaderSubgroupOperations = false;
     bool multiview = false;
+    // The driver emulates multiview and renders the second view wrongly (NVIDIA before Turing):
+    // stereo uses the geometry shader instead.
+    bool multiviewWithoutHardware = false;
     bool timelineSemaphore = false;
     u32 maxMultiviewViewCount = 0;
     u32 maxMultiviewInstanceIndex = 0;
@@ -140,7 +143,11 @@ public:
   bool SupportsPreciseOcclusionQueries() const { return m_device_info.occlusionQueryPrecise; }
   u32 GetShaderSubgroupSize() const { return m_device_info.subgroupSize; }
   bool SupportsShaderSubgroupOperations() const { return m_device_info.shaderSubgroupOperations; }
-  bool SupportsMultiview() const { return m_multiview_enabled; }
+  // A GPU without multi-view hardware keeps the device feature, but no multiview pass may use it.
+  bool SupportsMultiview() const
+  {
+    return m_multiview_enabled && !m_device_info.multiviewWithoutHardware;
+  }
   u32 GetMaxMultiviewViewCount() const { return m_device_info.maxMultiviewViewCount; }
   // True when the timelineSemaphore feature was enabled at device creation (done when the
   // OpenXR runtime lists VK_KHR_timeline_semaphore as a required device extension).
