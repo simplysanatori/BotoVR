@@ -79,8 +79,8 @@ if(ENABLE_VR)
     ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/OpenXRUtilitySession.cpp
     ${CMAKE_SOURCE_DIR}/Externals/imgui/imgui/backends/imgui_impl_vulkan.cpp
   )
-  if(ANDROID)
-    # The VR home of a standalone headset: the menu with no game.
+  if(ANDROID OR (UNIX AND NOT APPLE))
+    # The VR home: the menu, or the window, with no game.
     target_sources(videovulkan PRIVATE
       ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/VRHome.cpp
       ${CMAKE_SOURCE_DIR}/Source/Core/VideoCommon/VR/VRHome.h

@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cfloat>
 #include <chrono>
+#include <cstring>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -1237,6 +1238,8 @@ bool VulkanOpenXR::PreQueryVulkanExtensions(VulkanExtensionRequirements& out)
       pfnGetInstanceExts(xr_instance, xr_system, ext_len, &ext_len, ext_str.data());
       INFO_LOG_FMT(VIDEO, "OpenXR: Required Vulkan instance extensions: {}", ext_str);
       // Parse space-separated extension list.
+      // The count includes the closing NUL: it must not become a name of its own.
+      ext_str.resize(std::strlen(ext_str.c_str()));
       std::istringstream iss(ext_str);
       std::string ext;
       while (iss >> ext)
@@ -1257,6 +1260,8 @@ bool VulkanOpenXR::PreQueryVulkanExtensions(VulkanExtensionRequirements& out)
       std::string ext_str(ext_len, '\0');
       pfnGetDeviceExts(xr_instance, xr_system, ext_len, &ext_len, ext_str.data());
       INFO_LOG_FMT(VIDEO, "OpenXR: Required Vulkan device extensions: {}", ext_str);
+      // The count includes the closing NUL: it must not become a name of its own.
+      ext_str.resize(std::strlen(ext_str.c_str()));
       std::istringstream iss(ext_str);
       std::string ext;
       while (iss >> ext)

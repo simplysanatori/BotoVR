@@ -3,18 +3,23 @@
 
 #include "VideoCommon/VR/VRHome.h"
 
-#if defined(ENABLE_VR) && defined(ANDROID)
+#if defined(ENABLE_VR) && defined(__linux__)
 
 // VulkanLoader.h must come first: it defines VK_NO_PROTOTYPES before vulkan.h.
 #include "VideoBackends/Vulkan/VulkanLoader.h"
 
+#ifdef ANDROID
 #include <jni.h>
+#endif
 #define XR_USE_GRAPHICS_API_VULKAN
+#ifdef ANDROID
 #define XR_USE_PLATFORM_ANDROID
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -25,6 +30,14 @@
 
 #include <openxr/openxr_platform.h>
 
+// Xlib (through the Vulkan headers on Linux) makes these words macros.
+#undef Always
+#undef Bool
+#undef None
+#undef Status
+#undef Success
+
+#include "Common/Config/Config.h"
 #include "Common/Logging/Log.h"
 #include "Common/Thread.h"
 #include "Common/VR/OpenXRInputState.h"
@@ -33,6 +46,8 @@
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VideoBackendBase.h"
+#include "VideoCommon/VideoConfig.h"
+#include "Core/Config/GraphicsSettings.h"
 
 namespace VR::Home
 {
@@ -85,6 +100,8 @@ private:
   std::unique_ptr<OpenXRManager> m_manager;
   std::unique_ptr<UI::VrUi> m_ui;
   bool m_vulkan_loaded = false;
+  // The device goes back to the video backend for the next VR game instead of being destroyed.
+  bool m_kept_device = false;
   BackendInfo m_previous_backend_info;
   bool m_backend_info_saved = false;
   std::mutex m_queue_mutex;
@@ -94,8 +111,12 @@ private:
 bool Session::InitializeOpenXR()
 {
   m_manager = std::make_unique<OpenXRManager>();
-  std::vector<const char*> extensions{XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
-                                      XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME};
+  std::vector<const char*> extensions{XR_KHR_VULKAN_ENABLE_EXTENSION_NAME
+#ifdef ANDROID
+                                      ,
+                                      XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME
+#endif
+  };
   const auto controllers = OpenXRManager::GetAvailableControllerExtensions();
   extensions.insert(extensions.end(), controllers.begin(), controllers.end());
   return m_manager->CreateInstance(extensions) && m_manager->InitializeSystem() &&
@@ -129,6 +150,8 @@ bool Session::InitializeVulkan()
     std::string text(length, '\0');
     if (XR_FAILED(function(instance, system, length, &length, text.data())))
       return false;
+    // The count includes the closing NUL: it must not become a name of its own.
+    text.resize(std::strlen(text.c_str()));
     *out = SplitList(text);
     return true;
   };
@@ -151,6 +174,36 @@ bool Session::InitializeVulkan()
   if (!Vulkan::LoadVulkanLibrary())
     return false;
   m_vulkan_loaded = true;
+
+#ifndef ANDROID
+  // The device the last VR game left (or the last home): SteamVR's compositor may still use its
+  // memory, so it is never destroyed while it suits this runtime.
+  if (std::unique_ptr<Vulkan::VulkanContext> kept = Vulkan::TakePersistedVRContext())
+  {
+    const bool suits = std::ranges::all_of(device_extensions, [&kept](const std::string& name) {
+      return kept->SupportsDeviceExtension(name.c_str());
+    });
+    VkPhysicalDevice runtime_device = VK_NULL_HANDLE;
+    if (suits && Vulkan::LoadVulkanInstanceFunctions(kept->GetVulkanInstance()) &&
+        Vulkan::LoadVulkanDeviceFunctions(kept->GetDevice()) &&
+        XR_SUCCEEDED(get_device(instance, system, kept->GetVulkanInstance(), &runtime_device)) &&
+        runtime_device == kept->GetPhysicalDevice())
+    {
+      m_previous_backend_info = g_backend_info;
+      m_backend_info_saved = true;
+      Vulkan::VulkanContext::PopulateBackendInfo(&g_backend_info);
+      Vulkan::g_vulkan_context = std::move(kept);
+      m_kept_device = true;
+      INFO_LOG_FMT(OPENXR, "VR home: using the Vulkan device kept between VR games");
+      return true;
+    }
+    WARN_LOG_FMT(OPENXR, "VR home: the kept Vulkan device does not suit this runtime; a new one");
+    kept.reset();
+    Vulkan::KeepVulkanLibraryLoaded(false);
+    if (!Vulkan::LoadVulkanLibrary())
+      return false;
+  }
+#endif
   uint32_t api_version = 0;
   VkInstance vk_instance = Vulkan::VulkanContext::CreateVulkanInstance(
       WindowSystemType::Headless, false, false, &api_version, instance_extensions, max_version);
@@ -169,8 +222,18 @@ bool Session::InitializeVulkan()
   m_backend_info_saved = true;
   Vulkan::VulkanContext::PopulateBackendInfo(&g_backend_info);
   // The overlays (VulkanOverlay.cpp) use the global context: no game runs, so it is the home's.
+#ifdef ANDROID
+  constexpr bool shading_rate_foveation = false;
+#else
+  // As a VR game makes it (VKMain.cpp), so the game can take it over.
+  const bool shading_rate_foveation =
+      Config::Get(Config::GFX_VR_FOVEATION_LEVEL) > Config::GFX_VR_FOVEATION_LEVEL_OFF &&
+      m_manager->SystemHasEyeGaze();
+  m_kept_device = true;
+#endif
   Vulkan::g_vulkan_context = Vulkan::VulkanContext::Create(
-      vk_instance, physical_device, VK_NULL_HANDLE, false, false, api_version, device_extensions);
+      vk_instance, physical_device, VK_NULL_HANDLE, false, false, api_version, device_extensions,
+      shading_rate_foveation);
   return Vulkan::g_vulkan_context != nullptr;
 }
 
@@ -276,8 +339,13 @@ void Session::Run()
       },
       layers);
   m_ui->SetHome(true);
+#ifdef ANDROID
   // No game to switch to Flat.
   m_ui->SetVrFlatChord(false);
+#else
+  // The chord chooses Flat: the window goes back to SteamVR's theater (DolphinQt/VRHomeDriver).
+  m_ui->SetVrFlatChord(true);
+#endif
   m_manager->SetMenuAlwaysOpen(true);
   m_host_thread = std::thread(&Session::HostThread, this);
 
@@ -322,6 +390,15 @@ void Session::Cleanup()
     m_ui->SetHome(false);
   m_ui.reset();
   m_manager.reset();
+#ifndef ANDROID
+  if (m_kept_device && Vulkan::g_vulkan_context)
+  {
+    Vulkan::KeepVulkanLibraryLoaded(true);
+    Vulkan::PersistVRContext(std::move(Vulkan::g_vulkan_context));
+    m_vulkan_loaded = false;
+  }
+  m_kept_device = false;
+#endif
   Vulkan::g_vulkan_context.reset();
   if (m_vulkan_loaded)
   {

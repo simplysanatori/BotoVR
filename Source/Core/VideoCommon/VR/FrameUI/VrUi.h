@@ -30,6 +30,7 @@
 #include "VideoCommon/VR/FrameUI/geometry.h"
 #include "VideoCommon/VR/FrameUI/grab_rules.h"
 #include "VideoCommon/VR/FrameUI/grid_focus.h"
+#include "VideoCommon/VR/FrameUI/home_mirror.h"
 #include "VideoCommon/VR/FrameUI/layer_slots.h"
 #include "VideoCommon/VR/FrameUI/list_scroll.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
@@ -156,6 +157,11 @@ private:
   void StartMoveScreens();
   // Open and not away.
   bool MenuShown() const { return m_menu_open && m_aside == Aside::None; }
+  // The VR home shows Boto VR's window (Common/VR/HomePanel.h) in place of the menu: placed, moved
+  // and pointed at as the menu is.
+  bool MirrorOn() const { return m_home && m_mirror_wanted; }
+  void UpdateMirror(const Controllers& controllers);
+  void UploadMirror();
   void UpdateBeams(const Frame& frame, const Controllers& controllers);
   void UpdateToasts(const Frame& frame);
   // Optimize's result, once it has one (Optimize.h).
@@ -331,6 +337,14 @@ private:
   MenuState m_menu;
   std::vector<MenuWidget> m_widgets;
   FrameXr::Input::Posef m_menu_pose;
+  FrameXr::Input::Posef m_menu_placed_pose;
+  bool m_mirror_wanted = false;
+  HomeMirror m_mirror{[](const HomeMirror::Event& event) { Common::VR::HomePanel::Send(event); }};
+  std::unique_ptr<Overlay> m_mirror_overlay;
+  bool m_mirror_failed = false;
+  std::shared_ptr<const Common::VR::HomePanelImage> m_mirror_image;
+  float m_mirror_aspect = 9.0f / 16.0f;
+  float m_mirror_scale = 1.0f;
   float m_menu_scale = 1.0f;
   u32 m_games_seen = 0;  // of what is published
   std::string m_game_pointed;

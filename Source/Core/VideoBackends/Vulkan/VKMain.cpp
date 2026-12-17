@@ -116,6 +116,18 @@ static std::unique_ptr<VulkanContext>& s_persisted_vr_context =
     *new std::unique_ptr<VulkanContext>();
 #endif
 
+#ifdef ENABLE_VR
+std::unique_ptr<VulkanContext> TakePersistedVRContext()
+{
+  return std::move(s_persisted_vr_context);
+}
+
+void PersistVRContext(std::unique_ptr<VulkanContext> context)
+{
+  s_persisted_vr_context = std::move(context);
+}
+#endif
+
 bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
 {
 #ifdef ENABLE_VR
@@ -170,14 +182,16 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
                                            VR::g_openxr->SystemHasEyeGaze();
   if (s_persisted_vr_context && vr_extensions_queried)
   {
-    reuse_vr_context = std::ranges::all_of(
+    const auto missing = std::ranges::find_if(
         vr_ext_requirements.device_extensions, [](const std::string& extension) {
-          return s_persisted_vr_context->SupportsDeviceExtension(extension.c_str());
+          return !s_persisted_vr_context->SupportsDeviceExtension(extension.c_str());
         });
+    reuse_vr_context = missing == vr_ext_requirements.device_extensions.end();
     if (!reuse_vr_context)
     {
-      WARN_LOG_FMT(VIDEO, "OpenXR Vulkan: persisted device lacks an extension this runtime "
-                          "requires; recreating it.");
+      WARN_LOG_FMT(VIDEO, "OpenXR Vulkan: persisted device lacks {}, which this runtime requires; "
+                          "recreating it.",
+                   missing->c_str());
     }
     else if (s_persisted_vr_context->SupportsShadingRateFoveation() !=
                  want_shading_rate_foveation &&

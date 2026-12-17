@@ -458,6 +458,8 @@ add_executable(dolphin-emu
   TAS/WiiTASInputWindow.cpp
   TAS/WiiTASInputWindow.h
   TheaterDock.cpp
+  VRHomeDriver.cpp
+  VRHomeDriver.h
   TheaterDock.h
   ToolBar.cpp
   ToolBar.h
@@ -495,7 +497,14 @@ if (NOT WIN32)
 endif()
 
 if(ENABLE_VR)
-  target_sources(dolphin-emu PRIVATE VRGames.cpp VRGames.h)
+  target_sources(dolphin-emu PRIVATE
+    VRGames.cpp
+    VRGames.h
+    VRMirror.cpp
+    VRMirror.h
+    VROffscreen.cpp
+    VROffscreen.h
+  )
 endif()
 
 target_compile_definitions(dolphin-emu

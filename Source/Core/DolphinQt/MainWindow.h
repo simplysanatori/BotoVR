@@ -52,6 +52,8 @@ class SearchBar;
 class SettingsWindow;
 class SkylanderPortalWindow;
 class TheaterDock;
+class VRHomeDriver;
+class VRMirror;
 class ThreadWidget;
 class ToolBar;
 class VRGames;
@@ -283,6 +285,8 @@ private:
   // m_pending_boot is of the VR menu: no boxes that only the window shows.
   bool m_pending_from_vr = false;
   TheaterDock* m_theater_dock = nullptr;
+  VRHomeDriver* m_vr_home = nullptr;
+  VRMirror* m_vr_mirror = nullptr;
   HotkeyScheduler* m_hotkey_scheduler;
   NetPlayDialog* m_netplay_dialog;
   DiscordHandler* m_netplay_discord;
