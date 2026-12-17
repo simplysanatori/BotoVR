@@ -252,13 +252,17 @@ void VRMirror::Shown()
 
 int VRMirror::Timestamp() const
 {
-  // One clock for the whole run: Qt's double-click check compares with the last press it saw.
+  // One clock for the whole run (Qt's double-click check compares with the last press it saw),
+  // and never the same time twice, as QTest's: with events in the same millisecond, a quick double
+  // click came through as two single clicks.
   static const QElapsedTimer clock = [] {
     QElapsedTimer t;
     t.start();
     return t;
   }();
-  return static_cast<int>(clock.elapsed());
+  static int last = 0;
+  last = std::max(last + 1, static_cast<int>(clock.elapsed()));
+  return last;
 }
 
 QRect VRMirror::Near() const

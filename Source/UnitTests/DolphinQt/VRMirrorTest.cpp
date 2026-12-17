@@ -9,6 +9,7 @@
 #include <memory>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QListWidget>
@@ -105,8 +106,6 @@ struct Fixture
     e.u = static_cast<float>((global.x() + 0.5 - canvas.x()) / canvas.width());
     e.v = static_cast<float>((global.y() + 0.5 - canvas.y()) / canvas.height());
     e.wheel = wheel;
-    // The VR side sends at most one event a frame (about 11 ms at 90 Hz).
-    QThread::msleep(12);
     HomePanel::Send(e);
     Settle();
   }
@@ -323,6 +322,42 @@ TEST(VRMirror, DialogsAreOnThePanel)
     const auto image = f.Image();
     return image && image->panel_scale > 1.01f;
   }));
+  dialog.hide();
+}
+
+// A combo box in a dialog kept off the screen: its list opens where the combo box is on the panel,
+// and the beam picks an item.
+TEST(VRMirror, ComboBoxInADialog)
+{
+  Fixture f;
+  f.mirror->SetActive(true);
+  ASSERT_TRUE(f.WaitForImage());
+
+  QDialog dialog(&f.window);
+  auto* layout = new QVBoxLayout(&dialog);
+  auto* combo = new QComboBox;
+  combo->addItems({QStringLiteral("Off"), QStringLiteral("Low"), QStringLiteral("High")});
+  layout->addWidget(combo);
+  dialog.resize(300, 200);
+  dialog.show();
+  Settle();
+  ASSERT_TRUE(dialog.testAttribute(Qt::WA_DontShowOnScreen));
+  const QPoint at = GlobalIn(&dialog, combo);
+  f.Click(at, Button::Left, &dialog);
+  QWidget* popup = QApplication::activePopupWidget();
+  ASSERT_NE(popup, nullptr);
+  // Next to the combo box, not somewhere else on the screen.
+  const QRect combo_rect(dialog.geometry().topLeft() + combo->mapTo(&dialog, QPoint()),
+                         combo->size());
+  EXPECT_TRUE(popup->geometry().intersects(combo_rect.adjusted(-4, -200, 4, 200)));
+  auto* view = combo->view();
+  const QRect high = view->visualRect(combo->model()->index(2, 0));
+  const QPoint on_high =
+      popup->geometry().topLeft() + view->viewport()->mapTo(popup, high.center());
+  f.Send(Type::Move, on_high + QPoint(0, -2), Button::Left, 0.0f, &dialog);
+  f.Click(on_high, Button::Left, &dialog);
+  EXPECT_EQ(combo->currentIndex(), 2);
+  EXPECT_EQ(QApplication::activePopupWidget(), nullptr);
   dialog.hide();
 }
 
