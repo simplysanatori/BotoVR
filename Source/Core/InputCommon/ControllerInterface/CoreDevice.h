@@ -142,6 +142,18 @@ public:
   // Doesn't necessarily need to be set to true if the device is virtual.
   virtual bool IsVirtualDevice() const { return false; }
 
+  // What a gamepad is, for telling one from another: SDL's id while it is connected, the real
+  // controller's vendor and product where Steam says which is behind its pad, and whether it is
+  // one of Steam Input's pads.
+  struct HardwareId
+  {
+    int id = 0;
+    u16 vendor = 0;
+    u16 product = 0;
+    bool steam_virtual = false;
+  };
+  virtual std::optional<HardwareId> GetHardwareId() const { return std::nullopt; }
+
   // (e.g. Xbox 360 controllers have controller number LEDs which should match the ID we use.)
   virtual std::optional<int> GetPreferredId() const;
 

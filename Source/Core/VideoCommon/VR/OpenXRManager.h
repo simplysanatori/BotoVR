@@ -26,6 +26,7 @@
 #endif
 
 #include "Common/Matrix.h"
+#include "Common/VR/GamepadMerge.h"
 #include "Common/VR/OpenXRInputState.h"
 #include "VideoCommon/VR/CameraAnchorMath.h"
 #include "VideoCommon/VR/ControllerScheme.h"
@@ -931,6 +932,7 @@ private:
   std::array<ControllerScheme, 2> m_hand_schemes{ControllerScheme::Frame, ControllerScheme::Frame};
   ControllerScheme m_active_scheme = ControllerScheme::Frame;
   ControllerSchemeAdapter m_scheme_adapter;
+  Common::VR::GamepadMerger m_gamepad_merger;
 
   std::array<XrViewConfigurationView, 2> m_view_config_views{};
   std::array<XrView, 2> m_views{};

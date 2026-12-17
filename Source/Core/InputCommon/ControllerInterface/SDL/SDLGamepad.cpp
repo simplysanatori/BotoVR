@@ -267,6 +267,22 @@ std::string Gamepad::GetSource() const
   return "SDL";
 }
 
+std::optional<Gamepad::HardwareId> Gamepad::GetHardwareId() const
+{
+  HardwareId id;
+  id.id = static_cast<int>(SDL_GetJoystickID(m_joystick));
+  // The real controller's when Steam says which is behind its pad; the GUID's are the pad's own.
+  id.vendor = SDL_GetJoystickVendor(m_joystick);
+  id.product = SDL_GetJoystickProduct(m_joystick);
+  u16 guid_vendor = 0;
+  u16 guid_product = 0;
+  SDL_GetJoystickGUIDInfo(SDL_GetJoystickGUID(m_joystick), &guid_vendor, &guid_product, nullptr,
+                          nullptr);
+  id.steam_virtual = (guid_vendor == 0x28de && guid_product == 0x11ff) ||
+                     (m_gamepad && SDL_GetGamepadSteamHandle(m_gamepad) != 0);
+  return id;
+}
+
 SDL_JoystickID Gamepad::GetSDLInstanceID() const
 {
   return SDL_GetJoystickID(m_joystick);

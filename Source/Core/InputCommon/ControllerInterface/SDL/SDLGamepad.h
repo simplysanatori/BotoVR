@@ -321,6 +321,7 @@ public:
 
   std::string GetName() const override;
   std::string GetSource() const override;
+  std::optional<HardwareId> GetHardwareId() const override;
   SDL_JoystickID GetSDLInstanceID() const;
   Core::DeviceRemoval UpdateInput() override
   {
