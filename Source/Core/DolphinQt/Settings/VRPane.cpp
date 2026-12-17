@@ -230,8 +230,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Pop-Ups"), tr("Shows a pop-up when you unlock an achievement.")}},
       {Config::RA_POPUP_POSITION.GetLocation(),
        {tr("Pop-Up Position"), tr("Where the pop-ups show.")}},
-      {Config::RA_SOUND_ENABLED.GetLocation(),
-       {tr("Unlock Sound"), tr("Plays a sound when you unlock an achievement.")}},
+      {Config::RA_UNLOCK_SOUND.GetLocation(),
+       {tr("Unlock Sound"), tr("Plays when you unlock an achievement. Custom is "
+                               "Achievements/unlock.wav in the user folder.")}},
       {Config::RA_PROGRESS_ENABLED.GetLocation(),
        {tr("Progress"), tr("Shows a bar when you get closer to an achievement.")}},
       {Config::RA_CHALLENGE_INDICATORS_ENABLED.GetLocation(),
@@ -1182,7 +1183,16 @@ void VRPane::AddOnline()
                                                  {tr("Bottom Left"), 4},
                                                  {tr("Bottom Middle"), 5},
                                                  {tr("Bottom Right"), 6}});
-  auto* const sound = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_SOUND_ENABLED);
+  auto* const sound = m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::RA_UNLOCK_SOUND,
+                                             {{tr("Off"), 0},
+                                              {tr("Level Up"), 1},
+                                              {tr("Chime"), 2},
+                                              {tr("Dolphin"), 3},
+                                              {tr("DuckStation"), 4},
+                                              {tr("PPSSPP"), 5},
+                                              {tr("RetroArch"), 6},
+                                              {tr("Xbox 360"), 7},
+                                              {tr("Custom"), 8}});
   auto* const progress = m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_PROGRESS_ENABLED);
   auto* const challenges =
       m_page->AddBool(layout, VRSettingsPage::ALL, Config::RA_CHALLENGE_INDICATORS_ENABLED);
@@ -1427,7 +1437,7 @@ void VRPane::ResetSettings()
 #ifdef USE_RETRO_ACHIEVEMENTS
   // Online: the account and the SteamGridDB key stay.
   reset(Config::RA_HARDCORE_ENABLED, Config::RA_POPUPS_ENABLED, Config::RA_POPUP_POSITION,
-        Config::RA_SOUND_ENABLED, Config::RA_PROGRESS_ENABLED,
+        Config::RA_UNLOCK_SOUND, Config::RA_PROGRESS_ENABLED,
         Config::RA_CHALLENGE_INDICATORS_ENABLED, Config::RA_LEADERBOARD_TRACKER_ENABLED);
 #endif
 

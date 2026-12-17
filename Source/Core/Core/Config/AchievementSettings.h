@@ -26,7 +26,8 @@ extern const Info<bool> RA_PROGRESS_ENABLED;
 extern const Info<bool> RA_POPUPS_ENABLED;
 // 0 to 6: Top Left, Top Middle, Top Right, Centre, Bottom Left, Bottom Middle, Bottom Right.
 extern const Info<int> RA_POPUP_POSITION;
-extern const Info<bool> RA_SOUND_ENABLED;
+// VR::UI::UnlockSound.
+extern const Info<int> RA_UNLOCK_SOUND;
 }  // namespace Config
 
 #endif  // USE_RETRO_ACHIEVEMENTS

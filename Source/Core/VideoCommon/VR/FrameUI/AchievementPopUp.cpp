@@ -7,12 +7,16 @@
 #include <mutex>
 #include <utility>
 
+#include "Common/Crypto/SHA1.h"
 #include "Common/FileUtil.h"
+#include "Common/HttpRequest.h"
 #include "Common/Logging/Log.h"
+#include "Common/Thread.h"
 
 #include "Core/AchievementManager.h"
 #include "Core/Config/AchievementSettings.h"
 
+#include "VideoCommon/VR/FrameUI/VrUi.h"
 #include "VideoCommon/VR/FrameUI/achievement_sound.h"
 #include "VideoCommon/VR/FrameUI/md3.h"
 #include "VideoCommon/VR/FrameUI/md3_fonts.h"
@@ -25,7 +29,12 @@ namespace
 {
 constexpr s64 MOVING_INTERVAL_NS = 33'000'000;
 constexpr s64 IDLE_INTERVAL_NS = 100'000'000;
-constexpr const char* SOUND_FILE = "Achievements/unlock.wav";
+constexpr const char* SOUND_FOLDER = "Achievements/";
+// RetroAchievements' own toolkit has it. The sound is Microsoft's, so it is not in the app.
+constexpr const char* XBOX_360_URL =
+    "https://raw.githubusercontent.com/RetroAchievements/RAInterface/"
+    "9b999253eee5b5236f090405b9215c8c9eef00c4/overlay/unlock.wav";
+constexpr const char* XBOX_360_SHA1 = "EB488A76217629F620E40287567D7E2B30337680";
 constexpr std::size_t MAX_BADGES = 5;
 constexpr std::size_t MAX_ATTEMPTS = 2;
 
@@ -90,14 +99,37 @@ Ach::Notice ToNotice(const AchievementManager::Notice& from)
 #endif
 }  // namespace
 
+std::string GetUnlockSoundPath(UnlockSound sound)
+{
+  const std::string shipped = File::GetSysDirectory() + SOUND_FOLDER;
+  const std::string own = File::GetUserPath(D_USER_IDX) + SOUND_FOLDER;
+  switch (sound)
+  {
+  case UnlockSound::Off:
+  case UnlockSound::Chime:
+    return {};
+  case UnlockSound::Dolphin:
+    return shipped + "dolphin.wav";
+  case UnlockSound::DuckStation:
+    return shipped + "duckstation.wav";
+  case UnlockSound::PPSSPP:
+    return shipped + "ppsspp.wav";
+  case UnlockSound::RetroArch:
+    return shipped + "retroarch.wav";
+  case UnlockSound::Xbox360:
+    return own + "xbox-360.wav";
+  case UnlockSound::Custom:
+    return own + "unlock.wav";
+  case UnlockSound::LevelUp:
+    break;
+  }
+  return shipped + "level-up.wav";
+}
+
 AchievementPopUp::AchievementPopUp()
 {
 #ifdef USE_RETRO_ACHIEVEMENTS
-  // The player's own first; without any file, a chime.
-  std::string sound = File::GetUserPath(D_USER_IDX) + SOUND_FILE;
-  if (!File::Exists(sound))
-    sound = File::GetSysDirectory() + SOUND_FILE;
-  Ach::Sound::Prepare(File::Exists(sound) ? sound : std::string());
+  UpdateSound(false);
   m_hook = AchievementManager::GetInstance().notice_event.Register(
       [this](const AchievementManager::Notice& notice) {
         if (Config::Get(Config::RA_POPUPS_ENABLED))
@@ -106,7 +138,7 @@ AchievementPopUp::AchievementPopUp()
           m_moving = true;
         }
         else if (notice.kind == AchievementManager::Notice::Kind::Unlocked &&
-                 Config::Get(Config::RA_SOUND_ENABLED))
+                 Config::Get(Config::RA_UNLOCK_SOUND) != 0)
         {
           Ach::Sound::PlayUnlock();
         }
@@ -117,7 +149,58 @@ AchievementPopUp::AchievementPopUp()
 AchievementPopUp::~AchievementPopUp()
 {
   m_hook.reset();
+  m_quit = true;
+  if (m_download.joinable())
+    m_download.join();
   Ach::Sound::Shutdown();
+}
+
+void AchievementPopUp::UpdateSound(bool play)
+{
+#ifdef USE_RETRO_ACHIEVEMENTS
+  const int chosen = Config::Get(Config::RA_UNLOCK_SOUND);
+  const bool arrived =
+      m_downloaded.exchange(false) && chosen == static_cast<int>(UnlockSound::Xbox360);
+  if (m_sound == chosen && !arrived)
+    return;
+  m_sound = chosen;
+  if (chosen == static_cast<int>(UnlockSound::Off))
+    return;
+
+  const auto sound = static_cast<UnlockSound>(chosen);
+  std::string path = GetUnlockSoundPath(sound);
+  const bool missing = !path.empty() && !File::Exists(path);
+  if (missing && sound == UnlockSound::Xbox360 && !arrived)
+    DownloadSound(path);
+  if (missing)
+    path = GetUnlockSoundPath(UnlockSound::LevelUp);
+  Ach::Sound::Prepare(path);
+  // What is not there yet plays when it is.
+  if (play && !missing)
+    Ach::Sound::PlayUnlock();
+#endif
+}
+
+void AchievementPopUp::DownloadSound(std::string path)
+{
+  if (m_downloading.exchange(true))
+    return;
+  if (m_download.joinable())
+    m_download.join();
+  m_download = std::thread([this, path = std::move(path)] {
+    Common::SetCurrentThreadName("Unlock Sound");
+    Common::HttpRequest http(std::chrono::seconds{10}, [this](s64, s64, s64, s64) { return !m_quit; });
+    const auto reply = http.Get(XBOX_360_URL);
+    const bool saved =
+        reply &&
+        Common::SHA1::DigestToString(Common::SHA1::CalculateDigest(*reply)) == XBOX_360_SHA1 &&
+        File::CreateFullPath(path) &&
+        File::WriteStringToFile(path, {reinterpret_cast<const char*>(reply->data()), reply->size()});
+    if (!saved && !m_quit)
+      VrUi::PostAnswer("Could Not Download the Sound");
+    m_downloaded = saved;
+    m_downloading = false;
+  });
 }
 
 bool AchievementPopUp::WantsDraw(s64 now_ns)
@@ -225,12 +308,13 @@ void AchievementPopUp::DrawIndicators(frame_xr::ui::Canvas* canvas, Ach::Spot sp
 
 bool AchievementPopUp::Draw(s64 now_ns, bool hold, frame_xr::ui::Canvas* canvas, Picture* picture)
 {
+  UpdateSound(hold);
   const Ach::Spot spot = GetSpot();
   if (!hold || m_queue.Current())
   {
     [[maybe_unused]] const int unlocks = m_queue.Update(now_ns);
 #ifdef USE_RETRO_ACHIEVEMENTS
-    if (unlocks > 0 && Config::Get(Config::RA_SOUND_ENABLED))
+    if (unlocks > 0 && Config::Get(Config::RA_UNLOCK_SOUND) != 0)
       Ach::Sound::PlayUnlock();
 #endif
   }

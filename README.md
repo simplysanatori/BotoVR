@@ -146,7 +146,7 @@ Boto VR started from the code of thejerf's [Baiji VR](https://github.com/thejerf
 - [Dolphin](https://dolphin-emu.org/): the emulator
 - [Azahar VR](https://github.com/simplysanatori/AzaharVR): the VR menu, Dynamic Resolution, Super Resolution and Frame Generation
 - [libretro-thumbnails](https://github.com/libretro-thumbnails): covers and banners
-- [Level Up 01](https://freesound.org/people/rhodesmas/sounds/320655/) by rhodesmas (CC BY 4.0): the achievement sound
+- Achievement sounds: [Level Up 01](https://freesound.org/people/rhodesmas/sounds/320655/) by rhodesmas (CC BY 4.0), RetroArch's by ViRiX Dreamcore (CC BY-NC 3.0), and those of Dolphin, PPSSPP and DuckStation. [Details](Data/Sys/Achievements/README.txt)
 - Mods, cheats and texture packs: their authors, named in the app
 
 Full list: [Externals/licenses.md](Externals/licenses.md). Not affiliated with Nintendo, Valve or the Dolphin project.

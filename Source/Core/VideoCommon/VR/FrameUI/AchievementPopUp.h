@@ -10,6 +10,7 @@
 #include <atomic>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "Common/CommonTypes.h"
@@ -21,6 +22,22 @@
 
 namespace VR::UI
 {
+// Config::RA_UNLOCK_SOUND.
+enum class UnlockSound : int
+{
+  Off,
+  LevelUp,
+  Chime,
+  Dolphin,
+  DuckStation,
+  PPSSPP,
+  RetroArch,
+  Xbox360,  // not in the app: downloaded when it is first chosen
+  Custom,   // the player's own file
+};
+// Its file, there or not; empty for Off and Chime.
+std::string GetUnlockSoundPath(UnlockSound sound);
+
 class AchievementPopUp
 {
 public:
@@ -58,6 +75,10 @@ private:
     std::vector<std::string> attempts;
   };
 
+  // The drawing thread. The sound that is chosen; a new choice in the menu plays.
+  void UpdateSound(bool play);
+  void DownloadSound(std::string path);
+
   bool ReadIndicators();
   void DrawIndicators(frame_xr::ui::Canvas* canvas, FrameXr::Achievements::Spot spot) const;
 
@@ -65,6 +86,12 @@ private:
   std::atomic<s64> m_now_ns = 0;
   std::atomic<bool> m_moving = false;  // a notice shows or waits
   s64 m_asked_ns = 0;
+
+  std::optional<int> m_sound;  // the drawing thread's
+  std::thread m_download;
+  std::atomic<bool> m_downloading = false;
+  std::atomic<bool> m_downloaded = false;
+  std::atomic<bool> m_quit = false;
 
   // The drawing thread's.
   Indicators m_indicators;

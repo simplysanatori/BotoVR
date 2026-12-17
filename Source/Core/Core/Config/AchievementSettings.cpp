@@ -31,7 +31,7 @@ const Info<bool> RA_PROGRESS_ENABLED{{System::Achievements, "Achievements", "Pro
                                      true};
 const Info<bool> RA_POPUPS_ENABLED{{System::Achievements, "Achievements", "PopUpsEnabled"}, true};
 const Info<int> RA_POPUP_POSITION{{System::Achievements, "Achievements", "PopUpPosition"}, 2};
-const Info<bool> RA_SOUND_ENABLED{{System::Achievements, "Achievements", "SoundEnabled"}, true};
+const Info<int> RA_UNLOCK_SOUND{{System::Achievements, "Achievements", "UnlockSound"}, 1};
 }  // namespace Config
 
 #endif  // USE_RETRO_ACHIEVEMENTS
