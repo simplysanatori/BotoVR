@@ -184,7 +184,7 @@ private:
   }
 
   // The gamepads of now for the VR session (none without one). Returns the ones that play in the
-  // snapshot, and keeps them for rumble.
+  // snapshot, and keeps those in the player's hands for rumble.
   std::vector<int> PublishGamepads(bool session)
   {
     std::vector<Common::VR::GamepadState> pads;
@@ -211,10 +211,14 @@ private:
     }
     std::vector<int> playing = session ? Common::VR::OpenXRInputState::GetPlayingGamepads() :
                                          std::vector<int>{};
+    // The ones in the player's hands rumble with the controllers.
+    const std::vector<int> in_hand = session ?
+                                         Common::VR::OpenXRInputState::GetRumblingGamepads() :
+                                         std::vector<int>{};
     std::vector<std::shared_ptr<ciface::Core::Device>> rumbling;
     for (std::size_t i = 0; i < pads.size(); ++i)
     {
-      if (std::find(playing.begin(), playing.end(), pads[i].id) != playing.end())
+      if (std::find(in_hand.begin(), in_hand.end(), pads[i].id) != in_hand.end())
         rumbling.push_back(devices[i]);
     }
     Common::VR::OpenXRInputState::SetGamepads(std::move(pads));

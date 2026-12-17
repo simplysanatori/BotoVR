@@ -230,6 +230,7 @@ public:
     {
       std::lock_guard gamepads(s_gamepad_mutex);
       s_playing_gamepads.clear();
+      s_rumbling_gamepads.clear();
     }
     ++s_state.generation;
   }
@@ -262,6 +263,19 @@ public:
   {
     std::lock_guard lk(s_gamepad_mutex);
     return s_playing_gamepads;
+  }
+
+  // Of those, the ones in the player's hands: they rumble.
+  static void SetRumblingGamepads(std::vector<int> ids)
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    s_rumbling_gamepads = std::move(ids);
+  }
+
+  static std::vector<int> GetRumblingGamepads()
+  {
+    std::lock_guard lk(s_gamepad_mutex);
+    return s_rumbling_gamepads;
   }
 
   // The Wii Remote's Home button, pressed from the VR menu.
@@ -335,6 +349,7 @@ private:
   static inline std::vector<GamepadState> s_gamepads;
   static inline std::chrono::steady_clock::time_point s_gamepads_time{};
   static inline std::vector<int> s_playing_gamepads;
+  static inline std::vector<int> s_rumbling_gamepads;
   static inline OpenXRInputSnapshot s_state{};
   static inline OpenXRHapticsState s_haptics{};
 };

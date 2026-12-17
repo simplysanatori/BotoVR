@@ -257,6 +257,21 @@ TEST(VROnline, KnowsTailnetAddresses)
   EXPECT_FALSE(IsTailnetAddress(""));
 }
 
+// By hand: BOTOVR_TAILNET_TEST is the address of a page on a tailnet server, with a SOCKS proxy
+// listening on 127.0.0.1:1055 (Tailscale's own without a network device, or a stand-in).
+TEST(VROnline, ReachesATailnetServer)
+{
+  const char* const address = std::getenv("BOTOVR_TAILNET_TEST");
+  if (!address)
+    GTEST_SKIP() << "BOTOVR_TAILNET_TEST is not set";
+  ASSERT_TRUE(UICommon::IsTailnetAddress(address));
+  OnlineLibrary::HttpRequest request;
+  request.url = address;
+  const OnlineLibrary::HttpResponse answer = UICommon::OnlineRequest(request);
+  EXPECT_EQ(answer.status, 200);
+  EXPECT_FALSE(answer.body.empty());
+}
+
 // With a real account, by hand: BOTOVR_RA_TEST is a folder with "login" (the name, then the password,
 // a line each). The session is left in its Config folder, as the app leaves it.
 TEST(VROnline, SignsInToRetroAchievements)

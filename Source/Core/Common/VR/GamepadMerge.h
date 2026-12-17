@@ -16,7 +16,8 @@
 // Gamepads in VR (a Steam Controller, an Xbox or PlayStation pad, an 8BitDo...): each plays as
 // the VR controllers do, button for button by position, so the controls profile, the per-game
 // ones and Edit Controls are theirs too. Their buttons are ORed with the VR controllers', the
-// stick pushed further wins, before the VR menu takes its controls. No OpenXR and no SDL here
+// stick pushed further wins, before the VR menu takes its controls. Not the back paddles: as the
+// grips they would move the screen, with a pose a gamepad does not have. No OpenXR and no SDL here
 // (unit tested).
 namespace Common::VR
 {
@@ -82,6 +83,10 @@ public:
   // Adds what the gamepads press to the VR controllers'. Returns the pads that play (their ids).
   std::vector<int> Merge(std::array<OpenXRControllerState, 2>* controllers,
                          const std::vector<GamepadState>& pads, s64 now_ns);
+  // The pads that play and were used within the last minute: these rumble. One lying on the desk
+  // does not.
+  static constexpr s64 IN_HAND_NS = 60'000'000'000;
+  std::vector<int> GetInHand(s64 now_ns) const;
   // What changed since the last call, for the log: a line per gamepad that came, went or was
   // told apart.
   std::vector<std::string> TakeNotes();
@@ -93,6 +98,7 @@ private:
     EchoGuard guard;
     EchoGuard::Verdict noted = EchoGuard::Verdict::Unknown;
     std::string label;
+    s64 used_ns = 0;  // the last time something of it was down, 0 never
   };
 
   std::map<int, Entry> m_entries;

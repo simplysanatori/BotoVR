@@ -3142,6 +3142,7 @@ void OpenXRManager::UpdateInputActions()
   // A gamepad plays as the VR controllers do, button for button: into them ahead of the VR UI,
   // which then takes its controls from either. Not in the controller binding session.
   std::vector<int> playing_gamepads;
+  std::vector<int> rumbling_gamepads;
   if (m_ui && m_swapchain)
   {
     const s64 now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -3149,9 +3150,11 @@ void OpenXRManager::UpdateInputActions()
                            .count();
     playing_gamepads = m_gamepad_merger.Merge(
         &controllers, Common::VR::OpenXRInputState::GetGamepads(), now_ns);
+    rumbling_gamepads = m_gamepad_merger.GetInHand(now_ns);
     for (const std::string& note : m_gamepad_merger.TakeNotes())
       NOTICE_LOG_FMT(OPENXR, "OpenXR: {}", note);
   }
+  Common::VR::OpenXRInputState::SetRumblingGamepads(std::move(rumbling_gamepads));
   Common::VR::OpenXRInputState::SetPlayingGamepads(std::move(playing_gamepads));
 
   UpdateStopConfirmationInput(controllers);

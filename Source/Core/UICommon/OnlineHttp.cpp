@@ -16,6 +16,7 @@
 #include "Common/FileUtil.h"
 #include "Common/HttpRequest.h"
 #include "Common/IOFile.h"
+#include "Common/Logging/Log.h"
 #include "Common/StringUtil.h"
 
 namespace UICommon
@@ -29,7 +30,8 @@ constexpr std::chrono::seconds TRANSFER_TIMEOUT{30};
 
 // Tailscale's own example for its proxy without a network device (--socks5-server).
 constexpr const char* TAILNET_PROXY = "socks5h://127.0.0.1:1055";
-constexpr std::chrono::milliseconds PROXY_TIMEOUT{1500};
+// A tailnet path that has not been used for a while takes a few seconds to come up.
+constexpr std::chrono::milliseconds PROXY_TIMEOUT{5000};
 constexpr std::chrono::seconds PROXY_ASK_AGAIN{30};
 
 std::mutex s_proxy_mutex;
@@ -64,6 +66,9 @@ bool UseTailnetProxy(const std::string& url)
                             Common::HttpRequest::AllowedReturnCodes::All).has_value();
   s_proxy_asked = now;
   s_proxy_was_asked = true;
+  // (No address: the server may be the player's own.)
+  if (s_proxy_works)
+    NOTICE_LOG_FMT(COMMON, "A Tailscale server is reached through Tailscale's proxy on this machine.");
   return s_proxy_works;
 }
 }  // namespace
