@@ -81,6 +81,8 @@ if ! "$ENGINE" image exists "$IMAGE" && "$ENGINE" image exists localhost/baijist
   "$ENGINE" tag localhost/baijisteamvr-cross:latest "$IMAGE"
 fi
 mkdir -p "$BUILD_DIR" state/ccache-cross-sdk "$STAGE_DIR" dist
+# CMake downloads mGBA and cubeb here, the one writable folder of the source tree in the container.
+mkdir -p .FetchContent
 
 # Send Report's address: a file only its owner can read, deleted once CMake has read it. The header it
 # goes into is beside it, outside the source tree, and goes with the folder. Neither is on a command
@@ -147,6 +149,7 @@ fi
 
 "$ENGINE" run --rm --platform linux/amd64 \
   -v "$PWD:/work/project:ro,Z" \
+  -v "$PWD/.FetchContent:/work/project/.FetchContent:Z" \
   -v "$SDK:/sdk:ro,Z" \
   -v "$SDK_OVERLAY:/sysroot:ro,Z" \
   -v "$BUILD_DIR:/work/build:Z" \
