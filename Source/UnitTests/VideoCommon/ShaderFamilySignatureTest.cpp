@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include "VideoCommon/ConstantManager.h"
 #include "VideoCommon/NativeVertexFormat.h"
 #include "VideoCommon/ShaderHunter.h"
 #include "VideoCommon/VertexShaderGen.h"
