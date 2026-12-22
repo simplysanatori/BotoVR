@@ -1,9 +1,14 @@
 function(dolphin_disable_warnings target)
   get_target_property(target_flags ${target} COMPILE_OPTIONS)
   set(new_flags)
+  # "/W" and "/w" are MSVC's. Elsewhere they start a path, like /work in the Frame build's container.
+  if (MSVC)
+    set(warning_flag "^[-/][Ww]")
+  else()
+    set(warning_flag "^-[Ww]")
+  endif()
   foreach(flag IN LISTS target_flags)
-    # all warning flags start with "/W" or "/w" or "-W" or "-w"
-    if (NOT flag MATCHES "^[-/][Ww]")
+    if (NOT flag MATCHES "${warning_flag}")
       list(APPEND new_flags "${flag}")
     endif()
   endforeach()
