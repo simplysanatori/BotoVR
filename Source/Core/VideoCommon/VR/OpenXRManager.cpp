@@ -2879,9 +2879,12 @@ void OpenXRManager::UpdateInputActions()
   const XrResult sync_result = xrSyncActions(m_session, &sync_info);
   if (sync_result == XR_SESSION_NOT_FOCUSED)
   {
-    // XR_SESSION_NOT_FOCUSED is a success code but means input is inactive.
-    // Don't reset state — keep previous connected status to avoid flicker in UI.
+    // XR_SESSION_NOT_FOCUSED is a success code: the runtime has the input (its dashboard, another
+    // app) and every action reads inactive. The controllers stay connected at their last poses, so
+    // that the UI does not flicker, but at rest: a button or stick held as focus left must not
+    // stay held in the game until focus returns.
     SetSessionFocused(false);
+    Common::VR::OpenXRInputState::ReleaseControllers(GetInputSampleTime());
     if (m_ui)
       m_ui->OnFocusLost();
     return;

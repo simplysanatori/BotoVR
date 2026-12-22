@@ -102,6 +102,33 @@ struct OpenXRControllerState
   // That pitch (radians, + up), 0 without a source: the virtual screen and the pointer are turned
   // up by it about the reference space's X axis.
   float screen_pitch = 0.0f;
+
+  // What a controller at rest reads: buttons released, trigger and squeeze let go, the stick
+  // centred and no motion. The poses are kept.
+  void ReleaseControls()
+  {
+    primary_button = false;
+    secondary_button = false;
+    frame_x_button = false;
+    frame_y_button = false;
+    menu_button = false;
+    system_button = false;
+    view_button = false;
+    bumper_button = false;
+    dpad_up = false;
+    dpad_down = false;
+    dpad_left = false;
+    dpad_right = false;
+    trigger_button = false;
+    squeeze_button = false;
+    thumbstick_button = false;
+    trigger_value = 0.0f;
+    squeeze_value = 0.0f;
+    squeeze_force = 0.0f;
+    thumbstick_x = 0.0f;
+    thumbstick_y = 0.0f;
+    grip_velocity = {};
+  }
 };
 
 struct OpenXRInputSnapshot
@@ -202,6 +229,19 @@ public:
       return;
 
     s_state.session_focused = focused;
+    ++s_state.generation;
+  }
+
+  // The input went away (another app or the runtime's dashboard has the focus): the controllers of
+  // the last snapshot at rest, their poses kept. The sample time goes on, so that the Wii Remote
+  // reads the frozen poses as still.
+  static void ReleaseControllers(int64_t sample_time_ns)
+  {
+    std::lock_guard lk(s_state_mutex);
+    for (OpenXRControllerState& controller : s_state.controllers)
+      controller.ReleaseControls();
+    if (sample_time_ns > 0)
+      s_state.sample_time_ns = sample_time_ns;
     ++s_state.generation;
   }
 
