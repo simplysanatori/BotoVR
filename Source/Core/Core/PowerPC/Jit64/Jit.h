@@ -19,9 +19,8 @@
 
 #include <optional>
 
-#include <rangeset/rangesizeset.h>
-
 #include "Common/CommonTypes.h"
+#include "Common/RangeSizeSet.h"
 #include "Common/x64Emitter.h"
 #include "Core/PowerPC/Jit64/JitAsm.h"
 #include "Core/PowerPC/Jit64/RegCache/FPURegCache.h"
@@ -51,7 +50,7 @@ public:
   Jit64& operator=(Jit64&&) = delete;
   ~Jit64() override;
 
-  void Init() override;
+  [[nodiscard]] bool Init() override;
   void Shutdown() override;
 
   bool HandleFault(uintptr_t access_address, SContext* ctx) override;
@@ -254,7 +253,6 @@ public:
   void negx(UGeckoInstruction inst);
   void slwx(UGeckoInstruction inst);
   void srwx(UGeckoInstruction inst);
-  void dcbt(UGeckoInstruction inst);
   void dcbz(UGeckoInstruction inst);
 
   void subfic(UGeckoInstruction inst);
@@ -288,15 +286,15 @@ private:
   JitBlockCache blocks{*this};
   TrampolineCache trampolines{*this};
 
-  GPRRegCache gpr{*this};
-  FPURegCache fpr{*this};
+  GPRRegCache gpr{*this, *this};
+  FPURegCache fpr{*this, *this};
 
   JitCommon::ConstantPropagation m_constant_propagation;
 
   Jit64AsmRoutineManager asm_routines{*this};
 
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_near;
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_far;
+  Common::RangeSizeSet<u8*> m_free_ranges_near;
+  Common::RangeSizeSet<u8*> m_free_ranges_far;
 
   const bool m_im_here_debug = false;
   const bool m_im_here_log = false;

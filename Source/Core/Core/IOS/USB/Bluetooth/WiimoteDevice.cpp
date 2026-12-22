@@ -465,7 +465,8 @@ void WiimoteDevice::ExecuteL2capCmd(u8* ptr, u32 size)
       WiimoteMotionTracker::OnOutputReport(GetNumber(), data + sizeof(hid_type),
                                            data_size - sizeof(hid_type));
       // Does the wii remote reply on the control or interrupt channel in this situation?
-      m_hid_source->InterruptDataOutput(data + sizeof(hid_type), data_size - sizeof(hid_type));
+      if (m_hid_source)
+        m_hid_source->InterruptDataOutput(data + sizeof(hid_type), data_size - sizeof(hid_type));
     }
     else
     {
@@ -481,10 +482,15 @@ void WiimoteDevice::ExecuteL2capCmd(u8* ptr, u32 size)
     {
       WiimoteMotionTracker::OnOutputReport(GetNumber(), data + sizeof(hid_type),
                                            data_size - sizeof(hid_type));
-      m_hid_source->InterruptDataOutput(data + sizeof(hid_type), data_size - sizeof(hid_type));
+      // The source may have been removed (e.g. a real Wii Remote that is no longer connected)
+      // while the game still has an open channel.
+      if (m_hid_source)
+        m_hid_source->InterruptDataOutput(data + sizeof(hid_type), data_size - sizeof(hid_type));
     }
     else
+    {
       ERROR_LOG_FMT(IOS_WIIMOTE, "Unknown HID-type ({:#x}) on L2CAP_PSM_HID_INTR", hid_type);
+    }
   }
   break;
 

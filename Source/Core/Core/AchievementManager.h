@@ -7,13 +7,16 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <ctime>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -81,10 +84,6 @@ public:
   static constexpr std::string_view GRAY = "transparent";
   static constexpr std::string_view GOLD = "#FFD700";
   static constexpr std::string_view BLUE = "#0B71C1";
-  static constexpr std::string_view APPROVED_LIST_FILENAME = "ApprovedInis.json";
-  static const inline Common::SHA1::Digest APPROVED_LIST_HASH = {
-      0xEA, 0x2F, 0x74, 0xA1, 0x6C, 0xF3, 0xB5, 0xD4, 0x8A, 0xAF,
-      0x03, 0x30, 0x58, 0x2A, 0xE0, 0xF7, 0x0A, 0x88, 0x86, 0xB3};
 
   struct LeaderboardEntry
   {
@@ -144,11 +143,21 @@ public:
   };
   Common::HookableEvent<const Notice&> notice_event;
 
+  enum class SoundType
+  {
+    Info = 0,
+    Unlock = 2,
+    Leaderboard = 3,
+    LeaderboardCancel = 4,
+    LeaderboardSubmit = 5
+  };
+
   static AchievementManager& GetInstance();
   void Init(void* hwnd);
   void Login(const std::string& password);
   bool HasAPIToken() const;
   void LoadGame(const DiscIO::Volume* volume);
+  void ChangeDisc(const DiscIO::Volume* volume);
   bool IsGameLoaded() const;
   void SetBackgroundExecutionAllowed(bool allowed);
 
@@ -195,6 +204,8 @@ public:
   const std::unordered_set<AchievementId>& GetActiveChallenges() const;
   std::vector<std::string> GetActiveLeaderboards() const;
 
+  void PlayAudioCue(SoundType type);
+
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
   Common::HookableEvent<> dev_menu_update_event;
   const rc_client_raintegration_menu_t* GetDevelopmentMenu();
@@ -228,6 +239,7 @@ private:
   static u32 FindConsoleID(const DiscIO::Platform& platform);
 
   void LoadDefaultBadges();
+  void LoadSounds();
   static void LoginCallback(int result, const char* error_message, rc_client_t* client,
                             void* userdata);
 
@@ -274,8 +286,8 @@ private:
   static void Request(const rc_api_request_t* request, rc_client_server_callback_t callback,
                       void* callback_data, rc_client_t* client);
   static u32 MemoryPeeker(u32 address, u8* buffer, u32 num_bytes, rc_client_t* client);
-  void FetchBadge(Badge* badge, u32 badge_type, const BadgeNameFunction function,
-                  const UpdatedItems callback_data);
+  void FetchBadge(Badge* badge, u32 badge_type, BadgeNameFunction function,
+                  UpdatedItems callback_data);
   static void EventHandler(const rc_client_event_t* event, rc_client_t* client);
 
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
@@ -295,6 +307,22 @@ private:
   Badge m_default_game_badge;
   Badge m_default_unlocked_badge;
   Badge m_default_locked_badge;
+
+  struct SoundFile
+  {
+    u32 sample_rate = 0;
+    u16 channels = 0;
+    std::vector<s16> data;
+  };
+  std::map<SoundType, SoundFile> m_loaded_sounds;
+
+  void AudioThreadLoop();
+  std::thread m_audio_thread;
+  std::mutex m_audio_mutex;
+  std::condition_variable m_audio_cv;
+  std::vector<SoundType> m_audio_queue;
+  std::atomic<bool> m_audio_thread_stop{false};
+
   std::atomic_bool m_background_execution_allowed = true;
   Badge m_player_badge;
   Badge m_game_badge;
@@ -345,6 +373,15 @@ public:
     return s_instance;
   }
 
+  enum class SoundType
+  {
+    Info = 0,
+    Unlock = 2,
+    Leaderboard = 3,
+    LeaderboardCancel = 4,
+    LeaderboardSubmit = 5
+  };
+
   constexpr bool IsHardcoreModeActive() { return false; }
 
   constexpr bool ShouldGeckoCodeBeActivated(const Gecko::GeckoCode& code, std::string_view game_id,
@@ -361,9 +398,13 @@ public:
 
   constexpr void LoadGame(const DiscIO::Volume*) {}
 
+  constexpr void ChangeDisc(const DiscIO::Volume*) {}
+
   constexpr void SetBackgroundExecutionAllowed(bool allowed) {}
 
   constexpr void DoFrame() {}
+
+  constexpr void PlayAudioCue(SoundType type) {}
 
   constexpr void CloseGame() {}
 };

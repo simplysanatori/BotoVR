@@ -60,9 +60,11 @@ public:
 
   // Creates an instance of GLContext specific to the platform we are running on.
   // If successful, the context is made current on the calling thread.
+  // use_glx: GLX instead of EGL on X11 in VR builds. OpenXR's OpenGL binding there takes a GLX
+  // context only. GLES is not supported via GLX.
   static std::unique_ptr<GLContext> Create(const WindowSystemInfo& wsi, bool stereo = false,
-                                           bool core = true, bool prefer_egl = false,
-                                           bool prefer_gles = false);
+                                           bool core = true, bool prefer_gles = false,
+                                           bool use_glx = false);
 
 protected:
   virtual bool Initialize(const WindowSystemInfo& wsi, bool stereo, bool core);

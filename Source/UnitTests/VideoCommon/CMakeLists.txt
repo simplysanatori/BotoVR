@@ -1,3 +1,4 @@
+add_dolphin_test(TextureDecoderTest TextureDecoderTest.cpp)
 add_dolphin_test(VertexLoaderTest VertexLoaderTest.cpp)
 add_dolphin_test(CullingCodeFinderTest CullingCodeFinderTest.cpp)
 add_dolphin_test(MetroidElementClassifierTest MetroidElementClassifierTest.cpp)

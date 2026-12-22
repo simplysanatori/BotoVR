@@ -4,49 +4,24 @@
 #pragma once
 
 #include <functional>
-#include <thread>
+#include <vector>
 
-#include "Common/Flag.h"
-
-// Polls HotkeyManagerEmu on a dedicated low-priority background thread and dispatches
-// fired hotkeys to the corresponding Core/Config/State/OpenXR APIs. Mirrors PC's
-// Source/Core/DolphinQt/HotkeyScheduler but with no Qt dependency and a smaller, Android-
-// relevant action set (see HotkeyDispatcher.cpp for the dispatch table).
-//
-// Lifetime: Start() must be called once after the boot has settled (see MainAndroid::Run).
-// Stop() must be called before Core::Shutdown so the thread isn't reading a torn-down
-// g_controller_interface.
-class HotkeyDispatcher
+namespace Core
 {
-public:
-  // Called from the dispatcher thread when HK_STOP fires. The implementation is
-  // expected to wake the main Run() loop (e.g. by setting s_update_main_frame_event)
-  // so it observes the Core::Stop and exits cleanly. Kept as a callback so this header
-  // doesn't reach into MainAndroid's internal symbols.
-  using StopRequestCallback = std::function<void()>;
+class System;
+}
 
-  HotkeyDispatcher() = default;
-  ~HotkeyDispatcher();
+// Boto VR's Android hotkeys: the emulation controls Dolphin's HotkeyScheduler does not have, the
+// VR adjustments and Return to Main Menu. HotkeyScheduler polls the inputs and calls Dispatch on
+// its thread.
+namespace HotkeyDispatcher
+{
+// Wakes MainAndroid's Run() loop after a hotkey stopped the game. Set before
+// HotkeyScheduler::Start.
+void SetStopRequestCallback(std::function<void()> on_stop_requested);
 
-  HotkeyDispatcher(const HotkeyDispatcher&) = delete;
-  HotkeyDispatcher& operator=(const HotkeyDispatcher&) = delete;
+const std::vector<int>& GetSupportedHotkeys();
 
-  // No-op if already running.
-  void Start(StopRequestCallback on_stop_requested);
-
-  // Signals the thread to exit and joins. Safe to call when not running.
-  void Stop();
-
-  bool IsRunning() const { return m_thread.joinable(); }
-
-private:
-  void Run();
-
-  std::thread m_thread;
-  Common::Flag m_stop_requested;
-  StopRequestCallback m_on_stop_requested;
-
-  // Counts consecutive poll ticks that HK_ANDROID_RETURN_TO_MAIN_MENU has been held.
-  // Fires once the threshold (~3 s) is reached, then resets to prevent re-firing.
-  int m_return_menu_hold_ticks = 0;
-};
+// Call every poll_period_ms with the hotkeys' states up to date.
+void Dispatch(Core::System& system, int poll_period_ms);
+}  // namespace HotkeyDispatcher

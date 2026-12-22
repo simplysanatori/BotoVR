@@ -5,10 +5,14 @@
 
 #include "Core/AchievementManager.h"
 
+#include <algorithm>
 #include <memory>
 
 #include <fmt/format.h>
 
+#include "AudioCommon/Mixer.h"
+#include "AudioCommon/SoundStream.h"
+#include "AudioCommon/WaveFile.h"
 #include "Common/BitUtils.h"
 #include "Common/CommonPaths.h"
 #include "Common/Config/Config.h"
@@ -19,13 +23,16 @@
 #include "Common/Logging/Log.h"
 #include "Common/ScopeGuard.h"
 #include "Common/StringUtil.h"
+#include "Common/Thread.h"
 #include "Common/Version.h"
 #include "Common/WorkQueueThread.h"
+#include "Core/AchievementApprovedHash.h"
 #include "Core/ActionReplay.h"
 #include "Core/Config/AchievementSettings.h"
 #include "Core/Config/FreeLookSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigLoaders/GameConfigLoader.h"
+#include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/GeckoCode.h"
 #include "Core/HW/Memmap.h"
@@ -37,6 +44,9 @@
 #include "UICommon/DiscordPresence.h"
 #include "VideoCommon/Assets/CustomTextureData.h"
 #include "VideoCommon/OnScreenDisplay.h"
+#ifdef ENABLE_VR
+#include "VideoCommon/VR/OpenXRManager.h"
+#endif
 #include "VideoCommon/VideoEvents.h"
 
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
@@ -64,6 +74,9 @@ void AchievementManager::Init(void* hwnd)
   LoadDefaultBadges();
   if (!m_client && Config::Get(Config::RA_ENABLED))
   {
+    m_audio_thread_stop = false;
+    m_audio_thread = std::thread(&AchievementManager::AudioThreadLoop, this);
+
     {
       std::lock_guard lg{m_lock};
       m_client = rc_client_create(MemoryPeeker, Request);
@@ -96,27 +109,162 @@ void AchievementManager::Init(void* hwnd)
   }
 }
 
+void AchievementManager::LoadSounds()
+{
+  // User overrides go in User/Load/Sounds/
+  const std::string user_dir = File::GetUserPath(D_SOUNDS_IDX);
+
+  // Default official assets go in Sys/Sounds/
+  const std::string sys_dir = File::GetSysDirectory() + DIR_SEP + SOUNDS_DIR + DIR_SEP;
+
+  auto load_wav = [&](SoundType type, const std::string& filename) {
+    std::string path = user_dir + filename;
+
+    // Fall back to Sys directory if the user hasn't provided a custom override
+    if (!File::Exists(path))
+      path = sys_dir + filename;
+
+    SoundFile sf;
+    if (AudioCommon::LoadWavFile(path, &sf.data, &sf.sample_rate, &sf.channels))
+    {
+      m_loaded_sounds[type] = std::move(sf);
+    }
+    else
+    {
+      WARN_LOG_FMT(ACHIEVEMENTS, "Failed to load or parse {}", path);
+    }
+  };
+
+  load_wav(SoundType::Info, "info.wav");
+  load_wav(SoundType::Unlock, "unlock.wav");
+  load_wav(SoundType::Leaderboard, "lb.wav");
+  load_wav(SoundType::LeaderboardCancel, "lbcancel.wav");
+  load_wav(SoundType::LeaderboardSubmit, "lbsubmit.wav");
+}
+
+void AchievementManager::PlayAudioCue(SoundType type)
+{
+  if (!Config::Get(Config::RA_SOUND_ENABLED))
+    return;
+
+#ifdef ENABLE_VR
+  // The headset has the unlock sound of its pop-ups (VR::UI::AchievementPopUp).
+  if (VR::g_openxr)
+    return;
+#endif
+
+  std::lock_guard lg(m_audio_mutex);
+  m_audio_queue.push_back(type);
+  m_audio_cv.notify_one();
+}
+
+void AchievementManager::AudioThreadLoop()
+{
+  Common::SetCurrentThreadName("RA Audio Thread");
+
+  // Load files in the background to prevent stalling AchievementManager::Init()
+  LoadSounds();
+
+  std::vector<s16> mix_buf;
+
+  while (true)
+  {
+    SoundType type_to_play;
+    {
+      std::unique_lock lk(m_audio_mutex);
+      m_audio_cv.wait(lk, [this] { return m_audio_thread_stop || !m_audio_queue.empty(); });
+      if (m_audio_thread_stop)
+        return;
+
+      type_to_play = m_audio_queue.front();
+      m_audio_queue.erase(m_audio_queue.begin());
+    }
+
+    if (!m_loaded_sounds.count(type_to_play))
+      continue;
+
+    const auto& sound = m_loaded_sounds[type_to_play];
+    if (sound.data.empty())
+      continue;
+
+    size_t samples_pushed = 0;
+    size_t total_samples = sound.data.size() / sound.channels;
+
+    // Pre-buffer 30ms of audio to prevent starvation when playback first begins
+    const size_t prebuffer_samples = (30 * sound.sample_rate) / 1000;
+
+    auto start_time = std::chrono::steady_clock::now();
+
+    while (samples_pushed < total_samples)
+    {
+      if (m_audio_thread_stop || !Core::IsRunningOrStarting(Core::System::GetInstance()))
+        break;
+
+      auto current_time = std::chrono::steady_clock::now();
+      auto elapsed_us =
+          std::chrono::duration_cast<std::chrono::microseconds>(current_time - start_time).count();
+
+      // Calculate how many samples SHOULD have played by this exact microsecond
+      size_t expected_played = (elapsed_us * sound.sample_rate) / 1000000;
+      size_t target_pushed = expected_played + prebuffer_samples;
+
+      if (target_pushed > samples_pushed)
+      {
+        size_t to_push = target_pushed - samples_pushed;
+        size_t remaining = total_samples - samples_pushed;
+        to_push = std::min(to_push, remaining);
+
+        mix_buf.resize(to_push * 2);
+
+        for (size_t i = 0; i < to_push; ++i)
+        {
+          size_t idx = (samples_pushed + i) * sound.channels;
+          mix_buf[i * 2] = sound.data[idx];
+          mix_buf[i * 2 + 1] = (sound.channels == 1) ? sound.data[idx] : sound.data[idx + 1];
+        }
+
+        auto* sound_stream = Core::System::GetInstance().GetSoundStream();
+        if (sound_stream)
+        {
+          auto* mixer = sound_stream->GetMixer();
+          if (mixer)
+          {
+            mixer->SetAchievementSampleRate(sound.sample_rate);
+            mixer->PushAchievementSamples(mix_buf.data(), to_push);
+          }
+        }
+
+        samples_pushed += to_push;
+      }
+
+      // Wake up roughly twice per emulated frame
+      std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
+  }
+}
+
 picojson::value AchievementManager::LoadApprovedList()
 {
   picojson::value temp;
   std::string error;
-  if (!JsonFromFile(fmt::format("{}{}{}", File::GetSysDirectory(), DIR_SEP, APPROVED_LIST_FILENAME),
+  if (!JsonFromFile(fmt::format("{}{}{}", File::GetSysDirectory(), DIR_SEP,
+                                ACHIEVEMENT_APPROVED_LIST_FILENAME),
                     &temp, &error))
   {
     WARN_LOG_FMT(ACHIEVEMENTS, "Failed to load approved game settings list {}",
-                 APPROVED_LIST_FILENAME);
+                 ACHIEVEMENT_APPROVED_LIST_FILENAME);
     WARN_LOG_FMT(ACHIEVEMENTS, "Error: {}", error);
     return {};
   }
   auto context = Common::SHA1::CreateContext();
   context->Update(temp.serialize());
   auto digest = context->Finish();
-  if (digest != APPROVED_LIST_HASH)
+  if (digest != ACHIEVEMENT_APPROVED_LIST_HASH)
   {
     WARN_LOG_FMT(ACHIEVEMENTS, "Failed to verify approved game settings list {}",
-                 APPROVED_LIST_FILENAME);
+                 ACHIEVEMENT_APPROVED_LIST_FILENAME);
     WARN_LOG_FMT(ACHIEVEMENTS, "Expected hash {}, found hash {}",
-                 Common::SHA1::DigestToString(APPROVED_LIST_HASH),
+                 Common::SHA1::DigestToString(ACHIEVEMENT_APPROVED_LIST_HASH),
                  Common::SHA1::DigestToString(digest));
     return {};
   }
@@ -167,7 +315,9 @@ void AchievementManager::LoadGame(const DiscIO::Volume* volume)
     WARN_LOG_FMT(ACHIEVEMENTS, "Software format unsupported by AchievementManager.");
     if (rc_client_get_game_info(m_client))
     {
-      rc_client_begin_change_media_from_hash(m_client, "", ChangeMediaCallback, NULL);
+      OSD::AddMessage("Unsupported media change; disabling achievements.", OSD::Duration::VERY_LONG,
+                      OSD::Color::RED);
+      CloseGame();
     }
     else
     {
@@ -212,6 +362,25 @@ void AchievementManager::LoadGame(const DiscIO::Volume* volume)
     u32 console_id = FindConsoleID(volume->GetVolumeType());
     rc_client_begin_identify_and_load_game(m_client, console_id, "", NULL, 0, LoadGameCallback,
                                            NULL);
+  }
+}
+
+void AchievementManager::ChangeDisc(const DiscIO::Volume* volume)
+{
+  if (volume == nullptr)
+  {
+    INFO_LOG_FMT(ACHIEVEMENTS, "Ejecting disc.");
+    LoadGame(nullptr);
+  }
+  else if (volume->GetGameID() != SConfig::GetInstance().GetGameID())
+  {
+    INFO_LOG_FMT(ACHIEVEMENTS, "Inserting disc that doesn't belong to the running game.");
+    LoadGame(nullptr);
+  }
+  else
+  {
+    INFO_LOG_FMT(ACHIEVEMENTS, "Inserting disc.");
+    LoadGame(volume);
   }
 }
 
@@ -323,10 +492,14 @@ void AchievementManager::DoFrame()
     rc_client_do_frame(m_client);
   }
   auto current_time = std::chrono::steady_clock::now();
-  if (current_time - m_last_rp_time > std::chrono::seconds{10})
+  const int rp_interval = std::max(1, Config::Get(Config::RA_RICH_PRESENCE_INTERVAL));
+  if (current_time - m_last_rp_time > std::chrono::seconds{rp_interval})
   {
     m_last_rp_time = current_time;
+    const RichPresence previous_rp = m_rich_presence;
     rc_client_get_rich_presence_message(m_client, m_rich_presence.data(), RP_SIZE);
+    if (m_rich_presence[0] != '\0' && m_rich_presence != previous_rp)
+      INFO_LOG_FMT(ACHIEVEMENTS, "Rich presence updated: {}", m_rich_presence.data());
     update_event.Trigger(UpdatedItems{.rich_presence = true});
     if (Config::Get(Config::RA_DISCORD_PRESENCE_ENABLED))
       Discord::UpdateDiscordPresence();
@@ -627,7 +800,7 @@ const AchievementManager::Badge& AchievementManager::GetAchievementBadge(Achieve
 }
 
 const AchievementManager::LeaderboardStatus*
-AchievementManager::GetLeaderboardInfo(AchievementManager::AchievementId leaderboard_id)
+AchievementManager::GetLeaderboardInfo(AchievementId leaderboard_id)
 {
   if (const auto leaderboard_iter = m_leaderboard_map.find(leaderboard_id);
       leaderboard_iter != m_leaderboard_map.end())
@@ -783,6 +956,15 @@ void AchievementManager::Shutdown()
     CloseGame();
     m_queue.Shutdown();
     Config::RemoveConfigChangedCallback(m_config_changed_callback_id);
+
+    {
+      std::lock_guard lg(m_audio_mutex);
+      m_audio_thread_stop = true;
+    }
+    m_audio_cv.notify_one();
+    if (m_audio_thread.joinable())
+      m_audio_thread.join();
+
     std::lock_guard lg{m_lock};
     // DON'T log out - keep those credentials for next run.
     rc_client_destroy(m_client);
@@ -941,6 +1123,8 @@ void AchievementManager::LoginCallback(int result, const char* error_message, rc
     INFO_LOG_FMT(ACHIEVEMENTS, "Username alias {} -> {}.", config_username, user->username);
     Config::SetBaseOrCurrent(Config::RA_USERNAME, user->username);
   }
+
+  instance.PlayAudioCue(SoundType::Info);
   instance.login_event.Trigger(RC_OK);
 
   INFO_LOG_FMT(ACHIEVEMENTS, "Successfully logged in {} to RetroAchievements server.",
@@ -1029,6 +1213,7 @@ void AchievementManager::LoadGameCallback(int result, const char* error_message,
     {
       INFO_LOG_FMT(ACHIEVEMENTS, "Loaded data for game ID {}.", game->id);
       instance.m_display_welcome_message = true;
+      instance.PlayAudioCue(SoundType::Info);
     }
   }
   else
@@ -1154,6 +1339,7 @@ void AchievementManager::HandleAchievementTriggeredEvent(const rc_client_event_t
          .badge = &instance.GetAchievementBadge(client_event->achievement->id, false)});
   }
   instance.update_event.Trigger(UpdatedItems{.achievements = {client_event->achievement->id}});
+  instance.PlayAudioCue(SoundType::Unlock);
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
   switch (rc_client_raintegration_get_achievement_state(instance.m_client,
                                                         client_event->achievement->id))
@@ -1182,36 +1368,51 @@ void AchievementManager::HandleAchievementTriggeredEvent(const rc_client_event_t
 
 void AchievementManager::HandleLeaderboardStartedEvent(const rc_client_event_t* client_event)
 {
-  GetInstance().notice_event.Trigger({.kind = Notice::Kind::LeaderboardStarted,
-                                      .id = client_event->leaderboard->id,
-                                      .title = client_event->leaderboard->title});
-  OSD::AddWindowMessage(fmt::format("Attempting leaderboard: {} - {}", client_event->leaderboard->title,
-                              client_event->leaderboard->description),
-                  OSD::Duration::VERY_LONG, OSD::Color::GREEN);
-  AchievementManager::GetInstance().FetchBoardInfo(client_event->leaderboard->id);
+  auto& instance = AchievementManager::GetInstance();
+  instance.notice_event.Trigger({.kind = Notice::Kind::LeaderboardStarted,
+                                 .id = client_event->leaderboard->id,
+                                 .title = client_event->leaderboard->title});
+  if (Config::Get(Config::RA_LEADERBOARD_TRACKER_ENABLED))
+  {
+    OSD::AddWindowMessage(fmt::format("Attempting leaderboard: {} - {}",
+                                      client_event->leaderboard->title,
+                                      client_event->leaderboard->description),
+                          OSD::Duration::VERY_LONG, OSD::Color::GREEN);
+  }
+  instance.PlayAudioCue(SoundType::Leaderboard);
+  instance.FetchBoardInfo(client_event->leaderboard->id);
 }
 
 void AchievementManager::HandleLeaderboardFailedEvent(const rc_client_event_t* client_event)
 {
-  GetInstance().notice_event.Trigger({.kind = Notice::Kind::LeaderboardFailed,
-                                      .id = client_event->leaderboard->id,
-                                      .title = client_event->leaderboard->title});
-  OSD::AddWindowMessage(fmt::format("Failed leaderboard: {}", client_event->leaderboard->title),
-                  OSD::Duration::VERY_LONG, OSD::Color::RED);
-  AchievementManager::GetInstance().FetchBoardInfo(client_event->leaderboard->id);
+  auto& instance = AchievementManager::GetInstance();
+  instance.notice_event.Trigger({.kind = Notice::Kind::LeaderboardFailed,
+                                 .id = client_event->leaderboard->id,
+                                 .title = client_event->leaderboard->title});
+  if (Config::Get(Config::RA_LEADERBOARD_TRACKER_ENABLED))
+  {
+    OSD::AddWindowMessage(fmt::format("Failed leaderboard: {}", client_event->leaderboard->title),
+                          OSD::Duration::VERY_LONG, OSD::Color::RED);
+  }
+  instance.PlayAudioCue(SoundType::LeaderboardCancel);
+  instance.FetchBoardInfo(client_event->leaderboard->id);
 }
 
 void AchievementManager::HandleLeaderboardSubmittedEvent(const rc_client_event_t* client_event)
 {
   auto& instance = AchievementManager::GetInstance();
-  OSD::AddWindowMessage(fmt::format("Scored {} on leaderboard: {}",
-                              client_event->leaderboard->tracker_value,
-                              client_event->leaderboard->title),
-                  OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
+  if (Config::Get(Config::RA_LEADERBOARD_TRACKER_ENABLED))
+  {
+    OSD::AddWindowMessage(fmt::format("Scored {} on leaderboard: {}",
+                                      client_event->leaderboard->tracker_value,
+                                      client_event->leaderboard->title),
+                          OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
+  }
   instance.notice_event.Trigger({.kind = Notice::Kind::LeaderboardSubmitted,
                                  .id = client_event->leaderboard->id,
                                  .title = client_event->leaderboard->title,
                                  .value = client_event->leaderboard->tracker_value});
+  instance.PlayAudioCue(SoundType::LeaderboardSubmit);
   instance.FetchBoardInfo(client_event->leaderboard->id);
   instance.update_event.Trigger(UpdatedItems{.leaderboards = {client_event->leaderboard->id}});
 }
@@ -1266,9 +1467,10 @@ void AchievementManager::HandleAchievementChallengeIndicatorHideEvent(
 void AchievementManager::HandleAchievementProgressIndicatorShowEvent(
     const rc_client_event_t* client_event)
 {
+  auto& instance = AchievementManager::GetInstance();
+  instance.update_event.Trigger(UpdatedItems{.achievements = {client_event->achievement->id}});
   if (!Config::Get(Config::RA_PROGRESS_ENABLED))
     return;
-  auto& instance = AchievementManager::GetInstance();
   {
     std::lock_guard lg{instance.m_lock};
     instance.notice_event.Trigger(
@@ -1289,7 +1491,6 @@ void AchievementManager::HandleAchievementProgressIndicatorShowEvent(
                   OSD::Duration::SHORT, OSD::Color::GREEN,
                   &instance.GetAchievementBadge(client_event->achievement->id, false));
   instance.m_last_progress_message = current_time;
-  instance.update_event.Trigger(UpdatedItems{.achievements = {client_event->achievement->id}});
 }
 
 void AchievementManager::HandleGameCompletedEvent(const rc_client_event_t* client_event,
@@ -1356,21 +1557,22 @@ void AchievementManager::Request(const rc_api_request_t* request,
         }
 
         rc_api_server_response_t server_response;
-        if (http_response.has_value() && http_response->size() > 0)
+        if (http_response.has_value())
         {
           server_response.body = reinterpret_cast<const char*>(http_response->data());
           server_response.body_length = http_response->size();
           server_response.http_status_code = http_request.GetLastResponseCode();
+          callback(&server_response, callback_data);
         }
         else
         {
-          static constexpr char error_message[] = "Failed HTTP request.";
-          server_response.body = error_message;
-          server_response.body_length = sizeof(error_message);
+          const auto error_message =
+              fmt::format("Failed HTTP request: {}", http_request.GetLastResponseCode());
+          server_response.body = error_message.data();
+          server_response.body_length = error_message.size();
           server_response.http_status_code = RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR;
+          callback(&server_response, callback_data);
         }
-
-        callback(&server_response, callback_data);
       });
 }
 
@@ -1392,7 +1594,7 @@ u32 AchievementManager::MemoryPeeker(u32 address, u8* buffer, u32 num_bytes, rc_
 }
 
 void AchievementManager::FetchBadge(AchievementManager::Badge* badge, u32 badge_type,
-                                    const AchievementManager::BadgeNameFunction function,
+                                    AchievementManager::BadgeNameFunction function,
                                     UpdatedItems callback_data)
 {
   if (!m_client || !HasAPIToken())

@@ -39,6 +39,8 @@ Make AA apply instantly during gameplay if possible
 #include <string>
 #include <vector>
 
+#include <fmt/format.h>
+
 #include "Common/Common.h"
 #include "Common/GL/GLContext.h"
 #include "Common/GL/GLUtil.h"
@@ -59,6 +61,7 @@ Make AA apply instantly during gameplay if possible
 #include "VideoBackends/OGL/OGLOpenXR.h"
 #endif
 
+#include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/TextureCacheBase.h"
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
@@ -81,7 +84,7 @@ std::string VideoBackend::GetDisplayName() const
 void VideoBackend::InitBackendInfo(const WindowSystemInfo& wsi)
 {
   std::unique_ptr<GLContext> temp_gl_context =
-      GLContext::Create(wsi, g_Config.stereo_mode == StereoMode::QuadBuffer, true, false,
+      GLContext::Create(wsi, g_Config.stereo_mode == StereoMode::QuadBuffer, true,
                         Config::Get(Config::GFX_PREFER_GLES));
 
   if (!temp_gl_context)
@@ -226,13 +229,25 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
   }
 #endif
   std::unique_ptr<GLContext> main_gl_context =
-      GLContext::Create(gl_wsi, g_Config.stereo_mode == StereoMode::QuadBuffer, true, false,
-                        Config::Get(Config::GFX_PREFER_GLES));
+      GLContext::Create(gl_wsi, g_Config.stereo_mode == StereoMode::QuadBuffer, true,
+                        Config::Get(Config::GFX_PREFER_GLES), g_Config.VRSessionActive());
   if (!main_gl_context)
     return false;
 
   if (!FillBackendInfo(main_gl_context.get()))
     return false;
+
+  OSD::AddMessage(fmt::format("Video Info: {}, {}, {}", g_ogl_config.gl_vendor,
+                              g_ogl_config.gl_renderer, g_ogl_config.gl_version),
+                  5000);
+
+  if (!g_ogl_config.bSupportsGLBufferStorage && !g_ogl_config.bSupportsGLPinnedMemory)
+  {
+    OSD::AddMessage(fmt::format("Your OpenGL driver does not support {}_buffer_storage.",
+                                main_gl_context->IsGLES() ? "EXT" : "ARB"),
+                    60000);
+    OSD::AddMessage("This device's performance may be poor.", 60000);
+  }
 
   auto gfx = std::make_unique<OGLGfx>(std::move(main_gl_context), wsi.render_surface_scale);
   ProgramShaderCache::Init();

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <mutex>
 
 #include <curl/curl.h>
@@ -27,6 +28,64 @@ struct FileTarget
   bool decided = false;
   bool to_file = false;
 };
+
+namespace
+{
+void ConfigureCAPath(CURL* curl)
+{
+  // Windows and macOS have a built-in CA.
+  // BSDs should be properly determined at build time.
+#if defined(__linux__)
+  static const auto ca_option = [&] -> std::optional<std::pair<CURLoption, const char*>> {
+    std::error_code ec;
+
+    char* ca_info{};
+    curl_easy_getinfo(curl, CURLINFO_CAINFO, &ca_info);
+    if (ca_info && std::filesystem::is_regular_file(ca_info, ec))
+      return std::nullopt;  // Build time determined bundle appears valid.
+
+    char* ca_path{};
+    curl_easy_getinfo(curl, CURLINFO_CAPATH, &ca_path);
+    if (ca_path && std::filesystem::is_directory(ca_path, ec))
+      return std::nullopt;  // Build time determined path appears valid.
+
+    // This list comes from Curl's CMakeLists.txt
+    // Curl searches it at build time.
+    // We search it at run time to handle AppImage builds running on different distros.
+    static constexpr std::array ca_bundle_paths{
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/usr/share/ssl/certs/ca-bundle.crt",
+        "/usr/local/share/certs/ca-root-nss.crt",
+        "/etc/ssl/cert.pem",
+    };
+
+    for (const char* const path : ca_bundle_paths)
+    {
+      if (std::filesystem::is_regular_file(path, ec))
+      {
+        NOTICE_LOG_FMT(COMMON, "Found CA bundle: {}", path);
+        return std::pair{CURLOPT_CAINFO, path};
+      }
+    }
+
+    const char* const certs_path = "/etc/ssl/certs";
+    if (std::filesystem::is_directory(certs_path, ec))
+    {
+      NOTICE_LOG_FMT(COMMON, "Found CA path: {}", certs_path);
+      return std::pair{CURLOPT_CAPATH, certs_path};
+    }
+
+    ERROR_LOG_FMT(COMMON, "Could not find CA bundle or path.");
+    return std::nullopt;
+  }();
+
+  if (ca_option.has_value())
+    curl_easy_setopt(curl, std::get<CURLoption>(*ca_option), std::get<const char*>(*ca_option));
+#endif
+}
+}  // namespace
 
 class HttpRequest::Impl final
 {
@@ -134,13 +193,13 @@ HttpRequest::Response HttpRequest::GetToFile(const std::string& url, File::IOFil
   return m_impl->GetToFile(url, file, wrote, redirect, headers, resume_from);
 }
 
-HttpRequest::Response HttpRequest::Post(const std::string& url, const std::vector<u8>& payload,
+HttpRequest::Response HttpRequest::Post(const std::string& url, std::span<const u8> payload,
                                         const Headers& headers, AllowedReturnCodes codes)
 {
   return m_impl->Fetch(url, Impl::Method::POST, headers, payload.data(), payload.size(), codes);
 }
 
-HttpRequest::Response HttpRequest::Post(const std::string& url, const std::string& payload,
+HttpRequest::Response HttpRequest::Post(const std::string& url, std::string_view payload,
                                         const Headers& headers, AllowedReturnCodes codes)
 {
   return m_impl->Fetch(url, Impl::Method::POST, headers,
@@ -155,23 +214,6 @@ int HttpRequest::Impl::CurlProgressCallback(Impl* impl, curl_off_t dltotal, curl
                            static_cast<s64>(ultotal), static_cast<s64>(ulnow));
 }
 
-#if defined(__linux__) && !defined(ANDROID)
-// A cross-compiled curl has no certificate file of its own (CURL_CA_BUNDLE): the system's.
-static const char* SystemCertificates()
-{
-  static const char* const s_file = []() -> const char* {
-    for (const char* file : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
-                             "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"})
-    {
-      if (File::Exists(file))
-        return file;
-    }
-    return nullptr;
-  }();
-  return s_file;
-}
-#endif
-
 HttpRequest::Impl::Impl(std::chrono::milliseconds timeout_ms, ProgressCallback callback)
     : m_callback(std::move(callback))
 {
@@ -181,14 +223,7 @@ HttpRequest::Impl::Impl(std::chrono::milliseconds timeout_ms, ProgressCallback c
   if (!m_curl)
     return;
 
-#if defined(__linux__) && !defined(ANDROID)
-  char* own_file = nullptr;
-  char* own_path = nullptr;
-  curl_easy_getinfo(m_curl.get(), CURLINFO_CAINFO, &own_file);
-  curl_easy_getinfo(m_curl.get(), CURLINFO_CAPATH, &own_path);
-  if (!own_file && !own_path && SystemCertificates())
-    curl_easy_setopt(m_curl.get(), CURLOPT_CAINFO, SystemCertificates());
-#endif
+  ConfigureCAPath(m_curl.get());
 
   curl_easy_setopt(m_curl.get(), CURLOPT_NOPROGRESS, m_callback == nullptr);
 

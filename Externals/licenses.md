@@ -14,6 +14,8 @@ Dolphin includes or links code of the following third-party software projects:
    [MIT](https://github.com/mutouyun/cpp-ipc/blob/master/LICENSE)
 - [cubeb](https://github.com/kinetiknz/cubeb):
    [ISC](https://github.com/kinetiknz/cubeb/blob/master/LICENSE)
+- [cwdemangle](https://github.com/encounter/cwdemangle)
+   [CC0-1.0](https://github.com/encounter/cwdemangle/blob/main/LICENSE)
 - [Discord-RPC](https://github.com/discordapp/discord-rpc):
    [MIT](https://github.com/discordapp/discord-rpc/blob/master/LICENSE)
 - [Eden](https://git.eden-emu.dev/eden-emu/eden) (Frame Generation, by way of Azahar VR):
@@ -76,8 +78,6 @@ Dolphin includes or links code of the following third-party software projects:
    [LGPLv3 and other licenses](http://doc.qt.io/qt-5/licensing.html)
 - [Qualcomm Snapdragon Game Super Resolution](https://github.com/SnapdragonStudios/snapdragon-gsr) (Super Resolution's SGSR 1 shader, rewritten in Azahar VR):
    [BSD-3-Clause](https://github.com/SnapdragonStudios/snapdragon-gsr/blob/main/LICENSE)
-- [rangeset](https://github.com/AdmiralCurtiss/rangeset)
-   [zlib license](https://github.com/AdmiralCurtiss/rangeset/blob/master/LICENSE)
 - [SDL](https://www.libsdl.org/):
    [zlib license](http://hg.libsdl.org/SDL/file/tip/COPYING.txt)
 - [SFML](http://www.sfml-dev.org/):

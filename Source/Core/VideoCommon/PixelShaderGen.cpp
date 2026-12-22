@@ -1525,7 +1525,9 @@ static void WriteStage(ShaderCode& out, const pixel_shader_uid_data* uid_data, i
   {
     // The Adreno shader compiler incorrectly optimizes the int3(0,0,0) constant, causing incorrect
     // colors. To work around this, we trick the compiler by using konstLookup[8], which
-    // corresponds to KonstSel::K0 and evaluates to 0 at runtime.
+    // PixelShaderManager initializes to zero, to keep these inputs dependent on a uniform value.
+    // Slot 8 is safe because it is part of the invalid konst range (reads as zero on hardware).
+    // It is never written at runtime and therefore stays zero.
     if (cc.a == TevColorArg::Zero)
       color_a = "konstLookup[8].rgb";
     if (cc.b == TevColorArg::Zero)

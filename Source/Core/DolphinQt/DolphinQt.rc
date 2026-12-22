@@ -5,7 +5,7 @@
 IDI_ICON1               ICON                    "..\\..\\..\\Data\\botovr.ico"
 "dolphin"               ICON                    "..\\..\\..\\Data\\botovr.ico"
 #else
-IDI_ICON1               ICON                    "..\\..\\..\\Installer\\Dolphin.ico"
-"dolphin"               ICON                    "..\\..\\..\\Installer\\Dolphin.ico"
+IDI_ICON1               ICON                    "..\\..\\..\\Data\\Dolphin.ico"
+"dolphin"               ICON                    "..\\..\\..\\Data\\Dolphin.ico"
 #endif
 

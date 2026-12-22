@@ -29,6 +29,9 @@ const Info<bool> RA_DISCORD_PRESENCE_ENABLED{
     {System::Achievements, "Achievements", "DiscordPresenceEnabled"}, false};
 const Info<bool> RA_PROGRESS_ENABLED{{System::Achievements, "Achievements", "ProgressEnabled"},
                                      true};
+const Info<bool> RA_SOUND_ENABLED{{System::Achievements, "Achievements", "SoundFeedback"}, true};
+const Info<int> RA_RICH_PRESENCE_INTERVAL{
+    {System::Achievements, "Achievements", "RichPresenceUpdateInterval"}, 10};
 const Info<bool> RA_POPUPS_ENABLED{{System::Achievements, "Achievements", "PopUpsEnabled"}, true};
 const Info<int> RA_POPUP_POSITION{{System::Achievements, "Achievements", "PopUpPosition"}, 2};
 const Info<int> RA_UNLOCK_SOUND_GAMECUBE{

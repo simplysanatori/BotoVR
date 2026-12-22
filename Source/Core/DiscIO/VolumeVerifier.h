@@ -10,10 +10,9 @@
 #include <string>
 #include <vector>
 
-#include <mbedtls/md5.h>
-
 #include "Common/CommonTypes.h"
 #include "Common/Crypto/SHA1.h"
+#include "Common/Hash.h"
 #include "Core/IOS/ES/Formats.h"
 #include "DiscIO/DiscScrubber.h"
 #include "DiscIO/Volume.h"
@@ -68,7 +67,6 @@ private:
     Success,
     Fail,
     FailButOldCacheAvailable,
-    SystemNotAvailable,
   };
 
   struct DownloadState
@@ -85,7 +83,7 @@ private:
 
   static DownloadStatus DownloadDatfile(const std::string& system, DownloadStatus old_status);
   static std::vector<u8> ReadDatfile(const std::string& system);
-  std::vector<PotentialMatch> ScanDatfile(const std::vector<u8>& data, const std::string& system);
+  std::vector<PotentialMatch> ScanDatfile(std::span<const u8> data, const std::string& system);
 
   std::string m_game_id;
   u16 m_revision = 0;
@@ -176,7 +174,7 @@ private:
   Hashes<bool> m_hashes_to_calculate{};
   bool m_calculating_any_hash = false;
   u32 m_crc32_context = 0;
-  mbedtls_md5_context m_md5_context{};
+  std::optional<Common::MD5Context> m_md5_context;
   std::unique_ptr<Common::SHA1::Context> m_sha1_context;
 
   u64 m_excess_bytes = 0;

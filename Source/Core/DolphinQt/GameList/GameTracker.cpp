@@ -75,7 +75,7 @@ GameTracker::GameTracker(QObject* parent) : QFileSystemWatcher(parent)
       AskAboutCovers();
   });
 
-  m_load_thread.Reset("GameList Tracker", [this](Command command) {
+  m_load_thread.Reset("GameList Tracker", [this](const Command& command) {
     switch (command.type)
     {
     case CommandType::LoadCache:
@@ -405,7 +405,7 @@ void GameTracker::LoadGame(const QString& path)
     if (game && !known)
       m_new_games.push_back(converted_path);
     if (game)
-      emit GameLoaded(std::move(game));
+      emit GameLoaded(game);
     if (cache_changed && !m_refresh_in_progress)
       m_cache.Save();
   }

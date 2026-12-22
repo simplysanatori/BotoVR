@@ -28,6 +28,9 @@ constexpr std::array<const char*, NUM_HOTKEYS> s_hotkey_labels{{
     _trans("Toggle Pause"),
     _trans("Stop"),
     _trans("Reset"),
+#ifdef ANDROID
+    _trans("Emulation Menu"),
+#endif
     _trans("Toggle Fullscreen"),
     _trans("Take Screenshot"),
     _trans("Exit"),
@@ -104,7 +107,8 @@ constexpr std::array<const char*, NUM_HOTKEYS> s_hotkey_labels{{
     _trans("Next Game Profile"),
     _trans("Previous Game Profile"),
 
-    _trans("Toggle Crop"),
+    _trans("Toggle Aspect Ratio Crop"),
+    _trans("Toggle Custom Crop"),
     _trans("Toggle Aspect Ratio"),
     _trans("Toggle Skip EFB Access"),
     _trans("Toggle EFB Copies"),
@@ -234,7 +238,6 @@ constexpr std::array<const char*, NUM_HOTKEYS> s_hotkey_labels{{
     _trans("Volume Down"),
     _trans("Volume Up"),
     _trans("Volume Toggle Mute"),
-      
     _trans("1x"),
     _trans("2x"),
     _trans("3x"),
@@ -356,14 +359,14 @@ constexpr std::array<HotkeyGroupInfo, NUM_HOTKEY_GROUPS> s_groups_info = {
      {_trans("Controller Profile 2"), HK_NEXT_WIIMOTE_PROFILE_2, HK_PREV_GAME_WIIMOTE_PROFILE_2},
      {_trans("Controller Profile 3"), HK_NEXT_WIIMOTE_PROFILE_3, HK_PREV_GAME_WIIMOTE_PROFILE_3},
      {_trans("Controller Profile 4"), HK_NEXT_WIIMOTE_PROFILE_4, HK_PREV_GAME_WIIMOTE_PROFILE_4},
-     {_trans("Graphics Toggles"), HK_TOGGLE_CROP, HK_TOGGLE_TEXTURES},
+     {_trans("Graphics Toggles"), HK_TOGGLE_CROP_TO_ASPECT_RATIO, HK_TOGGLE_TEXTURES},
      {_trans("VR"), HK_VR_TOGGLE_OPENXR, HK_VR_TOGGLE_IMMERSIVE_STEREO_SCREEN},
      {_trans("VR Shader"), HK_VR_SHADER_TOGGLE_HUNTING, HK_VR_SHADER_SAVE_OVERRIDE},
      {_trans("VR Texture"), HK_VR_TEXTURE_TOGGLE_HUNTING, HK_VR_TEXTURE_SAVE_OVERRIDE},
      {_trans("Internal Resolution"), HK_INCREASE_IR, HK_DECREASE_IR},
      {_trans("Freelook"), HK_FREELOOK_TOGGLE, HK_FREELOOK_TOGGLE},
      // i18n: Stereoscopic 3D
-     {_trans("3D"), HK_TOGGLE_STEREO_SBS, HK_TOGGLE_STEREO_ANAGLYPH},
+     {_trans("3D"), HK_TOGGLE_STEREO_SIDE_BY_SIDE, HK_TOGGLE_STEREO_ANAGLYPH},
      // i18n: Stereoscopic 3D
      {_trans("3D Depth"), HK_DECREASE_DEPTH, HK_INCREASE_CONVERGENCE},
      {_trans("Load State"), HK_LOAD_STATE_SLOT_1, HK_LOAD_STATE_SLOT_SELECTED},
@@ -454,22 +457,23 @@ void HotkeyManager::LoadDefaults(const ControllerInterface& ciface)
 {
   EmulatedController::LoadDefaults(ciface);
 
-  auto set_key_expression = [this](int index, const std::string& expression) {
-    m_keys[FindGroupByID(index)]
-        ->controls[GetIndexForGroup(FindGroupByID(index), index)]
-        ->control_ref->SetExpression(expression);
-  };
-
-  auto hotkey_string = [](std::vector<std::string> inputs) {
-    return fmt::format("@({})", fmt::join(inputs, "+"));
-  };
-
 #ifdef ENABLE_VR
   SetDefaultDevice("OpenXR/0/OpenXR Controller");
   // Holding View stops the game without one (Common/VR/PadFilter.h).
   // Steam Frame provides headset recentering at the OS/runtime level; leave the app hotkey unset.
   return;
 #endif
+
+  auto set_key_expression = [this](int index, const std::string& expression) {
+    m_keys[FindGroupByID(index)]
+        ->controls[GetIndexForGroup(FindGroupByID(index), index)]
+        ->control_ref->SetExpression(expression);
+  };
+
+#ifndef ANDROID
+  auto hotkey_string = [](std::vector<std::string> inputs) {
+    return fmt::format("@({})", fmt::join(inputs, "+"));
+  };
 
   // General hotkeys
   set_key_expression(HK_OPEN, hotkey_string({"Ctrl", "O"}));
@@ -541,8 +545,7 @@ void HotkeyManager::LoadDefaults(const ControllerInterface& ciface)
 
   // VR
   set_key_expression(HK_VR_RESET_POSITION, hotkey_string({"Shift", "R"}));
-
-#ifdef ANDROID
+#else
   // Default the "Return to Main Menu" hotkey to the left controller's Menu button.
   // The expression must be held for 3 s by HotkeyDispatcher before it fires.
   // Users can rebind it through Hotkey Settings -> Android.

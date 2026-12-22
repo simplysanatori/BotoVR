@@ -12,8 +12,12 @@ class ConfigStringChoice;
 class ConfigFloatSlider;
 class GraphicsPane;
 class QPushButton;
-class QLabel;
 class ToolTipPushButton;
+
+namespace QtUtils
+{
+class FixedSizeLabel;
+}  // namespace QtUtils
 
 namespace Config
 {
@@ -29,9 +33,6 @@ public:
   explicit EnhancementsWidget(GraphicsPane* gfx_pane);
 
 private:
-  template <typename T>
-  T ReadSetting(const Config::Info<T>& setting) const;
-
   void CreateWidgets();
   void ConnectWidgets();
   void AddDescriptions();
@@ -40,7 +41,6 @@ private:
   void UpdateAntialiasingOptions();
   void LoadPostProcessingShaders();
   void ShaderChanged();
-  void OnConfigChanged();
 
   void ConfigureColorCorrection();
   void ConfigurePostProcessingShader();

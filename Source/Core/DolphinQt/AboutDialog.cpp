@@ -7,6 +7,9 @@
 #include <QTextEdit>
 #include <QVBoxLayout>
 #include <QtGlobal>
+#ifdef HAVE_SDL3
+#include <SDL3/SDL_version.h>
+#endif
 
 #include "Common/Version.h"
 
@@ -15,6 +18,14 @@
 AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
 {
   setWindowTitle(tr("About Boto VR"));
+
+#ifdef HAVE_SDL3
+  const int sdl_version = SDL_GetVersion();
+  QString sdl_str = QString::fromStdString("%1.%2.%3")
+                        .arg(SDL_VERSIONNUM_MAJOR(sdl_version))
+                        .arg(SDL_VERSIONNUM_MINOR(sdl_version))
+                        .arg(SDL_VERSIONNUM_MICRO(sdl_version));
+#endif
 
   const QString text =
       QStringLiteral(R"(

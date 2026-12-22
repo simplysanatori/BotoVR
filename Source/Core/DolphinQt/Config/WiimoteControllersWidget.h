@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 
 #include <QWidget>
 
@@ -31,16 +32,14 @@ class WiimoteControllersWidget final : public QWidget
   Q_OBJECT
 public:
   explicit WiimoteControllersWidget(QWidget* parent);
-  ~WiimoteControllersWidget();
-
-  void UpdateBluetoothAvailableStatus();
+  ~WiimoteControllersWidget() override;
 
 private:
   void SaveSettings();
   void OnBluetoothPassthroughDeviceChanged(int index);
   void OnBluetoothPassthroughSyncPressed();
   void OnBluetoothPassthroughResetPressed();
-  void OnBluetoothAdapterRefreshComplete(const std::vector<USBUtils::DeviceInfo>& devices);
+  void OnBluetoothAdapterRefreshComplete(std::span<const USBUtils::DeviceInfo> devices);
   void OnWiimoteRefreshPressed();
   void OnWiimoteConfigure(size_t index);
   void StartBluetoothAdapterRefresh();
@@ -84,5 +83,4 @@ private:
   QLabel* m_extension_label = nullptr;
   QComboBox* m_extension_combo = nullptr;
 #endif
-  QLabel* m_bluetooth_unavailable;
 };

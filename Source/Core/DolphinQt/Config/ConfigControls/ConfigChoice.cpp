@@ -45,7 +45,7 @@ void ConfigChoiceU32::OnConfigChanged()
   setCurrentIndex(ReadValue(m_setting));
 }
 
-ConfigStringChoice::ConfigStringChoice(const std::vector<std::string>& options,
+ConfigStringChoice::ConfigStringChoice(std::span<const std::string> options,
                                        const Config::Info<std::string>& setting,
                                        Config::Layer* layer)
     : ConfigControl(setting.GetLocation(), layer), m_setting(setting), m_text_is_data(true)
@@ -57,16 +57,26 @@ ConfigStringChoice::ConfigStringChoice(const std::vector<std::string>& options,
   connect(this, &QComboBox::currentIndexChanged, this, &ConfigStringChoice::Update);
 }
 
-ConfigStringChoice::ConfigStringChoice(const std::vector<std::pair<QString, QString>>& options,
+ConfigStringChoice::ConfigStringChoice(std::span<const std::pair<QString, QString>> options,
                                        const Config::Info<std::string>& setting,
                                        Config::Layer* layer)
-    : ConfigControl(setting.GetLocation(), layer), m_setting(setting), m_text_is_data(false)
+    : ConfigControl(setting.GetLocation(), layer), m_setting(setting)
 {
+  SetOptions(options);
+  connect(this, &QComboBox::currentIndexChanged, this, &ConfigStringChoice::Update);
+}
+
+void ConfigStringChoice::SetOptions(std::span<const std::pair<QString, QString>> options)
+{
+  QSignalBlocker block{this};
+
+  m_text_is_data = false;
+
+  clear();
   for (const auto& [option_text, option_data] : options)
     addItem(option_text, option_data);
 
   Load();
-  connect(this, &QComboBox::currentIndexChanged, this, &ConfigStringChoice::Update);
 }
 
 void ConfigStringChoice::Update(int index)
@@ -91,7 +101,7 @@ void ConfigStringChoice::OnConfigChanged()
   Load();
 }
 
-ConfigComplexChoice::ConfigComplexChoice(const InfoVariant setting1, const InfoVariant setting2,
+ConfigComplexChoice::ConfigComplexChoice(const InfoVariant& setting1, const InfoVariant& setting2,
                                          Config::Layer* layer)
     : m_layer(layer), m_setting1(setting1), m_setting2(setting2)
 {

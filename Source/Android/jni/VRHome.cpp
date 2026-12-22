@@ -44,7 +44,6 @@
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/VRHome.h"
 #include "jni/AndroidCommon/AndroidCommon.h"
-#include "jni/Host.h"
 
 namespace
 {
@@ -53,7 +52,10 @@ constexpr u64 MAX_IMAGE_BYTES = 32 << 20;
 
 using GameList = std::vector<std::shared_ptr<const UICommon::GameFile>>;
 
-// Host thread only (the home's host jobs, under HostThreadLock).
+// The home's host jobs run on its own thread, its start and stop on the activity's.
+std::mutex s_host_mutex;
+
+// Host thread only (the home's host jobs, under s_host_mutex).
 class HomeGames
 {
 public:
@@ -339,7 +341,7 @@ JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_start(JNIEnv
                                                                           jobject activity)
 {
   {
-    HostThreadLock guard;
+    std::lock_guard guard(s_host_mutex);
     if (VR::Home::IsRunning() || !Core::IsUninitialized(Core::System::GetInstance()))
       return JNI_FALSE;
     JavaVM* vm = nullptr;
@@ -348,7 +350,7 @@ JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_start(JNIEnv
     SetHost();
   }
   return static_cast<jboolean>(VR::Home::Start([] {
-    HostThreadLock guard;
+    std::lock_guard guard(s_host_mutex);
     Core::HostDispatchJobs(Core::System::GetInstance());
   }));
 }
@@ -356,7 +358,7 @@ JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_start(JNIEnv
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_stop(JNIEnv* env, jclass)
 {
   VR::Home::Stop();
-  HostThreadLock guard;
+  std::lock_guard guard(s_host_mutex);
   ClearHost();
   VR::OpenXRManager::ClearAndroidAppInfo(env);
 }

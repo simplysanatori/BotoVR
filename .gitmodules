@@ -10,10 +10,6 @@
 	path = Externals/cpp-optparse/cpp-optparse
 	url = https://github.com/weisslj/cpp-optparse.git
 	shallow = true
-[submodule "Externals/cubeb/cubeb"]
-	path = Externals/cubeb/cubeb
-	url = https://github.com/mozilla/cubeb.git
-	shallow = true
 [submodule "Externals/curl/curl"]
 	path = Externals/curl/curl
 	url = https://github.com/curl/curl.git
@@ -57,10 +53,6 @@
 [submodule "Externals/lz4/lz4"]
 	path = Externals/lz4/lz4
 	url = https://github.com/lz4/lz4.git
-	shallow = true
-[submodule "Externals/mGBA/mgba"]
-	path = Externals/mGBA/mgba
-	url = https://github.com/mgba-emu/mgba.git
 	shallow = true
 [submodule "Externals/miniupnpc/miniupnp"]
 	path = Externals/miniupnpc/miniupnp

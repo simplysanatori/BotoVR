@@ -6,6 +6,7 @@
 #include <optional>
 
 #include <QString>
+#include <QTimerEvent>
 
 #include "DolphinQt/Config/ToolTipControls/BalloonTip.h"
 
@@ -25,6 +26,7 @@ public:
   void SetTitle(QString title) { m_title = std::move(title); }
 
   void SetDescription(QString description) { m_description = std::move(description); }
+  QString GetDescription() { return m_description; }
 
 private:
   void enterEvent(QEnterEvent* const event) override
@@ -57,15 +59,17 @@ private:
 
   void timerEvent(QTimerEvent* const event) override
   {
-    this->killTimer(*m_timer_id);
-    m_timer_id.reset();
+    if (m_timer_id == event->timerId())
+    {
+      this->killTimer(*m_timer_id);
+      m_timer_id.reset();
 
-    const QPoint target_position = this->parentWidget()->mapToGlobal(GetToolTipPosition());
-    const QRect target_widget_rect_global(this->mapToGlobal(this->rect().topLeft()),
-                                          this->rect().size());
-    BalloonTip::ShowBalloon(m_title, m_description, target_position, target_widget_rect_global,
-                            this, BalloonTip::ShowArrow::No);
-
+      const QPoint target_position = this->parentWidget()->mapToGlobal(GetToolTipPosition());
+      const QRect target_widget_rect_global(this->mapToGlobal(this->rect().topLeft()),
+                                            this->rect().size());
+      BalloonTip::ShowBalloon(m_title, m_description, target_position, target_widget_rect_global,
+                              this, BalloonTip::ShowArrow::No);
+    }
     Derived::timerEvent(event);
   }
 

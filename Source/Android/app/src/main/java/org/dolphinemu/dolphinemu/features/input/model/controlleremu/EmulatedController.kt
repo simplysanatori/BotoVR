@@ -59,6 +59,9 @@ class EmulatedController private constructor(private val pointer: Long) : Contro
         external fun getHotkeys(): EmulatedController
 
         @JvmStatic
+        external fun getSupportedHotkeyIndices(): IntArray
+
+        @JvmStatic
         external fun getWiimoteAttachment(
             controllerIndex: Int,
             attachmentIndex: Int

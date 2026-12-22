@@ -22,6 +22,8 @@ extern const Info<bool> RA_LEADERBOARD_TRACKER_ENABLED;
 extern const Info<bool> RA_CHALLENGE_INDICATORS_ENABLED;
 extern const Info<bool> RA_DISCORD_PRESENCE_ENABLED;
 extern const Info<bool> RA_PROGRESS_ENABLED;
+extern const Info<bool> RA_SOUND_ENABLED;
+extern const Info<int> RA_RICH_PRESENCE_INTERVAL;
 // Boto VR's pop-ups in the headset.
 extern const Info<bool> RA_POPUPS_ENABLED;
 // 0 to 6: Top Left, Top Middle, Top Right, Centre, Bottom Left, Bottom Middle, Bottom Right.

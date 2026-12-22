@@ -6,10 +6,10 @@
 #include <cstddef>
 #include <map>
 #include <optional>
-
-#include <rangeset/rangesizeset.h>
+#include <vector>
 
 #include "Common/Arm64Emitter.h"
+#include "Common/RangeSizeSet.h"
 
 #include "Core/PowerPC/JitArm64/JitArm64Cache.h"
 #include "Core/PowerPC/JitArm64/JitArm64_RegCache.h"
@@ -31,7 +31,7 @@ public:
   JitArm64& operator=(JitArm64&&) = delete;
   ~JitArm64() override;
 
-  void Init() override;
+  [[nodiscard]] bool Init() override;
   void Shutdown() override;
 
   JitCommon::ConstantPropagation& GetConstantPropagation() { return m_constant_propagation; }
@@ -143,7 +143,6 @@ public:
   void lmw(UGeckoInstruction inst);
   void stmw(UGeckoInstruction inst);
   void dcbx(UGeckoInstruction inst);
-  void dcbt(UGeckoInstruction inst);
   void dcbz(UGeckoInstruction inst);
   void eieio(UGeckoInstruction inst);
 
@@ -194,7 +193,8 @@ public:
 protected:
   struct FastmemArea
   {
-    const u8* fast_access_code;
+    u8* fast_access_start;
+    u8* fast_access_end;
     const u8* slow_access_code;
   };
 
@@ -390,8 +390,18 @@ protected:
   void SetFPRFIfNeeded(bool single, Arm64Gen::ARM64Reg reg);
   void Force25BitPrecision(Arm64Gen::ARM64Reg output, Arm64Gen::ARM64Reg input);
 
-  // <Fast path fault location, slow path handler location>
-  std::map<const u8*, FastmemArea> m_fault_to_handler{};
+  // The keys store the entry point of a block. Lookups find the currently running block through
+  // lower_bound (which is why the comparison is std::greater), and then linearly search the vector
+  // for the specific address.
+  //
+  // Because the total number of entries is in the 100s of thousands, and std::map is inefficient,
+  // this improves performance mostly by allowing to batch insert all the info for each block. (Even
+  // a better ordered map like b-trees would probably benefit.)
+  //
+  // Note that this would have had to be an ordered structure even without this optimization (to
+  // erase the entries when a block is destroyed).
+  std::map<const u8*, std::vector<FastmemArea>, std::greater<const u8*>> m_fault_to_handler;
+  std::vector<FastmemArea> m_fault_to_handler_temp;
   Arm64GPRCache gpr;
   Arm64FPRCache fpr;
 
@@ -431,10 +441,10 @@ protected:
   u8* m_near_code_end = nullptr;
   bool m_near_code_write_failed = false;
 
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_near_0;
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_near_1;
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_far_0;
-  HyoutaUtilities::RangeSizeSet<u8*> m_free_ranges_far_1;
+  Common::RangeSizeSet<u8*> m_free_ranges_near_0;
+  Common::RangeSizeSet<u8*> m_free_ranges_near_1;
+  Common::RangeSizeSet<u8*> m_free_ranges_far_0;
+  Common::RangeSizeSet<u8*> m_free_ranges_far_1;
 
   std::unique_ptr<HostDisassembler> m_disassembler;
 };
