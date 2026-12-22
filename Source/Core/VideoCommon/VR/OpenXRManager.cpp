@@ -35,7 +35,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <ranges>
+#include <string>
 #include <thread>
 #if defined(ANDROID)
 #include <android/log.h>
@@ -512,8 +514,27 @@ OpenXRManager::~OpenXRManager()
     xrDestroyInstance(m_instance);
 }
 
+namespace
+{
+std::mutex s_start_error_mutex;
+std::string s_start_error;
+
+void SetStartError(std::string error)
+{
+  std::lock_guard lock(s_start_error_mutex);
+  s_start_error = std::move(error);
+}
+}  // namespace
+
+std::string OpenXRManager::GetStartError()
+{
+  std::lock_guard lock(s_start_error_mutex);
+  return s_start_error;
+}
+
 bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensions)
 {
+  SetStartError({});
 #if defined(ANDROID)
   if (!EnsureAndroidOpenXRLoaderInitialized())
     return false;
@@ -529,7 +550,16 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
 
   // Enumerate and verify extensions.
   uint32_t ext_count = 0;
-  xrEnumerateInstanceExtensionProperties(nullptr, 0, &ext_count, nullptr);
+  const XrResult ext_result =
+      xrEnumerateInstanceExtensionProperties(nullptr, 0, &ext_count, nullptr);
+  if (XR_FAILED(ext_result))
+  {
+    // The loader found no active runtime, or could not load it.
+    ERROR_LOG_FMT(OPENXR, "OpenXR: xrEnumerateInstanceExtensionProperties failed ({}).",
+                  static_cast<int>(ext_result));
+    SetStartError("No OpenXR runtime was found.");
+    return false;
+  }
   std::vector<XrExtensionProperties> exts(ext_count, {XR_TYPE_EXTENSION_PROPERTIES});
   xrEnumerateInstanceExtensionProperties(nullptr, ext_count, &ext_count, exts.data());
   for (const auto& ext : exts)
@@ -672,6 +702,7 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
     ERROR_LOG_FMT(OPENXR,
                   "OpenXR: xrCreateInstance failed ({}).",
                   static_cast<int>(result));
+    SetStartError("The OpenXR runtime did not start.");
     return false;
   }
 
@@ -1040,6 +1071,7 @@ bool OpenXRManager::InitializeSystem()
     ERROR_LOG_FMT(OPENXR,
                   "OpenXR: xrGetSystem failed ({}). Is a headset connected?",
                   static_cast<int>(result));
+    SetStartError("No headset was found.");
     return false;
   }
 

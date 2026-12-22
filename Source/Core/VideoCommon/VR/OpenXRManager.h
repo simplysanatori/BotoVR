@@ -186,6 +186,10 @@ public:
   bool RequestPerformanceHint();
 #endif
 
+  // Why the last start failed, as a sentence; empty when it did not, or for another reason. Any
+  // thread.
+  static std::string GetStartError();
+
   // Step 1: Create XrInstance.
   // extra_extensions must include the graphics API extension (e.g. XR_KHR_D3D11_ENABLE_EXTENSION_NAME).
   bool CreateInstance(const std::vector<const char*>& extra_extensions = {});
