@@ -197,7 +197,7 @@ void AutoUpdateChecker::CheckForUpdate(std::string_view update_track,
   if (s_update_triggered)
   {
     if (check_type == CheckType::Manual)
-      SuccessAlertFmtT("A Dolphin update is already scheduled for the next time it closes.");
+      SuccessAlertFmtT("A Boto VR update is already scheduled for the next time it closes.");
 
     return;
   }

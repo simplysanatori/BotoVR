@@ -277,7 +277,7 @@ void AdvancedPane::CreateLayout()
 
   m_ram_override_checkbox->SetDescription(
       tr("Sets the amount of RAM in the emulated console to the values provided.<br><br>"
-         "<b>WARNING</b>: Enabling this will completely break many games. By default, Dolphin "
+         "<b>WARNING</b>: Enabling this will completely break many games. By default, Boto VR "
          "determines what value is required based on the game information."
          "<br><br><dolphin_emphasis>If unsure, leave this unchecked.</dolphin_emphasis>"));
 

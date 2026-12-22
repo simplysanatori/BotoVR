@@ -46,6 +46,12 @@ import org.dolphinemu.dolphinemu.features.settings.model.BooleanSetting
 import org.dolphinemu.dolphinemu.features.settings.model.FloatSetting
 import org.dolphinemu.dolphinemu.features.settings.model.IntSetting
 import org.dolphinemu.dolphinemu.features.settings.model.PostProcessing
+import org.dolphinemu.dolphinemu.features.settings.model.QuestGameOverrideEnabledSetting
+import org.dolphinemu.dolphinemu.features.settings.model.QuestGameOverrideSettings
+import org.dolphinemu.dolphinemu.features.settings.model.QuestGameVrConfigBooleanSetting
+import org.dolphinemu.dolphinemu.features.settings.model.QuestGameVrConfigFloatSetting
+import org.dolphinemu.dolphinemu.features.settings.model.QuestGameVrConfigIntSetting
+import org.dolphinemu.dolphinemu.features.settings.model.QuestVrSettings
 import org.dolphinemu.dolphinemu.features.settings.model.ScaledIntSetting
 import org.dolphinemu.dolphinemu.features.settings.model.Settings
 import org.dolphinemu.dolphinemu.features.settings.model.StringSetting
@@ -73,6 +79,7 @@ import org.dolphinemu.dolphinemu.utils.BooleanSupplier
 import org.dolphinemu.dolphinemu.utils.EGLHelper
 import org.dolphinemu.dolphinemu.utils.GpuDriverHelper
 import org.dolphinemu.dolphinemu.utils.GpuDriverInstallResult
+import org.dolphinemu.dolphinemu.utils.Log
 import org.dolphinemu.dolphinemu.utils.ThemeHelper
 import org.dolphinemu.dolphinemu.utils.ThreadUtil
 import org.dolphinemu.dolphinemu.utils.WiiUtils
