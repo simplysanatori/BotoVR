@@ -604,3 +604,14 @@ TEST(VRFrameRegion, PanesCopiedOnAlternateFramesAreRenderTargets)
     VR::NotifyVRXFBCopyRegion(0, 0, 608, 456);
   }
 }
+
+TEST(VRVideoConfig, TheHeadsetsStereoModeIsValid)
+{
+  const bool geometry_shaders = g_backend_info.bSupportsGeometryShaders;
+  g_backend_info.bSupportsGeometryShaders = true;
+  VideoConfig config;
+  config.stereo_mode = StereoMode::OpenXR;
+  config.VerifyValidity();
+  EXPECT_EQ(config.stereo_mode, StereoMode::OpenXR);
+  g_backend_info.bSupportsGeometryShaders = geometry_shaders;
+}

@@ -449,7 +449,7 @@ void VideoConfig::VerifyValidity()
   if (!Common::Contains(g_backend_info.AAModes, iMultisamples))
     iMultisamples = 1;
 
-  if (stereo_mode < StereoMode::Off || stereo_mode > StereoMode::Passive)
+  if (stereo_mode < StereoMode::Off || stereo_mode > StereoMode::OpenXR)
   {
     ERROR_LOG_FMT(VIDEO, "Invalid stereo mode: {}", std::to_underlying(stereo_mode));
     stereo_mode = StereoMode::Off;
