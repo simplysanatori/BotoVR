@@ -40,6 +40,9 @@ public:
   // Vertical offset in meters.
   ControlState GetVerticalOffset() const;
 
+  // Whether the vertical offset and the total yaw and pitch are the defaults.
+  bool HasDefaultGeometry() const;
+
   // An input override function may also supply the pointer's geometry in place of the settings
   // (an absolute pointer, such as the VR controllers' aim): meters and radians.
   static constexpr const char* VERTICAL_OFFSET_OVERRIDE = "Vertical Offset";

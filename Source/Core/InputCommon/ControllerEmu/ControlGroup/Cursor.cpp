@@ -19,6 +19,13 @@
 
 namespace ControllerEmu
 {
+namespace
+{
+constexpr double DEFAULT_VERTICAL_OFFSET = 10;
+constexpr double DEFAULT_TOTAL_YAW = 25;
+constexpr double DEFAULT_TOTAL_PITCH = 20;
+}  // namespace
+
 Cursor::Cursor(std::string name_, std::string ui_name_)
     : ReshapableInput(std::move(name_), std::move(ui_name_), GroupType::Cursor),
       m_last_update(Clock::now())
@@ -38,7 +45,7 @@ Cursor::Cursor(std::string name_, std::string ui_name_)
              {_trans("Vertical Offset"),
               // i18n: The symbol/abbreviation for centimeters.
               _trans("cm")},
-             10, -100, 100);
+             DEFAULT_VERTICAL_OFFSET, -100, 100);
 
   AddSetting(&m_yaw_setting,
              // i18n: Refers to an amount of rotational movement about the "yaw" axis.
@@ -47,7 +54,7 @@ Cursor::Cursor(std::string name_, std::string ui_name_)
               _trans("°"),
               // i18n: Refers to emulated wii remote movements.
               _trans("Total rotation about the yaw axis.")},
-             25, 0, 360);
+             DEFAULT_TOTAL_YAW, 0, 360);
 
   AddSetting(&m_pitch_setting,
              // i18n: Refers to an amount of rotational movement about the "pitch" axis.
@@ -56,7 +63,7 @@ Cursor::Cursor(std::string name_, std::string ui_name_)
               _trans("°"),
               // i18n: Refers to emulated wii remote movements.
                _trans("Total rotation about the pitch axis.")},
-             20, 0, 360);
+             DEFAULT_TOTAL_PITCH, 0, 360);
 
   AddSetting(&m_sensitivity_setting,
              {_trans("Pointer Sensitivity"),
@@ -215,6 +222,13 @@ ControlState Cursor::GetTotalPitch() const
 ControlState Cursor::GetVerticalOffset() const
 {
   return m_vertical_offset_setting.GetValue() / 100;
+}
+
+bool Cursor::HasDefaultGeometry() const
+{
+  return m_vertical_offset_setting.GetValue() == DEFAULT_VERTICAL_OFFSET &&
+         m_yaw_setting.GetValue() == DEFAULT_TOTAL_YAW &&
+         m_pitch_setting.GetValue() == DEFAULT_TOTAL_PITCH;
 }
 
 ControlState Cursor::GetDistanceSensitivity() const
