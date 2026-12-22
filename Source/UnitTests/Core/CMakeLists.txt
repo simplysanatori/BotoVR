@@ -30,6 +30,7 @@ if(ENABLE_VR)
   add_dolphin_test(FirstPersonPatchTest VRPatch/FirstPersonPatchTest.cpp)
   add_dolphin_test(FrameRatePatchTest VRPatch/FrameRatePatchTest.cpp)
   add_dolphin_test(MetroidStatePatchTest VRPatch/MetroidStatePatchTest.cpp)
+  add_dolphin_test(KartPatchTest VRPatch/KartPatchTest.cpp)
 endif()
 
 add_dolphin_test(DSPAcceleratorTest DSP/DSPAcceleratorTest.cpp)
