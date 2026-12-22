@@ -615,6 +615,10 @@ std::vector<SettingRow> MakeImmersiveRows()
                       FormatMeters),
            SettingStore::VRFile, DISPLAY),
       "Moves the camera up or down.");
+  rows.push_back(With(MakeRow(CameraAnchor, SECTION, RowKind::Switch, "Camera Anchor",
+                              "Puts the camera on something in the game, for example a character's "
+                              "head. Only in games with an anchor set up."),
+                      SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeChoice(HeadTracking, SECTION, RowKind::Dropdown, "Head Tracking",
                                  "Which head movements move the camera.",
                                  {{"Turn and Move", ToNumber(OpenXRTrackingMode::Full6DoF)},
@@ -630,6 +634,9 @@ std::vector<SettingRow> MakeImmersiveRows()
       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(RemoveBars, SECTION, RowKind::Switch, "Remove Cinematic Bars",
                               "Removes the black bars at the top and bottom."),
+                      SettingStore::VRFile, DISPLAY));
+  rows.push_back(With(MakeRow(ScreenWhileZoomed, SECTION, RowKind::Switch, "Screen While Zoomed",
+                              "Shows the game on a screen while it zooms in, as through a scope."),
                       SettingStore::VRFile, DISPLAY));
   rows.push_back(With(MakeRow(DolphinXRRenderFixes, SECTION, RowKind::Switch,
                               "dolphinXR Rendering Fixes",
@@ -1051,9 +1058,11 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::CameraForward, Config::GFX_VR_CAMERA_FORWARD),
       Bind(SettingId::CameraHeightOn, Config::GFX_VR_ENABLE_CAMERA_HEIGHT),
       Bind(SettingId::CameraHeight, Config::GFX_VR_CAMERA_HEIGHT),
+      Bind(SettingId::CameraAnchor, Config::GFX_VR_ENABLE_CAMERA_ANCHOR),
       Bind(SettingId::HeadTracking, Config::GFX_VR_TRACKING_MODE),
       Bind(SettingId::HudLayerSeparation, Config::GFX_VR_HUD_THICKNESS),
       Bind(SettingId::RemoveBars, Config::GFX_VR_REMOVE_BARS),
+      Bind(SettingId::ScreenWhileZoomed, Config::GFX_VR_SCREEN_WHILE_ZOOMED),
       Bind(SettingId::DolphinXRRenderFixes, Config::GFX_VR_DOLPHINXR_RENDER_FIXES),
       Bind(SettingId::HeadCPUCull, Config::GFX_VR_HEAD_CPU_CULL),
       Bind(SettingId::WiimoteMotionModel, Config::GFX_VR_WIIMOTE_MOTION_MODEL),

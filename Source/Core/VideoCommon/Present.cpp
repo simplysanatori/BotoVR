@@ -30,6 +30,7 @@
 #include "Common/Logging/Log.h"
 #include "Common/Timer.h"
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/VRFrameRegion.h"
 #endif
 
 std::unique_ptr<VideoCommon::Presenter> g_presenter;
@@ -1205,6 +1206,14 @@ bool Presenter::SubmitOpenXRFrameFromCurrentSource(const AbstractTexture* source
       return sc->SubmitStereoFlatFrame();
     }
 
+    // A frame without eye images, or one the game zooms in for: on the panel, as a flat screen's.
+    // The pacing thread shows it until a frame with eye images is published.
+    if (source_texture && m_openxr_panel.IsOnPanel() && sc->SupportsFlatScreen())
+    {
+      BlitCurrentSourceToOpenXRFlat(source_texture, source_rc);
+      return sc->SubmitFlatFrame();
+    }
+
     if (blit_source)
       BlitCurrentSourceToOpenXREyes(source_texture, source_rc);
     return sc->SubmitFrame();
@@ -1364,6 +1373,24 @@ void Presenter::Present(PresentInfo* present_info)
       vr_frame_started && present_info != nullptr &&
       present_info->reason == PresentInfo::PresentReason::VideoInterfaceDuplicate &&
       VR::g_openxr && VR::g_openxr->IsFrameThreadActive();
+
+  if (vr_frame_started && present_info != nullptr && m_xfb_entry &&
+      g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
+      present_info->reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
+  {
+    const bool was_on_panel = m_openxr_panel.IsOnPanel();
+    const bool two_layers = m_xfb_entry->texture->GetLayers() >= 2;
+    m_openxr_panel.OnFrame(
+        two_layers, Core::System::GetInstance().GetGeometryShaderManager().EndSceneZoomFrame());
+    VR::SetVRNativeFrames(m_openxr_panel.IsDrawnNatively());
+    if (m_openxr_panel.IsOnPanel() != was_on_panel)
+    {
+      INFO_LOG_FMT(OPENXR, "OpenXR: {}",
+                   was_on_panel ? "back from the panel to both eyes' images" :
+                   two_layers   ? "the game zooms in: on the panel" :
+                                  "the game's frames have one layer: on the panel");
+    }
+  }
 #endif
 #ifndef ENABLE_VR
   constexpr bool openxr_direct_to_hmd = false;
@@ -1385,7 +1412,7 @@ void Presenter::Present(PresentInfo* present_info)
   }
 #ifdef ENABLE_VR
   else if (openxr_direct_to_hmd && vr_frame_started && m_xfb_entry && !IsOpenXRFlat() &&
-           !IsOpenXRStereoScreen() && !vr_skip_duplicate_publish)
+           !IsOpenXRStereoScreen() && !m_openxr_panel.IsOnPanel() && !vr_skip_duplicate_publish)
   {
     // Stereo direct-to-HMD path. Flat and stereo-screen modes blit at submit time
     // (SubmitOpenXRFrameFromCurrentSource) instead, so they are skipped here.
@@ -1525,6 +1552,10 @@ void Presenter::DoState(PointerWrap& p)
   // If we're loading and there is a last XFB, re-display it.
   if (p.IsReadMode() && m_last_xfb_stride != 0)
   {
+#ifdef ENABLE_VR
+    m_openxr_panel.OnStateLoaded();
+    VR::SetVRNativeFrames(false);
+#endif
     // This technically counts as the end of the frame
     GetVideoEvents().after_frame_event.Trigger(Core::System::GetInstance());
 

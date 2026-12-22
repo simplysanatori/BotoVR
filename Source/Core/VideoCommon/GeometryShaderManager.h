@@ -12,6 +12,7 @@
 
 #include "Common/CommonTypes.h"
 #include "VideoCommon/ConstantManager.h"
+#include "VideoCommon/VR/FlatPanelFrames.h"
 #include "VideoCommon/VR/FrameUI/window_parallax.h"
 
 class DrawDepthSource;
@@ -101,6 +102,8 @@ public:
   // A game frame ended (its XFB copy, in FIFO order): the next eye rows read the game camera's
   // pitch again (OpenXRManager::LatchGameCameraPitch).
   void InvalidateVRGameCameraPitch();
+  // The game's frame is complete: whether its camera is zoomed in (GFX_VR_SCREEN_WHILE_ZOOMED).
+  bool EndSceneZoomFrame();
 
   // VR head-cone CPU culling projection for the current pose at the base world scale (see
   // OpenXRManager::GetHeadCullProjection), built together with the eye rows that draws at that
@@ -230,6 +233,7 @@ private:
   bool m_vr_pose_needs_refresh = true;
   // The game camera's pitch is read once per game frame, whatever rebuilds the rows in between.
   bool m_vr_camera_pitch_needs_latch = true;
+  VR::SceneZoom m_vr_scene_zoom;
 
   // Shared reference depth for the headlocked perspective HUD (-3) path.  Stable body layers choose
   // the next frame's anchor; all coherent draws in a frame reuse one anchor so they share ONE

@@ -335,6 +335,8 @@ extern const Info<bool> GFX_VR_SKIP_BACKGROUND_FILL;
 // dolphinXR's Immersive rendering fixes (projection Y flip, far-depth clear, displaced scenes,
 // scissor-aware viewport classes, XFB copy fallbacks, eye-row cache, Prime 2 load rules).
 extern const Info<bool> GFX_VR_DOLPHINXR_RENDER_FIXES;
+// Immersive: while the game zooms in, as through a scope, its frames are on the virtual screen.
+extern const Info<bool> GFX_VR_SCREEN_WHILE_ZOOMED;
 extern const Info<bool> GFX_VR_METROID_THERMAL_VISOR_FIX;
 extern const Info<bool> GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX;
 extern const Info<bool> GFX_VR_PASSTHROUGH;

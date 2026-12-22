@@ -349,6 +349,9 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_HEAD_CPU_CULL.GetLocation(),
        {tr("Head-Cone CPU Culling"),
         tr("Leaves out what is outside your headset's view, so there is less to draw.")}},
+      {Config::GFX_VR_SCREEN_WHILE_ZOOMED.GetLocation(),
+       {tr("Screen While Zoomed"),
+        tr("Shows the game on a screen while it zooms in, as through a scope.")}},
       {Config::GFX_VR_DOLPHINXR_RENDER_FIXES.GetLocation(),
        {tr("dolphinXR Rendering Fixes"),
         tr("dolphinXR's fixes for games drawn upside down, with far depth, a moved scene or "
@@ -742,6 +745,7 @@ void VRSettingsPage::AddImmersive()
             [](float value) { return QString::asprintf("%.2f", value); });
   AddBool(layout, Immersive, Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR);
   AddBool(layout, Immersive, Config::GFX_VR_REMOVE_BARS);
+  AddBool(layout, Immersive, Config::GFX_VR_SCREEN_WHILE_ZOOMED);
 }
 
 void VRSettingsPage::AddHeadset()
@@ -1418,6 +1422,7 @@ void VRPane::ResetSettings()
         Config::GFX_VR_ENABLE_CAMERA_HEIGHT, Config::GFX_VR_CAMERA_HEIGHT,
         Config::GFX_VR_ENABLE_CAMERA_ANCHOR, Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING,
         Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR, Config::GFX_VR_REMOVE_BARS,
+        Config::GFX_VR_SCREEN_WHILE_ZOOMED,
         Config::GFX_VR_WIIMOTE_MOTION_MODEL, Config::GFX_VR_WIIMOTE_MOTION_PITCH);
 
   // Headset

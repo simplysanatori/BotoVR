@@ -254,6 +254,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("DetectSkybox", Config::GFX_VR_DETECT_SKYBOX);
   ClearAppliedVRSetting("SkipBackgroundFill", Config::GFX_VR_SKIP_BACKGROUND_FILL);
   ClearAppliedVRSetting("DolphinXRRenderFixes", Config::GFX_VR_DOLPHINXR_RENDER_FIXES);
+  ClearAppliedVRSetting("ScreenWhileZoomed", Config::GFX_VR_SCREEN_WHILE_ZOOMED);
   ClearAppliedVRSetting("MetroidThermalVisorFix", Config::GFX_VR_METROID_THERMAL_VISOR_FIX);
   ClearAppliedVRSetting("MetroidD3DThermalPaletteFix",
                         Config::GFX_VR_METROID_D3D_THERMAL_PALETTE_FIX);
@@ -390,6 +391,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "DetectSkybox", Config::GFX_VR_DETECT_SKYBOX);
   ApplyVRSetting(values, "SkipBackgroundFill", Config::GFX_VR_SKIP_BACKGROUND_FILL);
   ApplyVRSetting(values, "DolphinXRRenderFixes", Config::GFX_VR_DOLPHINXR_RENDER_FIXES);
+  ApplyVRSetting(values, "ScreenWhileZoomed", Config::GFX_VR_SCREEN_WHILE_ZOOMED);
   const bool has_d3d_thermal_palette_fix =
       values.find("MetroidD3DThermalPaletteFix") != values.end();
   ApplyVRSetting(values, "MetroidThermalVisorFix", Config::GFX_VR_METROID_THERMAL_VISOR_FIX);

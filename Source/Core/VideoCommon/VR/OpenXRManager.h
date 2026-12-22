@@ -349,6 +349,9 @@ public:
   // As it is shown now; not visible in Immersive VR. Its curve_radius is above 0 when it is curved
   // (Screen Curve): its width is then along the arc.
   FrameXr::Input::PanelQuad GetScreenQuad() const;
+  // Immersive's virtual screen in the reference space, as GeometryShaderManager has it in the game's
+  // view (video thread).
+  FrameXr::Input::Posef GetVirtualScreenPose() const;
   // Each eye's shift at infinity for natural 3D on that screen, in NDC: there the two pictures are
   // the eyes' own distance apart. Any thread.
   float GetNaturalScreenShift() const;

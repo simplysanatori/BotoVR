@@ -363,6 +363,7 @@ void VideoConfig::Refresh()
   vr_ortho_scissor_fix = Config::Get(Config::GFX_VR_ORTHO_SCISSOR_FIX);
   vr_detect_skybox = Config::Get(Config::GFX_VR_DETECT_SKYBOX);
   vr_skip_background_fill = Config::Get(Config::GFX_VR_SKIP_BACKGROUND_FILL);
+  vr_screen_while_zoomed = Config::Get(Config::GFX_VR_SCREEN_WHILE_ZOOMED);
   vr_dolphinxr_render_fixes = Config::Get(Config::GFX_VR_DOLPHINXR_RENDER_FIXES);
   vr_metroid_thermal_visor_fix = Config::Get(Config::GFX_VR_METROID_THERMAL_VISOR_FIX);
   vr_metroid_d3d_thermal_palette_fix =

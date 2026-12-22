@@ -4114,6 +4114,27 @@ std::optional<std::array<FrameXr::Vis::EyeFov, 2>> OpenXRManager::LocateEyes() c
   return eyes;
 }
 
+FrameXr::Input::Posef OpenXRManager::GetVirtualScreenPose() const
+{
+  // The game's view space has its origin at the home position, raised by the camera height and moved
+  // back by Camera Forward, with the reference space's axes; a tracking mode that pins the head moves
+  // the view with it. The virtual screen is centred vr_screen_distance in front, facing back.
+  const std::array<XREyeView, 2> adjusted = GetTrackingAdjustedEyeViews();
+  XrVector3f position = m_home_position;
+  for (u32 eye = 0; eye < 2; ++eye)
+  {
+    position.x += 0.5f * (m_eye_views[eye].pose.position.x - adjusted[eye].pose.position.x);
+    position.y += 0.5f * (m_eye_views[eye].pose.position.y - adjusted[eye].pose.position.y);
+    position.z += 0.5f * (m_eye_views[eye].pose.position.z - adjusted[eye].pose.position.z);
+  }
+  if (g_ActiveConfig.vr_enable_camera_height)
+    position.y -= g_ActiveConfig.vr_camera_height;
+  if (g_ActiveConfig.vr_enable_camera_forward)
+    position.z += g_ActiveConfig.vr_camera_forward;
+  position.z -= g_ActiveConfig.vr_screen_distance;
+  return {{0.0f, 0.0f, 0.0f, 1.0f}, {position.x, position.y, position.z}};
+}
+
 FrameXr::Input::PanelQuad OpenXRManager::GetScreenQuad() const
 {
   const UI::ScreenPlacement placement = GetScreenPlacement();
@@ -4214,7 +4235,15 @@ bool OpenXRManager::SubmitFlatQuadFrame(XrSwapchain swapchain, uint32_t width, u
   m_flat_quad_layer.layerFlags = 0;
   m_flat_quad_layer.space = m_reference_space;
   m_flat_quad_layer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
-  const FrameXr::Input::PanelQuad screen = GetScreenQuad();
+  FrameXr::Input::PanelQuad screen = GetScreenQuad();
+  if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR)
+  {
+    // Immersive's frames for the panel (Presenter): where its virtual screen has the game's 2D.
+    screen.pose = GetVirtualScreenPose();
+    screen.height_m = g_ActiveConfig.vr_screen_size;
+    screen.width_m = screen.height_m * m_flat_screen_aspect.load(std::memory_order_relaxed);
+    screen.curve_radius = 0.0f;
+  }
   PlaceScreenLayer(screen, &m_flat_quad_layer);
   m_flat_quad_layer.subImage.swapchain = swapchain;
   m_flat_quad_layer.subImage.imageArrayIndex = 0;

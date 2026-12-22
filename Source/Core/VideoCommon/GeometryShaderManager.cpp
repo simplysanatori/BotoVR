@@ -339,6 +339,14 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
 
           if (perspective)
           {
+            // (A small viewport is a picture in the picture, or a map.)
+            if (g_ActiveConfig.vr_screen_while_zoomed &&
+                std::fabs(xfmem.viewport.wd) * 2.0f >= EFB_WIDTH * 0.5f &&
+                std::fabs(xfmem.viewport.ht) * 2.0f >= EFB_HEIGHT * 0.5f)
+            {
+              m_vr_scene_zoom.AddDraw(std::fabs(xfmem.projection.rawProjection[2]));
+            }
+
             // Detect if the game's projection flips the X axis (e.g. mirror mode in
             // Mario Kart).  The VR GS path replaces the game's projection entirely with
             // the VR eye projection, which always has a positive X scale.  If the game's
@@ -496,6 +504,11 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
           constants.stereoparams[3] = vr_stereo_override;
           vr_stereo_override = std::numeric_limits<float>::quiet_NaN();
         }
+
+        // A frame for the panel (VR::IsVRNativeFrames): every draw as the console draws it, both
+        // layers alike.
+        if (VR::IsVRNativeFrames())
+          constants.stereoparams[3] = 0.0f;
 
         // An orthographic pane on the virtual screen: its NDC spans its viewport only. The pane
         // clip is exact where the shaders apply it (the multiview VS); the scissor
@@ -980,6 +993,14 @@ GeometryShaderManager::GetVRScreenRectInEyes(const std::array<float, 4>& rect)
 #else
   return std::nullopt;
 #endif
+}
+
+bool GeometryShaderManager::EndSceneZoomFrame()
+{
+  if (g_ActiveConfig.vr_screen_while_zoomed)
+    return m_vr_scene_zoom.EndFrame();
+  m_vr_scene_zoom.Reset();
+  return false;
 }
 
 void GeometryShaderManager::InvalidateVRGameCameraPitch()
