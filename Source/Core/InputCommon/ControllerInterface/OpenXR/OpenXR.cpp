@@ -11,6 +11,7 @@
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -735,7 +736,7 @@ private:
     {
       const auto& motion = m_device.GetMotionState(m_hand);
       constexpr float accel_scale = float(MathUtil::GRAVITY_ACCELERATION);
-      constexpr float gyro_scale = float(MathUtil::PI);
+      constexpr float gyro_scale = std::numbers::pi_v<float>;
 
       const auto normalize = [](float value, float scale) -> ControlState {
         return std::clamp<ControlState>(value / scale, 0.0, 1.0);

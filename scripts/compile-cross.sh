@@ -45,7 +45,6 @@ mkdir -p "$CCACHE_DIR"
       -DCMAKE_C_COMPILER_LAUNCHER=ccache \
       -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
       -DENABLE_LTO=ON \
-      -DENABLE_ALSA=OFF \
       -DENABLE_SDL=ON \
       -DENABLE_EVDEV=ON \
       -DENABLE_VR=ON \

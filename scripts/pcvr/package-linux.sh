@@ -17,7 +17,7 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/botovr-pack.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 BIN="$BUILD/Binaries"
-[[ -x "$BIN/botovr" ]] || { echo "no $BIN/botovr: build it with LINUX_LOCAL_DEV=ON" >&2; exit 1; }
+[[ -x "$BIN/botovr" ]] || { echo "no $BIN/botovr: run scripts/pcvr/build-linux.sh first" >&2; exit 1; }
 
 APPDIR="$WORK/AppDir"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
@@ -25,7 +25,7 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
 for exe in botovr botovr-nogui botovr-tool; do
   if [[ -x "$BIN/$exe" ]]; then install -m755 "$BIN/$exe" "$APPDIR/usr/bin/"; fi
 done
-# LINUX_LOCAL_DEV: Sys/ beside the program.
+# Sys/ beside the program.
 cp -rL "$ROOT/Data/Sys" "$APPDIR/usr/bin/Sys"
 cp "$ROOT/COPYING" "$APPDIR/usr/share/doc/botovr/"
 cp -r "$ROOT/LICENSES" "$APPDIR/usr/share/doc/botovr/"

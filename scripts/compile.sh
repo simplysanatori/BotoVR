@@ -52,7 +52,6 @@ $ENGINE run --rm --platform="$PLATFORM" \
       -DENABLE_LTO=OFF \
       -DUSE_SYSTEM_MBEDTLS=OFF \
       -DUSE_SYSTEM_LIBMGBA=OFF \
-      -DENABLE_ALSA=OFF \
       -DENABLE_SDL=ON \
       -DENABLE_EVDEV=ON \
       -DDISTRIBUTOR=BotoVR \

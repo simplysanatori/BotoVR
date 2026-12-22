@@ -4,7 +4,7 @@
 # Needs a C++23 compiler, CMake, Ninja, Qt 6 (Widgets, Svg) and the X11/Wayland/udev/evdev
 # development files; every other library comes from Externals (USE_SYSTEM_LIBS=OFF), so the
 # result does not depend on the distribution's fmt, zstd and so on.
-# LINUX_LOCAL_DEV=ON makes the binary relocatable: it reads Sys/ beside itself. The build links
+# The program reads Sys/ beside itself when it is there. The build links
 # Sys/ there, so it runs straight from the build folder (and tarball/AppImage packaging copies it).
 # JOBS (default 4) and NICE=0 to build at normal priority.
 set -euo pipefail
@@ -28,7 +28,6 @@ command -v ccache > /dev/null && LAUNCHER=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -D
   -DENABLE_VR=ON \
   -DENABLE_VULKAN=ON \
   -DBOTOVR_PC=ON \
-  -DLINUX_LOCAL_DEV=ON \
   -DUSE_SYSTEM_LIBS=OFF \
   -DENABLE_LTO=OFF \
   -DENABLE_ANALYTICS=OFF \

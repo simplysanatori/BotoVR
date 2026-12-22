@@ -96,7 +96,7 @@ public:
   // Defined in OpenXRManager.cpp; delegates the quad math to OpenXRManager::SubmitFlatQuadFrame.
   virtual bool SubmitFlatFrame();
 
-  // ---- Stereoscopic virtual screen path (StereoMode::SBS + vr_stereo_screen) ----
+  // ---- Stereoscopic virtual screen path (StereoMode::SideBySide + vr_stereo_screen) ----
   // The game is rendered with classic SBS stereoscopy; layer 0 is left eye and layer 1 is right
   // eye. The default implementations reuse the per-eye swapchains and submit two quad layers
   // with LEFT/RIGHT eye visibility at the virtual-screen pose.

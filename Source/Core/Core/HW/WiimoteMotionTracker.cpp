@@ -11,6 +11,7 @@
 #include <iterator>
 #include <limits>
 #include <mutex>
+#include <numbers>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -95,7 +96,7 @@ Common::Quaternion OrientationFromGravity(const Common::Vec3& accel)
   if (!(axis_length > 1e-6f))
   {
     return angle < 1 ? Common::Quaternion::Identity() :
-                       Common::Quaternion::Rotate(float(MathUtil::PI), Common::Vec3(1, 0, 0));
+                       Common::Quaternion::Rotate(std::numbers::pi_v<float>, Common::Vec3(1, 0, 0));
   }
   return Common::Quaternion::Rotate(angle, axis / axis_length);
 }

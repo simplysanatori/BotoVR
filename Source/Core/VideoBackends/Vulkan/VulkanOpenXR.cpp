@@ -2417,7 +2417,7 @@ void VulkanOpenXR::ReleaseEyeTexture(uint32_t eye_index)
     return;
 
 #ifdef BOTOVR_STEAMVR
-  if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.stereo_mode == StereoMode::SBS)
+  if (g_ActiveConfig.vr_stereo_screen && g_ActiveConfig.stereo_mode == StereoMode::SideBySide)
   {
     // Frame StereoScreen: render both eyes before giving either image back.
     // SubmitStereoFlatFrame finishes their shared GPU work and releases the pair.

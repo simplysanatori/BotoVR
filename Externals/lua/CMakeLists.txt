@@ -32,7 +32,6 @@ add_library(lua STATIC
   src/lvm.c
   src/lzio.c
 )
-dolphin_disable_warnings(lua)
 
 target_include_directories(lua
 PUBLIC

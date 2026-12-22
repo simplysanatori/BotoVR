@@ -236,7 +236,7 @@ void VideoConfig::Refresh()
     if (vr_flat_screen)
       stereo_mode = StereoMode::Off;
     else if (vr_stereo_screen)
-      stereo_mode = StereoMode::SBS;
+      stereo_mode = StereoMode::SideBySide;
     else
       stereo_mode = StereoMode::OpenXR;
   }
@@ -473,7 +473,7 @@ void ApplyFlatSideBySide(int choice, bool openxr, StereoMode* stereo_mode, bool*
   if (openxr || (choice != 1 && choice != 2))
     return;
   // The presenter's two-layer blit, as the headset's Stereoscopic 3D renders its eyes.
-  *stereo_mode = StereoMode::SBS;
+  *stereo_mode = StereoMode::SideBySide;
   *full_width = choice == 2;
   *flat_side_by_side = choice;
 }

@@ -55,9 +55,9 @@ state/build-pcvr-x86_64/Binaries/botovr
 ```
 
 It needs CMake, Ninja, a C++23 compiler, Qt 6 (Widgets, Svg) and the X11, Wayland, udev, evdev,
-ALSA/Pulse and FFmpeg development files. Everything else comes from Externals
-(`USE_SYSTEM_LIBS=OFF`): Arch's fmt 12 doesn't build. `LINUX_LOCAL_DEV=ON` makes it relocatable:
-`Sys/` sits beside the program. Unit tests:
+PulseAudio and FFmpeg development files. Everything else comes from Externals
+(`USE_SYSTEM_LIBS=OFF`): Arch's fmt 12 doesn't build. The build links
+`Sys/` beside the program. Unit tests:
 
 ```bash
 cmake --build state/build-pcvr-x86_64 --target tests -j4

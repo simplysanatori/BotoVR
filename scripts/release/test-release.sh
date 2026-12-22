@@ -83,7 +83,7 @@ echo '{"entries":{"mkw-retro-rewind":{}}}' > "$H/.local/share/botovr/GameMods/RM
 packs_kept() { test "$(cat "$RR/RetroRewind6/version.txt")" = 6.13.5 -a -f "$RR/riivolution/RetroRewind6.xml" -a -f "$H/.local/share/botovr/GameMods/Packs/deluxe-x.json" -a -f "$H/.local/share/botovr/GameMods/RMCP01.json"; }
 bash "$U/install.sh" > "$T/i1.log" 2>&1; rc=$?
 check "fresh install exits 0" test "$rc" = 0
-for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/sys art/icon.png VERSION COPYING; do check "installed $f" test -e "$APP/$f"; done
+for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/Sys art/icon.png VERSION COPYING; do check "installed $f" test -e "$APP/$f"; done
 check "bin/botovr is executable" test -x "$APP/bin/botovr"
 check "one steamos-add-to-steam call, for boto-vr" test "$(cat "$T/steam.log")" = "$APP/bin/boto-vr"
 check "no install.sh left in ~/botovr" test ! -e "$APP/install.sh"

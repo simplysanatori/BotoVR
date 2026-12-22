@@ -663,17 +663,17 @@ TEST(VRFrameUI, FlatSideBySideHasStereoscopic3DsEyes)
        {std::pair{0, false}, std::pair{3, false}, std::pair{-1, false}, std::pair{1, true},
         std::pair{2, true}})
   {
-    const Resolved r = apply(choice, openxr, {StereoMode::TAB, true, 0});
-    EXPECT_EQ(r.mode, StereoMode::TAB);
+    const Resolved r = apply(choice, openxr, {StereoMode::TopAndBottom, true, 0});
+    EXPECT_EQ(r.mode, StereoMode::TopAndBottom);
     EXPECT_TRUE(r.full);
     EXPECT_EQ(r.flat, 0);
   }
   Resolved r = apply(1, false, {StereoMode::Off, true, 0});
-  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_EQ(r.mode, StereoMode::SideBySide);
   EXPECT_FALSE(r.full);  // each eye half the width
   EXPECT_EQ(r.flat, 1);
   r = apply(2, false, {StereoMode::Off, false, 0});
-  EXPECT_EQ(r.mode, StereoMode::SBS);
+  EXPECT_EQ(r.mode, StereoMode::SideBySide);
   EXPECT_TRUE(r.full);
   EXPECT_EQ(r.flat, 2);
 

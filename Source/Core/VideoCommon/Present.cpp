@@ -1165,7 +1165,7 @@ bool Presenter::IsOpenXRFlat() const
 bool Presenter::IsOpenXRStereoScreen() const
 {
   return VR::g_openxr && g_ActiveConfig.vr_stereo_screen &&
-         g_ActiveConfig.stereo_mode == StereoMode::SBS;
+         g_ActiveConfig.stereo_mode == StereoMode::SideBySide;
 }
 
 float Presenter::CalculateOpenXRScreenAspect() const
@@ -1179,9 +1179,9 @@ float Presenter::CalculateOpenXRScreenAspect() const
   // side-by-side or top-and-bottom picture does not apply.
   if (g_ActiveConfig.stereo_per_eye_resolution_full)
   {
-    if (g_ActiveConfig.stereo_mode == StereoMode::SBS)
+    if (g_ActiveConfig.stereo_mode == StereoMode::SideBySide)
       aspect /= 2.0f;
-    else if (g_ActiveConfig.stereo_mode == StereoMode::TAB)
+    else if (g_ActiveConfig.stereo_mode == StereoMode::TopAndBottom)
       aspect *= 2.0f;
   }
 

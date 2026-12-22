@@ -247,7 +247,6 @@ fi
       -DLIBEVDEV_INCLUDE_DIR=/work/build/_deps/libevdev/install/include/libevdev-1.0 \
       -DLIBEVDEV_LIBRARY=/work/build/_deps/libevdev/install/lib/aarch64-linux-gnu/libevdev.a \
       -DENABLE_LTO=ON \
-      -DENABLE_ALSA=OFF \
       -DENABLE_SDL=ON \
       -DENABLE_EVDEV=ON \
       -DENABLE_TESTS=OFF \

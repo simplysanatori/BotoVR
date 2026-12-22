@@ -132,15 +132,15 @@ jobs:
           cmake --build build --target dolphin-emu dolphin-tool tests
       - name: Unit tests
         run: |
-          Binary/x64/Tests/tests.exe \
+          build/Binaries/Tests/tests.exe \
             --gtest_filter='VRFrameUI*:GameModsTest*:DynamicResolution*:VRControllerScheme*'
-          Binary/x64/Tests/tests.exe || echo "::error ::Some unit tests failed on Windows"
+          build/Binaries/Tests/tests.exe || echo "::error ::Some unit tests failed on Windows"
       - name: Pack
         run: |
           OUT="botovr${RELEASE_VERSION:+-$RELEASE_VERSION}-windows-x64"
           mkdir -p "stage/$OUT" artifacts
           # The program, Qt, Sys, Licenses, COPYING; not the tests or debug files.
-          (cd Binary/x64 && tar --exclude=Tests --exclude='*.pdb' --exclude='*.ilk' --exclude='*.lib' \
+          (cd build/Binaries && tar -h --exclude=Tests --exclude='*.pdb' --exclude='*.ilk' --exclude='*.lib' \
              --exclude='*.exp' -cf - .) | tar -C "stage/$OUT" -xf -
           (cd stage && 7z a -tzip "$GITHUB_WORKSPACE/artifacts/$OUT.zip" "$OUT" > /dev/null)
           (cd artifacts && sha256sum "$OUT.zip" > SHA256SUMS-windows.txt)
