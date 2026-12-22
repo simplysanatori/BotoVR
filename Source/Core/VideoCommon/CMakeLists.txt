@@ -387,6 +387,8 @@ if(ENABLE_VR)
     VR/LSFG/lsfg.h
     VR/LSFG/lsfg_dll.c
     VR/OpenXRManager.cpp
+    VR/TrackedViews.cpp
+    VR/TrackedViews.h
     VR/OpenXRManager.h
     VR/OverrideSuppression.cpp
     VR/OverrideSuppression.h

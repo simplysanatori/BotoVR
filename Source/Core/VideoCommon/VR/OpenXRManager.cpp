@@ -1354,6 +1354,7 @@ void OpenXRManager::DestroySession()
 
   m_views = {};
   m_eye_views = {};
+  m_tracked_views = {};
   m_rendered_eye_views = {};
   m_submitted_eye_views = {};
   m_present_eye_views = {};
@@ -3122,7 +3123,7 @@ void OpenXRManager::UpdateInputActions()
       const XrQuaternionf& q = m_eye_views[i].pose.orientation;
       const XrFovf& fov = m_eye_views[i].fov;
       Common::VR::OpenXREyeViewState& eye = eye_views[i];
-      eye.valid = (m_view_state_flags & XR_VIEW_STATE_ORIENTATION_VALID_BIT) != 0 &&
+      eye.valid = m_tracked_views.HasOrientation() &&
                   fov.angleRight > fov.angleLeft && fov.angleUp > fov.angleDown;
       eye.angle_left = fov.angleLeft;
       eye.angle_right = fov.angleRight;
@@ -3870,11 +3871,10 @@ bool OpenXRManager::LocateViews()
                           view_count, &view_count, m_views.data()));
   m_view_state_flags = view_state.viewStateFlags;
 
-  for (uint32_t i = 0; i < view_count; ++i)
-  {
-    m_eye_views[i].pose = m_views[i].pose;
-    m_eye_views[i].fov = m_views[i].fov;
-  }
+  // An untracked headset keeps its last tracked pose (TrackedViews).
+  const bool position_valid =
+      m_tracked_views.Update(m_views.data(), view_count, view_state.viewStateFlags);
+  m_eye_views = m_tracked_views.GetViews();
   // Eye-Tracked Foveation: the pacing thread's last gaze, with these views. One the pacing thread
   // stopped renewing (unfocused, or no sync) is let go.
   if (m_eye_gaze_ready.load(std::memory_order_acquire))
@@ -3958,7 +3958,8 @@ bool OpenXRManager::LocateViews()
     m_home_set = false;
   }
 
-  if (m_recenter_requested.exchange(false, std::memory_order_acq_rel) && view_count >= 2)
+  // A recenter waits for a tracked position: the home position came from an undefined one.
+  if (position_valid && m_recenter_requested.exchange(false, std::memory_order_acq_rel))
   {
     m_home_position.x = 0.5f * (m_eye_views[0].pose.position.x + m_eye_views[1].pose.position.x);
     m_home_position.y = 0.5f * (m_eye_views[0].pose.position.y + m_eye_views[1].pose.position.y);

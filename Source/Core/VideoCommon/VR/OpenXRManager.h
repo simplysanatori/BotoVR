@@ -33,6 +33,7 @@
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/ipd_smoother.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
+#include "VideoCommon/VR/TrackedViews.h"
 #include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/AbstractFramebuffer.h"
 
@@ -51,13 +52,6 @@ class VrUi;
 
 namespace VR
 {
-// Per-eye pose and field-of-view returned by xrLocateViews.
-struct XREyeView
-{
-  XrPosef pose;
-  XrFovf fov;
-};
-
 // Abstract interface for backend-specific per-eye swapchain management.
 // Implemented by D3DOpenXR. Used by Presenter::RenderXFBToScreen() to blit game
 // frames into the HMD's eye textures without depending on D3D11-specific types.
@@ -938,6 +932,8 @@ private:
   std::array<XrView, 2> m_views{};
   std::vector<XrEnvironmentBlendMode> m_supported_blend_modes;
   std::array<XREyeView, 2> m_eye_views{};
+  // LocateViews' views through tracking loss.
+  TrackedViews m_tracked_views;
   std::array<XREyeView, 2> m_rendered_eye_views{};
   std::array<XREyeView, 2> m_submitted_eye_views{};
 
