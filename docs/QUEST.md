@@ -17,9 +17,9 @@ Source/Android/build-botovr.sh            # debug, signed with the debug key
 Source/Android/build-botovr.sh release    # unsigned; I sign it myself
 ```
 
-It wants `~/Android/Sdk` with `platforms;android-36` and NDK r28c (`ndk;28.2.13676358`) and a JDK
-17 or 21 (`~/Android/jdk-21` if JAVA_HOME is not set). r29 does not work: its clang 21 will not
-compile fmt 11.0.2 from Externals. It runs at nice 19 with four compiles at once
+It wants `~/Android/Sdk` with `platforms;android-37.0`, `build-tools;36.0.0` and NDK r28c
+(`ndk;28.2.13676358`) and a JDK 17 or 21 (`~/Android/jdk-21` if JAVA_HOME is not set). Dolphin uses
+NDK r30, which I haven't tried here yet. It runs at nice 19 with four compiles at once
 (`NATIVE_JOBS`). The APK lands in `Source/Android/app/build/outputs/apk/quest/`.
 
 No release key anywhere in the repo or on GitHub.

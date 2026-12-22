@@ -120,5 +120,5 @@ performance overlays, and core-dump debugging:
   include them in both Boto VR and the bundled libevdev build.
 - `scripts/fix-submodules.sh` is for a fresh checkout only. Review its actions before
   running it, especially when any submodule worktree is modified.
-- Preserve local changes in OpenXR, Qt, and fmt submodules; do not reset them.
+- Preserve local changes in the OpenXR and Qt submodules; do not reset them.
 - Do not push or publish from this working tree unless separately requested.

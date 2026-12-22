@@ -196,7 +196,7 @@
 - `Tools/lint.sh` checks changed/staged source files and requires clang-format
   19.1.
 - Before changing submodules, inspect their worktrees and preserve local edits.
-  `scripts/fix-submodules.sh` force-checks out fmt and OpenXR revisions; the
+  `scripts/fix-submodules.sh` force-checks out the OpenXR revision; the
   runbook marks it for reviewed use on a fresh checkout only.
 - Keep build/cache/staging outputs in ignored `state/` and `dist/`. Do not deploy
   or alter unrelated existing Frame binaries, user data, or Steam shortcuts;

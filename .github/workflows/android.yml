@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      NDK_VERSION: 28.2.13676358   # r28c: fmt 11.0.2 does not compile with r29's clang
+      NDK_VERSION: 28.2.13676358   # r28c, as in Source/Android/app/build.gradle.kts
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
@@ -56,7 +56,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ccache ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "ndk;$NDK_VERSION" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+            "ndk;$NDK_VERSION" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
       - name: Build
         env:
           NATIVE_JOBS: '4'
@@ -64,7 +64,7 @@ jobs:
       - name: Check the APK
         run: |
           APK=$(find Source/Android/app/build/outputs/apk/quest/release -name '*.apk' | head -1)
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK" | head -3
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | head -3
           unzip -l "$APK" > list.txt
           if grep -Ei '\.(glb|gltf|keystore|jks)$|steamvr' list.txt; then
             echo "::error ::a file that does not belong in the APK"; exit 1
