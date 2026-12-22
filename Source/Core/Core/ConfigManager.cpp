@@ -210,6 +210,12 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("VirtualScreen", Config::GFX_VR_VIRTUAL_SCREEN);
   ClearAppliedVRSetting("ScreenDistance", Config::GFX_VR_SCREEN_DISTANCE);
   ClearAppliedVRSetting("ScreenSize", Config::GFX_VR_SCREEN_SIZE);
+  ClearAppliedVRSetting("PointerTopYawRange", Config::GFX_VR_POINTER_TOP_YAW_RANGE);
+  ClearAppliedVRSetting("PointerTopPitchRange", Config::GFX_VR_POINTER_TOP_PITCH_RANGE);
+  ClearAppliedVRSetting("PointerTopBarElevation", Config::GFX_VR_POINTER_TOP_BAR_ELEVATION);
+  ClearAppliedVRSetting("PointerBottomYawRange", Config::GFX_VR_POINTER_BOTTOM_YAW_RANGE);
+  ClearAppliedVRSetting("PointerBottomPitchRange", Config::GFX_VR_POINTER_BOTTOM_PITCH_RANGE);
+  ClearAppliedVRSetting("PointerBottomBarElevation", Config::GFX_VR_POINTER_BOTTOM_BAR_ELEVATION);
   ClearAppliedVRSetting("ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
   ClearAppliedVRSetting("ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ClearAppliedVRSetting("ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
@@ -324,6 +330,12 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "VirtualScreen", Config::GFX_VR_VIRTUAL_SCREEN);
   ApplyVRSetting(values, "ScreenDistance", Config::GFX_VR_SCREEN_DISTANCE);
   ApplyVRSetting(values, "ScreenSize", Config::GFX_VR_SCREEN_SIZE);
+  ApplyVRSetting(values, "PointerTopYawRange", Config::GFX_VR_POINTER_TOP_YAW_RANGE);
+  ApplyVRSetting(values, "PointerTopPitchRange", Config::GFX_VR_POINTER_TOP_PITCH_RANGE);
+  ApplyVRSetting(values, "PointerTopBarElevation", Config::GFX_VR_POINTER_TOP_BAR_ELEVATION);
+  ApplyVRSetting(values, "PointerBottomYawRange", Config::GFX_VR_POINTER_BOTTOM_YAW_RANGE);
+  ApplyVRSetting(values, "PointerBottomPitchRange", Config::GFX_VR_POINTER_BOTTOM_PITCH_RANGE);
+  ApplyVRSetting(values, "PointerBottomBarElevation", Config::GFX_VR_POINTER_BOTTOM_BAR_ELEVATION);
   ApplyVRSetting(values, "ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
   ApplyVRSetting(values, "ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ApplyVRSetting(values, "ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);

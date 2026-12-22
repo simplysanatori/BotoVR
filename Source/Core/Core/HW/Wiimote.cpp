@@ -19,6 +19,7 @@
 #ifdef ENABLE_VR
 #include "Common/VR/OpenXRInputState.h"
 #include "Core/Config/GraphicsSettings.h"
+#include "Core/Config/SYSCONFSettings.h"
 #include "Core/VRPatch/PatchInput.h"
 #endif
 
@@ -118,10 +119,33 @@ void PublishOpenXRInput(unsigned int index, const OpenXRWiimoteState* state,
   s_openxr_inputs[index].input = input;
 }
 
-// The emulated pointer's yaw and pitch ranges that put the game's cursor where the aim meets
-// the virtual screen (1:1, with no vertical offset; see the IR group override below).
-constexpr double OPENXR_IR_TOTAL_YAW_DEG = 25.6;
-constexpr double OPENXR_IR_TOTAL_PITCH_DEG = 26.3;
+// The emulated pointer's geometry that puts the game's cursor where the aim meets the virtual
+// screen (GFX_VR_POINTER_*, per game; see the IR group override below), in radians.
+struct OpenXRPointerCalibration
+{
+  double total_yaw = 0.0;
+  double total_pitch = 0.0;
+  double bar_elevation = 0.0;
+};
+
+OpenXRPointerCalibration GetOpenXRPointerCalibration()
+{
+  constexpr double DEG_TO_RAD = MathUtil::TAU / 360;
+  // The set for the Wii's sensor bar position, which the game read as it booted (a savestate
+  // keeps the one of the session that saved it).
+  const bool bar_on_top = Config::Get(Config::SYSCONF_SENSOR_BAR_POSITION) != 0;
+  const float yaw = Config::Get(bar_on_top ? Config::GFX_VR_POINTER_TOP_YAW_RANGE :
+                                             Config::GFX_VR_POINTER_BOTTOM_YAW_RANGE);
+  const float pitch = Config::Get(bar_on_top ? Config::GFX_VR_POINTER_TOP_PITCH_RANGE :
+                                               Config::GFX_VR_POINTER_BOTTOM_PITCH_RANGE);
+  const float elevation = Config::Get(bar_on_top ? Config::GFX_VR_POINTER_TOP_BAR_ELEVATION :
+                                                   Config::GFX_VR_POINTER_BOTTOM_BAR_ELEVATION);
+  // The ranges an emulated remote can turn through with the sensor bar in its camera's view.
+  return {std::clamp<double>(yaw, 5.0, 40.0) * DEG_TO_RAD,
+          std::clamp<double>(pitch, 5.0, 30.0) * DEG_TO_RAD,
+          std::clamp<double>(elevation, -15.0, 15.0) * DEG_TO_RAD};
+}
+
 // How far past the screen edge (in screen half-extents) the pointer stays tracked before
 // the emulated IR camera "loses" it, matching real hardware: the wiimote camera FOV
 // (42°x31.5°) extends well past the cursor's yaw and pitch range, so real dots survive to
@@ -130,11 +154,13 @@ constexpr float OPENXR_IR_HIDE_MARGIN_U = 1.9f;
 constexpr float OPENXR_IR_HIDE_MARGIN_V = 1.5f;
 // SetOpenXRPointerKeptOnScreen.
 std::atomic<bool> s_openxr_pointer_kept_on_screen{false};
-// While the pointer is kept on the screen, how far the remote's pointing axis may tilt up or down
-// in its accelerometer. Metroid Prime 3 stops reading the pointer while the remote points more
-// than about 45 degrees up, which aiming at the top of a large virtual screen reaches with the
-// motion pitch; a remote aimed at a TV never does.
-constexpr float OPENXR_KEPT_POINTER_MAX_TILT_DEG = 40.0f;
+// While the aim is on the screen (or the pointer is kept on it), how far the remote's pointing
+// axis may tilt up or down in its accelerometer. Games stop reading the pointer of a remote that
+// points more than about 45 degrees up or down (measured by DolphinVR Redux: Metroid Prime 3
+// follows at 45 and freezes at 50, Mario Kart Wii's cursor shows at 42 and is gone at 51). Aiming
+// at the top of a large virtual screen reaches that with the motion pitch; a remote aimed at a TV
+// never does.
+constexpr float OPENXR_POINTER_MAX_TILT_DEG = 40.0f;
 // An off-screen excursion must persist this long before the pointer is hidden. Runtime pose
 // spikes during fast controller motion produce brief excursions; without the debounce every
 // spike dropped IR tracking entirely.
@@ -430,17 +456,20 @@ OpenXRWiimoteState BuildOpenXRState(const Common::VR::OpenXRControllerState& con
     return get_matrix(row, 1) * up_y + get_matrix(row, 2) * up_z;
   };
   Common::Vec3 gravity_body(-local_up(0), local_up(2), local_up(1));
-  if (s_openxr_pointer_kept_on_screen.load(std::memory_order_relaxed))
+  // The aim on the screen, as far past its edges as the pointer stays tracked.
+  const Common::VR::OpenXRScreenHit& hit = controller.screen_hit;
+  const bool aim_on_screen = hit.valid && std::abs(hit.u) <= OPENXR_IR_HIDE_MARGIN_U &&
+                             std::abs(hit.v) <= OPENXR_IR_HIDE_MARGIN_V;
+  if (aim_on_screen || s_openxr_pointer_kept_on_screen.load(std::memory_order_relaxed))
   {
-    gravity_body = LimitPointingTilt(gravity_body,
-                                     OPENXR_KEPT_POINTER_MAX_TILT_DEG * float(MathUtil::TAU) / 360);
+    gravity_body =
+        LimitPointingTilt(gravity_body, OPENXR_POINTER_MAX_TILT_DEG * float(MathUtil::TAU) / 360);
   }
   out.acceleration = gravity_body * float(MathUtil::GRAVITY_ACCELERATION) + hand_body + swing_body;
   history->Push(sample);
 
   // IR pointer: absolute mapping from the aim ray's intersection with the virtual screen,
   // computed by OpenXRManager with the renderer's own screen placement.
-  const Common::VR::OpenXRScreenHit& hit = controller.screen_hit;
   if (hit.valid)
   {
     out.ir_x = hit.u;
@@ -519,12 +548,15 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
   OpenXRVelocityHistory left_history_091;
   OpenXRVelocityHistory right_history_091;
   int offscreen_snapshots = 0;
+  // Read with each controller sample: the settings change live (a game's profile).
+  OpenXRPointerCalibration calibration = GetOpenXRPointerCalibration();
 
   return [wiimote_index, prefer_left_hand, attachment, cached_state, left_velocity_history,
           right_velocity_history, offscreen_since_ns, held_ir_x, held_ir_y, held_ir_z,
           gyro_steering, gyro_ticks, gyro, motion_model, left_history_091, right_history_091,
-          offscreen_snapshots](std::string_view group_name, std::string_view control_name,
-                               ControlState control_state) mutable -> std::optional<ControlState> {
+          offscreen_snapshots,
+          calibration](std::string_view group_name, std::string_view control_name,
+                       ControlState control_state) mutable -> std::optional<ControlState> {
     // Input held by VR patches wins; this override owns the remote, so it reads it here.
     if (const std::optional<ControlState> patch_input = VRPatch::PatchInput::Lookup(
             attachment ? VRPatch::PatchInput::Device::Attachment :
@@ -552,6 +584,7 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
 
       const s64 sample_time_ns = OpenXRSampleTimeNs(snapshot);
       motion_model = MotionModelOn();
+      calibration = GetOpenXRPointerCalibration();
       if (!motion_model)
       {
         if (!prefer_left_hand && right_valid)
@@ -729,9 +762,11 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
       // reference to reset, so EmulatePoint's "Recenter" signal is a no-op.
       if (control_name == "Recenter")
         return std::nullopt;
-      // The aim maps the game's screen 1:1 with no vertical offset and yaw/pitch spanning the
-      // screen.
+      // With dolphinXR Wii Remote Motion the aim maps the game's screen 1:1 with the game's
+      // calibration: the yaw and pitch that span its screen, and the sensor bar where the game
+      // expects it (GFX_VR_POINTER_*). Off, the Point settings give the range, as in 0.9.1.
       if (!motion_model && (control_name == ControllerEmu::Cursor::VERTICAL_OFFSET_OVERRIDE ||
+                            control_name == ControllerEmu::Cursor::VERTICAL_ANGLE_OVERRIDE ||
                             control_name == ControllerEmu::Cursor::TOTAL_YAW_OVERRIDE ||
                             control_name == ControllerEmu::Cursor::TOTAL_PITCH_OVERRIDE))
       {
@@ -739,10 +774,12 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
       }
       if (control_name == ControllerEmu::Cursor::VERTICAL_OFFSET_OVERRIDE)
         return 0.0;
+      if (control_name == ControllerEmu::Cursor::VERTICAL_ANGLE_OVERRIDE)
+        return calibration.bar_elevation;
       if (control_name == ControllerEmu::Cursor::TOTAL_YAW_OVERRIDE)
-        return OPENXR_IR_TOTAL_YAW_DEG * MathUtil::TAU / 360;
+        return calibration.total_yaw;
       if (control_name == ControllerEmu::Cursor::TOTAL_PITCH_OVERRIDE)
-        return OPENXR_IR_TOTAL_PITCH_DEG * MathUtil::TAU / 360;
+        return calibration.total_pitch;
       // NaN = pointer not on screen; the cursor hides like a real wiimote losing the bar.
       if (control_name == ControllerEmu::ReshapableInput::X_INPUT_OVERRIDE)
         return static_cast<double>(cached_state.ir_x);

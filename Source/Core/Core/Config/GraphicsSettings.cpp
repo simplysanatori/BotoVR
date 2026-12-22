@@ -243,6 +243,17 @@ const Info<bool> GFX_VR_DISABLE_CPU_CULL{{System::GFX, "VR", "DisableCPUCull"}, 
 const Info<bool> GFX_VR_HEAD_CPU_CULL{{System::GFX, "VR", "HeadCPUCull"}, false};
 const Info<bool> GFX_VR_WIIMOTE_MOTION_MODEL{{System::GFX, "VR", "WiimoteMotionModel"}, false};
 const Info<float> GFX_VR_WIIMOTE_MOTION_PITCH{{System::GFX, "VR", "WiimoteMotionPitch"}, 20.0f};
+const Info<float> GFX_VR_POINTER_TOP_YAW_RANGE{{System::GFX, "VR", "PointerTopYawRange"}, 18.9f};
+const Info<float> GFX_VR_POINTER_TOP_PITCH_RANGE{{System::GFX, "VR", "PointerTopPitchRange"},
+                                                 19.0f};
+const Info<float> GFX_VR_POINTER_TOP_BAR_ELEVATION{{System::GFX, "VR", "PointerTopBarElevation"},
+                                                   4.5f};
+const Info<float> GFX_VR_POINTER_BOTTOM_YAW_RANGE{{System::GFX, "VR", "PointerBottomYawRange"},
+                                                  18.9f};
+const Info<float> GFX_VR_POINTER_BOTTOM_PITCH_RANGE{{System::GFX, "VR", "PointerBottomPitchRange"},
+                                                    19.0f};
+const Info<float> GFX_VR_POINTER_BOTTOM_BAR_ELEVATION{
+    {System::GFX, "VR", "PointerBottomBarElevation"}, -4.2f};
 const Info<int> GFX_VR_GAZE_RAM_COPIES{{System::GFX, "VR", "GazeRamCopies"},
                                        GFX_VR_GAZE_RAM_COPIES_OFF};
 const Info<bool> GFX_VR_PER_EYE_SCREEN_COPIES{{System::GFX, "VR", "PerEyeScreenCopies"}, false};

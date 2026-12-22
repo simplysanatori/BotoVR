@@ -3,9 +3,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -14,6 +17,8 @@
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/IniFile.h"
+#include "Common/MathUtil.h"
+#include "Common/VR/OpenXRInputState.h"
 
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/WiimoteSettings.h"
@@ -25,11 +30,13 @@
 #include "Core/HW/GCPadEmu.h"
 #include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiimoteEmu/Dynamics.h"
 #include "Core/HW/WiimoteEmu/WiimoteEmu.h"
 #include "Core/System.h"
 #include "Core/VRWiiController.h"
 
 #include "InputCommon/ControllerEmu/ControlGroup/Attachments.h"
+#include "InputCommon/ControllerEmu/ControlGroup/Cursor.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/InputConfig.h"
 
@@ -920,4 +927,72 @@ TEST_F(VRWiiControllerMapping, AProfileThatIsNotThere)
   EXPECT_EQ(GetPadScope(PadKind::WiiNunchuk), PadScope::Global);
   Wiimote::GetConfig()->SaveConfig();
   EXPECT_EQ(EveryGame(), before);
+}
+
+// The sensor bar's elevation is the same at any distance, and replaces the Vertical Offset.
+TEST_F(VRWiiControllerMapping, ThePointersBarElevationIsAnAngle)
+{
+  using ControllerEmu::Cursor;
+  auto* const wiimote = static_cast<WiimoteEmu::Wiimote*>(Wiimote::GetConfig()->GetController(0));
+  auto* const cursor =
+      static_cast<Cursor*>(wiimote->GetWiimoteGroup(WiimoteEmu::WiimoteGroup::Point));
+  const float angle = 4.5f * float(MathUtil::TAU) / 360;
+  for (const double z : {-1.0, 0.0, 1.0})
+  {
+    for (const bool with_angle : {true, false})
+    {
+      const auto input = [&](std::string_view, std::string_view control,
+                             ControlState) -> std::optional<ControlState> {
+        if (control == ControllerEmu::ReshapableInput::X_INPUT_OVERRIDE ||
+            control == ControllerEmu::ReshapableInput::Y_INPUT_OVERRIDE)
+        {
+          return 0.0;
+        }
+        if (control == ControllerEmu::ReshapableInput::Z_INPUT_OVERRIDE)
+          return z;
+        if (control == Cursor::VERTICAL_ANGLE_OVERRIDE && with_angle)
+          return angle;
+        return std::nullopt;
+      };
+      WiimoteEmu::MotionState state{};
+      WiimoteEmu::EmulatePoint(&state, cursor, input, 1.0f / 200);
+      const float distance = 2.0f + float(z);
+      EXPECT_FLOAT_EQ(state.position.y, distance);
+      if (with_angle)
+        EXPECT_NEAR(state.position.z, -distance * std::tan(angle), 1e-5f);
+      else
+        EXPECT_NEAR(std::abs(state.position.z), 0.1f, 1e-5f);
+    }
+  }
+}
+
+// The runtime took the input: nothing stays held, the controllers stay where they were.
+TEST(OpenXRInput, ReleasedControllersKeepTheirPoses)
+{
+  using Common::VR::OpenXRInputState;
+  std::array<Common::VR::OpenXRControllerState, 2> controllers{};
+  auto& right = controllers[1];
+  right.connected = true;
+  right.primary_button = right.bumper_button = right.dpad_left = right.trigger_button = true;
+  right.trigger_value = 1.0f;
+  right.thumbstick_x = -1.0f;
+  right.grip_velocity.linear_valid = true;
+  right.aim_pose.valid = true;
+  right.aim_pose.position = {1.0f, 2.0f, 3.0f};
+  OpenXRInputState::SetControllers(controllers, true, {}, {}, true, 1000);
+  const auto before = OpenXRInputState::GetSnapshot();
+  OpenXRInputState::ReleaseControllers(2000);
+  const auto after = OpenXRInputState::GetSnapshot();
+  const auto& released = after.controllers[1];
+  EXPECT_TRUE(released.connected);
+  EXPECT_FALSE(released.primary_button || released.bumper_button || released.dpad_left ||
+               released.trigger_button);
+  EXPECT_EQ(released.trigger_value, 0.0f);
+  EXPECT_EQ(released.thumbstick_x, 0.0f);
+  EXPECT_FALSE(released.grip_velocity.linear_valid);
+  EXPECT_TRUE(released.aim_pose.valid);
+  EXPECT_EQ(released.aim_pose.position, right.aim_pose.position);
+  EXPECT_EQ(after.sample_time_ns, 2000);
+  EXPECT_NE(after.generation, before.generation);
+  OpenXRInputState::Reset();
 }
