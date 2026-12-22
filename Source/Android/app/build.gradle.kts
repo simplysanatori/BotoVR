@@ -8,7 +8,7 @@ plugins {
 @Suppress("UnstableApiUsage")
 android {
     compileSdk = 37
-    // r28c: fmt 11.0.2 (Externals) does not compile with r29's clang 21.
+    // r28c. Dolphin builds with r30 (30.0.15729638), not tried here yet.
     ndkVersion = "28.2.13676358"
 
     buildFeatures {

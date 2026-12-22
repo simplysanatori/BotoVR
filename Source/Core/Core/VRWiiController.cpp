@@ -542,8 +542,8 @@ void OnSessionStarted(Core::System& system)
   {
     return;
   }
+  // The serial interface follows the setting while the game runs.
   Config::SetCurrent(port, SI_NONE);
-  system.GetSerialInterface().ChangeDevice(SI_NONE, 0);
 }
 
 std::string TakeNotice()
@@ -561,9 +561,6 @@ void LoadMapping()
   if (!system.IsWii() || !GameSettingScope::IsGameRunning())
     return;
   const SerialInterface::SIDevices device = Config::Get(Config::GetInfoForSIDevice(0));
-  // The port is set up when the game starts, and not when one title starts another.
-  if (!IsFixed(system))
-    system.GetSerialInterface().ChangeDevice(device, 0);
   if (GetRemote())
   {
     INFO_LOG_FMT(WIIMOTE, "Controller: {} is wanted, {} is mapped ({}). Port 1: {}, source: {}",

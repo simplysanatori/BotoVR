@@ -21,6 +21,7 @@
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/Logging/Log.h"
+#include "Common/TimeUtil.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
@@ -231,10 +232,10 @@ void Finish()
   s_phase = Phase::Off;
   s_requested = false;
 
-  const std::time_t now = std::time(nullptr);
-  const std::string when = fmt::format("{:%Y-%m-%d %H:%M:%S}", fmt::localtime(now));
+  const std::tm now = Common::LocalTime(std::time(nullptr)).value_or(std::tm{.tm_mday = 1});
+  const std::string when = fmt::format("{:%Y-%m-%d %H:%M:%S}", now);
   const std::string path = File::GetUserPath(D_LOGS_IDX) +
-                           fmt::format("perf-test-{:%Y%m%d-%H%M%S}.txt", fmt::localtime(now));
+                           fmt::format("perf-test-{:%Y%m%d-%H%M%S}.txt", now);
   File::CreateFullPath(path);
   File::WriteStringToFile(
       path, FormatReport(s_plan, s_results, SConfig::GetInstance().GetGameID(), when));

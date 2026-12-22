@@ -56,7 +56,7 @@ TEST(RomMSession, EndToEnd)
   File::CreateFullPath(games + "/");
   Config::Init();
   Config::AddLayer(ConfigLoaders::GenerateBaseConfigLoader());
-  Config::SetIsoPaths({games});
+  Config::SetIsoPaths(std::vector<std::string>{games});
 
   RomM::Init();
   const VR::UI::RomMHost& host = *VR::UI::GetRomMHost();

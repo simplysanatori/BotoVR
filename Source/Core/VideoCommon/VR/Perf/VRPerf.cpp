@@ -13,10 +13,12 @@
 
 #include "Common/FileUtil.h"
 #include "Common/IOFile.h"
+#include "Common/TimeUtil.h"
 #include "Common/Timer.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/System.h"
 #include "VideoCommon/FramebufferManager.h"
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/VR/Perf/DynamicResolution.h"
@@ -58,9 +60,10 @@ Second s_last;
 // What is read on the host thread.
 void ReadEmulation(Second* s)
 {
-  s->fps = g_perf_metrics.GetFPS();
-  s->vps = g_perf_metrics.GetVPS();
-  s->speed = g_perf_metrics.GetSpeed();
+  const PerformanceMetrics& metrics = Core::System::GetInstance().GetPerfMetrics();
+  s->fps = metrics.GetFPS();
+  s->vps = metrics.GetVPS();
+  s->speed = metrics.GetSpeed();
   s->efb_scale = g_framebuffer_manager ? static_cast<int>(g_framebuffer_manager->GetEFBScale()) : 0;
 }
 
@@ -81,7 +84,7 @@ void WriteLine(const Second& s)
   file.WriteString(fmt::format(
       "{:%H:%M:%S},{},{:.3f},{},{},{},{:.2f},{:.2f},{:.2f},{},{:.2f},{:.2f},{},{},{:.2f},{:.1f},{:.1f},"
       "{:.3f},{},{},{},{}\n",
-      fmt::localtime(std::time(nullptr)), SConfig::GetInstance().GetGameID(), s.seconds,
+      Common::LocalTime(std::time(nullptr)).value_or(std::tm{.tm_mday = 1}), SConfig::GetInstance().GetGameID(), s.seconds,
       s.refreshes, s.fresh, s.empty, s.period_ms, s.wait_frame_ms, s.end_frame_ms, s.gpu_frames,
       s.gpu_ms, s.gpu_max_ms, s.skipped_pairs, s.gpu_waits, s.gpu_wait_ms, s.fps, s.vps, s.speed,
       s.efb_scale, s.running ? 1 : 0, Test::GetStepName(), DescribeSwitches()));
