@@ -966,6 +966,26 @@ TEST_F(VRWiiControllerMapping, ThePointersBarElevationIsAnAngle)
   }
 }
 
+// A game's own pointer range stands in for the Point settings only while they are the defaults.
+TEST_F(VRWiiControllerMapping, APointerRangeThePlayerChangedIsKept)
+{
+  using ControllerEmu::Cursor;
+  auto* const wiimote = static_cast<WiimoteEmu::Wiimote*>(Wiimote::GetConfig()->GetController(0));
+  auto* const cursor =
+      static_cast<Cursor*>(wiimote->GetWiimoteGroup(WiimoteEmu::WiimoteGroup::Point));
+  Common::IniFile ini;
+  auto* const section = ini.GetOrCreateSection("Profile");
+  wiimote->LoadConfig(section);
+  EXPECT_TRUE(cursor->HasDefaultGeometry());
+  section->Set("IR/Total Yaw", 40.0);
+  wiimote->LoadConfig(section);
+  EXPECT_FALSE(cursor->HasDefaultGeometry());
+  section->Delete("IR/Total Yaw");
+  section->Set("IR/Vertical Offset", 0.0);
+  wiimote->LoadConfig(section);
+  EXPECT_FALSE(cursor->HasDefaultGeometry());
+}
+
 // The runtime took the input: nothing stays held, the controllers stay where they were.
 TEST(OpenXRInput, ReleasedControllersKeepTheirPoses)
 {

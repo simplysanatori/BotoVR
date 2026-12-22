@@ -318,6 +318,7 @@ const Info<bool> GFX_VR_DETECT_RENDER_TARGETS{{System::GFX, "VR", "DetectRenderT
 const Info<bool> GFX_VR_ORTHO_SCISSOR_FIX{{System::GFX, "VR", "OrthoScissorFix"}, true};
 const Info<bool> GFX_VR_DETECT_SKYBOX{{System::GFX, "VR", "DetectSkybox"}, false};
 const Info<bool> GFX_VR_SKIP_BACKGROUND_FILL{{System::GFX, "VR", "SkipBackgroundFill"}, false};
+const Info<bool> GFX_VR_SCREEN_WHILE_ZOOMED{{System::GFX, "VR", "ScreenWhileZoomed"}, false};
 const Info<bool> GFX_VR_DOLPHINXR_RENDER_FIXES{{System::GFX, "VR", "DolphinXRRenderFixes"},
                                               false};
 const Info<bool> GFX_VR_METROID_THERMAL_VISOR_FIX{

@@ -35,7 +35,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <ranges>
+#include <string>
 #include <thread>
 #if defined(ANDROID)
 #include <android/log.h>
@@ -512,8 +514,27 @@ OpenXRManager::~OpenXRManager()
     xrDestroyInstance(m_instance);
 }
 
+namespace
+{
+std::mutex s_start_error_mutex;
+std::string s_start_error;
+
+void SetStartError(std::string error)
+{
+  std::lock_guard lock(s_start_error_mutex);
+  s_start_error = std::move(error);
+}
+}  // namespace
+
+std::string OpenXRManager::GetStartError()
+{
+  std::lock_guard lock(s_start_error_mutex);
+  return s_start_error;
+}
+
 bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensions)
 {
+  SetStartError({});
 #if defined(ANDROID)
   if (!EnsureAndroidOpenXRLoaderInitialized())
     return false;
@@ -529,7 +550,16 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
 
   // Enumerate and verify extensions.
   uint32_t ext_count = 0;
-  xrEnumerateInstanceExtensionProperties(nullptr, 0, &ext_count, nullptr);
+  const XrResult ext_result =
+      xrEnumerateInstanceExtensionProperties(nullptr, 0, &ext_count, nullptr);
+  if (XR_FAILED(ext_result))
+  {
+    // The loader found no active runtime, or could not load it.
+    ERROR_LOG_FMT(OPENXR, "OpenXR: xrEnumerateInstanceExtensionProperties failed ({}).",
+                  static_cast<int>(ext_result));
+    SetStartError("No OpenXR runtime was found.");
+    return false;
+  }
   std::vector<XrExtensionProperties> exts(ext_count, {XR_TYPE_EXTENSION_PROPERTIES});
   xrEnumerateInstanceExtensionProperties(nullptr, ext_count, &ext_count, exts.data());
   for (const auto& ext : exts)
@@ -672,6 +702,7 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
     ERROR_LOG_FMT(OPENXR,
                   "OpenXR: xrCreateInstance failed ({}).",
                   static_cast<int>(result));
+    SetStartError("The OpenXR runtime did not start.");
     return false;
   }
 
@@ -1040,6 +1071,7 @@ bool OpenXRManager::InitializeSystem()
     ERROR_LOG_FMT(OPENXR,
                   "OpenXR: xrGetSystem failed ({}). Is a headset connected?",
                   static_cast<int>(result));
+    SetStartError("No headset was found.");
     return false;
   }
 
@@ -4082,6 +4114,27 @@ std::optional<std::array<FrameXr::Vis::EyeFov, 2>> OpenXRManager::LocateEyes() c
   return eyes;
 }
 
+FrameXr::Input::Posef OpenXRManager::GetVirtualScreenPose() const
+{
+  // The game's view space has its origin at the home position, raised by the camera height and moved
+  // back by Camera Forward, with the reference space's axes; a tracking mode that pins the head moves
+  // the view with it. The virtual screen is centred vr_screen_distance in front, facing back.
+  const std::array<XREyeView, 2> adjusted = GetTrackingAdjustedEyeViews();
+  XrVector3f position = m_home_position;
+  for (u32 eye = 0; eye < 2; ++eye)
+  {
+    position.x += 0.5f * (m_eye_views[eye].pose.position.x - adjusted[eye].pose.position.x);
+    position.y += 0.5f * (m_eye_views[eye].pose.position.y - adjusted[eye].pose.position.y);
+    position.z += 0.5f * (m_eye_views[eye].pose.position.z - adjusted[eye].pose.position.z);
+  }
+  if (g_ActiveConfig.vr_enable_camera_height)
+    position.y -= g_ActiveConfig.vr_camera_height;
+  if (g_ActiveConfig.vr_enable_camera_forward)
+    position.z += g_ActiveConfig.vr_camera_forward;
+  position.z -= g_ActiveConfig.vr_screen_distance;
+  return {{0.0f, 0.0f, 0.0f, 1.0f}, {position.x, position.y, position.z}};
+}
+
 FrameXr::Input::PanelQuad OpenXRManager::GetScreenQuad() const
 {
   const UI::ScreenPlacement placement = GetScreenPlacement();
@@ -4182,7 +4235,15 @@ bool OpenXRManager::SubmitFlatQuadFrame(XrSwapchain swapchain, uint32_t width, u
   m_flat_quad_layer.layerFlags = 0;
   m_flat_quad_layer.space = m_reference_space;
   m_flat_quad_layer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
-  const FrameXr::Input::PanelQuad screen = GetScreenQuad();
+  FrameXr::Input::PanelQuad screen = GetScreenQuad();
+  if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR)
+  {
+    // Immersive's frames for the panel (Presenter): where its virtual screen has the game's 2D.
+    screen.pose = GetVirtualScreenPose();
+    screen.height_m = g_ActiveConfig.vr_screen_size;
+    screen.width_m = screen.height_m * m_flat_screen_aspect.load(std::memory_order_relaxed);
+    screen.curve_radius = 0.0f;
+  }
   PlaceScreenLayer(screen, &m_flat_quad_layer);
   m_flat_quad_layer.subImage.swapchain = swapchain;
   m_flat_quad_layer.subImage.imageArrayIndex = 0;

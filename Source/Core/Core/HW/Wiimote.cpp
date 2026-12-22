@@ -762,15 +762,18 @@ ControllerEmu::InputOverrideFunction CreateOpenXRInputOverrideFunction(unsigned 
       // reference to reset, so EmulatePoint's "Recenter" signal is a no-op.
       if (control_name == "Recenter")
         return std::nullopt;
-      // With dolphinXR Wii Remote Motion the aim maps the game's screen 1:1 with the game's
-      // calibration: the yaw and pitch that span its screen, and the sensor bar where the game
-      // expects it (GFX_VR_POINTER_*). Off, the Point settings give the range, as in 0.9.1.
-      if (!motion_model && (control_name == ControllerEmu::Cursor::VERTICAL_OFFSET_OVERRIDE ||
-                            control_name == ControllerEmu::Cursor::VERTICAL_ANGLE_OVERRIDE ||
-                            control_name == ControllerEmu::Cursor::TOTAL_YAW_OVERRIDE ||
-                            control_name == ControllerEmu::Cursor::TOTAL_PITCH_OVERRIDE))
+      // The aim maps the game's screen 1:1 with the game's calibration: the yaw and pitch that span
+      // its screen, and the sensor bar where the game expects it (GFX_VR_POINTER_*). Without
+      // dolphinXR Wii Remote Motion, Point settings the player changed still give the range.
+      if (control_name == ControllerEmu::Cursor::VERTICAL_OFFSET_OVERRIDE ||
+          control_name == ControllerEmu::Cursor::VERTICAL_ANGLE_OVERRIDE ||
+          control_name == ControllerEmu::Cursor::TOTAL_YAW_OVERRIDE ||
+          control_name == ControllerEmu::Cursor::TOTAL_PITCH_OVERRIDE)
       {
-        return std::nullopt;
+        const auto* const point = static_cast<ControllerEmu::Cursor*>(
+            GetEmulated(wiimote_index)->GetWiimoteGroup(WiimoteEmu::WiimoteGroup::Point));
+        if (!motion_model && !point->HasDefaultGeometry())
+          return std::nullopt;
       }
       if (control_name == ControllerEmu::Cursor::VERTICAL_OFFSET_OVERRIDE)
         return 0.0;

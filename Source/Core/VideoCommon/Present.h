@@ -9,6 +9,7 @@
 #include "VideoCommon/OnScreenUIKeyMap.h"
 #include "VideoCommon/TextureCacheBase.h"
 #include "VideoCommon/TextureConfig.h"
+#include "VideoCommon/VR/FlatPanelFrames.h"
 #include "VideoCommon/VideoCommon.h"
 
 #include <array>
@@ -234,6 +235,8 @@ private:
   // Legacy synchronous flow: true when the next XR frame was already pre-begun after
   // the previous present.
   bool m_openxr_frame_prepared = false;
+  // The frames an Immersive session shows on a panel (SubmitOpenXRFrameFromCurrentSource).
+  VR::FlatPanelFrames m_openxr_panel;
   double m_last_openxr_wait_frame_ms = 0.0;
   double m_last_openxr_locate_views_ms = 0.0;
   // Rolling 5s window measuring how long the presenting (video/emu) thread spends

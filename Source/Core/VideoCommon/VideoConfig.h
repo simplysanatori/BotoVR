@@ -458,6 +458,7 @@ struct VideoConfig final
   bool vr_ortho_scissor_fix = true;  // Expand scissor for orthographic VR draws
   bool vr_detect_skybox = false;     // Treat objects drawn at camera origin (0,0,0) as skyboxes
   bool vr_skip_background_fill = false;  // Skip opaque untextured depth-tested background fill quads
+  bool vr_screen_while_zoomed = false;     // GFX_VR_SCREEN_WHILE_ZOOMED
   bool vr_dolphinxr_render_fixes = false;  // GFX_VR_DOLPHINXR_RENDER_FIXES
   bool vr_metroid_thermal_visor_fix = false;  // Preserve thermal EFB copy layers for MP1 Vulkan
   bool vr_metroid_d3d_thermal_palette_fix = false;  // Layered MP1 thermal palette conversion on D3D11

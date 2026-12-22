@@ -186,6 +186,10 @@ public:
   bool RequestPerformanceHint();
 #endif
 
+  // Why the last start failed, as a sentence; empty when it did not, or for another reason. Any
+  // thread.
+  static std::string GetStartError();
+
   // Step 1: Create XrInstance.
   // extra_extensions must include the graphics API extension (e.g. XR_KHR_D3D11_ENABLE_EXTENSION_NAME).
   bool CreateInstance(const std::vector<const char*>& extra_extensions = {});
@@ -345,6 +349,9 @@ public:
   // As it is shown now; not visible in Immersive VR. Its curve_radius is above 0 when it is curved
   // (Screen Curve): its width is then along the arc.
   FrameXr::Input::PanelQuad GetScreenQuad() const;
+  // Immersive's virtual screen in the reference space, as GeometryShaderManager has it in the game's
+  // view (video thread).
+  FrameXr::Input::Posef GetVirtualScreenPose() const;
   // Each eye's shift at infinity for natural 3D on that screen, in NDC: there the two pictures are
   // the eyes' own distance apart. Any thread.
   float GetNaturalScreenShift() const;

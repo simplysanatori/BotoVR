@@ -7,6 +7,9 @@
 // next start uses the mode last switched to. In Flat, the VR button in the menu bar and Menu held
 // for 3 s go back.
 //
+// A game that is to start in VR while VR cannot (no headset, no OpenXR runtime) is started again in
+// Flat, that one time: the settings are left as they are.
+//
 // Beside it, in Flat, Azahar VR's quick Stereoscopic 3D Mode button: 2D, SBS (Side by Side) and SBS
 // Full (Side by Side Full Width) in turn (GFX_VR_FLAT_SIDE_BY_SIDE). It is there without a headset
 // too.
@@ -16,6 +19,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -117,6 +121,8 @@ private:
   void OnRunning(u64 ticks, bool in_vr);
   // The state's file stays.
   void Fail(const std::string& message);
+  // The game was to run in VR and does not. True: it is started again in Flat.
+  bool StartFlatInstead();
 
   static void Remember(ModeSwitch::Mode mode, OpenXRPresentationMode running);
   static void Arm(ModeSwitch::Mode mode, OpenXRPresentationMode wanted);
@@ -137,6 +143,8 @@ private:
   Phase m_phase = Phase::Idle;
   ModeSwitch::Mode m_target = ModeSwitch::Mode::Flat;
   bool m_fell_back = false;
+  bool m_flat_instead = false;  // this start is StartFlatInstead's
+  std::optional<std::string> m_start_state;  // the state the game was started with
   Recipe m_recipe;
   std::string m_state_path;
   u64 m_state_ticks = 0;

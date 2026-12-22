@@ -99,6 +99,24 @@ bool IsInHeadset()
 #endif
 }
 
+// Why VR did not start, as a sentence.
+std::string GetStartError()
+{
+#ifdef ENABLE_VR
+  if (std::string error = VR::OpenXRManager::GetStartError(); !error.empty())
+    return error;
+#endif
+  return "VR did not start.";
+}
+
+bool IsToRunInVR()
+{
+  const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
+  if (mode == OpenXRPresentationMode::Legacy)
+    return Config::Get(Config::GFX_VR_ENABLE_OPENXR);
+  return mode != OpenXRPresentationMode::Vulkan;
+}
+
 // Where the OpenXR loader looks on Linux.
 bool IsOpenXRAtHand()
 {
@@ -387,6 +405,9 @@ void VRModeSwitch::BeforeBoot(const BootParameters& boot)
   if (m_phase != Phase::Booting)
   {
     m_recipe = MakeRecipe(boot);
+    m_start_state.reset();
+    if (boot.boot_session_data.GetDeleteSavestate() == DeleteSavestateAfterBoot::No)
+      m_start_state = boot.boot_session_data.GetSavestatePath();
     Disarm();
     const ModeSwitch::Displays displays = GetDisplays();
     // A VR display was chosen in the settings: Flat is no longer what was switched to.
@@ -555,6 +576,21 @@ bool VRModeSwitch::OnStopComplete(bool cancelled)
 void VRModeSwitch::Boot()
 {
   m_phase = Phase::Booting;
+  if (m_flat_instead)
+  {
+    std::unique_ptr<BootParameters> boot = MakeBoot(m_recipe);
+    if (!boot)
+    {
+      Fail("The game's file was not found.");
+      return;
+    }
+    if (m_start_state)
+      boot->boot_session_data.SetSavestateData(m_start_state, DeleteSavestateAfterBoot::No);
+    // For this run: the next start is in VR again. OnStopComplete takes it back.
+    Config::SetCurrent(Config::GFX_VR_PRESENTATION_MODE, OpenXRPresentationMode::Vulkan);
+    m_actions.boot(std::move(boot));
+    return;
+  }
   // A display chosen in the settings meanwhile is the player's.
   const bool go_back = GetDisplays().base == OpenXRPresentationMode::Vulkan;
   Remember(m_target, m_vr_display);
@@ -580,8 +616,18 @@ void VRModeSwitch::OnRunning(u64 ticks, bool in_vr)
   s_wanted = OpenXRPresentationMode::Vulkan;
   UpdateButton();
 
+  if (m_phase == Phase::Booting && m_flat_instead)
+  {
+    m_phase = Phase::Idle;
+    m_flat_instead = false;
+    UpdateButton();
+    OSD::AddMessage(fmt::format("{} This game runs in Flat.", GetStartError()), 2 * MESSAGE_MS);
+    return;
+  }
   if (m_phase != Phase::Booting)
   {
+    if (!in_vr && m_phase == Phase::Idle && StartFlatInstead())
+      return;
     if (!IsSwitching())
       CleanStates();
     if (const std::string path = GetStatePath(m_recipe.game_id); File::Exists(path))
@@ -620,9 +666,28 @@ void VRModeSwitch::OnRunning(u64 ticks, bool in_vr)
     OSD::AddMessage(fmt::format("Switched to {}", GetName(m_target)), 2000);
 }
 
+bool VRModeSwitch::StartFlatInstead()
+{
+  // A session of NetPlay and a recording cannot be started again.
+  if (!IsToRunInVR() || m_recipe.kind == Recipe::Kind::None || NetPlay::IsNetPlayRunning() ||
+      m_system.GetMovie().IsMovieActive())
+  {
+    return false;
+  }
+  ERROR_LOG_FMT(CORE, "{} Starting the game again in Flat", GetStartError());
+  m_flat_instead = true;
+  m_target = Mode::Flat;
+  m_state_path.clear();
+  m_phase = Phase::Stopping;
+  UpdateButton();
+  m_actions.stop();
+  return true;
+}
+
 void VRModeSwitch::Fail(const std::string& message)
 {
   m_phase = Phase::Idle;
+  m_flat_instead = false;
   UpdateButton();
   CleanStates();
   const std::string text =
