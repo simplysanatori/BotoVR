@@ -1487,6 +1487,7 @@ namespace RT64 {
         const int64_t frameArea = int64_t(targetKey.width) * 4 * frameHeight * 4;
         int64_t area = 0;
         int32_t drawnSiz = -1;
+        bool depth = false;
         for (uint32_t f = 0; f < workload.fbPairCount; f++) {
             const FramebufferPair &fbPair = workload.fbPairs[f];
             if ((fbPair.colorImage.address != targetKey.address) || (fbPair.colorImage.width != targetKey.width) || fbPair.drawColorRect.isEmpty()) {
@@ -1498,6 +1499,12 @@ namespace RT64 {
             }
 
             drawnSiz = fbPair.colorImage.siz;
+            depth = depth || fbPair.depthRead || fbPair.depthWrite;
+        }
+
+        // Mario Golf has such a picture of the course behind the player: a scene, with depth.
+        if (depth) {
+            return false;
         }
 
         for (uint32_t f = 0; f < workload.fbPairCount; f++) {
