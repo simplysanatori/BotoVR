@@ -155,6 +155,7 @@ namespace RT64 {
         uint64_t vrScenePresentId = 0;
         bool vrSceneTurns = false;
         bool threadVrIsSplit(const Workload &workload, uint32_t mainColorAddress);
+        bool threadVrIsStill(const Workload &workload, const RenderTargetKey &targetKey) const;
         bool threadVrIsAside(const Workload &workload, const RenderTargetKey &targetKey) const;
         void threadVrMoveBarrier(int heldCursor);
         // What earlier workloads have cleared for this one: each eye starts with it clear.

@@ -1473,6 +1473,66 @@ namespace RT64 {
         }
     }
 
+    bool WorkloadQueue::threadVrIsStill(const Workload &workload, const RenderTargetKey &targetKey) const {
+        // A picture that the game has drawn before, laid out over the frame: it stands still behind a
+        // menu, as in Ocarina of Time. The menu is made to fit it, and its camera isn't the world's.
+        // Before that the game may work something out in its finished frame, in another format. No TV
+        // ever shows that one, and the picture for the menu has to be drawn as the menu is.
+        if (targetKey.isEmpty()) {
+            return false;
+        }
+
+        const DrawData &drawData = workload.drawData;
+        const int64_t frameHeight = (workload.viFbSize[1] > 0) ? int64_t(workload.viFbSize[1]) : 240;
+        const int64_t frameArea = int64_t(targetKey.width) * 4 * frameHeight * 4;
+        int64_t area = 0;
+        int32_t drawnSiz = -1;
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            if ((fbPair.colorImage.address != targetKey.address) || (fbPair.colorImage.width != targetKey.width) || fbPair.drawColorRect.isEmpty()) {
+                continue;
+            }
+
+            if ((drawnSiz >= 0) && (drawnSiz != int32_t(fbPair.colorImage.siz))) {
+                return true;
+            }
+
+            drawnSiz = fbPair.colorImage.siz;
+        }
+
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            if ((fbPair.colorImage.address != targetKey.address) || (fbPair.colorImage.width != targetKey.width) || (fbPair.colorImage.siz != targetKey.siz)) {
+                continue;
+            }
+
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                if ((proj.type == Projection::Type::Perspective) && (proj.gameCallCount > 0)) {
+                    return false;
+                }
+
+                for (uint32_t d = 0; (d < proj.gameCallCount) && (proj.type == Projection::Type::Rectangle); d++) {
+                    const DrawCall &desc = proj.gameCalls[d].callDesc;
+                    bool drawnBefore = false;
+                    for (uint32_t t = 0; t < desc.tileCount; t++) {
+                        drawnBefore = drawnBefore || drawData.callTiles[desc.tileIndex + t].tileCopyUsed;
+                    }
+
+                    if (drawnBefore && !desc.rect.isEmpty()) {
+                        area += int64_t(desc.rect.lrx - desc.rect.ulx) * int64_t(desc.rect.lry - desc.rect.uly);
+                    }
+                }
+
+                if (area * 10 >= frameArea * 6) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     bool WorkloadQueue::threadVrIsAside(const Workload &workload, const RenderTargetKey &targetKey) const {
         // Not for long: a menu may have no camera either, and a black screen is one rectangle.
         if ((vrSceneCameras == 0) || (vrAsides >= VrAsidesMax)) {
@@ -3289,6 +3349,10 @@ namespace RT64 {
                         vrAsides = 0;
                         // An eye would only get the last part of such a frame.
                         if (threadVrIsSplit(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address) && !vrFrame.flatPair) {
+                            vrInfo.cameraProjections = 0;
+                        }
+
+                        if (!vrFrame.flatPair && threadVrIsStill(workload, interpolationTargetKey)) {
                             vrInfo.cameraProjections = 0;
                         }
 
