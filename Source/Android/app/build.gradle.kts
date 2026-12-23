@@ -170,6 +170,10 @@ android {
                     "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
                     // , "-DENABLE_GENERIC=ON"
                 )
+                // The log's file names, without this machine's folders in the app.
+                val macroPrefix = "-fmacro-prefix-map=${file("../../..").canonicalPath}=."
+                cFlags(macroPrefix)
+                cppFlags(macroPrefix)
                 // -PnativeJobs=4: at most that many compiles at once (a shared machine).
                 if (project.hasProperty("nativeJobs")) {
                     val jobs = project.property("nativeJobs").toString()
