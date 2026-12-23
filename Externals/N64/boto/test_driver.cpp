@@ -12,6 +12,8 @@
  *                   --screen: for a screen with depth)
  *   --keep F:PATH   the picture after frame F of game N goes to PATHN_0.png, PATHN_1.png and
  *                   PATHN_hud.png
+ *   --paced         at the console's own speed, with the pictures of each second. EYE_SIZE=N in the
+ *                   environment sets the size of an eye of --stereo
  *   --old-gpu       --video, but the device has none of the features RT64 needs
  *   --expect-end    the games have to end by themselves, with a text */
 
@@ -98,7 +100,7 @@ int main(int argc, char** argv)
   std::vector<std::string> games;
   std::vector<Press> presses;
   std::string saves, wav;
-  bool expect_end = false, video = false, old_gpu = false;
+  bool expect_end = false, video = false, old_gpu = false, paced = false;
   int stereo = BOTO_N64_FLAT;
   std::vector<std::pair<int, std::string>> keep;
   for (int i = 1; i < argc; ++i)
@@ -111,6 +113,8 @@ int main(int argc, char** argv)
       wav = argv[++i];
     else if (arg == "--expect-end")
       expect_end = true;
+    else if (arg == "--paced")
+      paced = true;
     else if (arg == "--video")
       video = true;
     else if (arg == "--old-gpu")
@@ -222,9 +226,19 @@ int main(int argc, char** argv)
     if (n64)
     {
       rate = boto_n64_frame_rate(n64);
+      const auto begin = std::chrono::steady_clock::now();
+      int seen = 0;
       while (run.frame < frames && boto_n64_run_frame(n64))
       {
         ++run.frame;
+        if (paced)
+        {
+          std::this_thread::sleep_until(
+              begin + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                          std::chrono::duration<double>(run.frame / rate)));
+          if (vulkan && run.frame % int(rate + 0.5) == 0)
+            std::printf(" %d", vulkan->Pictures() - std::exchange(seen, vulkan->Pictures()));
+        }
         for (const auto& [frame, picture] : keep)
           if (vulkan && frame == run.frame)
             vulkan->Keep(picture + std::to_string(&game - games.data()));

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -22,6 +23,13 @@ constexpr const char* EXTENSIONS[] = {
     VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME, VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME,
     VK_EXT_ROBUSTNESS_2_EXTENSION_NAME, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME,
     VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME};
+
+/* EYE_SIZE=N in the environment: the headset's size, for speed. */
+uint32_t EyeSize()
+{
+  static const char* const size = std::getenv("EYE_SIZE");
+  return size ? uint32_t(std::atoi(size)) : 1200;
+}
 
 class Impl final : public TestVulkan
 {
@@ -172,8 +180,8 @@ private:
   {
     *view = {};
     view->stereo = m_stereo;
-    view->width = m_stereo == BOTO_N64_EYES ? 1200 : 1280;
-    view->height = m_stereo == BOTO_N64_EYES ? 1200 : 960;
+    view->width = m_stereo == BOTO_N64_EYES ? EyeSize() : 1280;
+    view->height = m_stereo == BOTO_N64_EYES ? EyeSize() : 960;
     /* Eyes 64 mm apart before a screen 2 m wide. */
     view->screen_shift[0] = -0.032f;
     view->screen_shift[1] = 0.032f;
