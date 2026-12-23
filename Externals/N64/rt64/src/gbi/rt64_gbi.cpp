@@ -12,9 +12,14 @@
 #include "rt64_gbi_f3dgolden.h"
 #include "rt64_gbi_f3dpd.h"
 #include "rt64_gbi_f3dex.h"
+#include "rt64_gbi_f3ddkr.h"
 #include "rt64_gbi_f3dex2.h"
+#include "rt64_gbi_f3dexbg.h"
+#include "rt64_gbi_f3dflx2.h"
+#include "rt64_gbi_f3dsote.h"
 #include "rt64_gbi_f3dwave.h"
 #include "rt64_gbi_f3dzex2.h"
+#include "rt64_gbi_f5rogue.h"
 #include "rt64_gbi_l3dex2.h"
 #include "rt64_gbi_rdp.h"
 #include "rt64_gbi_s2dex.h"
@@ -61,6 +66,9 @@ namespace RT64 {
     const GBIInstance   F3D_GOLDEN                = { "SW Version: 2.0G, 09-30-96 (GE007)",        GBIUCode::F3DGOLDEN,   { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3D_PD                    = { "SW Version: Unknown (PD)",                  GBIUCode::F3DPD,       { false,  false,  false,  false,  false } };
     const GBIInstance   F3D_WAVE                  = { "SW Version: 2.0D, 04-01-96 (Wave Race)",    GBIUCode::F3DWAVE,     { false,  false,  false,  false,  false } }; // Needs confirmation.
+    const GBIInstance   F3D_DKR                   = { "SW Version: Unknown (DKR)",                  GBIUCode::F3DDKR,      { false,  false,  false,  false,  false } };
+    const GBIInstance   F3D_DKR_A                 = { "SW Version: Unknown (DKR Variant A)",        GBIUCode::F3DDKR,      { false,  false,  false,  false,  false } }; // Needs confirmation.
+    const GBIInstance   F3D_DKR_B                 = { "SW Version: Unknown (DKR Variant B)",        GBIUCode::F3DDKR,      { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX_0_95                = { "F3DEX 0.95",                                GBIUCode::F3DEX,       { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DLX_0_95                = { "F3DLX 0.95",                                GBIUCode::F3DEX,       { true,   false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX_0_96                = { "F3DEX 0.96",                                GBIUCode::F3DEX,       { false,  false,  false,  false,  false } }; // Needs confirmation.
@@ -94,7 +102,7 @@ namespace RT64 {
     const GBIInstance   F3DLX_NON_1_23_A          = { "F3DLX.NoN 1.23 (Variant)",                  GBIUCode::F3DEX,       { true,   true,   false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX2_FIFO_2_03          = { "F3DEX2.fifo 2.03",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DLX2_FIFO_2_03_REJ      = { "F3DLX2.fifo 2.03.Rej",                      GBIUCode::F3DEX2,      { true,   false,  true,   false,  false } }; // Needs confirmation.
-    const GBIInstance   F3DFLX2_FIFO_2_03F_REJ    = { "F3DFLX2.fifo 2.03F.ReJ",                    GBIUCode::Unknown,     { true,   false,  true,   false,  false } }; // Needs confirmation.
+    const GBIInstance   F3DFLX2_FIFO_2_03F_REJ    = { "F3DFLX2.fifo 2.03F.ReJ",                    GBIUCode::F3DFLX2,     { true,   false,  true,   false,  false } };
     const GBIInstance   F3DEX2_FIFO_2_04          = { "F3DEX2.fifo 2.04",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX2_FIFO_2_04H         = { "F3DEX2.fifo 2.04H",                         GBIUCode::F3DEX2,      { false,  false,  false,  true,   false } };
     const GBIInstance   F3DEX2_FIFO_2_05          = { "F3DEX2.fifo 2.05",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } };
@@ -128,6 +136,16 @@ namespace RT64 {
     const GBIInstance   F3DZEX2_NON_FIFO_2_06H    = { "F3DZEX2.NoN.fifo 2.06H",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  false } };
     const GBIInstance   F3DZEX2_NON_FIFO_2_08I    = { "F3DZEX2.NoN.fifo 2.08I",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  true  } };
     const GBIInstance   F3DZEX2_NON_FIFO_2_08J    = { "F3DZEX2.NoN.fifo 2.08J",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  true  } };
+    const GBIInstance   F3D_SOTE                  = { "2.0D, 04-01-96 (F3D SOTE)",                 GBIUCode::F3DSOTE,     { false,  false,  false,  false,  false } };
+    const GBIInstance   F5_ROGUE                  = { "Factor 5 (Rogue Squadron)",                 GBIUCode::F5ROGUE,     { false,  false,  false,  false,  false } };
+    const GBIInstance   F3DEX_NON_CBFD            = { "F3DEX.NoN.fifo 2.08 (Conker)",              GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, false, false } };
+    const GBIInstance   F3DEX_CBFD                = { "F3DEX.fifo 2.08 (Conker)",                  GBIUCode::F3DEXBG,     { false,  false,  false,  false,  false, false, false } }; // Needs confirmation.
+    const GBIInstance   F3DEXBS_NON_CBFD          = { "F3DEXBS.NoN.fifo 2.08 (Conker)",            GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, false, true } }; // Needs confirmation.
+    const GBIInstance   F3DEXBS_CBFD              = { "F3DEXBS.fifo 2.08 (Conker)",                GBIUCode::F3DEXBG,     { false,  false,  false,  false,  false, false, true } }; // Needs confirmation.
+    const GBIInstance   F3DEXBG_NON_CBFD          = { "F3DEXBG.NoN.fifo 2.08 (Conker)",            GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, true,  false } };
+    const GBIInstance   F3DEXBG_CBFD              = { "F3DEXBG.fifo 2.08 (Conker)",                GBIUCode::F3DEXBG,     { false,  false,  false,  false,  false, true,  false } }; // Needs confirmation.
+    const GBIInstance   F3DEXBGBS_NON_CBFD        = { "F3DEXBGBS.NoN.fifo 2.08 (Conker)",          GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, true,  true } }; // Needs confirmation.
+    const GBIInstance   F3DEXBGBS_CBFD            = { "F3DEXBGBS.fifo 2.08 (Conker)",              GBIUCode::F3DEXBG,     { false,  false,  false,  false,  false, true,  true } }; // Needs confirmation.
     const GBIInstance   S2D                       = { "2.0H, 02-12-97 (S2D)",                      GBIUCode::Unknown,     { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   S2D_A                     = { "2.0H, 02-12-97 (S2D Variant)",              GBIUCode::Unknown,     { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   S2D_FIFO                  = { "2.0H, 02-12-97 (S2D.fifo)",                 GBIUCode::Unknown,     { false,  false,  false,  false,  false } }; // Needs confirmation.
@@ -160,7 +178,7 @@ namespace RT64 {
     // 
     //                  Length      Hash                    Known instances               
     //     
-    static std::array<GBISegment, 94> textSegments = {
+    static std::array<GBISegment, 107> textSegments = {
             GBISegment{ 0x1408,     0x9C0926F5E466BE70ULL,  { &F3D_SDK_E } }, // Needs confirmation.
             GBISegment{ 0x1400,     0x34EAA6E921BCF1B2ULL,  { &F3D_SDK_F, &F3D_SDK_UNKNOWN_G, &F3D_SDK_UNKNOWN_H } }, // Needs confirmation.
             GBISegment{ 0x1408,     0x3E05E9BBE814C700ULL,  { &F3D_FIFO_SDK_E } }, // Needs confirmation.
@@ -175,6 +193,9 @@ namespace RT64 {
             GBISegment{ 0x1418,     0xAEBF9966DD0486DDULL,  { &F3D_PD } },
             GBISegment{ 0x1420,     0xEDA47A4C2B7E69F8ULL,  { &F3D_GOLDEN } }, // Needs confirmation.
             GBISegment{ 0x1430,     0x547A4F6CEDE3C737ULL,  { &F3D_WAVE } }, // Needs confirmation.
+            GBISegment{ 0x11F8,     0x67CDFB2D15CB5FBDULL,  { &F3D_DKR } },
+            GBISegment{ 0x1200,     0x31366AF4CC38F062ULL,  { &F3D_DKR_A } }, // Needs confirmation.
+            GBISegment{ 0x11E8,     0xBFE0EEF8CFFB5587ULL,  { &F3D_DKR_B } }, // Needs confirmation.
             GBISegment{ 0x13E0,     0x28825EEF49EE29CFULL,  { &F3DEX_0_95 } }, // Needs confirmation.
             GBISegment{ 0x1410,     0xF1CC01CCC3607D27ULL,  { &F3DLX_0_95 } }, // Needs confirmation.
             GBISegment{ 0x13A0,     0x2DAE911B08F94FCFULL,  { &F3DEX_0_96, &F3DEX_1_00 } }, // Needs confirmation.
@@ -233,6 +254,16 @@ namespace RT64 {
             GBISegment{ 0x1390,     0x1A24186AD41D2568ULL,  { &F3DZEX2_NON_FIFO_2_06H } },
             GBISegment{ 0x1630,     0xF5EE0949F308CFE3ULL,  { &F3DZEX2_NON_FIFO_2_08I } },
             GBISegment{ 0x1630,     0x7502444D3DDBD4BFULL,  { &F3DZEX2_NON_FIFO_2_08J } },
+            GBISegment{ 0x1408,     0x17A54DD9DD20B1CFULL,  { &F3D_SOTE } },
+            GBISegment{ 0x1F90,     0x85E0906D3A4322F7ULL,  { &F5_ROGUE } },
+            GBISegment{ 0x1510,     0x5C1B21290CECB813ULL,  { &F3DEX_NON_CBFD } },
+            GBISegment{ 0x1510,     0x03264D6F0EC69D2CULL,  { &F3DEX_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x1528,     0x4D6DA143A67D0816ULL,  { &F3DEXBS_NON_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x1528,     0x03A207C092908241ULL,  { &F3DEXBS_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x14A0,     0x54C7842FDDBB6324ULL,  { &F3DEXBG_NON_CBFD } },
+            GBISegment{ 0x14A0,     0x8EC722205C465CFCULL,  { &F3DEXBG_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x14A0,     0x3873EBBE4229648BULL,  { &F3DEXBGBS_NON_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x14A0,     0xF9D3730B1BF8508EULL,  { &F3DEXBGBS_CBFD } }, // Needs confirmation.
             GBISegment{ 0xEA0,      0x76CC0F7EDCB9D6ADULL,  { &S2D } }, // Needs confirmation.
             GBISegment{ 0xEA0,      0x129C21833F31999DULL,  { &S2D_A } }, // Needs confirmation.
             GBISegment{ 0xED0,      0xE4910220BE1D53D7ULL,  { &S2D_FIFO } }, // Needs confirmation.
@@ -257,7 +288,7 @@ namespace RT64 {
             GBISegment{ 0x10B0,     0xE8028E4BC6529E6EULL,  { &ZSORTP_0_33 } }, // Needs confirmation.
     };
 
-    static std::array<GBISegment, 105> dataSegments = {
+    static std::array<GBISegment, 118> dataSegments = {
             GBISegment{ 0x800,      0xEEB10D73400213B3ULL,  { &F3D_SDK_E } }, // Needs confirmation.
             GBISegment{ 0x800,      0x49651E384B48F694ULL,  { &F3D_SDK_F } }, // Needs confirmation.
             GBISegment{ 0x800,      0x1A736198F90E81C5ULL,  { &F3D_SDK_UNKNOWN_G } }, // Needs confirmation.
@@ -275,6 +306,9 @@ namespace RT64 {
             GBISegment{ 0x800,      0x72AD2373CEC74AA7ULL,  { &F3D_PD } },
             GBISegment{ 0x800,      0xB2152361A81ED3B0ULL,  { &F3D_GOLDEN } }, // Needs confirmation.
             GBISegment{ 0x800,      0x3E7A693EA9A18E45ULL,  { &F3D_WAVE } }, // Needs confirmation.
+            GBISegment{ 0x800,      0xC850B914F9B0EAAFULL,  { &F3D_DKR } },
+            GBISegment{ 0x800,      0xED3F297CA4A42925ULL,  { &F3D_DKR_A } }, // Needs confirmation.
+            GBISegment{ 0x800,      0x0D773FFCFF980C48ULL,  { &F3D_DKR_B } }, // Needs confirmation.
             GBISegment{ 0x800,      0x4BB61D72241EFD23ULL,  { &F3DEX_0_95 } }, // Needs confirmation.
             GBISegment{ 0x800,      0x58641378A6D4FF0CULL,  { &F3DLX_0_95 } }, // Needs confirmation.
             GBISegment{ 0x800,      0x1D53DE103B933358ULL,  { &F3DEX_0_96 } }, // Needs confirmation.
@@ -340,6 +374,16 @@ namespace RT64 {
             GBISegment{ 0x420,      0xE3E5C20BC750105EULL,  { &F3DZEX2_NON_FIFO_2_06H } },
             GBISegment{ 0x420,      0x002D7FA254ABD8E7ULL,  { &F3DZEX2_NON_FIFO_2_08I } },
             GBISegment{ 0x420,      0x6069A2803CB39E66ULL,  { &F3DZEX2_NON_FIFO_2_08J } },
+            GBISegment{ 0x800,      0xBD0BAAE05C1B4EE0ULL,  { &F3D_SOTE } },
+            GBISegment{ 0x100,      0xF2150F53524F1EFAULL,  { &F5_ROGUE } },
+            GBISegment{ 0x6C0,      0xD7843E48A0715C70ULL,  { &F3DEX_NON_CBFD } },
+            GBISegment{ 0x6C0,      0xE66E0527A610422FULL,  { &F3DEX_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x6C0,      0x950AAC1BC68963DCULL,  { &F3DEXBS_NON_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x6C0,      0xF8D85E56C313A4FDULL,  { &F3DEXBS_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x6C0,      0x45CACD155D8ADF4EULL,  { &F3DEXBG_NON_CBFD } },
+            GBISegment{ 0x6C0,      0xFE11F9B90D58B251ULL,  { &F3DEXBG_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x6C0,      0x020848863D5A2C5BULL,  { &F3DEXBGBS_NON_CBFD } }, // Needs confirmation.
+            GBISegment{ 0x6C0,      0x185B27B2D4CF4013ULL,  { &F3DEXBGBS_CBFD } }, // Needs confirmation.
             GBISegment{ 0xFC0,      0xDC8A6B7535C3EC67ULL,  { &S2D, &S2D_A } }, // Needs confirmation.
             GBISegment{ 0xFC0,      0x6255273A8C5887F3ULL,  { &S2D_FIFO, &S2D_FIFO_A } }, // Needs confirmation.
             GBISegment{ 0x3C0,      0x59EE4D449CA1F9AFULL,  { &S2DEX_1_03 } }, // Needs confirmation.
@@ -481,6 +525,9 @@ namespace RT64 {
             case GBIUCode::F3DWAVE:
                 GBI_F3DWAVE::setup(&gbi);
                 break;
+            case GBIUCode::F3DDKR:
+                GBI_F3DDKR::setup(&gbi);
+                break;
             case GBIUCode::F3DEX:
                 GBI_F3DEX::setup(&gbi);
                 break;
@@ -489,6 +536,18 @@ namespace RT64 {
                 break;
             case GBIUCode::F3DZEX2:
                 GBI_F3DZEX2::setup(&gbi);
+                break;
+            case GBIUCode::F3DFLX2:
+                GBI_F3DFLX2::setup(&gbi);
+                break;
+            case GBIUCode::F3DSOTE:
+                GBI_F3DSOTE::setup(&gbi);
+                break;
+            case GBIUCode::F5ROGUE:
+                GBI_F5ROGUE::setup(&gbi);
+                break;
+            case GBIUCode::F3DEXBG:
+                GBI_F3DEXBG::setup(&gbi);
                 break;
             case GBIUCode::S2DEX:
                 GBI_S2DEX::setup(&gbi);
