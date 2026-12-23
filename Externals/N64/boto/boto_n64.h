@@ -87,12 +87,15 @@ typedef struct
   int hud_visible;
 } BotoN64Picture;
 
-/* RT64's display thread calls these. */
+/* RT64's two display threads call these: one draws both eyes, the other the flat picture, never both at
+ * once. Neither may wait for the thread that closes the game. */
 typedef struct
 {
   void* user;
-  int (*begin_frame)(void* user, BotoN64View* view); /* waits for the next refresh; 0: skip it */
-  /* The images stay as they are until the third picture after this one. */
+  /* In stereo it waits for the next refresh, otherwise not. 0: skip it. */
+  int (*begin_frame)(void* user, BotoN64View* view);
+  /* The images stay as they are until the third picture after this one. Null, from the thread that
+   * closes the game: they are about to go, so return once none is in use. */
   void (*picture)(void* user, const BotoN64Picture* picture);
 } BotoN64Video;
 
