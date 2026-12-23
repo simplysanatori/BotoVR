@@ -20,6 +20,10 @@ struct Library
 {
   decltype(&boto_n64_open) open = nullptr;
   decltype(&boto_n64_run_frame) run_frame = nullptr;
+  decltype(&boto_n64_save_state) save_state = nullptr;
+  decltype(&boto_n64_load_state) load_state = nullptr;
+  decltype(&boto_n64_reset) reset = nullptr;
+  decltype(&boto_n64_memory) memory = nullptr;
   decltype(&boto_n64_error) error = nullptr;
   decltype(&boto_n64_frame_rate) frame_rate = nullptr;
   decltype(&boto_n64_close) close = nullptr;

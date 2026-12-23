@@ -123,7 +123,8 @@ EXPORT int boto_n64_run_frame(BotoN64* n64)
   n64->host.audio(n64->host.user, tone.data(), tone.size() / 2, rate);
 
   ++s_control.frames;
-  if (++n64->frame % 60 == 0)
+  s_control.frame = ++n64->frame;
+  if (n64->frame % 60 == 0)
   {
     char text[160];
     std::snprintf(text, sizeof(text), "fake: frame %d, pads %d%d%d%d, first %04x %d %d", n64->frame,
@@ -133,6 +134,72 @@ EXPORT int boto_n64_run_frame(BotoN64* n64)
                   s_control.stick_y[0].load());
     n64->host.log(n64->host.user, 3, text);
   }
+  return 1;
+}
+
+namespace
+{
+struct State
+{
+  char magic[4];
+  int version;
+  int game;
+  int frame;
+  double phase;
+  unsigned long long check;  // of all before
+};
+
+unsigned long long GetCheck(const State& state)
+{
+  const auto* const bytes = reinterpret_cast<const unsigned char*>(&state);
+  unsigned long long check = 7;
+  for (size_t i = 0; i < offsetof(State, check); ++i)
+    check = check * 31 + bytes[i];
+  return check;
+}
+}  // namespace
+
+EXPORT size_t boto_n64_save_state(BotoN64* n64, void* state, size_t size)
+{
+  CheckThread(n64);
+  if (!state || size < sizeof(State))
+    return sizeof(State);
+  auto* const out = static_cast<State*>(state);
+  *out = {{'F', 'A', 'K', 'E'}, 1, s_control.game, n64->frame, n64->phase, 0};
+  out->check = GetCheck(*out);
+  return sizeof(State);
+}
+
+EXPORT int boto_n64_load_state(BotoN64* n64, const void* state, size_t size)
+{
+  CheckThread(n64);
+  const auto* const in = static_cast<const State*>(state);
+  if (size != sizeof(State) || in->magic[0] != 'F' || in->check != GetCheck(*in))
+    return BOTO_N64_STATE_DAMAGED;
+  if (in->version != 1)
+    return BOTO_N64_STATE_OTHER_VERSION;
+  if (in->game != s_control.game)
+    return BOTO_N64_STATE_OTHER_GAME;
+  n64->frame = in->frame;
+  n64->phase = in->phase;
+  s_control.frame = n64->frame;
+  n64->host.log(n64->host.user, 3, "fake: state loaded");
+  return BOTO_N64_STATE_LOADED;
+}
+
+EXPORT const void* boto_n64_memory(BotoN64*, size_t* size)
+{
+  *size = sizeof(s_control.memory);
+  return s_control.memory;
+}
+
+EXPORT int boto_n64_reset(BotoN64* n64)
+{
+  CheckThread(n64);
+  n64->frame = 0;
+  s_control.frame = 0;
+  ++s_control.resets;
+  n64->host.log(n64->host.user, 3, "fake: reset");
   return 1;
 }
 

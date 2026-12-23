@@ -46,6 +46,7 @@
 #include "Core/HW/Memmap.h"
 #include "Core/HW/Wiimote.h"
 #include "Core/Movie.h"
+#include "Core/N64/N64Game.h"
 #include "Core/NetPlayProto.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
@@ -154,6 +155,16 @@ static bool ReadHeader(const std::string& filename, StateHeader& header);
 
 static void DoState(Core::System& system, PointerWrap& p)
 {
+  // Nothing of the GameCube runs for an N64 game but its clock.
+  if (system.IsN64())
+  {
+    if (N64::Game* const game = N64::Game::GetCurrent())
+      game->DoState(p);
+    else
+      p.SetMeasureMode();
+    return;
+  }
+
   bool is_wii = system.IsWii() || system.IsMIOS();
   const bool is_wii_currently = is_wii;
   p.Do(is_wii);
@@ -222,21 +233,9 @@ static void DoState(Core::System& system, PointerWrap& p)
 #endif  // USE_RETRO_ACHIEVEMENTS
 }
 
-// An N64 game's state is in a library that Boto does not save yet.
-static bool RefuseForN64(Core::System& system)
-{
-  if (!system.IsN64() || !Core::IsRunningOrStarting(system))
-    return false;
-  OSD::AddMessage(Common::GetStringT("N64 games have no save states yet."));
-  return true;
-}
-
 static bool CheckIfStateLoadIsAllowed(Core::System& system)
 {
   if (!Core::IsRunningOrStarting(system))
-    return false;
-
-  if (RefuseForN64(system))
     return false;
 
   if (NetPlay::IsNetPlayRunning())
@@ -549,9 +548,6 @@ static void SaveAsFromCore(Core::System& system, std::string filename, SaveOptio
 
 void SaveAs(Core::System& system, std::string filename, SaveOptions options)
 {
-  if (RefuseForN64(system))
-    return;
-
   if (options.wait_for_completion)
   {
     std::promise<void> completion;
@@ -658,8 +654,11 @@ static bool ReadStateHeaderFromFile(StateHeader& header, File::IOFile& f,
       return false;
     }
 
-    std::string version_buffer(header.version_header.version_string_length, '\0');
-    if (!f.ReadBytes(version_buffer.data(), version_buffer.size()))
+    // (A damaged file may say anything.)
+    std::string version_buffer(
+        std::min<u64>(header.version_header.version_string_length, f.GetSize()), '\0');
+    if (version_buffer.size() != header.version_header.version_string_length ||
+        !f.ReadBytes(version_buffer.data(), version_buffer.size()))
     {
       Core::DisplayMessage("Failed to read state version string", 2000);
       return false;
@@ -708,6 +707,12 @@ u64 GetUnixTimeOfSlot(u32 slot)
 
 static bool DecompressLZ4(Common::UniqueBuffer<u8>& raw_buffer, u64 size, File::IOFile& f)
 {
+  // LZ4 never gets more than 255 bytes out of one: a damaged file must not ask for all the memory.
+  if (size / 255 > f.GetSize())
+  {
+    PanicAlertFmt("State header corrupted");
+    return false;
+  }
   raw_buffer.reset(size);
 
   u64 total_bytes_read = 0;
@@ -720,7 +725,7 @@ static bool DecompressLZ4(Common::UniqueBuffer<u8>& raw_buffer, u64 size, File::
       return false;
     }
 
-    if (compressed_data_len <= 0)
+    if (compressed_data_len <= 0 || static_cast<u64>(compressed_data_len) > f.GetSize())
     {
       PanicAlertFmtT("Internal LZ4 Error - Tried decompressing {0} bytes", compressed_data_len);
       return false;
@@ -770,10 +775,10 @@ static bool ValidateHeaders(const StateHeader& header)
   // Game ID
   if (strncmp(SConfig::GetInstance().GetGameID().c_str(), header.legacy_header.game_id, 6) != 0)
   {
-    Core::DisplayMessage(fmt::format("State belongs to a different game (ID {})",
-                                     std::string_view{header.legacy_header.game_id,
-                                                      std::size(header.legacy_header.game_id)}),
-                         2000);
+    // An N64 game's ID is shorter, and a message with a null in it isn't shown.
+    std::string_view game_id{header.legacy_header.game_id, std::size(header.legacy_header.game_id)};
+    game_id = game_id.substr(0, game_id.find('\0'));
+    Core::DisplayMessage(fmt::format("State belongs to a different game (ID {})", game_id), 2000);
     return false;
   }
 
@@ -931,7 +936,9 @@ static void LoadAsFromCore(Core::System& system, std::string filename)
       Core::DisplayMessage("The savestate could not be loaded", OSD::Duration::NORMAL);
 
       // since we could be in an inconsistent state now (and might crash or whatever), undo.
-      UndoLoadState(system);
+      // An N64 game is as it was.
+      if (!system.IsN64())
+        UndoLoadState(system);
     }
   }
 
@@ -1049,9 +1056,6 @@ void LoadLastSaved(Core::System& system, int i)
 
 void SaveFirstSaved(Core::System& system)
 {
-  if (RefuseForN64(system))
-    return;
-
   Core::RunOnCPUThread(system, [&system, lock = GetStateSaveTaskLock()] {
     // Data must reach the filesystem for up to date "UsedSlots".
     WaitForPendingSaves();
