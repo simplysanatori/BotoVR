@@ -8,7 +8,10 @@
 // lsfg_translate.cpp): reads the user's own Lossless.dll (PE image), extracts the 25 native-FP16
 // SPIR-V compute shaders (resource ID + 49) from RCDATA resources, and renumbers their bindings
 // in (set, binding) order for lsfg_chain.c. Nothing of Lossless.dll is ever bundled.
+// Lossless Scaling since 2026-12-20 has no SPIR-V: its DXBC (the plain ID) is translated instead
+// (lsfg_dxbc.c).
 #include "lsfg.h"
+#include "lsfg_dxbc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -190,6 +193,20 @@ static int is_spirv(const uint8_t* p, size_t n) {
     return m == SPIRV_MAGIC;
 }
 
+// Shader `id` in the DLL: its SPIR-V if there is one, else its DXBC, else NULL.
+static const res_t* find_shader(const res_t* res, int nres, uint32_t id) {
+    const res_t* dxbc = NULL;
+    for (int j = 0; j < nres; j++) {
+        if (res[j].id == id + LSFG_NATIVE_FP16_OFFSET && is_spirv(res[j].p, res[j].n)) {
+            return &res[j];
+        }
+        if (res[j].id == id && !dxbc && lsfg_dxbc_is(res[j].p, res[j].n)) {
+            dxbc = &res[j];
+        }
+    }
+    return dxbc;
+}
+
 typedef struct {
     uint32_t set, binding;
     size_t lit;
@@ -323,13 +340,7 @@ static int parse_pe(const img_t* im, res_t* res, int* nres) {
     uint32_t ids[LSFG_NMODULES];
     fill_ids(ids);
     for (int i = 0; i < LSFG_NMODULES; i++) {
-        int hit = 0;
-        for (int j = 0; j < *nres && !hit; j++) {
-            if (res[j].id == ids[i] + LSFG_NATIVE_FP16_OFFSET && is_spirv(res[j].p, res[j].n)) {
-                hit = 1;
-            }
-        }
-        if (!hit) {
+        if (!find_shader(res, *nres, ids[i])) {
             return LSFG_MISSING_SHADERS;
         }
     }
@@ -356,21 +367,25 @@ int lsfg_dll_load(const char* path, lsfg_modules* out) {
         uint32_t ids[LSFG_NMODULES];
         fill_ids(ids);
         for (int i = 0; i < LSFG_NMODULES && !r; i++) {
-            const res_t* hit = NULL;
-            for (int j = 0; j < nres && !hit; j++) {
-                if (res[j].id == ids[i] + LSFG_NATIVE_FP16_OFFSET) {
-                    hit = &res[j];
+            const res_t* hit = find_shader(res, nres, ids[i]);
+            uint32_t* w = NULL;
+            uint32_t nw = 0;
+            if (hit && hit->id == ids[i]) {
+                w = lsfg_dxbc_translate(ids[i], hit->p, hit->n, 1, &nw);
+            } else if (hit) {
+                nw = (uint32_t)(hit->n / 4);
+                w = (uint32_t*)malloc(hit->n);
+                if (w) {
+                    memcpy(w, hit->p, hit->n);
                 }
             }
-            uint32_t* w = hit ? (uint32_t*)malloc(hit->n) : NULL;
             if (!w) {
                 r = LSFG_TRANSLATION_FAILED;
                 break;
             }
-            memcpy(w, hit->p, hit->n);
-            renumber(w, hit->n / 4);
+            renumber(w, nw);
             out->m[out->n].id = ids[i];
-            out->m[out->n].nwords = (uint32_t)(hit->n / 4);
+            out->m[out->n].nwords = nw;
             out->m[out->n].words = w;
             out->n++;
         }
@@ -384,22 +399,9 @@ int lsfg_dll_load(const char* path, lsfg_modules* out) {
 }
 
 int lsfg_dll_validate(const char* path) {
-    uint8_t* b = NULL;
-    size_t n = 0;
-    int r = read_file_bytes(path, &b, &n);
-    if (r) {
-        return r;
-    }
-    res_t* res = (res_t*)malloc(4096 * sizeof(*res));
-    if (!res) {
-        free(b);
-        return LSFG_TRANSLATION_FAILED;
-    }
-    img_t im = {b, n};
-    int nres = 0;
-    r = parse_pe(&im, res, &nres);
-    free(res);
-    free(b);
+    lsfg_modules m; // the whole way: OK means Frame Generation can use it (a few ms)
+    const int r = lsfg_dll_load(path, &m);
+    lsfg_modules_free(&m);
     return r;
 }
 

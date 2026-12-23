@@ -395,6 +395,8 @@ if(ENABLE_VR)
     VR/FrameGen.h
     VR/LSFG/lsfg.h
     VR/LSFG/lsfg_dll.c
+    VR/LSFG/lsfg_dxbc.c
+    VR/LSFG/lsfg_dxbc.h
     VR/OpenXRManager.cpp
     VR/TrackedViews.cpp
     VR/TrackedViews.h

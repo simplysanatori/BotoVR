@@ -50,7 +50,7 @@ Dolphin includes or links code of the following third-party software projects:
    [GPLv3+](https://github.com/simplysanatori/KartFrame/blob/native/LICENSE)
 - [LLVM](http://llvm.org/):
    [University of Illinois/NCSA Open Source license](http://llvm.org/docs/DeveloperPolicy.html#license)
-- [lsfg-vk](https://lsfg-vk.dev) (Frame Generation's compute chain and Lossless.dll reader, by way of Eden and Azahar VR):
+- [lsfg-vk](https://lsfg-vk.dev) (Frame Generation's compute chain and Lossless.dll reader, by way of Eden and Azahar VR; `lsfg_dxbc.c` beside them is this project's own, GPLv2+):
    [GPLv3](https://git.lsfg-vk.dev/lsfg-vk-archive)
 - [Lua](https://www.lua.org/):
    [MIT](https://www.lua.org/license.html)
