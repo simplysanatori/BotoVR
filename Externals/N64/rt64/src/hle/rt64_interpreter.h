@@ -22,6 +22,11 @@ namespace RT64 {
             uint32_t dataAddress = 0;
         } UCode;
 
+        // The last microcode isn't one RT64 knows, or only knows by name: its lists can't be drawn.
+        bool unsupportedUCode() const {
+            return (hleGBI == nullptr) || (hleGBI->ucode == GBIUCode::Unknown);
+        }
+
         Interpreter();
         void setup(State *state);
         void loadUCodeGBI(uint32_t textAddress, uint32_t dataAddress, bool resetFromTask);

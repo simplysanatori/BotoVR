@@ -49,6 +49,10 @@ namespace RT64 {
         // query a native window and uses externalRefreshRate (0 = unknown) for display timing.
         bool externalWindow = false;
         uint32_t externalRefreshRate = 0;
+
+        // The VR host takes every picture: there is no window and no swap chain. Used with a device
+        // the host already has (plume's SetVulkanHostDevice).
+        bool withoutSwapChain = false;
     };
 
     struct Application : public ApplicationWindow::Listener {
@@ -57,7 +61,8 @@ namespace RT64 {
             DynamicLibrariesNotFound,
             InvalidGraphicsAPI,
             GraphicsAPINotFound,
-            GraphicsDeviceNotFound
+            GraphicsDeviceNotFound,
+            MissingDeviceFeatures
         };
 
         enum class DeveloperShortcut {

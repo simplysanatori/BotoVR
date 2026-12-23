@@ -11,6 +11,7 @@
 #include "common/rt64_dynamic_libraries.h"
 #include "common/rt64_elapsed_timer.h"
 #include "common/rt64_math.h"
+#include "rt64_no_swap_chain.h"
 
 #if RT_ENABLED
 #   include "res/bluenoise/LDR_64_64_64_RGB1.h"
@@ -217,6 +218,12 @@ namespace RT64 {
             return SetupResult::GraphicsDeviceNotFound;
         }
 
+        // The textures of a frame are one array, indexed by draw call.
+        if (!device->getCapabilities().descriptorIndexing) {
+            fprintf(stderr, "The graphics device lacks descriptor indexing.\n");
+            return SetupResult::MissingDeviceFeatures;
+        }
+
         // Print device information to console.
         RenderDeviceDescription deviceDescription = device->getDescription();
         fprintf(stdout, "Device Name: %s\n", deviceDescription.name.c_str());
@@ -384,7 +391,13 @@ namespace RT64 {
             }
         }
 
-        swapChain = presentGraphicsWorker->commandQueue->createSwapChain(swapChainDesc);
+        if (appConfig.withoutSwapChain) {
+            swapChainDesc.enablePresentWait = false;
+            swapChain = std::make_unique<NoSwapChain>();
+        }
+        else {
+            swapChain = presentGraphicsWorker->commandQueue->createSwapChain(swapChainDesc);
+        }
 
         // Before configuring multisampling, make sure the device actually supports it for the formats we'll use. If it doesn't, turn off antialiasing in the configuration.
         const RenderSampleCounts colorSampleCounts = device->getSampleCountsSupported(RenderTarget::colorBufferFormat(usesHDR));

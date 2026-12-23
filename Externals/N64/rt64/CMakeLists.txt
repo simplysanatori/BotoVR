@@ -471,8 +471,7 @@ endif()
 # The optional VR host interface (src/hle/rt64_vr.h), for applications that define RT64_VR.
 if (RT64_VR)
     list(APPEND SOURCES "${PROJECT_SOURCE_DIR}/src/hle/rt64_vr.cpp" "${PROJECT_SOURCE_DIR}/src/hle/rt64_vr_hud.cpp"
-        "${PROJECT_SOURCE_DIR}/src/hle/rt64_vr_eye_resources.cpp"
-        "${PROJECT_SOURCE_DIR}/src/api/n64vr_test_host.cpp")
+        "${PROJECT_SOURCE_DIR}/src/hle/rt64_vr_eye_resources.cpp")
 endif()
 
 if (${RT64_STATIC})
