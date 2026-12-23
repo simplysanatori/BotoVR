@@ -439,7 +439,12 @@ namespace RT64 {
         // Eye passes with billboards always process the transforms: the billboards are turned there.
         const VrBillboardGroup *vrBillboardGroups = nullptr;
         const uint32_t vrBillboardGroupCount = ((vrHost != nullptr) && (vrEye >= 0)) ? vrHost->billboardGroups(&vrBillboardGroups) : 0;
-        const bool processTransforms = prevFrame.matched || ((vrBillboardGroupCount > 0) && (vrBillboardGroups != nullptr));
+        bool vrMovesSky = false;
+        for (uint32_t w : curFrame.workloads) {
+            vrMovesSky = vrMovesSky || !workloads[w].drawData.vrSkyTransforms.empty();
+        }
+
+        const bool processTransforms = prevFrame.matched || vrMovesSky || ((vrBillboardGroupCount > 0) && (vrBillboardGroups != nullptr));
 #   else
         const bool processTransforms = prevFrame.matched;
 #   endif
@@ -1247,6 +1252,54 @@ namespace RT64 {
         const std::scoped_lock lock(ext.sharedResources->workloadMutex);
         for (auto &it : vrRightImages) {
             it.second.drawn = false;
+        }
+    }
+
+    void WorkloadQueue::threadVrFindSky(Workload &workload) const {
+        // What the camera draws before anything that uses depth is behind all of it, however near its
+        // vertices are: many games draw the sky as a small box around the camera.
+        DrawData &drawData = workload.drawData;
+        drawData.vrSkyTransforms.assign(drawData.worldTransforms.size(), 0);
+        uint32_t groups[2] = {};
+        if (vrInfo.cameraFromGroup) {
+            vrHost->cameraGroups(groups[0], groups[1]);
+        }
+
+        bool anySky = false;
+        bool seenDepth = false;
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                if (!ProjectionProcessor::isVrCamera(workload, fbPair, proj, vrInfo.mainColorAddress, groups)) {
+                    continue;
+                }
+
+                for (uint32_t d = 0; d < proj.gameCallCount; d++) {
+                    const GameCall &call = proj.gameCalls[d];
+                    seenDepth = seenDepth || call.callDesc.otherMode.zCmp() || call.callDesc.otherMode.zUpd();
+                    if (seenDepth && !anySky) {
+                        drawData.vrSkyTransforms.clear();
+                        return;
+                    }
+
+                    const size_t start = call.meshDesc.faceIndicesStart;
+                    const size_t end = std::min(start + call.callDesc.triangleCount * 3, drawData.faceIndices.size());
+                    for (size_t i = start; i < end; i++) {
+                        const uint32_t v = drawData.faceIndices[i];
+                        if ((v < drawData.worldIndices.size()) && (drawData.worldIndices[v] < drawData.vrSkyTransforms.size())) {
+                            // A transform the world uses too stays with the world.
+                            drawData.vrSkyTransforms[drawData.worldIndices[v]] = seenDepth ? 0 : 1;
+                            anySky = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // A game that uses no depth at all has no sky to tell apart.
+        if (!seenDepth) {
+            drawData.vrSkyTransforms.clear();
         }
     }
 
@@ -2421,6 +2474,7 @@ namespace RT64 {
                             right.target = std::make_unique<RenderTarget>(interpolationTargetKey.address, Framebuffer::Type::Color, RenderMultisampling(), ext.sharedResources->renderTargetManager.usesHDR);
                         }
 
+                        threadVrFindSky(workload);
                         for (uint32_t eye = 0; eye < 2; eye++) {
                             vrEye = int32_t(eye);
                             threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, 1.0f, 0.0f, deltaTimeMs,
@@ -2429,6 +2483,7 @@ namespace RT64 {
                         }
 
                         vrEye = -1;
+                        workload.drawData.vrSkyTransforms.clear();
                         right.drawn = true;
                         vrManagerLocked = false;
                         threadAdvanceWorkloadId(workload.workloadId);

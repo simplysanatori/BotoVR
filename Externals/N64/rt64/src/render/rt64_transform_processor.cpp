@@ -76,7 +76,7 @@ namespace RT64 {
 #           if RT64_VR
                 // Eye passes with billboards upload copies like interpolated transforms, turned
                 // below when there is a viewpoint.
-                if (p.vrBillboardGroupCount > 0) {
+                if ((p.vrBillboardGroupCount > 0) || !drawData.vrSkyTransforms.empty()) {
                     lerpWorldTransforms = drawData.worldTransforms;
                     prevWorldTransforms = drawData.worldTransforms;
                 }
@@ -86,6 +86,23 @@ namespace RT64 {
 #       if RT64_VR
             if ((p.vrBillboardGroupCount > 0) && (drawData.vrBillboardViewpointRank > 0) && (lerpWorldTransforms.size() == drawData.worldTransforms.size())) {
                 faceBillboards(p, drawData);
+            }
+
+            if (drawData.vrSkyOffsetValid && (lerpWorldTransforms.size() == drawData.worldTransforms.size())) {
+                const size_t skyCount = std::min(drawData.vrSkyTransforms.size(), lerpWorldTransforms.size());
+                for (size_t t = 0; t < skyCount; t++) {
+                    if (drawData.vrSkyTransforms[t] == 0) {
+                        continue;
+                    }
+
+                    for (interop::float4x4 *matrix : { &lerpWorldTransforms[t], &prevWorldTransforms[t] }) {
+                        for (int c = 0; c < 3; c++) {
+                            (*matrix)[3][c] = (*matrix)[3][c] + drawData.vrSkyOffset[c] * (*matrix)[3][3];
+                        }
+                    }
+
+                    invTWorldTransforms[t] = hlslpp::transpose(hlslpp::inverse(lerpWorldTransforms[t]));
+                }
             }
 #       endif
         }

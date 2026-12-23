@@ -46,6 +46,7 @@ namespace RT64 {
 #       if RT64_VR
             drawData.modViewProjFogRemaps = drawData.viewProjFogRemaps;
             drawData.vrBillboardViewpointRank = 0;
+            drawData.vrSkyOffsetValid = false;
 #       endif
             drawData.prevViewTransforms = drawData.viewTransforms;
             drawData.prevProjTransforms = drawData.projTransforms;
@@ -180,6 +181,16 @@ namespace RT64 {
                 const uint32_t cameraGroupIndex = drawData.viewProjTransformGroups[proj.transformsIndex];
                 vrHost->eyeCameraGroup(drawData.transformGroups[cameraGroupIndex].matrixId);
                 vrHost->eyeCamera(uint32_t(p.vrEye), gameView, gameProj, eyeView, eyeProj);
+                if (!drawData.vrSkyTransforms.empty() && !drawData.vrSkyOffsetValid && (eyeProj[0] != 0.0f)) {
+                    // What takes the eye's own offset out again, in the world's space.
+                    const hlslpp::float4x4 gameCamera = hlslpp::inverse(viewMatrix);
+                    const float offset = (gameProj[12] - eyeProj[12]) / eyeProj[0];
+                    drawData.vrSkyOffset[0] = offset * float(gameCamera[0][0]);
+                    drawData.vrSkyOffset[1] = offset * float(gameCamera[0][1]);
+                    drawData.vrSkyOffset[2] = offset * float(gameCamera[0][2]);
+                    drawData.vrSkyOffsetValid = true;
+                }
+
                 const ProjectionFogRemap fog = projectionFogRemap(gameProj, eyeProj);
                 drawData.modViewProjFogRemaps[proj.transformsIndex] = interop::float2(fog.a, fog.b);
                 for (int r = 0; r < 4; r++) {
