@@ -537,6 +537,7 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
                       N64::GetSaveDirectory(boot.rom), &error);
   if (!game)
     return error;
+  AchievementManager::GetInstance().LoadN64Game(rom);
   // The library has its own copy.
   std::vector<u8>().swap(rom);
 
@@ -1093,6 +1094,7 @@ void Callback_N64Frame(Core::System& system)
     NotifyStateChanged(Core::GetState(system));
   }
 
+  AchievementManager::GetInstance().DoFrame();
   Autosave::OnField(system);
 }
 

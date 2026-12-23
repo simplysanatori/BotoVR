@@ -37,6 +37,7 @@
 #include "Core/GeckoCode.h"
 #include "Core/HW/Memmap.h"
 #include "Core/HW/VideoInterface.h"
+#include "Core/N64/N64Game.h"
 #include "Core/PatchEngine.h"
 #include "Core/PowerPC/MMU.h"
 #include "Core/System.h"
@@ -365,6 +366,30 @@ void AchievementManager::LoadGame(const DiscIO::Volume* volume)
   }
 }
 
+void AchievementManager::LoadN64Game(std::span<const u8> rom)
+{
+  if (!Config::Get(Config::RA_ENABLED) || !HasAPIToken())
+    return;
+  if (!m_client)
+  {
+    ERROR_LOG_FMT(ACHIEVEMENTS,
+                  "Attempted to load game achievements without achievement client initialized.");
+    return;
+  }
+  rc_client_set_unofficial_enabled(m_client, Config::Get(Config::RA_UNOFFICIAL_ENABLED));
+  rc_client_set_encore_mode_enabled(m_client, Config::Get(Config::RA_ENCORE_ENABLED));
+  rc_client_set_spectator_mode_enabled(m_client, Config::Get(Config::RA_SPECTATOR_ENABLED));
+#ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
+  {
+    std::lock_guard lg{m_lock};
+    m_title_estimate = SConfig::GetInstance().GetTitleName();
+  }
+#endif  // RC_CLIENT_SUPPORTS_RAINTEGRATION
+  // The hash is made in here, in any byte order the ROM has. It is not looked at later.
+  rc_client_begin_identify_and_load_game(m_client, RC_CONSOLE_NINTENDO_64, "", rom.data(),
+                                         rom.size(), LoadGameCallback, NULL);
+}
+
 void AchievementManager::ChangeDisc(const DiscIO::Volume* volume)
 {
   if (volume == nullptr)
@@ -574,9 +599,6 @@ void AchievementManager::SetHardcoreMode()
 
 bool AchievementManager::IsHardcoreModeActive() const
 {
-  // RetroAchievements has nothing to do with an N64 game here, and neither have its limits.
-  if (Core::System::GetInstance().IsN64())
-    return false;
   std::lock_guard lg{m_lock};
   if (!rc_client_get_hardcore_enabled(m_client))
     return false;
@@ -1585,6 +1607,11 @@ u32 AchievementManager::MemoryPeeker(u32 address, u8* buffer, u32 num_bytes, rc_
     return 0u;
   auto& system = Core::System::GetInstance();
   Core::CPUThreadGuard thread_guard(system);
+  if (system.IsN64())
+  {
+    const N64::Game* const game = N64::Game::GetCurrent();
+    return game ? game->ReadMemory(address, buffer, num_bytes) : 0u;
+  }
   for (u32 num_read = 0; num_read < num_bytes; num_read++)
   {
     auto value = system.GetMMU().HostTryRead<u8>(thread_guard, address + num_read,
