@@ -2221,7 +2221,8 @@ namespace RT64 {
         std::vector<uint32_t> calls;
         int32_t lastPair = -1;
         bool behind = true, world = false;
-        bool camera = false;
+        // Up and down, over the distance: 25 degrees or less is a long lens.
+        bool camera = false, longLens = false;
         // A plain colour over a part of the frame: the sky seen through an opening, as GoldenEye does.
         bool patch = false;
         int32_t lastPatchPair = -1;
@@ -2237,8 +2238,10 @@ namespace RT64 {
                 const Projection &proj = fbPair.projections[p];
                 const bool fromCamera = ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, cameraGroups);
                 if (fromCamera && !camera && (proj.gameCallCount > 0) && (proj.transformsIndex < drawData.projTransforms.size())) {
+                    const interop::float4x4 &lens = drawData.projTransforms[proj.transformsIndex];
                     camera = true;
                     cameraScissor = proj.scissorRect;
+                    longLens = (std::fabs(lens[1][1]) * std::tan(12.5f * 3.14159265f / 180.0f) >= std::fabs(lens[2][3]));
                 }
                 for (uint32_t d = 0; (d < proj.gameCallCount) && !world; d++) {
                     const GameCall &call = proj.gameCalls[d];
@@ -2286,6 +2289,12 @@ namespace RT64 {
 
         const int cells = int(std::count(&covered[0][0], &covered[0][0] + GridWidth * GridHeight, true));
         const bool backdrop = world && (lastPair >= 0) && (cells * 10 >= GridWidth * GridHeight * 6);
+        if (longLens && (backdrop || !world)) {
+            // Figures on a painted board, or on 2D layers without any depth: a flat picture, which an
+            // eye would get as a stamp in the middle of its view.
+            vrInfo.cameraProjections = 0;
+        }
+
         if (!backdrop) {
             if (!world || !patch || cameraScissor.isNull()) {
                 return;
