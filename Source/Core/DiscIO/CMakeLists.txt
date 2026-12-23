@@ -28,6 +28,8 @@ add_library(discio
   LaggedFibonacciGenerator.cpp
   LaggedFibonacciGenerator.h
   MultithreadedCompressor.h
+  N64Rom.cpp
+  N64Rom.h
   NANDImporter.cpp
   NANDImporter.h
   NFSBlob.cpp
