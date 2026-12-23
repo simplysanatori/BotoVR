@@ -31,7 +31,10 @@ object FileBrowserHelper {
         "wad",
         "dol",
         "elf",
-        "json"
+        "json",
+        "z64",
+        "n64",
+        "v64"
     )
 
     @JvmField

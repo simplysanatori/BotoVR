@@ -189,6 +189,12 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true
     }
+
+    // N64 games: a folder with arm64-v8a/libboto-n64.so in it, built before from Externals/N64.
+    // Without it the app is the same, and N64 games say what's missing.
+    if (project.hasProperty("n64Libs")) {
+        sourceSets.getByName("quest").jniLibs.srcDir(project.property("n64Libs").toString())
+    }
 }
 
 dependencies {
