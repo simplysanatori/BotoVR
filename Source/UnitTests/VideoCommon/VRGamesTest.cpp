@@ -120,6 +120,12 @@ TEST(VRGames, Chips)
   EXPECT_EQ(Shown(both, SystemFilter::Wii, GamesSort::Title), (Titles{"B"}));
   EXPECT_EQ(Shown(both, SystemFilter::GameCube, GamesSort::Title), (Titles{"A"}));
   EXPECT_EQ(Shown(both, SystemFilter::All, GamesSort::Title).size(), 3u);
+  const GamesList n64 = Listed({Game("A", GameSystem::GameCube), Game("D", GameSystem::N64)});
+  EXPECT_EQ(GameChips(n64),
+            (std::vector{SystemFilter::All, SystemFilter::GameCube, SystemFilter::N64}));
+  EXPECT_EQ(Shown(n64, SystemFilter::N64, GamesSort::Title), (Titles{"D"}));
+  EXPECT_STREQ(ChipName(SystemFilter::N64), "N64");
+  EXPECT_STREQ(SystemName(GameSystem::N64), "N64");
   // With games of one system there are none.
   const GamesList one = Listed({Game("A", GameSystem::Wii), Game("B", GameSystem::Wii)});
   EXPECT_TRUE(GameChips(one).empty());
@@ -450,6 +456,11 @@ TEST(VRGames, Folders)
   EXPECT_TRUE(IsGameFileName("A.ISO"));
   EXPECT_TRUE(IsGameFileName("a.b.rvz"));
   EXPECT_FALSE(IsGameFileName("rvz"));
+#ifndef ANDROID
+  EXPECT_TRUE(IsGameFileName("a.z64"));
+  EXPECT_TRUE(IsGameFileName("a.N64"));
+  EXPECT_TRUE(IsGameFileName("a.v64"));
+#endif
   EXPECT_FALSE(IsGameFileName("a.png"));
   EXPECT_TRUE(IsImageFileName("a.PNG"));
   EXPECT_FALSE(IsImageFileName("a.rvz"));
