@@ -34,7 +34,7 @@ uint32_t EyeSize()
 class Impl final : public TestVulkan
 {
 public:
-  explicit Impl(int stereo) : m_stereo(stereo) {}
+  Impl(int stereo, const float head[4]) : m_stereo(stereo) { std::copy_n(head, 4, m_head); }
 
   ~Impl() override
   {
@@ -187,10 +187,15 @@ private:
     view->screen_shift[1] = 0.032f;
     view->screen_distance = 5.0f;
     view->units_per_metre = 100.0f;
+    const float turn = m_head[3] * 3.14159265f / 180.0f;
     for (int i = 0; i < 2; ++i)
     {
-      view->eyes[i].offset[0] = i ? 0.032f : -0.032f;
-      view->eyes[i].rotation[3] = 1.0f;
+      const float side = i ? 0.032f : -0.032f;
+      view->eyes[i].offset[0] = m_head[0] / 100.0f + side * std::cos(turn);
+      view->eyes[i].offset[1] = m_head[1] / 100.0f;
+      view->eyes[i].offset[2] = m_head[2] / 100.0f - side * std::sin(turn);
+      view->eyes[i].rotation[1] = std::sin(turn / 2);
+      view->eyes[i].rotation[3] = std::cos(turn / 2);
       view->eyes[i].left = view->eyes[i].down = -1.0f;
       view->eyes[i].right = view->eyes[i].up = 1.0f;
     }
@@ -300,6 +305,7 @@ private:
   }
 
   const int m_stereo; /* BotoN64View's */
+  float m_head[4];    /* centimetres, and degrees */
   BotoN64Vulkan m_vulkan{};
   BotoN64Video m_video{};
   VkInstance m_instance = VK_NULL_HANDLE;
@@ -323,9 +329,9 @@ private:
 };
 }  // namespace
 
-std::unique_ptr<TestVulkan> TestVulkan::Create(int stereo)
+std::unique_ptr<TestVulkan> TestVulkan::Create(int stereo, const float head[4])
 {
-  auto vulkan = std::make_unique<Impl>(stereo);
+  auto vulkan = std::make_unique<Impl>(stereo, head);
   if (!vulkan->Open())
   {
     std::fprintf(stderr, "No Vulkan device\n");

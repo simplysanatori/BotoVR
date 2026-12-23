@@ -14,7 +14,7 @@ class TestVulkan
 {
 public:
   /* Null, with a line on stderr, when there is no GPU. */
-  static std::unique_ptr<TestVulkan> Create(int stereo);
+  static std::unique_ptr<TestVulkan> Create(int stereo, const float head[4]);
   virtual ~TestVulkan() = default;
 
   virtual const BotoN64Vulkan* Vulkan() const = 0;

@@ -10,6 +10,8 @@
  *   --pad F:B:X:Y   from frame F on, pad 1 holds buttons B (hex) and the stick at X, Y
  *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye,
  *                   --screen: for a screen with depth)
+ *   --head X:Y:Z:A  --stereo with the head that many centimetres right, up and back, turned A
+ *                   degrees to the left
  *   --keep F:PATH   the picture after frame F of game N goes to PATHN_0.png, PATHN_1.png and
  *                   PATHN_hud.png
  *   --paced         at the console's own speed, with the pictures of each second. EYE_SIZE=N in the
@@ -102,6 +104,7 @@ int main(int argc, char** argv)
   std::string saves, wav;
   bool expect_end = false, video = false, old_gpu = false, paced = false;
   int stereo = BOTO_N64_FLAT;
+  float head[4] = {};
   std::vector<std::pair<int, std::string>> keep;
   for (int i = 1; i < argc; ++i)
   {
@@ -128,6 +131,11 @@ int main(int argc, char** argv)
     {
       video = true;
       stereo = BOTO_N64_SCREEN;
+    }
+    else if (arg == "--head" && more)
+    {
+      if (std::sscanf(argv[++i], "%f:%f:%f:%f", &head[0], &head[1], &head[2], &head[3]) != 4)
+        return 2;
     }
     else if (arg == "--keep" && more)
     {
@@ -162,7 +170,7 @@ int main(int argc, char** argv)
   }
 
   std::unique_ptr<TestVulkan> vulkan;
-  if (video && !(vulkan = TestVulkan::Create(stereo)))
+  if (video && !(vulkan = TestVulkan::Create(stereo, head)))
     return 1;
 
   bool good = true;
