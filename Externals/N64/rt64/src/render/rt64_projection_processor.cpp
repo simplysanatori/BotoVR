@@ -49,6 +49,7 @@ namespace RT64 {
             drawData.modViewProjFogRemaps = drawData.viewProjFogRemaps;
             drawData.vrBillboardViewpointRank = 0;
             drawData.vrSkyOffsetValid = false;
+            drawData.vrFlatSkyMatrixValid = false;
             drawData.vrFarMapValid = false;
 #       endif
             drawData.prevViewTransforms = drawData.viewTransforms;
@@ -76,6 +77,54 @@ namespace RT64 {
             processScene(p, p.curFrame->orthographicScenes[s], s);
         }
     }
+
+#if RT64_VR
+    // What a point goes through before the eye's camera to end where the game's own puts it, at
+    // the eye's depth, which the fog is taken from. In doubles: the depth terms nearly cancel.
+    static bool gameFromEye(const interop::float4x4 &gameView, const interop::float4x4 &gameProj, const float eyeView[16], const float eyeProj[16], const ProjectionFogRemap &fog, interop::float4x4 &result) {
+        double rows[4][8] = {};
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 4; c++) {
+                for (int k = 0; k < 4; k++) {
+                    // Transposed, for result * eye = game with vectors as rows.
+                    rows[c][r] += double(eyeView[r * 4 + k]) * double(eyeProj[k * 4 + c]);
+                    rows[c][4 + r] += double(gameView[r][k]) * double(gameProj[k][c]);
+                }
+            }
+        }
+
+        for (int r = 0; r < 4; r++) {
+            rows[2][4 + r] = (rows[2][4 + r] - rows[3][4 + r] * fog.b) / fog.a;
+        }
+
+        for (int i = 0; i < 4; i++) {
+            int pivot = i;
+            for (int r = i + 1; r < 4; r++) {
+                pivot = (std::fabs(rows[r][i]) > std::fabs(rows[pivot][i])) ? r : pivot;
+            }
+
+            if (!(std::fabs(rows[pivot][i]) > 1e-12)) {
+                return false;
+            }
+
+            std::swap(rows[i], rows[pivot]);
+            for (int r = 0; r < 4; r++) {
+                const double factor = (r != i) ? (rows[r][i] / rows[i][i]) : 0.0;
+                for (int c = i; (c < 8) && (r != i); c++) {
+                    rows[r][c] -= factor * rows[i][c];
+                }
+            }
+        }
+
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 4; c++) {
+                result[r][c] = float(rows[c][4 + r] / rows[c][c]);
+            }
+        }
+
+        return true;
+    }
+#endif
 
     void ProjectionProcessor::processScene(const ProcessParams &p, const GameScene &scene, size_t sceneIndex) {
         for (size_t i = 0; i < scene.projections.size(); i++) {
@@ -264,6 +313,10 @@ namespace RT64 {
                         eyeProj[r * 4 + 0] = eyeProj[r * 4 + 0] * scaleX + eyeProj[r * 4 + 3] * offsetX;
                         eyeProj[r * 4 + 1] = eyeProj[r * 4 + 1] * scaleY + eyeProj[r * 4 + 3] * offsetY;
                     }
+                }
+
+                if (!drawData.vrFlatSkyTransforms.empty() && (proj.transformsIndex == drawData.vrFlatSkyProjection)) {
+                    drawData.vrFlatSkyMatrixValid = gameFromEye(drawData.viewTransforms[proj.transformsIndex], drawData.projTransforms[proj.transformsIndex], eyeView, eyeProj, fog, drawData.vrFlatSkyMatrix);
                 }
 
                 drawData.modViewProjFogRemaps[proj.transformsIndex] = interop::float2(fog.a, fog.b);

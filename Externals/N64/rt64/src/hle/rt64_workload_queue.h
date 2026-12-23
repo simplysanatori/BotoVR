@@ -140,6 +140,7 @@ namespace RT64 {
         // All of them, or those of the framebuffers that a workload draws to, except one.
         void threadVrForgetRightImages(const Workload *workload = nullptr, uint32_t exceptAddress = 0);
         void threadVrFindSky(Workload &workload) const;
+        void threadVrFindFlatSky(Workload &workload);
         // Some games send clears in workloads of their own. While a scene is held, those are drawn once
         // and don't take its place.
         static constexpr uint32_t VrAsidesMax = 2;
