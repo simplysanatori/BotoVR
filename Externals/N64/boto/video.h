@@ -23,6 +23,9 @@ void boto_video_dlist(void);
 void boto_video_rdplist(void);
 void boto_video_vi(void);
 
+/* The console's memory is another one: a state was loaded. */
+void boto_video_state_loaded(void);
+
 /* Null, or why this game can't be drawn. To be asked after each call: the game stops with it. */
 const char* boto_video_error(void);
 

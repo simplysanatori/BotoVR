@@ -15,6 +15,7 @@
 #include "Core/N64/N64Library.h"
 #include "Core/PowerPC/CPUCoreBase.h"
 
+class PointerWrap;
 struct GCPadStatus;
 
 namespace Core
@@ -63,6 +64,17 @@ public:
   ~Game() override;
   Game(const Game&) = delete;
   Game& operator=(const Game&) = delete;
+
+  // The one that is open, or null. For the CPU thread, or while it is paused.
+  static Game* GetCurrent();
+
+  // The whole console. A state that is refused, which it says why, changes nothing.
+  void DoState(PointerWrap& p);
+  // As it lies in the emulator, each word of the console with its bytes turned around: what
+  // RetroAchievements' sets for the N64 are made with. How many bytes there were.
+  u32 ReadMemory(u32 address, u8* buffer, u32 size) const;
+  // The console's reset button.
+  void Reset();
 
   // Set once the game stopped by itself.
   bool HasStopped() const { return m_stopped; }

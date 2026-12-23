@@ -25,11 +25,11 @@ class VRConfigWidget final : public QWidget
 
 public:
   explicit VRConfigWidget(std::string game_id, std::optional<u16> revision = std::nullopt,
-                          QWidget* parent = nullptr);
+                          bool n64 = false, QWidget* parent = nullptr);
   ~VRConfigWidget() override;
 
 private:
-  void CreateWidgets();
+  void CreateWidgets(bool n64);
   void SaveSettings();
   void ReloadSettings();
   void RefreshEditorTabs();

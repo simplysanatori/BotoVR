@@ -510,7 +510,9 @@ static bool ReadN64File(const std::string& path, std::vector<u8>* data)
 }
 
 // Runs an N64 game in place of the PowerPC. What is wrong with it, for the player, or empty.
-static std::string RunN64Game(Core::System& system, const BootParameters::N64& boot)
+static std::string RunN64Game(Core::System& system, const BootParameters::N64& boot,
+                              const std::optional<std::string>& savestate_path,
+                              bool delete_savestate)
 {
   std::string error;
   const N64::Library* const library = N64::GetLibrary(&error);
@@ -535,10 +537,18 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
                       N64::GetSaveDirectory(boot.rom), &error);
   if (!game)
     return error;
+  AchievementManager::GetInstance().LoadN64Game(rom);
   // The library has its own copy.
   std::vector<u8>().swap(rom);
 
   system.GetPowerPC().InjectExternalCPUCore(game.get());
+
+  if (savestate_path)
+  {
+    ::State::LoadAs(system, *savestate_path);
+    if (delete_savestate)
+      File::Delete(*savestate_path);
+  }
 
   {
     std::lock_guard core_lock(s_core_mutex);
@@ -558,7 +568,8 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
   return game->GetError();
 }
 
-static void N64Thread(Core::System& system, const BootParameters::N64& boot)
+static void N64Thread(Core::System& system, const BootParameters::N64& boot,
+                      const std::optional<std::string>& savestate_path, bool delete_savestate)
 {
   Common::SetCurrentThreadName("N64 thread");
 
@@ -575,7 +586,8 @@ static void N64Thread(Core::System& system, const BootParameters::N64& boot)
 
   // Only once the game is closed: a stop waits for this thread, and the alert may wait for the
   // thread that stops.
-  if (const std::string error = RunN64Game(system, boot); !error.empty())
+  if (const std::string error = RunN64Game(system, boot, savestate_path, delete_savestate);
+      !error.empty())
     PanicAlertFmt("{}", error);
 }
 
@@ -827,7 +839,7 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
 
   // Become the CPU thread.
   if (n64)
-    N64Thread(system, *n64);
+    N64Thread(system, *n64, savestate_path, delete_savestate);
   else
     cpu_thread_func(system, savestate_path, delete_savestate);
 }
@@ -1025,8 +1037,14 @@ void RunOnCPUThread(Core::System& system, Common::MoveOnlyFunction<void()> funct
 // Called from Renderer::Swap (GPU thread) when a frame is presented to the host screen.
 void Callback_FramePresented(const PresentInfo& present_info)
 {
-  auto& perf_metrics = Core::System::GetInstance().GetPerfMetrics();
-  perf_metrics.CountFrame();
+  Core::System& system = Core::System::GetInstance();
+  auto& perf_metrics = system.GetPerfMetrics();
+  // Between an N64 game's pictures the last one is shown again: no frame of the game.
+  if (!system.IsN64() ||
+      present_info.reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
+  {
+    perf_metrics.CountFrame();
+  }
 
   const auto presentation_offset =
       present_info.actual_present_time - present_info.intended_present_time;
@@ -1075,6 +1093,9 @@ void Callback_N64Frame(Core::System& system)
     system.GetCPU().Break();
     NotifyStateChanged(Core::GetState(system));
   }
+
+  AchievementManager::GetInstance().DoFrame();
+  Autosave::OnField(system);
 }
 
 void UpdateTitle(Core::System& system)

@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define BOTO_N64_API 3
+#define BOTO_N64_API 4
 
 /* The N64 pad's own bits, as mupen64plus' BUTTONS has them. */
 enum
@@ -126,6 +126,32 @@ BotoN64* boto_n64_open(const BotoN64Host* host, const BotoN64Vulkan* vulkan, con
 /* Runs to the next vertical interrupt, as fast as it can: the caller paces. 0: the game has
  * stopped. Always from the same thread. */
 int boto_n64_run_frame(BotoN64* n64);
+
+/* What boto_n64_load_state says. */
+enum
+{
+  BOTO_N64_STATE_LOADED = 0,
+  BOTO_N64_STATE_DAMAGED = 1,
+  BOTO_N64_STATE_OTHER_VERSION = 2,
+  BOTO_N64_STATE_OTHER_GAME = 3, /* another revision or a hack is another game */
+  BOTO_N64_STATE_NOT_NOW = 4     /* the game hangs or has ended */
+};
+/* All of the console between two calls of boto_n64_run_frame, which these come between, on the same
+ * thread. The game's own saves are not in it: they stay as they are. The game may run on by a frame
+ * first, also to get to its first one after boto_n64_open. */
+
+/* How many bytes a state has, or 0 if none can be saved now. It is written when `size` is enough:
+ * a first call with null and 0 only asks. */
+size_t boto_n64_save_state(BotoN64* n64, void* state, size_t size);
+/* Anything but BOTO_N64_STATE_LOADED: the game goes on as if nothing was asked. */
+int boto_n64_load_state(BotoN64* n64, const void* state, size_t size);
+/* The console's reset button: the game starts again within a second. 0: not now. */
+int boto_n64_reset(BotoN64* n64);
+
+/* The console's memory between two calls of boto_n64_run_frame, in words of this machine's byte
+ * order: a byte of the console is at its address with the lowest two bits turned over. */
+const void* boto_n64_memory(BotoN64* n64, size_t* size);
+
 /* Why the game stopped by itself, or null. */
 const char* boto_n64_error(const BotoN64* n64);
 double boto_n64_frame_rate(const BotoN64* n64); /* 60 or 50 */

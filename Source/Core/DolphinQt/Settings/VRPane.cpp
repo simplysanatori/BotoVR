@@ -4,6 +4,7 @@
 #include "DolphinQt/Settings/VRPane.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -489,9 +490,34 @@ void VRSettingsPage::AddRow(QGridLayout* layout, unsigned displays, QWidget* lab
   }
 }
 
+// RT64 draws an N64 game: these are for the GameCube's graphics, the VR game patches and the Wii
+// Remote (as MenuSettings.cpp has them for the VR menu).
+unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& location) const
+{
+  if (!m_n64)
+    return displays;
+  const std::array<const Config::Location*, 11> gamecube{
+      &Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),
+      &Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
+      &Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
+      &Config::GFX_VR_HUD_THICKNESS.GetLocation(),
+      &Config::GFX_VR_ENABLE_CAMERA_ANCHOR.GetLocation(),
+      &Config::GFX_VR_CAMERA_ANCHOR_SMOOTHING.GetLocation(),
+      &Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR.GetLocation(),
+      &Config::GFX_VR_REMOVE_BARS.GetLocation(),
+      &Config::GFX_VR_SCREEN_WHILE_ZOOMED.GetLocation(),
+      &Config::GFX_VR_WIIMOTE_MOTION_MODEL.GetLocation(),
+      &Config::GFX_VR_WIIMOTE_MOTION_PITCH.GetLocation(),
+  };
+  const bool left_out = std::ranges::any_of(
+      gamecube, [&location](const Config::Location* other) { return *other == location; });
+  return left_out ? 0 : displays;
+}
+
 ConfigBool* VRSettingsPage::AddBool(QGridLayout* layout, unsigned displays,
                                     const Config::Info<bool>& setting)
 {
+  displays = LeaveOut(displays, setting.GetLocation());
   auto* const check = Prepare(new ConfigBool(GetText(setting.GetLocation()).label, setting, m_layer,
                                              false, m_global_layer));
   AddRow(layout, displays, nullptr, check);
@@ -505,6 +531,7 @@ ConfigFloatSlider* VRSettingsPage::AddSlider(QGridLayout* layout, unsigned displ
                                              const Config::Info<bool>* enable,
                                              ConfigFloatSlider::ScaleMode scale)
 {
+  displays = LeaveOut(displays, setting.GetLocation());
   auto* const slider = Prepare(
       new ConfigFloatSlider(minimum, maximum, setting, step, m_layer, scale, m_global_layer));
 

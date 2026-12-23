@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include "AudioCommon/Mixer.h"
+#include "Common/ChunkFile.h"
 #include "Common/CommonPaths.h"
 #include "Common/Config/Config.h"
 #include "Common/DynamicLibrary.h"
@@ -242,6 +244,101 @@ TEST_F(N64Game, StoppedWhileItOpens)
   EXPECT_EQ(m_fake->opens, 1);
   EXPECT_EQ(m_fake->frames, 0);
   EXPECT_EQ(m_fake->closes, 1);
+}
+
+TEST_F(N64Game, StatesAndReset)
+{
+  auto& cpu = m_system.GetCPU();
+  auto& timing = m_system.GetCoreTiming();
+  // On the game's thread, which stands still at a frame.
+  const auto on_game = [&](std::function<void(N64::Game*)> job) {
+    std::promise<void> done;
+    cpu.PauseAndLock();
+    cpu.AddCPUThreadJob([&] {
+      job(N64::Game::GetCurrent());
+      done.set_value();
+    });
+    cpu.RestoreStateAndUnlock(false);
+    done.get_future().wait();
+  };
+  const auto run = [&](int frames) {
+    const int from = m_fake->frames;
+    cpu.SetStepping(false);
+    const bool ran = WaitFor([&] { return m_fake->frames >= from + frames; });
+    cpu.SetStepping(true);
+    return ran;
+  };
+  std::vector<u8> state;
+  const auto save = [&] {
+    on_game([&](N64::Game* game) {
+      u8* ptr = nullptr;
+      PointerWrap measure(&ptr, 0, PointerWrap::Mode::Measure);
+      game->DoState(measure);
+      state.resize(ptr - static_cast<u8*>(nullptr));
+      ptr = state.data();
+      PointerWrap write(&ptr, state.size(), PointerWrap::Mode::Write);
+      game->DoState(write);
+      EXPECT_TRUE(write.IsWriteMode());
+      EXPECT_EQ(ptr, state.data() + state.size());
+    });
+  };
+  const auto load = [&](std::vector<u8> from) {
+    bool loaded = false;
+    on_game([&](N64::Game* game) {
+      u8* ptr = from.data();
+      PointerWrap read(&ptr, from.size(), PointerWrap::Mode::Read);
+      game->DoState(read);
+      loaded = read.IsReadMode();
+    });
+    return loaded;
+  };
+
+  Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
+  EXPECT_EQ(N64::Game::GetCurrent(), nullptr);
+  Start();
+  ASSERT_TRUE(run(20));
+  const int frame = m_fake->frame;
+  const u64 ticks = timing.GetTicks();
+  save();
+  ASSERT_TRUE(run(20));
+  EXPECT_TRUE(load(state));
+  EXPECT_EQ(m_fake->frame, frame);
+  EXPECT_EQ(timing.GetTicks(), ticks);
+
+  // Whatever is wrong with a state, the game goes on where it was.
+  ASSERT_TRUE(run(20));
+  const int later = m_fake->frame;
+  const u64 later_ticks = timing.GetTicks();
+  for (size_t i = 0; i < state.size(); ++i)
+  {
+    std::vector<u8> damaged = state;
+    damaged[i] ^= 0x41;
+    ASSERT_FALSE(load(damaged)) << i;
+    ASSERT_FALSE(load({state.begin(), state.begin() + i})) << i;
+  }
+  m_fake->game = 2;
+  EXPECT_FALSE(load(state));
+  EXPECT_EQ(m_fake->frame, later);
+  EXPECT_EQ(timing.GetTicks(), later_ticks);
+  m_fake->game = 1;
+  EXPECT_TRUE(load(state));
+  EXPECT_EQ(m_fake->frame, frame);
+
+  on_game([](N64::Game* game) {
+    std::array<u8, 4> bytes{};
+    EXPECT_EQ(game->ReadMemory(2, bytes.data(), 4), 4u);
+    EXPECT_EQ(bytes, (std::array<u8, 4>{3, 4, 5, 6}));
+    EXPECT_EQ(game->ReadMemory(6, bytes.data(), 4), 2u);
+    EXPECT_EQ(game->ReadMemory(8, bytes.data(), 4), 0u);
+    game->Reset();
+  });
+  EXPECT_EQ(m_fake->resets, 1);
+  EXPECT_EQ(m_fake->frame, 0);
+  ASSERT_TRUE(run(5));
+
+  Stop();
+  EXPECT_FALSE(m_fake->wrong_thread);
+  EXPECT_EQ(N64::Game::GetCurrent(), nullptr);
 }
 
 TEST_F(N64Game, StopsByItself)

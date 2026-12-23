@@ -11,6 +11,11 @@
 
 #include <gtest/gtest.h>
 
+#ifdef USE_RETRO_ACHIEVEMENTS
+#include <rcheevos/include/rc_consoles.h>
+#include <rcheevos/include/rc_hash.h>
+#endif
+
 #include "Common/CommonTypes.h"
 #include "Common/FileUtil.h"
 #include "Common/IOFile.h"
@@ -153,3 +158,28 @@ TEST(N64Rom, Files)
   EXPECT_EQ(rom->size, 0x2000u);
   File::DeleteDirRecursively(directory);
 }
+
+#ifdef USE_RETRO_ACHIEVEMENTS
+// RetroAchievements knows a game by the MD5 of its big-endian bytes, whatever order the file has.
+TEST(N64Rom, HashForAchievements)
+{
+  std::vector<u8> data = MakeHeader("MADE UP GAME", "NZZE", 0);
+  data.resize(0x4000);
+  for (size_t i = DiscIO::N64_HEADER_SIZE; i < data.size(); ++i)
+    data[i] = static_cast<u8>(i * 7 + (i >> 8));
+
+  std::array<std::array<char, 33>, 3> hashes{};
+  for (size_t i = 0; i < hashes.size(); ++i)
+  {
+    const size_t unit = size_t{1} << i;
+    const std::vector<u8> file = unit == 1 ? data : Reorder(data, unit);
+    EXPECT_EQ(rc_hash_generate_from_buffer(hashes[i].data(), RC_CONSOLE_NINTENDO_64, file.data(),
+                                           file.size()),
+              1)
+        << unit;
+  }
+  EXPECT_EQ(std::string_view(hashes[0].data()).size(), 32u);
+  EXPECT_STREQ(hashes[0].data(), hashes[1].data());
+  EXPECT_STREQ(hashes[0].data(), hashes[2].data());
+}
+#endif

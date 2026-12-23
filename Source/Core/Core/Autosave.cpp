@@ -137,7 +137,7 @@ void Prune(const std::string& game_id)
 
 bool CanSave(Core::System& system)
 {
-  return Config::Get(Config::MAIN_AUTOSAVE_ENABLED) && Core::IsRunning(system) && !system.IsN64() &&
+  return Config::Get(Config::MAIN_AUTOSAVE_ENABLED) && Core::IsRunning(system) &&
          !NetPlay::IsNetPlayRunning() && !system.GetMovie().IsMovieActive() &&
          !AchievementManager::GetInstance().IsHardcoreModeActive();
 }

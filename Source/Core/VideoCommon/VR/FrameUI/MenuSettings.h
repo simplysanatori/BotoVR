@@ -246,6 +246,7 @@ struct SettingState
   bool can_curve = true;  // the VR runtime
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
   bool can_foveate = true;  // OpenXRManager::CanOfferFoveation
+  bool n64 = false;  // the running game, which RT64 draws
 
   // The running game's, or the global one, as chosen.
   float Get(SettingId id) const;
@@ -278,7 +279,8 @@ enum class Lock
 };
 
 const std::vector<SettingRow>& GetSettingRows();
-// Rows of things this headset and GPU cannot do are not shown (the eye-tracked rings).
+// Rows of things this headset and GPU cannot do (the eye-tracked rings), or that do nothing in the
+// running game, are not shown.
 bool IsRowShown(const SettingRow& row, const SettingState& state);
 const SettingRow& GetSettingRow(SettingId id);
 

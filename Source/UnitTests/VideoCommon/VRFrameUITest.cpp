@@ -1348,6 +1348,34 @@ TEST(VRFrameUI, FoveationLevelsHaveTheirOwnRings)
   EXPECT_EQ(VR::Foveation::RateForDistance(VR::Foveation::FULL_DETAIL, 3.0f), 0);
 }
 
+// Rows that do nothing in an N64 game are not there, and come back with the next game.
+TEST(VRFrameUI, RowsOfAnN64Game)
+{
+  SettingState s;
+  s.has_game = true;
+  const auto shown = [&s](SettingId id) { return IsRowShown(GetSettingRow(id), s); };
+  for (const SettingId id : {SettingId::AntiAliasing, SettingId::HudLayerSeparation,
+                             SettingId::WiimoteMotionModel, SettingId::WindowParallax})
+  {
+    s.n64 = false;
+    EXPECT_TRUE(shown(id));
+    s.n64 = true;
+    EXPECT_FALSE(shown(id));
+  }
+  for (const bool immersive : {false, true})
+  {
+    s.immersive = immersive;
+    for (const SettingId id : {SettingId::WorldScale, SettingId::Strength3D, SettingId::ScreenDepth,
+                               SettingId::Convergence, SettingId::HeadTracking, SettingId::Autosave,
+                               SettingId::FastForwardSpeed, SettingId::Achievements})
+    {
+      EXPECT_TRUE(shown(id));
+    }
+    EXPECT_EQ(shown(SettingId::InternalResolution), !immersive);
+    EXPECT_EQ(shown(SettingId::DynamicResolution), !immersive);
+  }
+}
+
 // As Azahar VR's: one Foveated Rendering row, its rings under it while it is on, where it follows
 // the eyes; greyed out where the runtime and GPU cannot foveate at all.
 TEST(VRFrameUI, FoveatedRenderingIsOneRow)

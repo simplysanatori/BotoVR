@@ -41,6 +41,7 @@ add_library(rcheevos
   rcheevos/src/rhash/cdreader.c
   rcheevos/src/rhash/hash.c
   rcheevos/src/rhash/hash_disc.c
+  rcheevos/src/rhash/hash_rom.c
   rcheevos/src/rhash/md5.c
   rcheevos/src/rhash/md5.h
   rcheevos/src/rhash/rc_hash_internal.h
@@ -64,7 +65,6 @@ target_compile_definitions(rcheevos PRIVATE "RC_DISABLE_LUA=1" "RCHEEVOS_URL_SSL
 target_compile_definitions(rcheevos PRIVATE "RC_CLIENT_SUPPORTS_HASH")
 target_compile_definitions(rcheevos PRIVATE "RC_CLIENT_SUPPORTS_EXTERNAL")
 target_compile_definitions(rcheevos PRIVATE "RC_HASH_NO_ENCRYPTED")
-target_compile_definitions(rcheevos PRIVATE "RC_HASH_NO_ROM")
 target_compile_definitions(rcheevos PRIVATE "RC_HASH_NO_ZIP")
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
   target_compile_definitions(rcheevos PRIVATE "RC_CLIENT_SUPPORTS_RAINTEGRATION")

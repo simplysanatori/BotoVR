@@ -20,13 +20,18 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
+#define XXH_INLINE_ALL
+#include "xxhash.h"
+
 #include "boto_core.h"
+#include "main/savestates.h"
 
 #ifdef BOTO_N64_HAS_VIDEO
 #include "video.h"
@@ -38,6 +43,20 @@ constexpr int PORTS = 4;
 /* A frame can take seconds while shaders are made, never this long. */
 constexpr std::chrono::seconds FRAME_LIMIT{15};
 constexpr std::chrono::seconds CLOSE_LIMIT{5};
+/* How many frames the game may go on to get to where a state can be saved or loaded. */
+constexpr int WHOLE_LIMIT = 10;
+
+/* In front of mupen64plus' own state. */
+struct StateHeader
+{
+  char magic[8];
+  uint32_t version;
+  uint32_t reserved;
+  uint64_t size; /* without this header */
+  uint64_t hash; /* a damaged state must not get into the console */
+};
+constexpr char STATE_MAGIC[8] = {'B', 'O', 'T', 'O', ' ', 'N', '6', '4'};
+constexpr uint32_t STATE_VERSION = 1;
 
 struct Sound
 {
@@ -63,6 +82,8 @@ struct Game
   bool wanted = false;   /* a frame is */
   bool closing = false;
   bool finished = false; /* the thread has nothing left to do */
+  std::function<void()> job; /* for the game's thread while it stands still */
+  bool whole = false; /* it stands where a state can be saved or loaded */
   std::string error;
   int frames_per_second = 60;
 
@@ -94,6 +115,14 @@ void ReadPads(Game& game)
     game.pads[i] = {};
     game.plugged[i] = game.host.read_pad && game.host.read_pad(game.host.user, i, &game.pads[i]) != 0;
   }
+}
+
+/* Runs `job` on the game's thread, which stands still and has the lock meanwhile. */
+void RunJob(Game& game, std::unique_lock<std::mutex>& guard, std::function<void()> job)
+{
+  game.job = std::move(job);
+  game.changed.notify_all();
+  game.changed.wait(guard, [&] { return !game.job; });
 }
 
 void HandOver(Game& game)
@@ -308,13 +337,23 @@ void boto_host_started(int frames_per_second)
   game.changed.wait(guard, [&] { return game.wanted || game.closing; });
 }
 
-void boto_core_vi()
+void boto_host_frame(int whole)
 {
   Game& game = *s_game;
   std::unique_lock guard(game.lock);
   game.wanted = false;
+  game.whole = whole != 0;
   game.changed.notify_all();
-  game.changed.wait(guard, [&] { return game.wanted || game.closing; });
+  while (true)
+  {
+    game.changed.wait(guard, [&] { return game.wanted || game.closing || game.job; });
+    if (!game.job)
+      break;
+    game.job();
+    game.job = nullptr;
+    game.changed.notify_all();
+  }
+  game.whole = false;
   if (game.closing)
     boto_core_stop(nullptr);
 }
@@ -371,30 +410,127 @@ BotoN64* boto_n64_open(const BotoN64Host* host, const BotoN64Vulkan* vulkan, con
   return fail(why);
 }
 
-int boto_n64_run_frame(BotoN64* n64)
+static bool RunOn(BotoN64* n64, std::unique_lock<std::mutex>& guard)
 {
   Game& game = *n64->game;
-  std::unique_lock guard(game.lock);
   if (game.finished || !n64->error.empty())
-    return 0;
+    return false;
 
-  ReadPads(game);
   game.wanted = true;
   game.changed.notify_all();
   if (!game.changed.wait_for(guard, FRAME_LIMIT, [&] { return !game.wanted || game.finished; }))
   {
     n64->error = "The game has stopped responding.";
     n64->hangs = true;
-    guard.unlock();
     Log(game, 1, n64->error.c_str());
-    return 0;
+    return false;
   }
   if (game.finished)
     n64->error = game.error;
-  const bool running = !game.finished;
+  return !game.finished;
+}
+
+int boto_n64_run_frame(BotoN64* n64)
+{
+  Game& game = *n64->game;
+  std::unique_lock guard(game.lock);
+  ReadPads(game);
+  const bool running = RunOn(n64, guard);
   guard.unlock();
-  HandOver(game);
+  if (!n64->hangs)
+    HandOver(game);
   return running;
+}
+
+/* To the end of a frame where a state can be saved or loaded. */
+static bool RunToWhole(BotoN64* n64, std::unique_lock<std::mutex>& guard)
+{
+  for (int i = 0; !n64->game->whole; ++i)
+  {
+    if (i == WHOLE_LIMIT || !RunOn(n64, guard))
+      return false;
+  }
+  return n64->error.empty() && !n64->game->finished;
+}
+
+size_t boto_n64_save_state(BotoN64* n64, void* state, size_t size)
+{
+  Game& game = *n64->game;
+  std::unique_lock guard(game.lock);
+  if (!RunToWhole(n64, guard))
+    return 0;
+  const size_t console = boto_core_state_size();
+  const size_t needed = sizeof(StateHeader) + console;
+  if (!state || size < needed)
+    return needed;
+
+  uint8_t* const out = static_cast<uint8_t*>(state) + sizeof(StateHeader);
+  RunJob(game, guard, [&] { boto_core_state_save(out); });
+  StateHeader header{};
+  std::memcpy(header.magic, STATE_MAGIC, sizeof(STATE_MAGIC));
+  header.version = STATE_VERSION;
+  header.size = console;
+  header.hash = XXH3_64bits(out, console);
+  std::memcpy(state, &header, sizeof(header));
+  return needed;
+}
+
+int boto_n64_load_state(BotoN64* n64, const void* state, size_t size)
+{
+  StateHeader header;
+  if (!state || size < sizeof(header))
+    return BOTO_N64_STATE_DAMAGED;
+  std::memcpy(&header, state, sizeof(header));
+  if (std::memcmp(header.magic, STATE_MAGIC, sizeof(STATE_MAGIC)) != 0)
+    return BOTO_N64_STATE_DAMAGED;
+  if (header.version != STATE_VERSION)
+    return BOTO_N64_STATE_OTHER_VERSION;
+  const uint8_t* const in = static_cast<const uint8_t*>(state) + sizeof(header);
+  if (header.size != size - sizeof(header) || header.hash != XXH3_64bits(in, header.size))
+    return BOTO_N64_STATE_DAMAGED;
+
+  Game& game = *n64->game;
+  std::unique_lock guard(game.lock);
+  if (!RunToWhole(n64, guard))
+    return BOTO_N64_STATE_NOT_NOW;
+  switch (boto_core_state_check(in, header.size))
+  {
+  case savestates_memory_good:
+    break;
+  case savestates_memory_other_version:
+    return BOTO_N64_STATE_OTHER_VERSION;
+  case savestates_memory_other_game:
+    return BOTO_N64_STATE_OTHER_GAME;
+  default:
+    return BOTO_N64_STATE_DAMAGED;
+  }
+
+  std::vector<uint8_t> copy(in, in + header.size);
+  RunJob(game, guard, [&] {
+    boto_core_state_load(copy.data());
+#ifdef BOTO_N64_HAS_VIDEO
+    if (game.video_open)
+      boto_video_state_loaded();
+#endif
+  });
+  /* What was heard and felt before is not the state's. */
+  game.sounds.clear();
+  return BOTO_N64_STATE_LOADED;
+}
+
+const void* boto_n64_memory(BotoN64*, size_t* size)
+{
+  return boto_core_memory(size);
+}
+
+int boto_n64_reset(BotoN64* n64)
+{
+  Game& game = *n64->game;
+  std::unique_lock guard(game.lock);
+  if (!RunToWhole(n64, guard))
+    return 0;
+  RunJob(game, guard, [] { boto_core_reset(); });
+  return 1;
 }
 
 const char* boto_n64_error(const BotoN64* n64)

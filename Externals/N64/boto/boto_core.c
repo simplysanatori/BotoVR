@@ -25,12 +25,14 @@
 #include "main/eventloop.h"
 #include "main/main.h"
 #include "main/rom.h"
+#include "main/savestates.h"
 #include "main/screenshot.h"
 #include "osal/dynamiclib.h"
 #include "osal/files.h"
 
 jmp_buf boto_core_escape;
 static const char* s_why;
+static int s_interrupts; /* vertical ones since the last frame ended */
 
 typedef struct
 {
@@ -307,6 +309,53 @@ static void state_changed(void* context, m64p_core_param what, int value)
     boto_host_started((int)vi_expected_refresh_rate_from_tv_standard(ROM_PARAMS.systemtype));
 }
 
+void boto_core_vi(void)
+{
+  s_interrupts++;
+}
+
+void boto_core_interrupt_done(int whole)
+{
+  /* The RSP is done within one frame. Should it hang, the game's time goes on all the same. */
+  if (s_interrupts == 0 || (!whole && s_interrupts < 2))
+    return;
+  s_interrupts = 0;
+  boto_host_frame(whole);
+}
+
+size_t boto_core_state_size(void)
+{
+  return savestates_memory_size();
+}
+
+void boto_core_state_save(void* state)
+{
+  savestates_save_memory(state);
+}
+
+int boto_core_state_check(const void* state, size_t size)
+{
+  return savestates_check_memory(state, size);
+}
+
+void boto_core_state_load(void* state)
+{
+  savestates_load_memory(state);
+}
+
+const void* boto_core_memory(size_t* size)
+{
+  *size = g_dev.rdram.dram_size;
+  return g_dev.rdram.dram;
+}
+
+void boto_core_reset(void)
+{
+  /* The game is told, and has half a second until the reset. Not twice at once. */
+  if (get_event(&g_dev.r4300.cp0.q, NMI_INT) == NULL)
+    main_reset(0);
+}
+
 void boto_core_stop(const char* why)
 {
   if (s_why == NULL)
@@ -377,7 +426,8 @@ const char* boto_core_run(const void* rom, size_t rom_size, const char* save_dir
 {
   const char* why;
   s_why = NULL;
-  #ifdef _WIN32
+  s_interrupts = 0;
+#ifdef _WIN32
   /* A folder that can't be written to shows at the first save. */
   if (osal_mkdirp(save_dir, 0700) != 0)
 #else

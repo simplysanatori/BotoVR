@@ -29,8 +29,6 @@ struct GamesHost
 {
   // Stops the running game and starts another. Empty when it is on its way, or else why not.
   std::function<std::string(const std::string& path)> play;
-  // The running game again from its start, for one that cannot be reset. Empty, or why not.
-  std::function<std::string()> restart;
   std::function<void(const std::string& path)> toggle_favourite;
   // Box, Title and Snap are downloaded when they are not there. `image`: the file of Own.
   std::function<void(const std::string& path, CoverChoice choice, const std::string& image)>

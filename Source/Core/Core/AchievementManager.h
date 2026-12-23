@@ -14,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -157,6 +158,8 @@ public:
   void Login(const std::string& password);
   bool HasAPIToken() const;
   void LoadGame(const DiscIO::Volume* volume);
+  // Of an N64 game that is open: its memory is looked at as soon as the server has answered.
+  void LoadN64Game(std::span<const u8> rom);
   void ChangeDisc(const DiscIO::Volume* volume);
   bool IsGameLoaded() const;
   void SetBackgroundExecutionAllowed(bool allowed);
@@ -353,6 +356,7 @@ private:
 
 #else  // USE_RETRO_ACHIEVEMENTS
 
+#include <span>
 #include <string>
 
 #include "Common/CommonTypes.h"
@@ -397,6 +401,7 @@ public:
   }
 
   constexpr void LoadGame(const DiscIO::Volume*) {}
+  constexpr void LoadN64Game(std::span<const u8>) {}
 
   constexpr void ChangeDisc(const DiscIO::Volume*) {}
 

@@ -983,7 +983,7 @@ void new_vi(void)
 {
     gs_apply_cheats(&g_cheat_ctx);
 
-    /* Boto VR: it paces the game and pauses it. Returns when the next frame is wanted. */
+    /* Boto VR: it paces the game and pauses it, at the end of this interrupt. */
     boto_core_vi();
 }
 

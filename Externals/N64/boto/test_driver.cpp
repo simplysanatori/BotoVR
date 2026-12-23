@@ -16,10 +16,17 @@
  *                   PATHN_hud.png
  *   --paced         at the console's own speed, with the pictures of each second. EYE_SIZE=N in the
  *                   environment sets the size of an eye of --stereo
+ *   --state F:N     after frame F a state is saved, the game runs N frames, the state is loaded and the
+ *                   game runs those N frames again: they have to be the same. Then twenty saves and
+ *                   loads in a row, damaged states, and the frame count goes on from F
+ *   --save F:FILE   the state after frame F
+ *   --load FILE     the game starts from it, with its frame count at F of --at F
+ *   --reset F       the reset button after frame F
  *   --old-gpu       --video, but the device has none of the features RT64 needs
  *   --expect-end    the games have to end by themselves, with a text */
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -36,6 +43,16 @@
 
 #include "boto_n64.h"
 #include "test_vulkan.h"
+
+/* mupen64plus makes the timing of the console's drives a little random with this. It is part of no state,
+ * so --state starts it again with each run of the frames it compares. */
+static std::atomic<unsigned> s_random{1};
+extern "C" __attribute__((visibility("default"))) int rand() noexcept
+{
+  const unsigned next = s_random.load() * 1103515245u + 12345u;
+  s_random = next;
+  return (next >> 16) & 0x7fff;
+}
 
 namespace
 {
@@ -55,6 +72,77 @@ struct Run
   std::vector<int16_t> sound;
   int rumbles = 0;
 };
+
+std::vector<uint8_t> Save(BotoN64* n64)
+{
+  std::vector<uint8_t> state(boto_n64_save_state(n64, nullptr, 0));
+  if (!state.empty() && boto_n64_save_state(n64, state.data(), state.size()) != state.size())
+    state.clear();
+  return state;
+}
+
+/* All of --state. The game is where it was after it. */
+bool TestStates(BotoN64* n64, Run* run, int frames)
+{
+  const int start = run->frame;
+  const std::vector<uint8_t> state = Save(n64);
+  if (state.empty())
+    return false;
+  std::vector<uint8_t> ends[2];
+  std::vector<int16_t> sounds[2];
+  for (int i = 0; i < 2; ++i)
+  {
+    s_random = 1;
+    const size_t sound = run->sound.size();
+    for (int f = 0; f < frames; ++f, ++run->frame)
+      if (!boto_n64_run_frame(n64))
+        return false;
+    ends[i] = Save(n64);
+    sounds[i].assign(run->sound.begin() + sound, run->sound.end());
+    if (boto_n64_load_state(n64, state.data(), state.size()) != BOTO_N64_STATE_LOADED)
+      return false;
+    run->frame = start;
+    if (Save(n64) != state)
+    {
+      std::printf("  a state saved right after it was loaded is another one\n");
+      return false;
+    }
+  }
+  size_t different = 0;
+  for (size_t i = 0; i < ends[0].size(); ++i)
+  {
+    if (ends[0][i] != ends[1][i] && ++different <= 32)
+      std::printf("  byte %zu: %02x or %02x\n", i, ends[0][i], ends[1][i]);
+  }
+  std::printf("  state: %zu bytes, after %d frames twice %zu bytes differ, sound %s (%zu samples)\n",
+              state.size(), frames, different, sounds[0] == sounds[1] ? "the same" : "DIFFERS",
+              sounds[0].size());
+
+  bool good = different == 0 && sounds[0] == sounds[1];
+  for (int i = 0; i < 20; ++i)
+  {
+    const std::vector<uint8_t> again = Save(n64);
+    for (int f = 0; f < 3; ++f)
+      good &= boto_n64_run_frame(n64) != 0;
+    good &= boto_n64_load_state(n64, again.data(), again.size()) == BOTO_N64_STATE_LOADED;
+  }
+  const std::vector<uint8_t> before = Save(n64);
+  const auto refused = [&](std::vector<uint8_t> bad, size_t size, size_t at, int why) {
+    if (at < bad.size())
+      bad[at] ^= 0x10;
+    return boto_n64_load_state(n64, bad.data(), size) == why;
+  };
+  good &= refused(state, state.size() / 2, ~size_t(0), BOTO_N64_STATE_DAMAGED);
+  good &= refused(state, 10, ~size_t(0), BOTO_N64_STATE_DAMAGED);
+  good &= refused(state, state.size(), 0, BOTO_N64_STATE_DAMAGED);
+  good &= refused(state, state.size(), 8, BOTO_N64_STATE_OTHER_VERSION);
+  good &= refused(state, state.size(), state.size() / 3, BOTO_N64_STATE_DAMAGED);
+  good &= refused(state, state.size(), state.size() - 1, BOTO_N64_STATE_DAMAGED);
+  good &= before == Save(n64);
+  good &= boto_n64_load_state(n64, state.data(), state.size()) == BOTO_N64_STATE_LOADED;
+  std::printf("  states %s\n", good ? "good" : "BAD");
+  return good;
+}
 
 uint64_t Hash(const void* data, size_t size, uint64_t hash = 0xcbf29ce484222325ull)
 {
@@ -105,7 +193,9 @@ int main(int argc, char** argv)
   bool expect_end = false, video = false, old_gpu = false, paced = false;
   int stereo = BOTO_N64_FLAT;
   float head[4] = {};
-  std::vector<std::pair<int, std::string>> keep;
+  std::vector<std::pair<int, std::string>> keep, save_state;
+  std::string load_state;
+  int load_at = 0, state_frame = -1, state_frames = 0, reset = -1;
   for (int i = 1; i < argc; ++i)
   {
     const std::string arg = argv[i];
@@ -136,6 +226,25 @@ int main(int argc, char** argv)
     {
       if (std::sscanf(argv[++i], "%f:%f:%f:%f", &head[0], &head[1], &head[2], &head[3]) != 4)
         return 2;
+    }
+    else if (arg == "--state" && more)
+    {
+      if (std::sscanf(argv[++i], "%d:%d", &state_frame, &state_frames) != 2)
+        return 2;
+    }
+    else if (arg == "--load" && more)
+      load_state = argv[++i];
+    else if (arg == "--at" && more)
+      load_at = std::atoi(argv[++i]);
+    else if (arg == "--reset" && more)
+      reset = std::atoi(argv[++i]);
+    else if (arg == "--save" && more)
+    {
+      const std::string value = argv[++i];
+      const size_t colon = value.find(':');
+      if (colon == std::string::npos)
+        return 2;
+      save_state.emplace_back(std::atoi(value.c_str()), value.substr(colon + 1));
     }
     else if (arg == "--keep" && more)
     {
@@ -236,6 +345,15 @@ int main(int argc, char** argv)
       rate = boto_n64_frame_rate(n64);
       const auto begin = std::chrono::steady_clock::now();
       int seen = 0;
+      if (!load_state.empty())
+      {
+        std::ifstream in(load_state, std::ios::binary);
+        const std::vector<char> state((std::istreambuf_iterator<char>(in)), {});
+        const int result = boto_n64_load_state(n64, state.data(), state.size());
+        std::printf("  loading %s: %d\n", load_state.c_str(), result);
+        if (result == BOTO_N64_STATE_LOADED)
+          run.frame = load_at;
+      }
       while (run.frame < frames && boto_n64_run_frame(n64))
       {
         ++run.frame;
@@ -250,6 +368,18 @@ int main(int argc, char** argv)
         for (const auto& [frame, picture] : keep)
           if (vulkan && frame == run.frame)
             vulkan->Keep(picture + std::to_string(&game - games.data()));
+        if (run.frame == reset)
+          std::printf("  reset: %d\n", boto_n64_reset(n64));
+        for (const auto& [frame, path] : save_state)
+        {
+          if (frame != run.frame)
+            continue;
+          const std::vector<uint8_t> state = Save(n64);
+          std::ofstream(path, std::ios::binary)
+              .write(reinterpret_cast<const char*>(state.data()), state.size());
+        }
+        if (run.frame == std::exchange(state_frame, run.frame == state_frame ? -1 : state_frame))
+          good &= TestStates(n64, &run, state_frames);
       }
       why = boto_n64_error(n64) ? boto_n64_error(n64) : "";
       boto_n64_close(n64);

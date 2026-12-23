@@ -4,19 +4,25 @@
 #include "Core/N64/N64Game.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <utility>
+#include <vector>
 
 #include <fmt/format.h>
 
 #include "AudioCommon/Mixer.h"
 #include "AudioCommon/SoundStream.h"
 
+#include "Common/ChunkFile.h"
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
+#include "Common/Hash.h"
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 
+#include "Core/AchievementManager.h"
 #include "Core/CPUThreadConfigCallback.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
@@ -35,6 +41,7 @@
 #include "InputCommon/GCAdapter.h"
 #include "InputCommon/GCPadStatus.h"
 
+#include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/PerformanceMetrics.h"
 
 namespace N64
@@ -49,6 +56,11 @@ constexpr int C_THRESHOLD =
     static_cast<int>(GCPad::C_STICK_GATE_RADIUS * GCPadStatus::C_STICK_RADIUS / 2);
 // For a mapping that has no full press of a trigger.
 constexpr u8 TRIGGER_THRESHOLD = 0x80;
+// More than any state has: a damaged file must not ask for all of the memory.
+constexpr u64 MAX_STATE_SIZE = 64 * 1024 * 1024;
+constexpr char DAMAGED_STATE[] = "The state is damaged";
+
+std::atomic<Game*> s_current{nullptr};
 
 s8 ConvertAxis(u8 value, u8 centre)
 {
@@ -187,11 +199,19 @@ std::unique_ptr<Game> Game::Open(Core::System& system, const Library& library, D
                          Common::GetStringT("The N64 game could not start.");
     return nullptr;
   }
+  s_current = game.get();
   return game;
+}
+
+Game* Game::GetCurrent()
+{
+  return s_current;
 }
 
 Game::~Game()
 {
+  if (s_current == this)
+    s_current = nullptr;
   if (m_game)
     m_library.close(m_game);
 }
@@ -215,6 +235,94 @@ void Game::SingleStep()
   // The debugger's step. There is no smaller one than a frame.
   if (!m_stopped)
     RunFrame();
+}
+
+// Boto's part (the clock, the achievements) and the console's, each with a hash: a damaged state is
+// refused before anything has changed.
+void Game::DoState(PointerWrap& p)
+{
+  std::vector<u8> own;
+  const auto do_own = [&](PointerWrap::Mode mode) {
+    u8* ptr = own.data();
+    PointerWrap wrap(&ptr, own.size(), mode);
+    m_system.GetCoreTiming().DoState(wrap);
+#ifdef USE_RETRO_ACHIEVEMENTS
+    AchievementManager::GetInstance().DoState(wrap);
+#endif
+    if (mode == PointerWrap::Mode::Measure)
+      own.resize(ptr - own.data());
+    return wrap.IsWriteMode();
+  };
+  if (!p.IsReadMode())
+  {
+    do_own(PointerWrap::Mode::Measure);
+    if (!do_own(PointerWrap::Mode::Write))
+    {
+      p.SetMeasureMode();
+      return;
+    }
+  }
+  u32 own_size = static_cast<u32>(own.size());
+  u32 own_hash = Common::ComputeCRC32(own.data(), own.size());
+  u64 size = p.IsReadMode() ? 0 : m_library.save_state(m_game, nullptr, 0);
+  p.Do(own_size);
+  p.Do(own_hash);
+  p.Do(size);
+  if (size == 0 || size > MAX_STATE_SIZE || own_size > MAX_STATE_SIZE)
+  {
+    if (p.IsReadMode())
+      OSD::AddMessage(DAMAGED_STATE, OSD::Duration::NORMAL);
+    p.SetMeasureMode();
+    return;
+  }
+
+  own.resize(own_size);
+  p.DoArray(own.data(), own_size);
+  std::vector<u8> state(size);
+  if (p.IsWriteMode() && m_library.save_state(m_game, state.data(), size) != size)
+  {
+    p.SetMeasureMode();
+    return;
+  }
+  const bool reads = p.IsReadMode();
+  p.DoArray(state.data(), static_cast<u32>(size));
+  if (!reads)
+    return;
+
+  // Not the mode when the file ends too early.
+  const int result = p.IsReadMode() && own_hash == Common::ComputeCRC32(own.data(), own_size) ?
+                         m_library.load_state(m_game, state.data(), size) :
+                         BOTO_N64_STATE_DAMAGED;
+  if (result == BOTO_N64_STATE_LOADED)
+  {
+    do_own(PointerWrap::Mode::Read);
+    return;
+  }
+  ERROR_LOG_FMT(CORE, "N64: the state was refused: {}", result);
+  if (result == BOTO_N64_STATE_OTHER_GAME)
+    OSD::AddMessage("The state is from another version of this game", OSD::Duration::NORMAL);
+  else if (result == BOTO_N64_STATE_OTHER_VERSION)
+    OSD::AddMessage("The state is from another version of Boto VR", OSD::Duration::NORMAL);
+  else if (result == BOTO_N64_STATE_DAMAGED)
+    OSD::AddMessage(DAMAGED_STATE, OSD::Duration::NORMAL);
+  p.SetMeasureMode();
+}
+
+u32 Game::ReadMemory(u32 address, u8* buffer, u32 size) const
+{
+  size_t memory_size = 0;
+  const u8* const memory = static_cast<const u8*>(m_library.memory(m_game, &memory_size));
+  if (!memory || address >= memory_size)
+    return 0;
+  const u32 count = static_cast<u32>(std::min<size_t>(size, memory_size - address));
+  std::memcpy(buffer, memory + address, count);
+  return count;
+}
+
+void Game::Reset()
+{
+  if (!m_library.reset(m_game))
+    WARN_LOG_FMT(CORE, "N64: the game can't be reset now");
 }
 
 void Game::ReadPads()

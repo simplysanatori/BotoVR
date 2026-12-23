@@ -1160,8 +1160,53 @@ float StepScreenCurve(float degrees, int steps)
   return stepped;
 }
 
+// An N64 game's picture is drawn by RT64, not by the GameCube's graphics: these are for that one, or
+// for the Wii Remote and the VR game patches.
+static bool DoesNothingInN64(SettingId id, bool immersive)
+{
+  switch (id)
+  {
+  // Immersive draws at the headset's own size.
+  case SettingId::InternalResolution:
+  case SettingId::DynamicResolution:
+    return immersive;
+  case SettingId::VirtualScreen:
+  case SettingId::ScreenHudDepth:
+  case SettingId::WindowParallax:
+  case SettingId::TextureFiltering:
+  case SettingId::AnisotropicFiltering:
+  case SettingId::AntiAliasing:
+  case SettingId::ShaderCompilation:
+  case SettingId::WidescreenHack:
+  case SettingId::SkipEFBAccess:
+  case SettingId::EFBCopiesToTexture:
+  case SettingId::XFBCopiesToTexture:
+  case SettingId::FoveateEFB:
+  case SettingId::SmartFoveatedEFB:
+  case SettingId::NonBlockingEFBCopies:
+  case SettingId::NonBlockingPerfQueries:
+  case SettingId::SkipOverwrittenClears:
+  case SettingId::SplitGpuWork:
+  case SettingId::CameraAnchor:
+  case SettingId::HudLayerSeparation:
+  case SettingId::RemoveBars:
+  case SettingId::ScreenWhileZoomed:
+  case SettingId::DolphinXRRenderFixes:
+  case SettingId::HeadCPUCull:
+  case SettingId::WiimoteMotionModel:
+  case SettingId::WiimoteMotionPitch:
+  case SettingId::PerEyeScreenCopies:
+  case SettingId::SkipBackgroundFill:
+    return true;
+  default:
+    return false;
+  }
+}
+
 bool IsRowShown(const SettingRow& row, const SettingState& state)
 {
+  if (state.n64 && DoesNothingInN64(row.id, state.immersive))
+    return false;
   switch (row.id)
   {
   // The rings, while Foveated Rendering is on and follows the eyes (as Azahar VR's, under it).

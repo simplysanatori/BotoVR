@@ -16,6 +16,7 @@
 #include "Core/HW/SystemTimers.h"
 #include "Core/IOS/IOS.h"
 #include "Core/IOS/STM/STM.h"
+#include "Core/N64/N64Game.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
 #include "VideoCommon/AsyncRequests.h"
@@ -293,6 +294,15 @@ void ProcessorInterfaceManager::ResetButton_Tap()
 {
   if (!Core::IsRunning(m_system))
     return;
+
+  if (m_system.IsN64())
+  {
+    Core::RunOnCPUThread(m_system, [] {
+      if (N64::Game* const game = N64::Game::GetCurrent())
+        game->Reset();
+    });
+    return;
+  }
 
   auto& core_timing = m_system.GetCoreTiming();
   core_timing.ScheduleEvent(0, m_event_type_toggle_reset_button, true, CoreTiming::FromThread::ANY);

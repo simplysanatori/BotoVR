@@ -18,10 +18,14 @@ struct FakeN64Control
   std::atomic<int> stop_after{-1};   // the frame after which the game stops by itself, -1 never
   std::atomic<int> rumble_port{-1};  // its motor is on
   std::atomic<double> frame_rate{60.0};
+  std::atomic<int> game{1};  // a state is only for the same one
 
   std::atomic<int> opens{0};
   std::atomic<int> closes{0};
   std::atomic<int> frames{0};
+  std::atomic<int> frame{0};  // of the game's own time, which a state and a reset change
+  std::atomic<int> resets{0};
+  unsigned char memory[8] = {1, 2, 3, 4, 5, 6, 7, 8};
   std::atomic<bool> wrong_thread{false};  // not every call came from the thread that opened it
   std::atomic<std::uint32_t> rom_start{0};
   std::atomic<std::size_t> rom_size{0};
