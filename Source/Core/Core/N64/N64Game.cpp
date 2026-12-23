@@ -27,7 +27,6 @@
 #include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/SI/SI_DeviceGCController.h"
 #include "Core/HW/SystemTimers.h"
-#include "Core/Host.h"
 #include "Core/System.h"
 
 #include "DiscIO/N64Rom.h"
@@ -181,7 +180,9 @@ std::unique_ptr<Game> Game::Open(Core::System& system, const Library& library, D
   {
     reason.back() = '\0';
     ERROR_LOG_FMT(BOOT, "N64: the game did not open: {}", reason.data());
-    *error = Common::FmtFormatT("The N64 game could not start: {0}", reason.data());
+    // The library's texts are whole sentences.
+    *error = reason[0] ? std::string(reason.data()) :
+                         Common::GetStringT("The N64 game could not start.");
     return nullptr;
   }
   return game;
@@ -236,7 +237,8 @@ void Game::RunFrame()
       NOTICE_LOG_FMT(CORE, "N64: the game stopped: {}", m_error);
     }
     m_system.GetCPU().Break();
-    Host_Message(HostMessageID::WMUserStop);
+    // No question about it: the game is over.
+    Core::QueueHostJob(&Core::Stop, false);
     return;
   }
 

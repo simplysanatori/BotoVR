@@ -555,9 +555,7 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
 
   system.GetPowerPC().InjectExternalCPUCore(nullptr);
   ResetRumble();
-  if (!game->GetError().empty())
-    return Common::FmtFormatT("The N64 game stopped: {0}", game->GetError());
-  return {};
+  return game->GetError();
 }
 
 static void N64Thread(Core::System& system, const BootParameters::N64& boot)
