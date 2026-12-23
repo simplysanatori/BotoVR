@@ -13,6 +13,7 @@
 #include "rt64_gbi_f3dpd.h"
 #include "rt64_gbi_f3dex.h"
 #include "rt64_gbi_f3dex2.h"
+#include "rt64_gbi_f3dflx2.h"
 #include "rt64_gbi_f3dwave.h"
 #include "rt64_gbi_f3dzex2.h"
 #include "rt64_gbi_l3dex2.h"
@@ -94,7 +95,7 @@ namespace RT64 {
     const GBIInstance   F3DLX_NON_1_23_A          = { "F3DLX.NoN 1.23 (Variant)",                  GBIUCode::F3DEX,       { true,   true,   false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX2_FIFO_2_03          = { "F3DEX2.fifo 2.03",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DLX2_FIFO_2_03_REJ      = { "F3DLX2.fifo 2.03.Rej",                      GBIUCode::F3DEX2,      { true,   false,  true,   false,  false } }; // Needs confirmation.
-    const GBIInstance   F3DFLX2_FIFO_2_03F_REJ    = { "F3DFLX2.fifo 2.03F.ReJ",                    GBIUCode::Unknown,     { true,   false,  true,   false,  false } }; // Needs confirmation.
+    const GBIInstance   F3DFLX2_FIFO_2_03F_REJ    = { "F3DFLX2.fifo 2.03F.ReJ",                    GBIUCode::F3DFLX2,     { true,   false,  true,   false,  false } };
     const GBIInstance   F3DEX2_FIFO_2_04          = { "F3DEX2.fifo 2.04",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } }; // Needs confirmation.
     const GBIInstance   F3DEX2_FIFO_2_04H         = { "F3DEX2.fifo 2.04H",                         GBIUCode::F3DEX2,      { false,  false,  false,  true,   false } };
     const GBIInstance   F3DEX2_FIFO_2_05          = { "F3DEX2.fifo 2.05",                          GBIUCode::F3DEX2,      { false,  false,  false,  false,  false } };
@@ -489,6 +490,9 @@ namespace RT64 {
                 break;
             case GBIUCode::F3DZEX2:
                 GBI_F3DZEX2::setup(&gbi);
+                break;
+            case GBIUCode::F3DFLX2:
+                GBI_F3DFLX2::setup(&gbi);
                 break;
             case GBIUCode::S2DEX:
                 GBI_S2DEX::setup(&gbi);
