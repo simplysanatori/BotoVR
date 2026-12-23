@@ -1497,11 +1497,14 @@ namespace RT64 {
         // that draw in turn into several images never do two frames in one.
         const bool again = (mainColorAddress != 0) && (mainColorAddress == vrSceneAddress);
         if (again && ((workload.presentId == vrScenePresentId) || vrSceneTurns)) {
-            vrSplitWorkloads = VrSplitHold;
+            vrSplitCount = std::min(vrSplitCount + 2, 2 * VrSplitEnough);
         }
-        else if (vrSplitWorkloads > 0) {
-            vrSplitWorkloads--;
+        else if (vrSplitCount > 0) {
+            vrSplitCount--;
         }
+
+        // Every picture for a while, or a single one that was drawn twice would do it.
+        vrSplit = vrSplit ? (vrSplitCount > 0) : (vrSplitCount >= VrSplitEnough);
 
         if (mainColorAddress != 0) {
             vrSceneTurns = !again && (vrSceneAddress != 0);
@@ -1509,7 +1512,7 @@ namespace RT64 {
             vrScenePresentId = workload.presentId;
         }
 
-        return vrSplitWorkloads > 0;
+        return vrSplit;
     }
 
     void WorkloadQueue::threadVrMoveBarrier(int heldCursor) {
@@ -1780,10 +1783,13 @@ namespace RT64 {
                 return 0.0f;
             }
 
-            // A few things in an empty sky are all there is to look at.
+            // A few things in an empty sky are all there is to look at. Something small far in front of
+            // the rest, such as the player's vehicle, mustn't stand far apart in the two eyes.
             const auto cell = cells.begin() + std::min(cells.size() / 20, covered / 5);
             std::nth_element(cells.begin(), cell, cells.end());
-            return *cell;
+            const auto small = cells.begin() + std::min(cells.size() / 100, covered / 5);
+            std::nth_element(cells.begin(), small, cell + 1);
+            return std::min(*cell, *small * 2.0f);
         };
 
         // The ground counts too, but what only looks near, such as a glow, mustn't push the scene away.

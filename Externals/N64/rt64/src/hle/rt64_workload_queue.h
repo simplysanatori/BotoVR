@@ -147,8 +147,9 @@ namespace RT64 {
         uint32_t vrAsides = 0;           // since the scene
         uint32_t vrSceneCameras = 0;
         // Others draw a scene in several, or the text over it. Those are flat while they do.
-        static constexpr uint32_t VrSplitHold = 300;
-        uint32_t vrSplitWorkloads = 0;
+        static constexpr uint32_t VrSplitEnough = 20;
+        uint32_t vrSplitCount = 0;
+        bool vrSplit = false;
         uint32_t vrSceneAddress = 0;
         uint64_t vrScenePresentId = 0;
         bool vrSceneTurns = false;
