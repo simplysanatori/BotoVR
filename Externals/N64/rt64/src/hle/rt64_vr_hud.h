@@ -86,12 +86,13 @@ namespace RT64 {
             float rows[3][4] = {};
             float clampRect[4] = {};
             float size[4] = {};
+            float lens[4] = {};
         };
 
         bool setup(RenderDevice *device);
         // source in SHADER_READ; the framebuffer's colour in COLOR_WRITE and its depth, which stays
         // as it is, in DEPTH_WRITE.
-        void record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height);
+        void record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height, const RenderRect &window);
         void invalidateSources() { boundSource[0] = boundSource[1] = nullptr; }
 
     private:
