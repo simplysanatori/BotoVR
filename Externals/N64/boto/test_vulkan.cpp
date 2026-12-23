@@ -188,15 +188,19 @@ private:
   {
     std::lock_guard guard(m_lock);
     ++m_pictures;
-    if (picture.hud)
+    if (picture.hud) /* its size comes with it, only then */
+    {
       m_hud = picture.hud;
+      m_hud_width = picture.hud_width;
+      m_hud_height = picture.hud_height;
+    }
     if (m_keep.empty())
       return;
     Write(picture.eyes[0], picture.width, picture.height, picture.format, m_keep + "_0.png");
     if (picture.eyes[1])
       Write(picture.eyes[1], picture.width, picture.height, picture.format, m_keep + "_1.png");
     if (picture.eyes[1] && m_hud && picture.hud_visible)
-      Write(m_hud, picture.hud_width, picture.hud_height, picture.format, m_keep + "_hud.png");
+      Write(m_hud, m_hud_width, m_hud_height, picture.format, m_keep + "_hud.png");
     m_keep.clear();
   }
 
@@ -271,6 +275,8 @@ private:
     const bool bgra = format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB;
     for (size_t i = 0; bgra && i < size; i += 4)
       std::swap(pixels[i], pixels[i + 2]);
+    for (size_t i = 3; image != m_hud && i < size; i += 4)
+      pixels[i] = 255; /* only the HUD's alpha means anything */
     const bool written = stbi_write_png(path.c_str(), int(width), int(height), 4, pixels.data(),
                                         int(width) * 4) != 0;
     std::printf("  %s: %ux%u%s%s\n", path.c_str(), width, height, result == VK_SUCCESS ? "" : ", GPU LOST",
@@ -301,6 +307,7 @@ private:
   std::string m_keep;
   int m_pictures = 0;
   VkImage m_hud = VK_NULL_HANDLE;
+  uint32_t m_hud_width = 0, m_hud_height = 0;
 };
 }  // namespace
 

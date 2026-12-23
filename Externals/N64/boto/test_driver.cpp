@@ -9,7 +9,8 @@
  *   --wav FILE      the sound of the last game
  *   --pad F:B:X:Y   from frame F on, pad 1 holds buttons B (hex) and the stick at X, Y
  *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye)
- *   --keep F:PATH   the picture after frame F goes to PATH_0.png, PATH_1.png and PATH_hud.png
+ *   --keep F:PATH   the picture after frame F of game N goes to PATHN_0.png, PATHN_1.png and
+ *                   PATHN_hud.png
  *   --expect-end    the games have to end by themselves, with a text */
 
 #include <algorithm>
@@ -208,7 +209,7 @@ int main(int argc, char** argv)
         ++run.frame;
         for (const auto& [frame, picture] : keep)
           if (vulkan && frame == run.frame)
-            vulkan->Keep(picture);
+            vulkan->Keep(picture + std::to_string(&game - games.data()));
       }
       why = boto_n64_error(n64) ? boto_n64_error(n64) : "";
       boto_n64_close(n64);
