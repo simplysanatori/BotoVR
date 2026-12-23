@@ -29,7 +29,7 @@ enum class Platform(private val value: Int) {
             WII -> PlatformTab.WII
             WIIWARE -> PlatformTab.WIIWARE
             ELF_DOL -> PlatformTab.WIIWARE
-            N64 -> PlatformTab.GAMECUBE // never listed: there is no N64 library for Android
+            N64 -> PlatformTab.GAMECUBE // no tab of its own: the VR menu has the games by system
         }
     }
 

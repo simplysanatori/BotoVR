@@ -12,6 +12,7 @@ option(RT64_STATIC "Build RT64 as a static library" OFF)
 
 
 option(RT64_SDL_WINDOW_VULKAN "Build RT64 to expect an SDL Window outside of Windows" OFF)
+option(RT64_WAVE_OPS "Subgroup operations in the pixel shaders of a VR build" ON)
 option(RT64_BUILD_PLUGIN "Build RT64 as a mupen64plus/Project64 video plugin" OFF)
 option(RT64_PLUGIN_CONFIG_GUI "Build the Qt configuration dialog for the plugin" OFF)
 set(RT64_MUPEN64PLUS_API_DIR "${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-core/src/api" CACHE PATH "Directory with the mupen64plus API headers")
@@ -98,7 +99,7 @@ if (NOT TARGET nfd) # Boto VR brings one that opens nothing
 endif()
 add_subdirectory(src/contrib/zstd/build/cmake)
 
-if (CMAKE_SYSTEM_NAME MATCHES "Linux" AND RT64_SDL_WINDOW_VULKAN)
+if (CMAKE_SYSTEM_NAME MATCHES "Linux|Android" AND RT64_SDL_WINDOW_VULKAN) # Boto VR: Android too
     set(PLUME_SDL_VULKAN_ENABLED TRUE)
 elseif (APPLE)
     set(PLUME_APPLE_RETINA_ENABLED OFF)
@@ -137,6 +138,9 @@ if (RT64_VR)
     # SPIR-V 1.3 for the wave operations the VR texture sampler uses (Vulkan 1.1).
     list(TRANSFORM DXC_SPV_OPTS REPLACE "vulkan1\\.0" "vulkan1.1")
     list(APPEND DXC_SPV_OPTS "-D" "RT64_VR_SHADERS")
+    if (NOT RT64_WAVE_OPS) # Boto VR: for GPUs with no subgroup operations in pixel shaders
+        list(APPEND DXC_SPV_OPTS "-D" "RT64_NO_WAVE_OPS")
+    endif()
 endif()
 set (DXC_LB_OPTS "${DXC_COMMON_OPTS}" "-D" "LIBRARY" "-T" "lib_6_3")
 set (DXC_PS_OPTS "${DXC_COMMON_OPTS}" "-E" "PSMain" "-T ps_6_3")
@@ -347,7 +351,7 @@ add_compile_definitions(
     IMGUI_IMPL_VULKAN_NO_PROTOTYPES
 )
 
-if (CMAKE_SYSTEM_NAME MATCHES "Linux" AND RT64_SDL_WINDOW_VULKAN)
+if (CMAKE_SYSTEM_NAME MATCHES "Linux|Android" AND RT64_SDL_WINDOW_VULKAN) # Boto VR: Android too
     add_compile_definitions("PLUME_SDL_VULKAN_ENABLED")
     add_compile_definitions("RT64_SDL_WINDOW_VULKAN")
 endif()

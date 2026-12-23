@@ -52,7 +52,7 @@ namespace plume {
 #   endif
 #   if defined(_WIN64)
         VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
-#   elif defined(__ANDROID__)
+#   elif defined(__ANDROID__) && !defined(PLUME_SDL_VULKAN_ENABLED)
         VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
 #   elif defined(__linux__)
 #   if !defined(PLUME_SDL_VULKAN_ENABLED)
@@ -1997,8 +1997,22 @@ namespace plume {
         }
 
         VkResult res = vkAllocateDescriptorSets(device->vk, &allocateInfo, &vk);
+        if ((res == VK_ERROR_OUT_OF_POOL_MEMORY) && desc.lastRangeIsBoundless) {
+            // Boto VR: Adreno's driver takes the layout's whole range from the pool, not the count asked for.
+            const RenderDescriptorRange &lastDescriptorRange = desc.descriptorRanges[desc.descriptorRangesCount - 1];
+            typeCounts[toVk(lastDescriptorRange.type)] += std::max(lastDescriptorRange.count, boundlessRangeSize) - boundlessRangeSize;
+            vkDestroyDescriptorPool(device->vk, descriptorPool, nullptr);
+            descriptorPool = createDescriptorPool(device, typeCounts, true);
+            if (descriptorPool == VK_NULL_HANDLE) {
+                return;
+            }
+
+            allocateInfo.descriptorPool = descriptorPool;
+            res = vkAllocateDescriptorSets(device->vk, &allocateInfo, &vk);
+        }
+
         if (res != VK_SUCCESS) {
-            fprintf(stderr, "vkAllocateDescriptorSets failed with error code 0x%X.\n", res);
+            fprintf(stderr, "vkAllocateDescriptorSets failed with error code 0x%X (%u ranges, boundless %u).\n", res, desc.descriptorRangesCount, boundlessRangeSize);
             return;
         }
     }
