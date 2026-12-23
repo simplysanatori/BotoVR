@@ -25,6 +25,8 @@
 #ifndef __SAVESTAVES_H__
 #define __SAVESTAVES_H__
 
+#include <stddef.h>
+
 typedef enum _savestates_job
 {
     savestates_job_nothing,
@@ -47,6 +49,19 @@ void savestates_deinit(void);
 
 int savestates_load(void);
 int savestates_save(void);
+
+/* Boto VR: a state in memory. */
+enum
+{
+    savestates_memory_good,
+    savestates_memory_damaged,
+    savestates_memory_other_version,
+    savestates_memory_other_game
+};
+size_t savestates_memory_size(void);
+void savestates_save_memory(void* data);
+int savestates_check_memory(const void* data, size_t size); /* one of the above */
+void savestates_load_memory(void* data);
 
 void savestates_select_slot(unsigned int s);
 unsigned int savestates_get_slot(void);

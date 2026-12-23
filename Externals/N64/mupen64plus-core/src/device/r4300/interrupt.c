@@ -45,6 +45,7 @@
 #include "device/rcp/vi/vi_controller.h"
 #include "main/main.h"
 #include "main/savestates.h"
+#include "boto_core.h"
 
 
 /***************************************************************************
@@ -671,5 +672,10 @@ void gen_interrupt(struct r4300_core* r4300)
             return;
         }
     }
+
+    /* Boto VR: after a vertical interrupt it waits here for the next frame. States are saved and
+     * loaded meanwhile, so not in a delay slot or in the middle of an RSP task. */
+    boto_core_interrupt_done(!r4300->cp0.interrupt_unsafe_state && !r4300->delay_slot &&
+                             !r4300->skip_jump);
 }
 

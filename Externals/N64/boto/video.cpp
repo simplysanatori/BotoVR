@@ -646,6 +646,14 @@ void boto_video_vi(void)
     s_app->updateScreen();
 }
 
+void boto_video_state_loaded(void)
+{
+  /* RT64 compares the framebuffers it keeps with the memory before it uses them. The microcode it
+   * knows by its address only. */
+  if (s_app)
+    s_app->interpreter->UCode = {};
+}
+
 const char* boto_video_error(void)
 {
   return s_error;
