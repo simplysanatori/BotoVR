@@ -195,10 +195,10 @@ namespace RT64 {
             // passes): the horizontal scale is not a widened version of the vertical one.
             bool vrStretched = false;
             bool vrEyePass = false;
-            // What covers the frame but for the rim that a television hides goes to the edges of
-            // the eye: the frame's height in the game's pixels, or 0 to keep the rim.
-            uint32_t vrOpenHeight = 0;
-            bool vrFillsFrame(const FixedRect &rect) const { return (vrOpenHeight > 0) && ProjectionProcessor::vrFillsFrame(rect, fbWidth, vrOpenHeight); }
+            // What covers this part of the game's image goes to the edges of the eye
+            // (DrawData::vrFrame), or null to keep the rim.
+            FixedRect vrOpenFrame;
+            bool vrFillsFrame(const FixedRect &rect) const { return ProjectionProcessor::vrFillsFrame(rect, vrOpenFrame); }
 #       endif
         };
 

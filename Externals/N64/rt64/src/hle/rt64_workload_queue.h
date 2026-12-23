@@ -200,6 +200,8 @@ namespace RT64 {
         int32_t vrBackdropPair = -1;
         bool vrBackdropDrawn = false;
         float vrBackdropRect[4] = {};
+        // Null for the whole eye.
+        FixedRect vrBackdropWindow;
         std::unique_ptr<RenderTarget> vrBackdropTarget;
         std::unique_ptr<RenderTarget> vrBackdropDepthTarget;
         std::unique_ptr<VrBackdrop> vrBackdrop;

@@ -189,7 +189,7 @@ namespace RT64 {
                 const interop::RSPViewport &viewport = drawData.rspViewports[proj.transformsIndex];
                 const int16_t unitRatios[4] = { -1, -1, 1, 1 };
                 const bool wholeEye = p.vrOpenRim && (viewport.scale.x != 0.0f) && (viewport.scale.y != 0.0f) &&
-                    vrFillsFrame(viewport.rect(unitRatios), uint32_t(frameWidth), uint32_t(frameHeight));
+                    vrFillsFrame(viewport.rect(unitRatios), drawData.vrFrame);
                 if (!drawData.vrFarMapValid && (eyeProj[0] != 0.0f) && (eyeProj[5] != 0.0f)) {
                     // The eye's rotation in the game camera's space, and the projection as the game
                     // made it: its 2D isn't widened with the world.
@@ -323,8 +323,13 @@ namespace RT64 {
     }
 
 #if RT64_VR
-    bool ProjectionProcessor::vrFillsFrame(const FixedRect &rect, uint32_t width, uint32_t height) {
-        return !rect.isNull() && (rect.width(false, true) * 10 >= int64_t(width) * 9) && (rect.height(false, true) * 10 >= int64_t(height) * 9);
+    bool ProjectionProcessor::vrFillsFrame(const FixedRect &rect, const FixedRect &frame) {
+        if (rect.isNull() || frame.isNull()) {
+            return false;
+        }
+
+        const FixedRect covered = rect.intersection(frame);
+        return !covered.isNull() && (covered.width(false, true) * 10 >= frame.width(false, true) * 9) && (covered.height(false, true) * 10 >= frame.height(false, true) * 9);
     }
 
     bool ProjectionProcessor::isVrCamera(const Workload &workload, const RT64::FramebufferPair &fbPair, const Projection &proj, uint32_t mainColorAddress, const uint32_t cameraGroups[2]) {

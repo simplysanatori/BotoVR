@@ -45,7 +45,7 @@ namespace RT64 {
         void upload(const ProcessParams &p);
 #   if RT64_VR
         // Whether something covers the game's frame, but for the rim that a television hides.
-        static bool vrFillsFrame(const FixedRect &rect, uint32_t width, uint32_t height);
+        static bool vrFillsFrame(const FixedRect &rect, const FixedRect &frame);
         static bool isVrCamera(const Workload &workload, const RT64::FramebufferPair &fbPair, const Projection &proj, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
 #   endif
     };

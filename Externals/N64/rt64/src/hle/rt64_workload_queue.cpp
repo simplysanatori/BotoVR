@@ -675,6 +675,7 @@ namespace RT64 {
 #       if RT64_VR
             bool vrBackdropInPass = (vrEye >= 0) && (vrBackdropPair >= 0) && workload.drawData.vrFarMapValid && !vrCallClass.empty() && !vrBackdropFailed;
             bool backdropCleared = false;
+            bool eyeCleared = false;
             if (vrBackdropInPass && (vrBackdrop == nullptr)) {
                 vrBackdrop = std::make_unique<VrBackdrop>();
                 if (!vrBackdrop->setup(ext.device)) {
@@ -879,7 +880,7 @@ namespace RT64 {
                     // Eye passes stretch the frame to the eye (aspect correction off).
                     drawParams.vrStretched = (vrEye >= 0) || vrHudOnlyPass;
                     drawParams.vrEyePass = (vrEye >= 0);
-                    drawParams.vrOpenHeight = opensRim(fbPair) ? uint32_t(workload.viFbSize[1]) : 0;
+                    drawParams.vrOpenFrame = opensRim(fbPair) ? workload.drawData.vrFrame : FixedRect();
 
                     // Eye passes leave the HUD out; HUD passes draw only the HUD (rt64_vr.h).
                     if ((vrHost != nullptr) && (vrPass != VrPass::None) && !vrCallClass.empty()) {
@@ -900,7 +901,7 @@ namespace RT64 {
                             backdropKey.modifierKey = 0x7E6;
                             FramebufferRenderer::DrawParams backdropParams = drawParams;
                             backdropParams.vrEyePass = false;
-                            backdropParams.vrOpenHeight = 0;
+                            backdropParams.vrOpenFrame = FixedRect();
                             backdropParams.fbStorage = &renderFramebufferManager->get(backdropKey, vrBackdropTarget.get(), vrBackdropDepthTarget.get());
                             backdropParams.resolutionScale = float(vrHudScale);
                             backdropParams.targetWidth = vrBackdropTarget->width;
@@ -923,7 +924,7 @@ namespace RT64 {
                             RenderFramebufferStorage &hudStorage = renderFramebufferManager->get(hudKey, vrHudTarget[h].get(), vrHudDepthTarget.get());
                             FramebufferRenderer::DrawParams hudParams = drawParams;
                             hudParams.vrEyePass = false;
-                            hudParams.vrOpenHeight = 0;
+                            hudParams.vrOpenFrame = FixedRect();
                             hudParams.fbStorage = &hudStorage;
                             hudParams.resolutionScale = float(vrHudScale);
                             hudParams.targetWidth = vrHudTarget[h]->width;
@@ -1098,6 +1099,23 @@ namespace RT64 {
                     }
                     
 #               if RT64_VR
+                    // Games that draw over the whole frame don't clear it. An eye sees past what they
+                    // draw, where an older picture would show.
+                    if (!eyeCleared && (colorTarget != nullptr) && opensRim(fbPair) && !fbPair.fastPaths.clearDepthOnly) {
+                        eyeCleared = true;
+                        FixedRect drawn;
+                        for (uint32_t m = 0; m < workload.fbPairCount; m++) {
+                            if ((workload.fbPairs[m].colorImage.address == fbPair.colorImage.address) && !workload.fbPairs[m].drawColorRect.isNull()) {
+                                drawn.merge(workload.fbPairs[m].drawColorRect);
+                            }
+                        }
+
+                        if (ProjectionProcessor::vrFillsFrame(drawn, workload.drawData.vrFrame)) {
+                            colorTarget->clearColorTarget(ext.workloadGraphicsWorker);
+                            ext.workloadGraphicsWorker->commandList->setFramebuffer(nullptr);
+                        }
+                    }
+
                     // An eye's picture reaches into the rim, where a flat one that follows it in the
                     // same image draws nothing.
                     if (colorTarget != nullptr) {
@@ -1117,7 +1135,7 @@ namespace RT64 {
                                 }
                             }
 
-                            if (!rim.empty() && ProjectionProcessor::vrFillsFrame(r, nativeColorWidth, nativeColorHeight)) {
+                            if (!rim.empty() && ProjectionProcessor::vrFillsFrame(r, FixedRect(0, 0, int32_t(nativeColorWidth) * 4, int32_t(nativeColorHeight) * 4))) {
                                 colorTarget->setupColorFramebuffer(ext.workloadGraphicsWorker);
                                 ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(colorTarget->texture.get(), RenderTextureLayout::COLOR_WRITE));
                                 ext.workloadGraphicsWorker->commandList->setFramebuffer(colorTarget->textureFramebuffer.get());
@@ -1170,7 +1188,12 @@ namespace RT64 {
                             constants.size[1] = gameHeight * float(fixedResScale.y);
                             constants.size[2] = frameWidth;
                             constants.size[3] = frameHeight;
-                            vrBackdrop->record(commandList, uint32_t(vrEye), vrBackdropTarget->texture.get(), storage->colorDepthWrite.get(), constants, targetWidth, targetHeight);
+                            // A camera with bars above and below keeps them.
+                            const FixedRect &w = vrBackdropWindow;
+                            const RenderRect window = w.isNull() ? RenderRect(0, 0, int32_t(targetWidth), int32_t(targetHeight)) :
+                                RenderRect(std::max(int32_t(w.left(false) * fixedResScale.x), 0), std::max(int32_t(w.top(false) * fixedResScale.y), 0),
+                                    std::min(int32_t(w.right(true) * fixedResScale.x), int32_t(targetWidth)), std::min(int32_t(w.bottom(true) * fixedResScale.y), int32_t(targetHeight)));
+                            vrBackdrop->record(commandList, uint32_t(vrEye), vrBackdropTarget->texture.get(), storage->colorDepthWrite.get(), constants, targetWidth, targetHeight, window);
                         }
                     }
 
@@ -1938,6 +1961,38 @@ namespace RT64 {
         drawData.vrOwnViews.assign(drawData.viewTransforms.size(), 0);
         const float frameHeight = (workload.viFbSize[1] > 0) ? float(workload.viFbSize[1]) : 240.0f;
         const uint32_t anyGroup[2] = {};
+        drawData.vrFrame = FixedRect();
+        FixedRect whole;
+        for (uint32_t f = 0; (f < workload.fbPairCount) && (mainColorAddress != 0); f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            if (fbPair.colorImage.address != mainColorAddress) {
+                continue;
+            }
+
+            const FixedRect image(0, 0, int32_t(fbPair.colorImage.width) * 4, int32_t(frameHeight * 4.0f));
+            const auto area = [](const FixedRect &r) { return int64_t(r.width(false, true)) * r.height(false, true); };
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                if (proj.scissorRect.isNull() || !ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, anyGroup)) {
+                    continue;
+                }
+
+                // Most of the image both ways: not one player's part of a split screen.
+                const FixedRect seen = proj.scissorRect.intersection(image);
+                if (!seen.isNull() && (seen.width(false, true) * 10 >= image.width(false, true) * 6) && (seen.height(false, true) * 10 >= image.height(false, true) * 6) &&
+                    (drawData.vrFrame.isNull() || (area(seen) > area(drawData.vrFrame))))
+                {
+                    drawData.vrFrame = seen;
+                }
+            }
+
+            whole = image;
+        }
+
+        if (drawData.vrFrame.isNull()) {
+            drawData.vrFrame = whole;
+        }
+
         const interop::float4x4 *cameraView = nullptr;
         for (int pass = 0; pass < 2; pass++) {
             for (uint32_t f = 0; f < workload.fbPairCount; f++) {
@@ -2166,6 +2221,11 @@ namespace RT64 {
         std::vector<uint32_t> calls;
         int32_t lastPair = -1;
         bool behind = true, world = false;
+        bool camera = false;
+        // A plain colour over a part of the frame: the sky seen through an opening, as GoldenEye does.
+        bool patch = false;
+        int32_t lastPatchPair = -1;
+        FixedRect cameraScissor;
         for (uint32_t f = 0; (f < workload.fbPairCount) && !world; f++) {
             const FramebufferPair &fbPair = workload.fbPairs[f];
             if ((mainColorAddress == 0) || (fbPair.colorImage.address != mainColorAddress)) {
@@ -2175,12 +2235,16 @@ namespace RT64 {
             const float frameWidth = (fbPair.colorImage.width > 0) ? float(fbPair.colorImage.width) : 320.0f;
             for (uint32_t p = 0; (p < fbPair.projectionCount) && !world; p++) {
                 const Projection &proj = fbPair.projections[p];
-                const bool camera = ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, cameraGroups);
+                const bool fromCamera = ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, cameraGroups);
+                if (fromCamera && !camera && (proj.gameCallCount > 0) && (proj.transformsIndex < drawData.projTransforms.size())) {
+                    camera = true;
+                    cameraScissor = proj.scissorRect;
+                }
                 for (uint32_t d = 0; (d < proj.gameCallCount) && !world; d++) {
                     const GameCall &call = proj.gameCalls[d];
                     const bool fill = (call.callDesc.otherMode.cycleType() == G_CYC_FILL);
                     const bool depth = !fill && (call.callDesc.otherMode.zCmp() || call.callDesc.otherMode.zUpd());
-                    world = camera && depth;
+                    world = fromCamera && depth;
                     float r[4];
                     behind = behind && (fill || !call.callDesc.otherMode.zCmp()) && (call.callDesc.callIndex < vrCallClass.size()) && (call.callDesc.extendedType == DrawExtendedType::None) &&
                         vrCallExtent(drawData, proj, call, frameWidth, frameHeight, r[0], r[1], r[2], r[3]);
@@ -2190,6 +2254,8 @@ namespace RT64 {
 
                     calls.emplace_back(call.callDesc.callIndex);
                     if (fill) {
+                        patch = patch || ((vrCallClass[call.callDesc.callIndex] != VrCallBlanking) && (r[2] > r[0]) && (r[3] > r[1]) && (((r[2] - r[0]) < 0.9f) || ((r[3] - r[1]) < 0.9f)));
+                        lastPatchPair = patch ? int32_t(f) : -1;
                         continue;
                     }
 
@@ -2219,8 +2285,18 @@ namespace RT64 {
         }
 
         const int cells = int(std::count(&covered[0][0], &covered[0][0] + GridWidth * GridHeight, true));
-        if (!world || (lastPair < 0) || (cells * 10 < GridWidth * GridHeight * 6)) {
-            return;
+        const bool backdrop = world && (lastPair >= 0) && (cells * 10 >= GridWidth * GridHeight * 6);
+        if (!backdrop) {
+            if (!world || !patch || cameraScissor.isNull()) {
+                return;
+            }
+
+            const float frameWidth = float(workload.fbPairs[lastPatchPair].colorImage.width);
+            rect[0] = std::max(float(cameraScissor.left(false)) / frameWidth, 0.0f);
+            rect[1] = std::max(float(cameraScissor.top(false)) / frameHeight, 0.0f);
+            rect[2] = std::min(float(cameraScissor.right(false)) / frameWidth, 1.0f);
+            rect[3] = std::min(float(cameraScissor.bottom(false)) / frameHeight, 1.0f);
+            lastPair = std::max(lastPair, lastPatchPair);
         }
 
         for (uint32_t callIndex : calls) {
@@ -2228,6 +2304,13 @@ namespace RT64 {
         }
 
         vrBackdropPair = lastPair;
+        const uint32_t cameraWidth = workload.fbPairs[lastPair].colorImage.width;
+        FixedRect window(int32_t(rect[0] * cameraWidth * 4.0f), int32_t(rect[1] * frameHeight * 4.0f), int32_t(rect[2] * cameraWidth * 4.0f), int32_t(rect[3] * frameHeight * 4.0f));
+        if (!cameraScissor.isNull()) {
+            window.merge(cameraScissor);
+        }
+
+        vrBackdropWindow = ProjectionProcessor::vrFillsFrame(window, drawData.vrFrame) ? FixedRect() : window;
         std::copy_n(rect, 4, vrBackdropRect);
     }
 
@@ -2276,7 +2359,6 @@ namespace RT64 {
         }
 
         bool seenCamera = hudFrameWithoutCamera;
-        FixedRect cameraScissor;
         // Only when the camera is known by its group: otherwise every perspective projection is
         // taken as the camera.
         const bool perspectiveHudAllowed = (vrHost != nullptr) && (vrHost->perspectiveHudAfterCamera() || hudFrameWithoutCamera) && (cameraGroups[0] != 0);
@@ -2288,7 +2370,6 @@ namespace RT64 {
                 const Projection &proj = fbPair.projections[p];
                 const bool camera = mainImage && ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, cameraGroups);
                 if (camera && !seenCamera && !proj.scissorRect.isNull()) {
-                    cameraScissor = proj.scissorRect;
                     vrInfo.cameraTop = std::clamp(float(proj.scissorRect.top(false)) / frameHeight, 0.0f, 1.0f);
                     vrInfo.cameraBottom = std::clamp(float(proj.scissorRect.bottom(false)) / frameHeight, 0.0f, 1.0f);
                     if (proj.transformsIndex < workload.drawData.rspViewports.size()) {
@@ -2327,10 +2408,12 @@ namespace RT64 {
                     const bool fullFrame = fullWidth && (y0 <= 0.03f) && (y1 >= 0.97f);
                     const bool bar = fullWidth && ((y1 - y0) < 0.35f) && ((y0 <= 0.03f) || (y1 >= 0.97f));
                     // A plain bar over nothing but the rim, either what the camera leaves out or along
-                    // an edge of the frame: an eye sees the world there (DrawParams::vrOpenHeight).
+                    // an edge of the frame: an eye sees the world there (DrawParams::vrOpenFrame).
                     const FixedRect &bars = call.callDesc.rect;
-                    const bool rim = (call.callDesc.otherMode.cycleType() == G_CYC_FILL) && ProjectionProcessor::vrFillsFrame(cameraScissor, uint32_t(frameWidth), uint32_t(frameHeight)) &&
-                        ((bars.lry <= cameraScissor.uly) || (bars.uly >= cameraScissor.lry) || (bars.lrx <= cameraScissor.ulx) || (bars.ulx >= cameraScissor.lrx) ||
+                    const FixedRect &frame = drawData.vrFrame;
+                    constexpr int32_t Slack = 2 * 4;
+                    const bool rim = seenCamera && (call.callDesc.otherMode.cycleType() == G_CYC_FILL) && !frame.isNull() &&
+                        ((bars.lry <= frame.uly + Slack) || (bars.uly >= frame.lry - Slack) || (bars.lrx <= frame.ulx + Slack) || (bars.ulx >= frame.lrx - Slack) ||
                         (fullWidth && ((y1 <= 0.05f) || (y0 >= 0.95f))));
                     if (rim) {
                         vrCallClass[callIndex] = VrCallBlanking;

@@ -176,7 +176,7 @@ namespace RT64 {
         return (pipeline != nullptr);
     }
 
-    void VrBackdrop::record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height) {
+    void VrBackdrop::record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height, const RenderRect &window) {
         if (source != boundSource[eye]) {
             // As in VrHudSolver: the set is idle whenever the source changes.
             descriptorSets[eye]->setTexture(descriptorSets[eye]->gSource, source, RenderTextureLayout::SHADER_READ);
@@ -189,7 +189,7 @@ namespace RT64 {
         commandList->setGraphicsDescriptorSet(descriptorSets[eye]->get(), 0);
         commandList->setGraphicsPushConstants(0, &constants);
         commandList->setViewports(RenderViewport(0.0f, 0.0f, float(width), float(height)));
-        commandList->setScissors(RenderRect(0, 0, int32_t(width), int32_t(height)));
+        commandList->setScissors(window);
         commandList->setVertexBuffers(0, nullptr, 0, nullptr);
         commandList->drawInstanced(3, 1, 0, 0);
         commandList->setFramebuffer(nullptr);

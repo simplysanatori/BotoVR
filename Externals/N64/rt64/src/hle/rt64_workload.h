@@ -61,6 +61,10 @@ namespace RT64 {
         float vrBillboardGameViewpoint[3] = {};
         // Diagnostics: the game camera's back axis (RT64_VR_LOG_BILLBOARDS).
         float vrBillboardGameBack[3] = {};
+        // The part of the main image that is the game's picture: what the camera draws over, without
+        // letterbox bars, a border, or the fifth of each row that Mario Tennis's menus leave out. The
+        // whole image when the camera has less than most of it. It fills an eye.
+        FixedRect vrFrame;
         // Per view and projection: a small view of its own over the picture, such as a button drawn
         // as a model. Not the camera's.
         std::vector<uint8_t> vrOwnViews;
