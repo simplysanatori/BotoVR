@@ -36,6 +36,10 @@ set(STUBS ${CMAKE_CURRENT_SOURCE_DIR}/boto/stubs)
 
 set(CORE ${CMAKE_CURRENT_SOURCE_DIR}/mupen64plus-core)
 set(CORE_SRC ${CORE}/src)
+set(CORE_FILES ${CORE_SRC}/osal/files_unix.c)
+if (WIN32)
+  set(CORE_FILES ${CMAKE_CURRENT_SOURCE_DIR}/boto/files_win32.c)
+endif()
 add_library(n64-core STATIC
   ${CORE_SRC}/api/callbacks.c
   ${CORE_SRC}/api/common.c
@@ -97,7 +101,7 @@ add_library(n64-core STATIC
   ${CORE_SRC}/main/savestates.c
   ${CORE_SRC}/main/util.c
   ${CORE_SRC}/main/workqueue.c
-  ${CORE_SRC}/osal/files_unix.c
+  ${CORE_FILES}
   ${CORE_SRC}/plugin/dummy_audio.c
   ${CORE_SRC}/plugin/dummy_input.c
   ${CORE_SRC}/plugin/dummy_rsp.c
@@ -111,7 +115,7 @@ target_include_directories(n64-core PUBLIC ${CORE_SRC} ${CORE_SRC}/api boto ${ST
   ${CORE}/subprojects ${CORE}/subprojects/md5 ${CORE}/subprojects/xxhash)
 target_compile_definitions(n64-core PUBLIC M64P_PARALLEL ACCURATE_FPU_BEHAVIOR NO_KEYBINDINGS NOCRYPT
   NOUNCRYPT _GNU_SOURCE)
-target_link_libraries(n64-core PUBLIC Threads::Threads ZLIB::ZLIB m)
+target_link_libraries(n64-core PUBLIC Threads::Threads ZLIB::ZLIB $<$<NOT:$<PLATFORM_ID:Windows>>:m>)
 
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
   # The recompiler (new_dynarec). Its assembly needs the offsets of the core's structures, which are
@@ -156,10 +160,17 @@ set_source_files_properties(boto/games.S PROPERTIES
   COMPILE_OPTIONS "-I${CORE}/data" OBJECT_DEPENDS ${CORE}/data/mupen64plus.ini)
 target_include_directories(boto-n64 PRIVATE boto ${VULKAN_HEADERS})
 target_link_libraries(boto-n64 PRIVATE n64-core n64-rsp)
-# No missing names: one of SDL's would bind to Boto VR's own SDL when the library is loaded.
-target_link_options(boto-n64 PRIVATE
-  -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/boto/exports.map
-  -Wl,--no-undefined -Wl,-Bsymbolic -Wl,--gc-sections)
+if (WIN32)
+  target_sources(boto-n64 PRIVATE boto/exports.def)
+  # No D3D12: Boto VR's device is Vulkan.
+  set(PLUME_D3D12_ENABLED OFF CACHE BOOL "" FORCE)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+else()
+  # No missing names: one of SDL's would bind to Boto VR's own SDL when the library is loaded.
+  target_link_options(boto-n64 PRIVATE
+    -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/boto/exports.map
+    -Wl,--no-undefined -Wl,-Bsymbolic -Wl,--gc-sections)
+endif()
 set_target_properties(boto-n64 PROPERTIES LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/boto/exports.map)
 
 # RT64
