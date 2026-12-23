@@ -17,7 +17,7 @@
 
 #if defined(_WIN64)
 #define VK_USE_PLATFORM_WIN32_KHR
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) && !defined(PLUME_SDL_VULKAN_ENABLED)
 #define VK_USE_PLATFORM_ANDROID_KHR
 #elif defined(__linux__) && !defined(PLUME_SDL_VULKAN_ENABLED)
 #define VK_USE_PLATFORM_XLIB_KHR

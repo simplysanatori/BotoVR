@@ -5,6 +5,11 @@
 #define HOST_CCREG 20 /* callee-save */
 #define HOST_BTREG 19 /* callee-save */
 #define EXCLUDE_REG 29 /* FP */
+#ifdef __ANDROID__
+#define PLATFORM_REG 18 /* Android keeps x18 for itself: its shadow call stack */
+#else
+#define PLATFORM_REG EXCLUDE_REG
+#endif
 
 #define NATIVE_64 1
 #define HOST_IMM8 1

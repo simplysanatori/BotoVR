@@ -38,6 +38,10 @@
 #endif
 
 #include <assert.h>
+
+#ifdef __ANDROID__
+#include <sys/mman.h>
+#endif
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -238,6 +242,9 @@ enum {
 
 static void*    mem_rom = NULL;
 static uint32_t mem_rom_size = 0;
+#ifdef __ANDROID__
+static void*    mem_map = NULL;
+#endif
 
 void* init_mem_base(void)
 {
@@ -246,6 +253,18 @@ void* init_mem_base(void)
     /* First try the full mem base alloc */
 #ifdef _WIN32
     mem_base = _aligned_malloc(MB_MAX_SIZE_FULL, MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT);
+#elif defined(__ANDROID__)
+    /* Not from the heap: Android puts a tag in the top byte of its pointers, and the recompiler keeps
+     * flags in the top bits of its own. */
+    mem_base = mmap(NULL, MB_MAX_SIZE_FULL + MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT, PROT_READ | PROT_WRITE,
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (mem_base == MAP_FAILED)
+        mem_base = NULL;
+    else {
+        mem_map = mem_base;
+        mem_base = (void*)(((uintptr_t)mem_base + MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT - 1) &
+                           ~(uintptr_t)(MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT - 1));
+    }
 #else
     if (posix_memalign(&mem_base, MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT, MB_MAX_SIZE_FULL) != 0)
         mem_base = NULL;
@@ -274,6 +293,12 @@ void release_mem_base(void* mem_base)
 #ifdef _WIN32
     if (MEM_BASE_MODE(mem_base) == 0)
         _aligned_free(MEM_BASE_PTR(mem_base));
+    else
+#elif defined(__ANDROID__)
+    if (MEM_BASE_MODE(mem_base) == 0) {
+        munmap(mem_map, MB_MAX_SIZE_FULL + MB_RDRAM_DRAM_ALIGNMENT_REQUIREMENT);
+        mem_map = NULL;
+    }
     else
 #endif
         free(MEM_BASE_PTR(mem_base));

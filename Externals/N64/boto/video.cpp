@@ -143,6 +143,14 @@ public:
     m_has_camera = info.cameraProjections > 0;
     /* The present thread shows this one, from what the left eye's pass draws. */
     m_stereo = m_stereo && m_has_camera;
+    /* The games' scales and cameras differ too much for one distance at the screen: close-ups would come
+     * far out of it and wide views be flat behind it. Slowly in a scene, at once with a new one. */
+    if (info.nearDistance > 0.0f)
+    {
+      const float change = m_near > 0.0f ? std::log(info.nearDistance / m_near) : 0.0f;
+      m_near = m_near > 0.0f && std::fabs(change) < 1.0f ? m_near * std::exp(change * 0.1f) :
+                                                           info.nearDistance;
+    }
   }
 
   /* Never between two of the game's frames. */
@@ -353,8 +361,7 @@ private:
     for (int row = 0; row < 4; row++)
       out_proj[row * 4] += shift * proj[row * 4 + 3];
     /* Some games scale the whole matrix, and w with it: proj[11] says by how much. */
-    out_proj[12] -=
-        shift * m_view.screen_distance * m_view.units_per_metre * std::fabs(proj[11]);
+    out_proj[12] -= shift * m_view.screen_distance * m_near * std::fabs(proj[11]);
   }
 
   template <size_t COUNT>
@@ -416,6 +423,7 @@ private:
   BotoN64View m_view = {};
   bool m_stereo = false;
   bool m_has_camera = false;
+  float m_near = 0.0f; /* the nearest things' distance, eased; workload thread only */
   uint64_t m_pictures = 0;
 
   Ring<2> m_eyes;
@@ -491,6 +499,7 @@ const char* FindMissingFeature(const BotoN64Vulkan& vulkan)
   if (!mirror_clamp)
     return VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME;
 
+#ifdef BOTO_N64_WAVE_OPS
   const auto get_properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
       vulkan.get_instance_proc_addr(vulkan.instance, "vkGetPhysicalDeviceProperties2"));
   if (!get_properties)
@@ -507,6 +516,7 @@ const char* FindMissingFeature(const BotoN64Vulkan& vulkan)
   {
     return "subgroup vote and ballot in fragment shaders";
   }
+#endif
   return nullptr;
 }
 

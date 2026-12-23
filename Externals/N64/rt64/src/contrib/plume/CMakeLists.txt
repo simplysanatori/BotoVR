@@ -14,6 +14,9 @@ if(APPLE)
 endif()
 
 string(COMPARE EQUAL ${CMAKE_SYSTEM_NAME} "Linux" IS_LINUX)
+if(ANDROID) # Boto VR: it has no window of its own there either
+    set(IS_LINUX ON)
+endif()
 
 # Project options
 include(CMakeDependentOption)

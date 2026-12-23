@@ -97,12 +97,8 @@ bool IsGameFileName(const std::string& name)
   using namespace std::string_view_literals;
   // As the game list's (DolphinQt/GameList/GameTracker.cpp).
   static constexpr std::array EXTENSIONS{
-      ".gcm"sv, ".bin"sv, ".iso"sv, ".tgc"sv, ".wbfs"sv, ".ciso"sv, ".gcz"sv,
-      ".wia"sv, ".rvz"sv, ".nfs"sv, ".wad"sv, ".dol"sv,  ".elf"sv,  ".json"sv,
-#ifndef ANDROID
-      ".z64"sv, ".n64"sv, ".v64"sv,
-#endif
-  };
+      ".gcm"sv, ".bin"sv, ".iso"sv, ".tgc"sv, ".wbfs"sv, ".ciso"sv, ".gcz"sv, ".wia"sv, ".rvz"sv,
+      ".nfs"sv, ".wad"sv, ".dol"sv, ".elf"sv, ".json"sv, ".z64"sv,  ".n64"sv, ".v64"sv};
   return HasExtension(name, EXTENSIONS);
 }
 

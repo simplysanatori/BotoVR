@@ -51,6 +51,11 @@ tar -tzf "$TAR" > "$T/tarlist.txt"
 for f in install.sh uninstall.sh steam-entry.py art/portrait.png art/icon-256.png VERSION COPYING LICENSES/GPL-3.0-or-later.txt LICENSES/Externals-licenses.md bin/botovr lib/botovr/; do
   check "tarball has $f" grep -qx "$f" "$T/tarlist.txt"
 done
+if [ "${BOTO_NO_N64:-0}" != 1 ]; then
+  check "tarball has the N64 library" grep -qx lib/botovr/libboto-n64.so "$T/tarlist.txt"
+  check "zip has the N64 library" grep -qx 'F lib/botovr/libboto-n64.so' "$T/ziplist.txt"
+  check "tarball has the N64 licences" grep -qx LICENSES/N64-libraries.txt "$T/tarlist.txt"
+fi
 check "tarball has no saves or settings" no grep -E '(^|/)(User|Config|\.config|\.local)/' "$T/tarlist.txt"
 
 # ---- a scratch home, a stand-in steamos-add-to-steam
@@ -85,6 +90,7 @@ bash "$U/install.sh" > "$T/i1.log" 2>&1; rc=$?
 check "fresh install exits 0" test "$rc" = 0
 for f in bin/botovr bin/boto-vr bin/boto-vr-uninstall lib/botovr share/botovr/Sys art/icon.png VERSION COPYING; do check "installed $f" test -e "$APP/$f"; done
 check "bin/botovr is executable" test -x "$APP/bin/botovr"
+[ "${BOTO_NO_N64:-0}" = 1 ] || check "installed the N64 library" test -f "$APP/lib/botovr/libboto-n64.so"
 check "one steamos-add-to-steam call, for boto-vr" test "$(cat "$T/steam.log")" = "$APP/bin/boto-vr"
 check "no install.sh left in ~/botovr" test ! -e "$APP/install.sh"
 check "no .new or .old left" test -z "$(ls -d "$APP"/*.new "$APP"/*.old 2> /dev/null)"

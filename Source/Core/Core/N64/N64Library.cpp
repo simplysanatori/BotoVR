@@ -26,6 +26,10 @@ bool LoadLibraryFrom(std::span<const std::string> folders, Common::DynamicLibrar
                      Library* library, std::string* error)
 {
   const std::string name = Common::DynamicLibrary::GetVersionedFilename("boto-n64");
+#ifdef ANDROID
+  // One of the app's own libraries, extracted or still in the APK: Android finds it by its name.
+  const std::string path = name;
+#else
   std::string path;
   for (const std::string& folder : folders)
   {
@@ -40,6 +44,7 @@ bool LoadLibraryFrom(std::span<const std::string> folders, Common::DynamicLibrar
         Common::FmtFormatT("N64 games need {0}, and this copy of Boto VR does not have it.", name);
     return false;
   }
+#endif
 
   if (!handle->Open(path.c_str()))
   {

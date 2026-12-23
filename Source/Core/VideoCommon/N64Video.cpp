@@ -42,10 +42,10 @@ constexpr u32 NATIVE_HEIGHT = 480;
 // World Scale 1 is this many of the game's units a metre: the N64's games count in centimetres, or
 // near it.
 constexpr float UNITS_PER_METRE = 100.0f;
-// What one of Convergence is in Virtual Screen, in metres. It counts the game's own units, and the
-// GameCube and Wii games as big as these have theirs at 400 to 900 (GameSettings): this puts the
-// default, 20, at 500, and the slider's end at 5000.
-constexpr float METRES_PER_CONVERGENCE = 0.25f;
+// What one of Convergence is in Virtual Screen, in times the distance of the nearest things in the
+// picture. The default, 20, puts the screen twice as far away as those: they come out of it as much
+// as the farthest things are behind it.
+constexpr float NEAREST_PER_CONVERGENCE = 0.1f;
 // Without a new picture the menus and messages are still drawn this often.
 constexpr u64 IDLE_PRESENT_US = 33'000;
 constexpr auto REFRESH_TIMEOUT = std::chrono::milliseconds(100);
@@ -224,7 +224,7 @@ void FillScreen(BotoN64View* view)
   view->stereo = BOTO_N64_SCREEN;
   view->screen_shift[0] = shifts.left;
   view->screen_shift[1] = shifts.right;
-  view->screen_distance = g_ActiveConfig.stereo_convergence * METRES_PER_CONVERGENCE;
+  view->screen_distance = g_ActiveConfig.stereo_convergence * NEAREST_PER_CONVERGENCE;
   view->units_per_metre = UNITS_PER_METRE;
 }
 
