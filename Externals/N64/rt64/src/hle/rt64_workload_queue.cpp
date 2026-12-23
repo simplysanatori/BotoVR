@@ -2611,7 +2611,8 @@ namespace RT64 {
             window.merge(cameraScissor);
         }
 
-        vrBackdropWindow = ProjectionProcessor::vrFillsFrame(window, drawData.vrFrame) ? FixedRect() : window;
+        // An eye has no edges to keep to. On a panel the game's own border stays.
+        vrBackdropWindow = (!vrFrame.flatPair && ProjectionProcessor::vrFillsFrame(window, drawData.vrFrame)) ? FixedRect() : window;
         std::copy_n(rect, 4, vrBackdropRect);
     }
 
