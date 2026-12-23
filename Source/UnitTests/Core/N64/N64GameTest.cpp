@@ -80,6 +80,8 @@ protected:
     m_fake = get_control();
 
     Core::DeclareAsCPUThread();
+    // A test before this one may have left some: the CPU registers its own.
+    m_system.GetCoreTiming().UnregisterAllEvents();
     m_system.GetCPU().Init(PowerPC::CPUCore::Interpreter);
     m_system.GetSystemTimers().PreInit();
     m_system.GetCoreTiming().Init();
