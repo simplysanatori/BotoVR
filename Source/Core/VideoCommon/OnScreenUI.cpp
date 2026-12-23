@@ -214,6 +214,15 @@ void OnScreenUI::BeginImGuiFrameUnlocked(u32 width, u32 height)
   ImGui::NewFrame();
 }
 
+void OnScreenUI::DrawPicture(const AbstractTexture* texture, const MathUtil::Rectangle<int>& rect)
+{
+  const auto lock = GetImGuiLock();
+  ImGui::GetBackgroundDrawList()->AddImage(
+      reinterpret_cast<ImTextureID>(texture),
+      ImVec2(static_cast<float>(rect.left), static_cast<float>(rect.top)),
+      ImVec2(static_cast<float>(rect.right), static_cast<float>(rect.bottom)));
+}
+
 void OnScreenUI::DrawImGui()
 {
   ImDrawData* draw_data = ImGui::GetDrawData();

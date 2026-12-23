@@ -22,6 +22,7 @@
 #include "VideoBackends/Vulkan/VKTexture.h"
 #include "VideoBackends/Vulkan/VKVertexFormat.h"
 #include "VideoBackends/Vulkan/VulkanContext.h"
+#include "VideoBackends/Vulkan/VulkanN64.h"
 
 #include "VideoCommon/DriverDetails.h"
 #include "VideoCommon/FramebufferManager.h"
@@ -551,6 +552,11 @@ void VKGfx::SetFullscreen(bool enable_fullscreen)
 bool VKGfx::IsFullscreen() const
 {
   return m_swap_chain && m_swap_chain->GetCurrentFullscreenState();
+}
+
+std::unique_ptr<N64Video::Device> VKGfx::CreateN64Device()
+{
+  return std::make_unique<VulkanN64Device>();
 }
 
 void VKGfx::ExecuteCommandBuffer(bool submit_off_thread, bool wait_for_completion)

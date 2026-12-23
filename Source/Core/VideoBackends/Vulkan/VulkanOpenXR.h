@@ -157,6 +157,11 @@ public:
   }
   bool SubmitFlatFrame() override;
   bool SubmitStereoFlatFrame() override;
+  bool CopyToHud(AbstractTexture* texture) override;
+  XrSwapchain GetHudSwapchain() const override
+  {
+    return m_hud_shown ? m_hud_swapchain.swapchain : XR_NULL_HANDLE;
+  }
   bool PrepareStopConfirmationLayer(std::string_view text) override;
   XrCompositionLayerQuad* GetStopConfirmationLayer() override;
 
@@ -223,6 +228,12 @@ private:
 
   std::array<XRVkEyeSwapchain, 2> m_eye_swapchains{};
   XRVkLayeredSwapchain m_layered_swapchain{};
+  // The HUD of N64 games, made at the first one, the size of an eye.
+  bool CreateHudSwapchain();
+  XRVkEyeSwapchain m_hud_swapchain{};
+  bool m_hud_failed = false;
+  bool m_hud_shown = false;
+
   std::unique_ptr<VulkanOpenXRConfirmationOverlay> m_stop_confirmation_overlay;
 
   // Made when it is first wanted. The video thread's.

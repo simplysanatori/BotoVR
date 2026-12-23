@@ -120,6 +120,9 @@ add_library(videocommon
   LookUpTables.h
   MetroidElementClassifier.cpp
   MetroidElementClassifier.h
+  N64Picture.h
+  N64Video.cpp
+  N64Video.h
   NativeVertexFormat.h
   NetPlayChatUI.cpp
   NetPlayChatUI.h
@@ -250,6 +253,14 @@ add_library(videocommon
   XFStateManager.h
   XFStructs.cpp
   XFStructs.h
+)
+
+# For the interface to the N64 library (N64Video.h)
+target_include_directories(videocommon
+PUBLIC
+  ${PROJECT_SOURCE_DIR}/Externals/N64
+PRIVATE
+  ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include
 )
 
 target_link_libraries(videocommon

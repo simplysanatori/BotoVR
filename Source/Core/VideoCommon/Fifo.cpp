@@ -28,6 +28,7 @@
 #include "VideoCommon/CommandProcessor.h"
 #include "VideoCommon/DataReader.h"
 #include "VideoCommon/FramebufferManager.h"
+#include "VideoCommon/N64Picture.h"
 #include "VideoCommon/OpcodeDecoding.h"
 #include "VideoCommon/PerfQueryBase.h"
 #include "VideoCommon/TextureCacheBase.h"
@@ -312,6 +313,8 @@ void FifoManager::RunGpuLoop()
         // Do nothing while paused
         if (!m_emu_running_state.IsSet())
           return;
+
+        N64Video::RunOnVideoThread();
 
         if (m_use_deterministic_gpu_thread)
         {

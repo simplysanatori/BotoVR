@@ -46,6 +46,8 @@ public:
   // Renders ImGui windows to the currently-bound framebuffer.
   // Should be called with the ImGui lock held.
   void DrawImGui();
+  // Under the messages and windows, from Finalize() on. Pixels of the backbuffer.
+  void DrawPicture(const AbstractTexture* texture, const MathUtil::Rectangle<int>& rect);
 
   // Recompiles ImGui pipeline - call when stereo mode changes.
   bool RecompileImGuiPipeline();

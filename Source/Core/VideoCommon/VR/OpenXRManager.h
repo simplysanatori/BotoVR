@@ -108,6 +108,12 @@ public:
   }
   virtual bool SubmitStereoFlatFrame();
 
+  // ---- A HUD over the eyes' images, on a panel of its own (N64 games) ----
+  // Video thread. Copies `texture` into the panel's next image; false: not now, try again later.
+  virtual bool CopyToHud(AbstractTexture* texture) { return false; }
+  // None until the first copy.
+  virtual XrSwapchain GetHudSwapchain() const { return XR_NULL_HANDLE; }
+
   // Vulkan-backed OpenXR calls can touch the VkQueue bound to the XrSession. Backends that need
   // external queue synchronization return a held lock here; other backends return an empty lock.
   virtual std::unique_lock<std::mutex> AcquireGraphicsQueueLock() { return {}; }
@@ -453,6 +459,21 @@ public:
   const std::array<XREyeView, 2>& GetPresentEyeViews() const
   {
     return m_present_eye_views_valid ? m_present_eye_views : m_submitted_eye_views;
+  }
+  // Video thread, for a picture that isn't from the XFB (N64 games): the pose it was drawn with.
+  void SetPresentEyeViews(const std::array<XREyeView, 2>& views)
+  {
+    m_present_eye_views = views;
+    m_present_eye_views_valid = true;
+  }
+  // The eyes in the game camera's space, from the last LocateViews (video thread).
+  auto GetEyeRigs(float units_per_meter) const { return ComputeEyeRigs(units_per_meter, true); }
+  // The HUD of an N64 game, over the eyes' images: from the next PublishFrame on, at
+  // GetVirtualScreenPose, `width` by `height` metres. No swapchain: none. Video thread.
+  void SetHudPanel(XrSwapchain swapchain, float width, float height);
+  XrCompositionLayerQuad* GetHudPanel()
+  {
+    return m_hud_panel.subImage.swapchain != XR_NULL_HANDLE ? &m_hud_panel : nullptr;
   }
   const std::array<XrViewConfigurationView, 2>& GetViewConfigViews() const
   {
@@ -838,6 +859,8 @@ private:
     bool is_stereo_quad = false;
     std::array<XrCompositionLayerProjectionView, 2> views{};
     XrCompositionLayerFlags layer_flags = 0;
+    // Over the views (SetHudPanel), when it has a swapchain.
+    XrCompositionLayerQuad hud{XR_TYPE_COMPOSITION_LAYER_QUAD};
     XrCompositionLayerQuad quad{XR_TYPE_COMPOSITION_LAYER_QUAD};
     std::array<XrCompositionLayerQuad, 2> stereo_quads{};
     uint32_t stereo_quad_count = 0;
@@ -958,6 +981,7 @@ private:
   uint64_t m_xfb_pose_stamp_serial = 0;
   std::array<XREyeView, 2> m_present_eye_views{};
   bool m_present_eye_views_valid = false;
+  XrCompositionLayerQuad m_hud_panel{XR_TYPE_COMPOSITION_LAYER_QUAD};
   XrTime m_last_predicted_display_time = 0;
   std::atomic<double> m_estimated_display_period_ms{0.0};
   float m_startup_display_refresh_rate_hz = 0.0f;

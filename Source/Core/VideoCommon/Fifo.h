@@ -72,6 +72,8 @@ public:
   void RunGpu();
   void GpuMaySleep();
   void RunGpuLoop();
+  // Any thread, while the GPU loop runs.
+  void WakeGpuLoop() { m_gpu_mainloop.Wakeup(); }
   void ExitGpuLoop();
   void EmulatorState(bool running);
   void ResetVideoBuffer();

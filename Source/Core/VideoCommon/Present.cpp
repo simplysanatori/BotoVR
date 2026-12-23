@@ -14,6 +14,7 @@
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 
 #include "Present.h"
+#include "Core/HW/SystemTimers.h"
 #include "VideoCommon/AbstractGfx.h"
 #include "VideoCommon/FrameDumper.h"
 #include "VideoCommon/FramebufferManager.h"
@@ -334,6 +335,47 @@ void Presenter::ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_
   video_events.after_present_event.Trigger(present_info);
 }
 
+void Presenter::ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud)
+{
+  // The emulated clock stands still for these games.
+  const TimePoint now = Clock::now();
+  const u64 ticks = static_cast<u64>(
+      std::chrono::duration<double>(now.time_since_epoch()).count() *
+      Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond());
+
+  const bool is_new = picture != nullptr;
+  m_shows_n64 = true;
+  if (is_new)
+  {
+    ReleaseXFBContentLock();
+    m_xfb_entry = std::move(picture);
+    m_xfb_entry->AcquireContentLock();
+    m_xfb_rect = m_xfb_entry->texture->GetRect();
+    m_n64_hud = std::move(hud);
+    // The console's own size, for Aspect Ratio's Raw.
+    m_last_xfb_width = 640;
+    m_last_xfb_height = 480;
+  }
+
+  PresentInfo present_info{
+      .frame_count = is_new ? m_frame_count++ : m_frame_count - 1,
+      .present_count = m_present_count++,
+      .emulated_timestamp = ticks,
+      .intended_present_time = now,
+      .reason = is_new ? PresentInfo::PresentReason::VideoInterface :
+                         PresentInfo::PresentReason::VideoInterfaceDuplicate,
+      .frame_buffer_width = m_last_xfb_width,
+      .frame_buffer_height = m_last_xfb_height,
+  };
+
+  auto& video_events = GetVideoEvents();
+  video_events.before_present_event.Trigger(present_info);
+  Present(&present_info);
+  if (is_new)
+    ProcessFrameDumping(ticks);
+  video_events.after_present_event.Trigger(present_info);
+}
+
 void Presenter::SetNextSwapEstimatedTime(u64 ticks, TimePoint host_time)
 {
   m_next_swap_estimated_ticks = ticks;
@@ -560,6 +602,13 @@ float Presenter::AdjustAspectRatioForCustomCrop(float input_aspect_ratio) const
   return input_aspect_ratio * (relative_width_difference / relative_height_difference);
 }
 
+float Presenter::GetSourceAspectRatio() const
+{
+  if (m_shows_n64)
+    return 4.0f / 3.0f;
+  return Core::System::GetInstance().GetVideoInterface().GetAspectRatio();
+}
+
 float Presenter::CalculateDrawAspectRatio(bool allow_stretch) const
 {
   auto aspect_mode = g_ActiveConfig.aspect_mode;
@@ -577,9 +626,7 @@ float Presenter::CalculateDrawAspectRatio(bool allow_stretch) const
   else
   {
     // The actual aspect ratio of the XFB texture is irrelevant, the VI one is the one that matters
-    const auto& vi = Core::System::GetInstance().GetVideoInterface();
-    const float vi_aspect_ratio = vi.GetAspectRatio();
-    const float source_aspect_ratio = AdjustAspectRatioForCustomCrop(vi_aspect_ratio);
+    const float source_aspect_ratio = AdjustAspectRatioForCustomCrop(GetSourceAspectRatio());
 
     // This will scale up the source ~4:3 resolution to its equivalent ~16:9 resolution
     if (aspect_mode == AspectMode::ForceWide ||
@@ -795,8 +842,7 @@ void Presenter::UpdateDrawRectangle()
   // Don't know if there is a better place for this code so there isn't a 1 frame delay
   if (g_ActiveConfig.bWidescreenHack)
   {
-    const auto& vi = Core::System::GetInstance().GetVideoInterface();
-    float source_aspect_ratio = vi.GetAspectRatio();
+    float source_aspect_ratio = GetSourceAspectRatio();
     // If the game is meant to be in widescreen (or forced to),
     // scale the source aspect ratio to it.
     if (g_widescreen->IsGameWidescreen())
@@ -1349,6 +1395,27 @@ void Presenter::RenderXFBToScreen(const MathUtil::Rectangle<int>& target_rc,
   }
 }
 
+void Presenter::DrawN64Hud()
+{
+  // In the headset it is a layer of its own (OpenXRManager::SetHudPanel): this is the window's.
+  const MathUtil::Rectangle<int>& target = GetTargetRectangle();
+#ifdef ENABLE_VR
+  if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR)
+  {
+    if (g_ActiveConfig.vr_mirror_view == OpenXRMirrorView::None)
+      return;
+    if (g_ActiveConfig.vr_mirror_view == OpenXRMirrorView::BothEyes)
+    {
+      const auto [left, right] = ConvertStereoRectangle(target);
+      m_onscreen_ui->DrawPicture(m_n64_hud.get(), left);
+      m_onscreen_ui->DrawPicture(m_n64_hud.get(), right);
+      return;
+    }
+  }
+#endif
+  m_onscreen_ui->DrawPicture(m_n64_hud.get(), target);
+}
+
 void Presenter::Present(PresentInfo* present_info)
 {
   std::lock_guard present_lock(m_present_mutex);
@@ -1484,6 +1551,8 @@ void Presenter::Present(PresentInfo* present_info)
 
   if (m_onscreen_ui)
   {
+    if (m_n64_hud && backbuffer_bound)
+      DrawN64Hud();
     m_onscreen_ui->Finalize();
     if (backbuffer_bound)
       m_onscreen_ui->DrawImGui();

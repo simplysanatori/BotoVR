@@ -41,6 +41,8 @@ add_library(videovulkan
   VulkanContext.h
   VulkanLoader.cpp
   VulkanLoader.h
+  VulkanN64.cpp
+  VulkanN64.h
 )
 
 target_link_libraries(videovulkan

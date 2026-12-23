@@ -41,6 +41,7 @@
 #include "VideoBackends/Vulkan/CommandBufferManager.h"
 #include "VideoBackends/Vulkan/StateTracker.h"
 #include "VideoBackends/Vulkan/VKFrameGen.h"
+#include "VideoBackends/Vulkan/VKGfx.h"
 #include "VideoBackends/Vulkan/VKRecordingWorker.h"
 #include "VideoBackends/Vulkan/VKTexture.h"
 #include "VideoBackends/Vulkan/VulkanContext.h"
@@ -976,6 +977,104 @@ std::unique_ptr<VR::UI::Overlay> VulkanOpenXR::CreateUIOverlay(uint32_t width, u
     return nullptr;
   return CreateVulkanOverlay(VR::g_openxr->GetSession(), width, height,
                              [this] { return AcquireGraphicsQueueLock(); });
+}
+
+bool VulkanOpenXR::CreateHudSwapchain()
+{
+  auto& sc = m_hud_swapchain;
+  sc.width = GetEyeWidth();
+  sc.height = GetEyeHeight();
+
+  XrSwapchainCreateInfo info{XR_TYPE_SWAPCHAIN_CREATE_INFO};
+  info.usageFlags = XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT |
+                    XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT;
+  // The eyes' own format: a copy keeps the bytes, which are sRGB-encoded.
+  info.format = m_eye_swapchain_format;
+  info.sampleCount = 1;
+  info.width = sc.width;
+  info.height = sc.height;
+  info.faceCount = 1;
+  info.arraySize = 1;
+  info.mipCount = 1;
+  XrResult result;
+  {
+    auto queue_lock = AcquireGraphicsQueueLock();
+    result = xrCreateSwapchain(VR::g_openxr->GetSession(), &info, &sc.swapchain);
+  }
+  if (XR_FAILED(result))
+  {
+    ERROR_LOG_FMT(VIDEO, "OpenXR: xrCreateSwapchain failed for the HUD ({}).",
+                  static_cast<int>(result));
+    sc.swapchain = XR_NULL_HANDLE;
+    return false;
+  }
+
+  uint32_t image_count = 0;
+  xrEnumerateSwapchainImages(sc.swapchain, 0, &image_count, nullptr);
+  std::vector<XrSwapchainImageVulkanKHR> images(image_count, {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
+  if (image_count == 0 ||
+      XR_FAILED(xrEnumerateSwapchainImages(
+          sc.swapchain, image_count, &image_count,
+          reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()))))
+  {
+    return false;
+  }
+
+  const VkFormat format = static_cast<VkFormat>(m_eye_swapchain_format);
+  const TextureConfig config(sc.width, sc.height, 1, 1, 1, VkFormatToAbstractFormat(format), 0,
+                             AbstractTextureType::Texture_2D);
+  for (const XrSwapchainImageVulkanKHR& image : images)
+  {
+    sc.textures.push_back(VKTexture::CreateAdopted(config, image.image, VK_IMAGE_VIEW_TYPE_2D,
+                                                   VK_IMAGE_LAYOUT_UNDEFINED, format));
+    if (!sc.textures.back())
+      return false;
+  }
+  return true;
+}
+
+bool VulkanOpenXR::CopyToHud(AbstractTexture* texture)
+{
+  if (m_hud_failed)
+    return false;
+  if (m_hud_swapchain.swapchain == XR_NULL_HANDLE && !CreateHudSwapchain())
+  {
+    // What there is of it goes with the others (DestroySwapchains).
+    m_hud_failed = true;
+    return false;
+  }
+  auto& sc = m_hud_swapchain;
+  if (texture->GetWidth() != sc.width || texture->GetHeight() != sc.height)
+    return false;
+
+  XrSwapchainImageAcquireInfo acquire_info{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+  uint32_t index = 0;
+  {
+    auto queue_lock = AcquireGraphicsQueueLock();
+    if (XR_FAILED(xrAcquireSwapchainImage(sc.swapchain, &acquire_info, &index)))
+      return false;
+  }
+  XrSwapchainImageWaitInfo wait_info{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+  wait_info.timeout = XR_INFINITE_DURATION;
+  const bool ready = XR_SUCCEEDED(xrWaitSwapchainImage(sc.swapchain, &wait_info));
+  if (ready)
+  {
+    DrainRecordingWorkerForDirectAccess();
+    VKTexture* const image = sc.textures[index].get();
+    image->OverrideImageLayout(VK_IMAGE_LAYOUT_UNDEFINED);
+    image->CopyRectangleFromTexture(texture, texture->GetRect(), 0, 0, texture->GetRect(), 0, 0);
+    // How the runtime wants a colour image back.
+    image->TransitionToLayout(g_command_buffer_mgr->GetCurrentCommandBuffer(),
+                              VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    // The runtime reads it only after this in the queue.
+    VKGfx::GetInstance()->ExecuteCommandBuffer(false);
+  }
+
+  XrSwapchainImageReleaseInfo release_info{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+  auto queue_lock = AcquireGraphicsQueueLock();
+  const bool released = XR_SUCCEEDED(xrReleaseSwapchainImage(sc.swapchain, &release_info));
+  m_hud_shown |= ready && released;
+  return ready && released;
 }
 
 bool VulkanOpenXR::PrepareStopConfirmationLayer(std::string_view text)
@@ -2032,6 +2131,12 @@ void VulkanOpenXR::DestroySwapchains()
   // Stop the compositor's references before destroying the prompt's runtime-owned images.
   m_stop_confirmation_overlay.reset();
 
+  DestroySwapchainVulkanObjects(m_hud_swapchain);
+  if (m_hud_swapchain.swapchain != XR_NULL_HANDLE)
+    xrDestroySwapchain(m_hud_swapchain.swapchain);
+  m_hud_swapchain.swapchain = XR_NULL_HANDLE;
+  m_hud_shown = m_hud_failed = false;
+
   DestroySwapchainVulkanObjects(m_layered_swapchain);
 
   if (m_layered_swapchain.swapchain != XR_NULL_HANDLE)
@@ -2673,8 +2778,10 @@ bool VulkanOpenXR::SubmitFrame()
   m_projection_layer.views = m_projection_views.data();
   m_projection_layer.layerFlags = VR::g_openxr->GetProjectionLayerExtraFlags();
 
-  const std::vector<XrCompositionLayerBaseHeader*> layers = {
+  std::vector<XrCompositionLayerBaseHeader*> layers = {
       reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_projection_layer)};
+  if (XrCompositionLayerQuad* const hud = VR::g_openxr->GetHudPanel())
+    layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(hud));
 
   const bool result = VR::g_openxr->EndFrame(layers);
   m_frame_uses_layered_swapchain = false;

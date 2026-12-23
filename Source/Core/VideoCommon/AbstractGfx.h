@@ -34,6 +34,11 @@ struct SurfaceInfo
   AbstractTextureFormat format = {};
 };
 
+namespace N64Video
+{
+class Device;
+}
+
 namespace VideoCommon
 {
 class AsyncShaderCompiler;
@@ -190,6 +195,9 @@ public:
   }
 
   virtual std::unique_ptr<VideoCommon::AsyncShaderCompiler> CreateAsyncShaderCompiler();
+
+  // This backend's device for the N64 games' renderer. Null: it can't have it.
+  virtual std::unique_ptr<N64Video::Device> CreateN64Device();
 
   // Called when the configuration changes, and backend structures need to be updated.
   virtual void OnConfigChanged(u32 changed_bits);

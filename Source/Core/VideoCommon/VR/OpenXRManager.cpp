@@ -64,6 +64,7 @@
 #include "Core/System.h"
 #include "VideoCommon/CommandProcessor.h"
 #include "VideoCommon/Fifo.h"
+#include "VideoCommon/N64Picture.h"
 #include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/VR/CameraAnchorSource.h"
 #include "VideoCommon/VR/CameraPitch.h"
@@ -1450,6 +1451,7 @@ void OpenXRManager::PublishFrame(const std::array<XrCompositionLayerProjectionVi
   m_published_frame.is_quad = false;
   m_published_frame.views = views;
   m_published_frame.layer_flags = layer_flags;
+  m_published_frame.hud = m_hud_panel;
   m_publish_serial++;
   m_publish_cv.notify_all();
 }
@@ -1603,7 +1605,7 @@ void OpenXRManager::FrameThreadLoop()
     // Frame Generation shows its in-between frames on refreshes without a new game frame.
     const bool frame_gen_asked = g_ActiveConfig.vr_frame_gen != 0 && g_ActiveConfig.vr_stereo_screen;
     const bool eager_heartbeat = g_ActiveConfig.vr_eager_heartbeat || (m_ui && m_ui->IsActive()) ||
-                                 clarity_asked || frame_gen_asked;
+                                 clarity_asked || frame_gen_asked || N64Video::WantsEveryRefresh();
     const u64 cycle_start_us = Common::Timer::NowUs();
     if (!PollEvents())
       break;
@@ -1636,6 +1638,7 @@ void OpenXRManager::FrameThreadLoop()
     const u64 t1 = Common::Timer::NowUs();
     if (!BeginFrame())
       continue;
+    N64Video::OnRefresh();
 
     const bool runtime_should_render =
         m_should_render_snapshot.load(std::memory_order_acquire);
@@ -1713,7 +1716,8 @@ void OpenXRManager::FrameThreadLoop()
       if (!have_frame || last_frame.is_quad || last_frame.is_stereo_quad)
         backdrop = m_ui->BuildBackdrop(m_view_space);
       const std::size_t game_layers =
-          (!have_frame ? 0 : last_frame.is_stereo_quad ? 2 : 1) + (backdrop ? 1 : 0);
+          (!have_frame ? 0 : last_frame.is_stereo_quad ? 2 : 1) + (backdrop ? 1 : 0) +
+          (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE ? 1 : 0);
       m_ui->BuildLayers(m_reference_space, game_layers, &ui_layers);
     }
 
@@ -1837,6 +1841,8 @@ void OpenXRManager::FrameThreadLoop()
         projection_layer.viewCount = 2;
         projection_layer.views = last_frame.views.data();
         layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&projection_layer));
+        if (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE)
+          layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&last_frame.hud));
       }
     }
 
@@ -4341,6 +4347,24 @@ void OpenXRManager::StampXFBPose(uint32_t xfb_addr)
   slot->xfb_addr = xfb_addr;
   slot->serial = ++m_xfb_pose_stamp_serial;
   slot->views = m_submitted_eye_views;
+}
+
+void OpenXRManager::SetHudPanel(XrSwapchain swapchain, float width, float height)
+{
+  m_hud_panel = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+  if (swapchain == XR_NULL_HANDLE)
+    return;
+  const auto [orientation, position] = GetVirtualScreenPose();
+  m_hud_panel.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT |
+                           XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
+  m_hud_panel.space = m_reference_space;
+  m_hud_panel.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+  m_hud_panel.subImage.swapchain = swapchain;
+  m_hud_panel.subImage.imageRect.extent = {static_cast<int32_t>(m_swapchain->GetEyeWidth()),
+                                           static_cast<int32_t>(m_swapchain->GetEyeHeight())};
+  m_hud_panel.pose = {{orientation.x, orientation.y, orientation.z, orientation.w},
+                      {position.x, position.y, position.z}};
+  m_hud_panel.size = {width, height};
 }
 
 void OpenXRManager::SelectPresentPoseForXFB(uint32_t xfb_addr)
