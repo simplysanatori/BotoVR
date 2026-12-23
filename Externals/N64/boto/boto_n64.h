@@ -33,6 +33,8 @@ typedef struct
   int8_t stick_x, stick_y; /* -80 to 80, right and up positive */
 } BotoN64Pad;
 
+/* The library calls audio, read_pad and rumble inside boto_n64_open and boto_n64_run_frame, on their
+ * thread. log comes from any thread. */
 typedef struct
 {
   void* user;
@@ -87,7 +89,8 @@ typedef struct
   int hud_visible;
 } BotoN64Picture;
 
-/* RT64's display thread calls these. */
+/* RT64's display thread calls these, also between two frames. boto_n64_close waits for that thread, so
+ * neither may wait for the thread that closes. */
 typedef struct
 {
   void* user;
@@ -98,15 +101,19 @@ typedef struct
 
 typedef struct BotoN64 BotoN64;
 
-/* rom: any byte order. save_dir: this game's saves. Null: `error` says why. */
+/* rom: any byte order, copied. save_dir: this game's saves, made if it isn't there; nothing is written
+ * anywhere else. One game at a time. Null: `error` says why. Without `vulkan` the game runs with no
+ * picture. */
 BotoN64* boto_n64_open(const BotoN64Host* host, const BotoN64Vulkan* vulkan, const BotoN64Video* video,
                        const void* rom, size_t rom_size, const char* save_dir, char* error,
                        size_t error_size);
 /* Runs to the next vertical interrupt, as fast as it can: the caller paces. 0: the game has
  * stopped. Always from the same thread. */
 int boto_n64_run_frame(BotoN64* n64);
+/* Why the game stopped by itself, or null. */
+const char* boto_n64_error(const BotoN64* n64);
 double boto_n64_frame_rate(const BotoN64* n64); /* 60 or 50 */
-void boto_n64_close(BotoN64* n64);              /* writes the saves */
+void boto_n64_close(BotoN64* n64);              /* at any time; the saves are on disk after it */
 int boto_n64_api(void);
 
 #ifdef __cplusplus
