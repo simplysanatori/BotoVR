@@ -1926,6 +1926,50 @@ namespace RT64 {
         }
     }
 
+    void WorkloadQueue::threadVrFindOwnViews(Workload &workload, uint32_t mainColorAddress) const {
+        // A perspective view that is seen in less than an eighth of the frame, and from elsewhere than
+        // the first larger one, is a model on the HUD. A room behind a door has the camera's view, and
+        // each half or quarter of a split screen is larger.
+        DrawData &drawData = workload.drawData;
+        drawData.vrOwnViews.assign(drawData.viewTransforms.size(), 0);
+        const float frameHeight = (workload.viFbSize[1] > 0) ? float(workload.viFbSize[1]) : 240.0f;
+        const uint32_t anyGroup[2] = {};
+        const interop::float4x4 *cameraView = nullptr;
+        for (int pass = 0; pass < 2; pass++) {
+            for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+                const FramebufferPair &fbPair = workload.fbPairs[f];
+                for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                    const Projection &proj = fbPair.projections[p];
+                    if (proj.scissorRect.isNull() || (proj.transformsIndex >= drawData.vrOwnViews.size()) || !ProjectionProcessor::isVrCamera(workload, fbPair, proj, mainColorAddress, anyGroup)) {
+                        continue;
+                    }
+
+                    static const int16_t unitRatios[4] = { -1, -1, 1, 1 };
+                    const FixedRect seen = proj.scissorRect.intersection(drawData.rspViewports[proj.transformsIndex].rect(unitRatios));
+                    const float area = seen.isNull() ? 0.0f : float(seen.width(false, true)) * float(seen.height(false, true));
+                    const bool small = (area * 8.0f < float(fbPair.colorImage.width) * frameHeight);
+                    const interop::float4x4 &view = drawData.viewTransforms[proj.transformsIndex];
+                    if (pass == 0) {
+                        cameraView = ((cameraView == nullptr) && !small) ? &view : cameraView;
+                        continue;
+                    }
+
+                    if (small && (cameraView != nullptr)) {
+                        bool same = true;
+                        for (int r = 0; r < 4; r++) {
+                            for (int c = 0; c < 4; c++) {
+                                const float a = view[r][c], b = (*cameraView)[r][c];
+                                same = same && (std::fabs(a - b) <= 1e-3f * std::max(1.0f, std::fabs(b)));
+                            }
+                        }
+
+                        drawData.vrOwnViews[proj.transformsIndex] = same ? 0 : 1;
+                    }
+                }
+            }
+        }
+    }
+
     void WorkloadQueue::threadVrClassifyCamera(const Workload &workload, uint32_t mainColorAddress) {
         // The game camera: perspective projections drawn into the main color image that carry the
         // camera's matrix group, or, when none does, every perspective projection drawn there.
@@ -2266,7 +2310,8 @@ namespace RT64 {
                         continue;
                     }
 
-                    const bool perspectiveHud = perspectiveHudAllowed && !camera && (proj.type == Projection::Type::Perspective);
+                    const bool ownView = (proj.type == Projection::Type::Perspective) && (proj.transformsIndex < drawData.vrOwnViews.size()) && (drawData.vrOwnViews[proj.transformsIndex] != 0);
+                    const bool perspectiveHud = ownView || (perspectiveHudAllowed && !camera && (proj.type == Projection::Type::Perspective));
                     if (!seenCamera || ((proj.type == Projection::Type::Perspective) && !perspectiveHud) || (call.callDesc.extendedType != DrawExtendedType::None)) {
                         vrCallClass[callIndex] = VrCallEye;
                         continue;
@@ -2606,6 +2651,7 @@ namespace RT64 {
                     vrInfo.viOriginalRate = workload.viOriginalRate;
                     vrInfo.viWidth = workload.viFbSize[0];
                     vrInfo.viHeight = workload.viFbSize[1];
+                    threadVrFindOwnViews(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
                     threadVrClassifyCamera(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
                     vrHost->workloadArrived(vrInfo);
                     heldCursor = cursor;

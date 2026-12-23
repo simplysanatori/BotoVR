@@ -327,6 +327,11 @@ namespace RT64 {
             return false;
         }
 
+        const std::vector<uint8_t> &ownViews = workload.drawData.vrOwnViews;
+        if ((proj.transformsIndex < ownViews.size()) && (ownViews[proj.transformsIndex] != 0)) {
+            return false;
+        }
+
         if ((cameraGroups[0] == 0) && (cameraGroups[1] == 0)) {
             return true;
         }

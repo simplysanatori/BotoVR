@@ -248,6 +248,7 @@ namespace RT64 {
 #   if RT64_VR
         void renderThreadLoopVR();
         void threadDetectInterpolationTarget(const Workload &workload, RenderTargetKey &targetKey, int32_t &targetFbPairIndex);
+        void threadVrFindOwnViews(Workload &workload, uint32_t mainColorAddress) const;
         void threadVrClassifyCamera(const Workload &workload, uint32_t mainColorAddress);
         void threadVrClassifyCalls(const Workload &workload, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
         void threadVrFindBackdrop(const Workload &workload, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
