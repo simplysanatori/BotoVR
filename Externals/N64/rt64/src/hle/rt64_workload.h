@@ -65,6 +65,10 @@ namespace RT64 {
         // far they move with the eye so that it stays the farthest thing.
         std::vector<uint8_t> vrSkyTransforms;
         bool vrSkyOffsetValid = false;
+        // From a place in the eye's image (x, y, 1; 0..1, y down) to the one in the game's frame (times
+        // the last), for what is infinitely far away.
+        bool vrFarMapValid = false;
+        float vrFarMap[3][4] = {};
         float vrSkyOffset[3] = {};
 #   endif
         std::vector<interop::float4x4> prevViewTransforms;

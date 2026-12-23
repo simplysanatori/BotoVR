@@ -645,6 +645,7 @@ if (RT64_VR)
     build_pixel_shader(rt64 "src/shaders/VrEyePhosphorPS.hlsl")
     build_vertex_shader(rt64 "src/shaders/VrMaskVS.hlsl")
     build_pixel_shader(rt64 "src/shaders/VrMaskPS.hlsl")
+    build_pixel_shader(rt64 "src/shaders/VrBackdropPS.hlsl")
 endif()
 build_pixel_shader(  rt64 "src/shaders/PostProcessPS.hlsl")
 
