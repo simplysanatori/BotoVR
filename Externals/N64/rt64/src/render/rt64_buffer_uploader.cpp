@@ -29,11 +29,17 @@ namespace RT64 {
 
         this->device = device;
         workAvailable = false;
+        running = true;
         thread = new std::thread(&BufferUploader::threadLoop, this);
     }
 
     BufferUploader::~BufferUploader() {
-        running = false;
+        // Under the lock, or a thread that has just looked at the flag sleeps through the call.
+        {
+            const std::scoped_lock lock(workMutex);
+            running = false;
+        }
+
         workCondition.notify_all();
         thread->join();
         delete thread;
@@ -41,8 +47,6 @@ namespace RT64 {
 
     void BufferUploader::threadLoop() {
         Thread::setCurrentThreadName("RT64 Buffer");
-
-        running = true;
 
         while (running) {
             std::unique_lock<std::mutex> queueLock(workMutex);
