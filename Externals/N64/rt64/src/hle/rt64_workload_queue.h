@@ -125,6 +125,7 @@ namespace RT64 {
         // The caller of threadRenderFrame has that mutex already.
         bool vrManagerLocked = false;
         void threadVrForgetRightImages();
+        void threadVrFindSky(Workload &workload) const;
         // Null when there is none for what the framebuffer holds.
         RenderTarget *vrRightImage(const RenderTargetKey &key);
         VrEyeStats vrLastEyeStats;

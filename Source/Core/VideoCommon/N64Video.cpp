@@ -380,6 +380,9 @@ void RunOnVideoThread()
   }
   s_last_present_us.store(Common::Timer::NowUs(), std::memory_order_relaxed);
 
+  // The end of a frame, which a GameCube game's command stream says.
+  CheckForConfigChanges();
+
   // Without the pacing thread the present itself waited for the refresh.
   if (immersive && !paced)
     UpdateView();
