@@ -11,6 +11,8 @@
 # installs itself.  The programs in bin/ are stripped when an aarch64 strip is there.  art/ holds the Steam library art
 # (portrait, wide, hero, logo, icon, icon-64/128/256) from scripts/release/art/, or the folder BOTOVR_VR_ART names; it is required.
 #   scripts/release/make-release.sh VERSION [stage [out-dir]]      (for example 0.9.0)
+# The N64 library (scripts/build-n64.sh aarch64) goes into lib/botovr: the file BOTO_N64_LIB names, else
+# the one already in the stage.  Without either it refuses, unless BOTO_NO_N64=1.
 # The stage defaults to <repo>/state/stage-games/home/steamos/botovr (built with INSTALL_PREFIX=/home/steamos/botovr
 # by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Documents/Projects/BotoVR/builds/release-out
 # (BOTOVR_OUT names it as well) and must not be inside the repository.
@@ -43,6 +45,14 @@ for f in COPYING LICENSES Externals/licenses.md Source/Core/VideoCommon/VR/Frame
          scripts/release/uninstall.sh scripts/release/framedrop-run.sh scripts/release/make-framedrop-zip.py scripts/release/steam-entry.py; do
   [ -e "$REPO/$f" ] || { echo "missing $REPO/$f" >&2; exit 1; }
 done
+. "$REPO/scripts/n64-lib.sh"
+N64=${BOTO_N64_LIB:-}
+[ -n "$N64" ] || { [ ! -f "$STAGE_IN/lib/botovr/libboto-n64.so" ] || N64=$STAGE_IN/lib/botovr/libboto-n64.so; }
+if [ -n "$N64" ]; then
+  n64_check "$N64" aarch64 || { echo "refusing to package $STAGE_IN with this N64 library" >&2; exit 1; }
+else
+  n64_missing "this package" || exit 1
+fi
 # A program that names a home folder other than the Frame's holds the builder's paths.
 BAD=
 for p in "$STAGE_IN"/bin/*; do
@@ -68,6 +78,7 @@ for p in "$T"/bin/*; do
   if [ -n "$STRIP" ] && [ "$(head -c 4 "$p")" = "$(printf '\177ELF')" ]; then "$STRIP" --strip-unneeded "$p"; fi
 done
 [ -n "$STRIP" ] || echo "warning: no aarch64 strip found; the programs are packaged as they are" >&2
+[ -z "$N64" ] || n64_take "$N64" "$T/lib/botovr" aarch64
 cp "$HERE/install.sh" "$HERE/uninstall.sh" "$HERE/steam-entry.py" "$T/"
 mkdir -p "$T/art"
 for f in portrait wide hero logo icon icon-64 icon-128 icon-256; do cp "$ART/$f.png" "$T/art/"; done

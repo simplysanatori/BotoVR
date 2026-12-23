@@ -7,7 +7,11 @@
 #include "boto_core.h"
 
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 #define M64P_CORE_PROTOTYPES 1
 #include "api/callbacks.h"
@@ -273,7 +277,20 @@ extern const char boto_n64_games[], boto_n64_games_end[]; /* games.S */
 
 FILE* boto_core_games(void)
 {
-  return fmemopen((void*)boto_n64_games, (size_t)(boto_n64_games_end - boto_n64_games), "rb");
+  const size_t size = (size_t)(boto_n64_games_end - boto_n64_games);
+#ifdef _WIN32
+  /* No fmemopen: a file of its own that goes when it is closed. */
+  char folder[MAX_PATH], name[MAX_PATH];
+  FILE* file;
+  if (GetTempPathA(sizeof(folder), folder) == 0 || GetTempFileNameA(folder, "n64", 0, name) == 0 ||
+      (file = fopen(name, "w+bD")) == NULL)
+    return NULL;
+  fwrite(boto_n64_games, 1, size, file);
+  rewind(file);
+  return file;
+#else
+  return fmemopen((void*)boto_n64_games, size, "rb");
+#endif
 }
 
 static void debug_message(void* context, int level, const char* text)
@@ -360,7 +377,12 @@ const char* boto_core_run(const void* rom, size_t rom_size, const char* save_dir
 {
   const char* why;
   s_why = NULL;
+  #ifdef _WIN32
+  /* A folder that can't be written to shows at the first save. */
+  if (osal_mkdirp(save_dir, 0700) != 0)
+#else
   if (osal_mkdirp(save_dir, 0700) != 0 || access(save_dir, W_OK | X_OK) != 0)
+#endif
     return "The save folder can't be written to.";
   if (CoreStartup(0x020102, save_dir, NULL, NULL, debug_message, NULL, state_changed) != M64ERR_SUCCESS)
   {

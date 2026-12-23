@@ -40,7 +40,11 @@ function(preprocess INFILE OUTFILE OPTIONS)
 endfunction()
 
 if (WIN32)
-    set (DXC "${PROJECT_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxc.exe")
+    # Boto VR: the folder can come from outside here too.
+    if (NOT RT64_DXC_DIR)
+        set (RT64_DXC_DIR "${PROJECT_SOURCE_DIR}/src/contrib/dxc")
+    endif()
+    set (DXC "${RT64_DXC_DIR}/bin/x64/dxc.exe")
     add_compile_definitions(
         NOMINMAX
         __PRFCHWINTRIN_H
@@ -48,8 +52,8 @@ if (WIN32)
 
     if (NOT RT64_BUILD_PLUGIN)
         # Dependencies that must be next to the DLL.
-        configure_file("${PROJECT_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxcompiler.dll" "dxcompiler.dll" COPYONLY)
-        configure_file("${PROJECT_SOURCE_DIR}/src/contrib/dxc/bin/x64/dxil.dll" "dxil.dll" COPYONLY)
+        configure_file("${RT64_DXC_DIR}/bin/x64/dxcompiler.dll" "dxcompiler.dll" COPYONLY)
+        configure_file("${RT64_DXC_DIR}/bin/x64/dxil.dll" "dxil.dll" COPYONLY)
     endif()
 elseif (APPLE)
     if (CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
@@ -335,7 +339,7 @@ if (RT64_BUILD_PLUGIN)
     # Use the target's include directories so the generated SDL_config.h is found before the generic one.
     set(SDL2_INCLUDE_DIRS "$<TARGET_PROPERTY:SDL2::SDL2-static,INTERFACE_INCLUDE_DIRECTORIES>")
     set(SDL2_LIBRARIES SDL2::SDL2-static)
-elseif (WIN32)
+elseif (WIN32 AND NOT DEFINED SDL2_DIR) # Boto VR brings a stand-in
     set(SDL2_INCLUDE_DIRS "${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/include")
     set(SDL2_LIBRARIES "SDL2" "SDL2main")
     link_directories("${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
@@ -477,7 +481,7 @@ include_directories(
 
 if (WIN32)
     # DXC only needs to be included during runtime for Windows.
-    include_directories("${PROJECT_SOURCE_DIR}/src/contrib/dxc/inc")
+    include_directories("${RT64_DXC_DIR}/inc")
 endif()
 
 # The optional VR host interface (src/hle/rt64_vr.h), for applications that define RT64_VR.
@@ -561,7 +565,7 @@ elseif (WIN32)
         D3D12
         DXGI
         Shcore.lib
-        ${PROJECT_SOURCE_DIR}/src/contrib/dxc/lib/x64/dxcompiler.lib)
+        ${RT64_DXC_DIR}/lib/x64/dxcompiler.lib)
 
     target_include_directories(rt64 PRIVATE ${zstd_SOURCE_DIR}/lib)
 endif()
