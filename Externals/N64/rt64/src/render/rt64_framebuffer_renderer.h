@@ -19,6 +19,7 @@
 #include "rt64_buffer_uploader.h"
 #include "rt64_descriptor_sets.h"
 #include "rt64_framebuffer_renderer_call.h"
+#include "rt64_projection_processor.h"
 #include "rt64_raster_shader_cache.h"
 #include "rt64_render_target.h"
 #include "rt64_rsp_processor.h"
@@ -194,6 +195,10 @@ namespace RT64 {
             // passes): the horizontal scale is not a widened version of the vertical one.
             bool vrStretched = false;
             bool vrEyePass = false;
+            // What covers the frame but for the rim that a television hides goes to the edges of
+            // the eye: the frame's height in the game's pixels, or 0 to keep the rim.
+            uint32_t vrOpenHeight = 0;
+            bool vrFillsFrame(const FixedRect &rect) const { return (vrOpenHeight > 0) && ProjectionProcessor::vrFillsFrame(rect, fbWidth, vrOpenHeight); }
 #       endif
         };
 

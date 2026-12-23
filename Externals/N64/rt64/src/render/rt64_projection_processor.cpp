@@ -4,6 +4,8 @@
 
 #include "rt64_projection_processor.h"
 
+#include <cmath>
+
 #include "common/rt64_math.h"
 #include "hle/rt64_workload_queue.h"
 #if RT64_VR
@@ -47,6 +49,7 @@ namespace RT64 {
             drawData.modViewProjFogRemaps = drawData.viewProjFogRemaps;
             drawData.vrBillboardViewpointRank = 0;
             drawData.vrSkyOffsetValid = false;
+            drawData.vrFarMapValid = false;
 #       endif
             drawData.prevViewTransforms = drawData.viewTransforms;
             drawData.prevProjTransforms = drawData.projTransforms;
@@ -181,6 +184,52 @@ namespace RT64 {
                 const uint32_t cameraGroupIndex = drawData.viewProjTransformGroups[proj.transformsIndex];
                 vrHost->eyeCameraGroup(drawData.transformGroups[cameraGroupIndex].matrixId);
                 vrHost->eyeCamera(uint32_t(p.vrEye), gameView, gameProj, eyeView, eyeProj);
+                const float frameWidth = float(std::max(uint32_t(fbPair.colorImage.width), 1U));
+                const float frameHeight = (workload.viFbSize[1] > 0) ? float(workload.viFbSize[1]) : 240.0f;
+                const interop::RSPViewport &viewport = drawData.rspViewports[proj.transformsIndex];
+                const int16_t unitRatios[4] = { -1, -1, 1, 1 };
+                const bool wholeEye = p.vrOpenRim && (viewport.scale.x != 0.0f) && (viewport.scale.y != 0.0f) &&
+                    vrFillsFrame(viewport.rect(unitRatios), uint32_t(frameWidth), uint32_t(frameHeight));
+                if (!drawData.vrFarMapValid && (eyeProj[0] != 0.0f) && (eyeProj[5] != 0.0f)) {
+                    // The eye's rotation in the game camera's space, and the projection as the game
+                    // made it: its 2D isn't widened with the world.
+                    interop::float4x4 eye;
+                    for (int r = 0; r < 4; r++) {
+                        for (int c = 0; c < 4; c++) {
+                            eye[r][c] = eyeView[r * 4 + c];
+                        }
+                    }
+
+                    const interop::float4x4 turn = hlslpp::mul(hlslpp::inverse(hlslpp::float4x4(eye)), hlslpp::float4x4(viewMatrix));
+                    const interop::float4x4 &own = drawData.projTransforms[proj.transformsIndex];
+                    const float eyeW = std::fabs(eyeProj[11]), gameW = std::fabs(own[2][3]);
+                    // Three corners of the eye's image, each to the direction it shows and from that
+                    // to its place in the game's frame. What is between them follows.
+                    const float corners[3][2] = { { 1.0f, 0.0f }, { 0.0f, 1.0f }, { 0.0f, 0.0f } };
+                    for (int k = 0; k < 3; k++) {
+                        const float x = wholeEye ? (corners[k][0] * 2.0f - 1.0f) : ((corners[k][0] * frameWidth - viewport.translate.x) / viewport.scale.x);
+                        const float y = wholeEye ? (1.0f - corners[k][1] * 2.0f) : ((viewport.translate.y - corners[k][1] * frameHeight) / viewport.scale.y);
+                        const float d[3] = { (x * eyeW + eyeProj[8]) / eyeProj[0], (y * eyeW + eyeProj[9]) / eyeProj[5], -1.0f };
+                        float g[3];
+                        for (int c = 0; c < 3; c++) {
+                            g[c] = d[0] * turn[0][c] + d[1] * turn[1][c] + d[2] * turn[2][c];
+                        }
+
+                        const float w = -g[2] * gameW;
+                        drawData.vrFarMap[k][0] = (w * viewport.translate.x + (g[0] * own[0][0] + g[2] * own[2][0]) * viewport.scale.x) / frameWidth;
+                        drawData.vrFarMap[k][1] = (w * viewport.translate.y - (g[1] * own[1][1] + g[2] * own[2][1]) * viewport.scale.y) / frameHeight;
+                        drawData.vrFarMap[k][2] = w;
+                    }
+
+                    for (int k = 0; k < 2; k++) {
+                        for (int c = 0; c < 3; c++) {
+                            drawData.vrFarMap[k][c] -= drawData.vrFarMap[2][c];
+                        }
+                    }
+
+                    drawData.vrFarMapValid = true;
+                }
+
                 if (!drawData.vrSkyTransforms.empty() && !drawData.vrSkyOffsetValid && (eyeProj[0] != 0.0f)) {
                     // From the game's camera to the eye, in the world's space. A panel's eyes are
                     // beside the camera by their projection only.
@@ -202,6 +251,16 @@ namespace RT64 {
                 }
 
                 const ProjectionFogRemap fog = projectionFogRemap(gameProj, eyeProj);
+                if (wholeEye) {
+                    // The viewport doesn't squeeze the eye: its picture spans the whole image.
+                    const float scaleX = frameWidth * 0.5f / viewport.scale.x, offsetX = (frameWidth * 0.5f - viewport.translate.x) / viewport.scale.x;
+                    const float scaleY = frameHeight * 0.5f / viewport.scale.y, offsetY = (viewport.translate.y - frameHeight * 0.5f) / viewport.scale.y;
+                    for (int r = 0; r < 4; r++) {
+                        eyeProj[r * 4 + 0] = eyeProj[r * 4 + 0] * scaleX + eyeProj[r * 4 + 3] * offsetX;
+                        eyeProj[r * 4 + 1] = eyeProj[r * 4 + 1] * scaleY + eyeProj[r * 4 + 3] * offsetY;
+                    }
+                }
+
                 drawData.modViewProjFogRemaps[proj.transformsIndex] = interop::float2(fog.a, fog.b);
                 for (int r = 0; r < 4; r++) {
                     for (int c = 0; c < 4; c++) {
@@ -259,8 +318,17 @@ namespace RT64 {
     }
 
 #if RT64_VR
+    bool ProjectionProcessor::vrFillsFrame(const FixedRect &rect, uint32_t width, uint32_t height) {
+        return !rect.isNull() && (rect.width(false, true) * 10 >= int64_t(width) * 9) && (rect.height(false, true) * 10 >= int64_t(height) * 9);
+    }
+
     bool ProjectionProcessor::isVrCamera(const Workload &workload, const RT64::FramebufferPair &fbPair, const Projection &proj, uint32_t mainColorAddress, const uint32_t cameraGroups[2]) {
         if ((proj.type != Projection::Type::Perspective) || (fbPair.colorImage.address != mainColorAddress)) {
+            return false;
+        }
+
+        const std::vector<uint8_t> &ownViews = workload.drawData.vrOwnViews;
+        if ((proj.transformsIndex < ownViews.size()) && (ownViews[proj.transformsIndex] != 0)) {
             return false;
         }
 

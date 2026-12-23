@@ -78,6 +78,29 @@ namespace RT64 {
         uint32_t vertexCapacity[2] = {};
     };
 
+    // The game's 2D picture behind the world (a sky, a wallpaper), drawn behind an eye's scene as if
+    // it were infinitely far away.
+    class VrBackdrop {
+    public:
+        struct Constants {
+            float rows[3][4] = {};
+            float clampRect[4] = {};
+            float size[4] = {};
+        };
+
+        bool setup(RenderDevice *device);
+        // source in SHADER_READ; the framebuffer's colour in COLOR_WRITE and its depth, which stays
+        // as it is, in DEPTH_WRITE.
+        void record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height);
+        void invalidateSources() { boundSource[0] = boundSource[1] = nullptr; }
+
+    private:
+        std::unique_ptr<RenderPipelineLayout> pipelineLayout;
+        std::unique_ptr<RenderPipeline> pipeline;
+        std::unique_ptr<VrEyeCopyDescriptorSet> descriptorSets[2];
+        RenderTexture *boundSource[2] = {};
+    };
+
     class VrHudSolver {
     public:
         // The destination is an R8G8B8A8_UNORM colour attachment (the host's swapchain image).

@@ -12,6 +12,7 @@
 #include "shaders/VrEyePhosphorPS.hlsl.spirv.h"
 #include "shaders/VrMaskVS.hlsl.spirv.h"
 #include "shaders/VrMaskPS.hlsl.spirv.h"
+#include "shaders/VrBackdropPS.hlsl.spirv.h"
 
 #include <cstring>
 
@@ -145,6 +146,52 @@ namespace RT64 {
         commandList->setScissors(RenderRect(0, 0, int32_t(width), int32_t(height)));
         commandList->setVertexBuffers(0, &view, 1, &slot);
         commandList->drawInstanced(vertexCount, 1, 0, 0);
+        commandList->setFramebuffer(nullptr);
+    }
+
+    bool VrBackdrop::setup(RenderDevice *device) {
+        VrEyeCopyDescriptorSet layoutSet;
+        RenderPipelineLayoutBuilder layoutBuilder;
+        layoutBuilder.begin();
+        layoutBuilder.addPushConstant(0, 0, sizeof(Constants), RenderShaderStageFlag::PIXEL);
+        layoutBuilder.addDescriptorSet(layoutSet);
+        layoutBuilder.end();
+        pipelineLayout = layoutBuilder.create(device);
+
+        std::unique_ptr<RenderShader> vertexShader = device->createShader(FullScreenVSBlobSPIRV, sizeof(FullScreenVSBlobSPIRV), "VSMain", RenderShaderFormat::SPIRV);
+        std::unique_ptr<RenderShader> pixelShader = device->createShader(VrBackdropPSBlobSPIRV, sizeof(VrBackdropPSBlobSPIRV), "PSMain", RenderShaderFormat::SPIRV);
+        RenderGraphicsPipelineDesc pipelineDesc;
+        pipelineDesc.pipelineLayout = pipelineLayout.get();
+        pipelineDesc.renderTargetBlend[0] = RenderBlendDesc::Copy();
+        pipelineDesc.renderTargetFormat[0] = RenderFormat::R8G8B8A8_UNORM;
+        pipelineDesc.renderTargetCount = 1;
+        pipelineDesc.depthTargetFormat = RenderFormat::D32_FLOAT;
+        pipelineDesc.vertexShader = vertexShader.get();
+        pipelineDesc.pixelShader = pixelShader.get();
+        pipeline = device->createGraphicsPipeline(pipelineDesc);
+        for (auto &descriptorSet : descriptorSets) {
+            descriptorSet = std::make_unique<VrEyeCopyDescriptorSet>(device);
+        }
+
+        return (pipeline != nullptr);
+    }
+
+    void VrBackdrop::record(RenderCommandList *commandList, uint32_t eye, RenderTexture *source, const RenderFramebuffer *dst, const Constants &constants, uint32_t width, uint32_t height) {
+        if (source != boundSource[eye]) {
+            // As in VrHudSolver: the set is idle whenever the source changes.
+            descriptorSets[eye]->setTexture(descriptorSets[eye]->gSource, source, RenderTextureLayout::SHADER_READ);
+            boundSource[eye] = source;
+        }
+
+        commandList->setFramebuffer(dst);
+        commandList->setPipeline(pipeline.get());
+        commandList->setGraphicsPipelineLayout(pipelineLayout.get());
+        commandList->setGraphicsDescriptorSet(descriptorSets[eye]->get(), 0);
+        commandList->setGraphicsPushConstants(0, &constants);
+        commandList->setViewports(RenderViewport(0.0f, 0.0f, float(width), float(height)));
+        commandList->setScissors(RenderRect(0, 0, int32_t(width), int32_t(height)));
+        commandList->setVertexBuffers(0, nullptr, 0, nullptr);
+        commandList->drawInstanced(3, 1, 0, 0);
         commandList->setFramebuffer(nullptr);
     }
 
