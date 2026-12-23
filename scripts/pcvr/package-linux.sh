@@ -5,7 +5,8 @@
 # SHA256SUMS-linux.txt. linuxdeploy and its Qt plugin bundle Qt and the other libraries the
 # program needs (not glibc, GL or Vulkan drivers, or the OpenXR runtime: the loader is linked in
 # and finds the runtime the system has made active). The tarball is the same AppDir: run its
-# AppRun, or usr/bin/botovr. Uses LINUXDEPLOY / LINUXDEPLOY_QT when set, else downloads them.
+# AppRun, or usr/bin/botovr. The N64 library goes to usr/lib/botovr: the file BOTO_N64_LIB names, else
+# the one beside the built program; BOTO_NO_N64=1 packs without it. Uses LINUXDEPLOY / LINUXDEPLOY_QT when set, else downloads them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -19,12 +20,18 @@ trap 'rm -rf "$WORK"' EXIT
 BIN="$BUILD/Binaries"
 [[ -x "$BIN/botovr" ]] || { echo "no $BIN/botovr: run scripts/pcvr/build-linux.sh first" >&2; exit 1; }
 
+. "$ROOT/scripts/n64-lib.sh"
+N64="${BOTO_N64_LIB:-}"
+[[ -n "$N64" || ! -f "$BIN/libboto-n64.so" ]] || N64="$BIN/libboto-n64.so"
+[[ -n "$N64" ]] || n64_missing "the Linux package" || exit 1
+
 APPDIR="$WORK/AppDir"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
   "$APPDIR/usr/share/icons/hicolor/256x256/apps" "$APPDIR/usr/share/doc/botovr"
 for exe in botovr botovr-nogui botovr-tool; do
   if [[ -x "$BIN/$exe" ]]; then install -m755 "$BIN/$exe" "$APPDIR/usr/bin/"; fi
 done
+[[ -z "$N64" ]] || n64_take "$N64" "$APPDIR/usr/lib/botovr" x86_64
 # Sys/ beside the program.
 cp -rL "$ROOT/Data/Sys" "$APPDIR/usr/bin/Sys"
 cp "$ROOT/COPYING" "$APPDIR/usr/share/doc/botovr/"
