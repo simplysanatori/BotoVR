@@ -356,6 +356,8 @@ bool GameListModel::ShouldDisplayGameListItem(int index) const
       return Config::Get(Config::MAIN_GAMELIST_LIST_WAD);
     case DiscIO::Platform::ELFOrDOL:
       return Config::Get(Config::MAIN_GAMELIST_LIST_ELF_DOL);
+    case DiscIO::Platform::N64:
+      return Config::Get(Config::MAIN_GAMELIST_LIST_N64);
     default:
       return false;
     }

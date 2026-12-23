@@ -94,10 +94,15 @@ void AddDrives(std::vector<std::pair<std::string, std::string>>* places, const f
 
 bool IsGameFileName(const std::string& name)
 {
+  using namespace std::string_view_literals;
   // As the game list's (DolphinQt/GameList/GameTracker.cpp).
-  static constexpr std::array<std::string_view, 14> EXTENSIONS{
-      ".gcm", ".bin", ".iso", ".tgc", ".wbfs", ".ciso", ".gcz",
-      ".wia", ".rvz", ".nfs", ".wad", ".dol",  ".elf",  ".json"};
+  static constexpr std::array EXTENSIONS{
+      ".gcm"sv, ".bin"sv, ".iso"sv, ".tgc"sv, ".wbfs"sv, ".ciso"sv, ".gcz"sv,
+      ".wia"sv, ".rvz"sv, ".nfs"sv, ".wad"sv, ".dol"sv,  ".elf"sv,  ".json"sv,
+#ifndef ANDROID
+      ".z64"sv, ".n64"sv, ".v64"sv,
+#endif
+  };
   return HasExtension(name, EXTENSIONS);
 }
 

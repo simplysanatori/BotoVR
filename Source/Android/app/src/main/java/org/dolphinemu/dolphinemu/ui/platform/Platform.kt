@@ -12,7 +12,8 @@ enum class Platform(private val value: Int) {
     TRIFORCE(1),
     WII(2),
     WIIWARE(3),
-    ELF_DOL(4);
+    ELF_DOL(4),
+    N64(5);
 
     fun toInt(): Int {
         return value
@@ -28,6 +29,7 @@ enum class Platform(private val value: Int) {
             WII -> PlatformTab.WII
             WIIWARE -> PlatformTab.WIIWARE
             ELF_DOL -> PlatformTab.WIIWARE
+            N64 -> PlatformTab.GAMECUBE // never listed: there is no N64 library for Android
         }
     }
 

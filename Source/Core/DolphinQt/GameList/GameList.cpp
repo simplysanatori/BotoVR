@@ -559,6 +559,13 @@ void GameList::ShowContextMenu(const QPoint&)
     menu->addAction(tr("New Tag..."), this, &GameList::NewTag);
     menu->addAction(tr("Remove Tag..."), this, &GameList::DeleteTag);
 
+    // It has no NetPlay.
+    if (platform == DiscIO::Platform::N64)
+    {
+      menu->exec(QCursor::pos());
+      return;
+    }
+
     menu->addSeparator();
 
     QAction* netplay_host = new QAction(tr("Host with NetPlay"), menu);
