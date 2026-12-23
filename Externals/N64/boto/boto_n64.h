@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define BOTO_N64_API 1
+#define BOTO_N64_API 2
 
 /* The N64 pad's own bits, as mupen64plus' BUTTONS has them. */
 enum
