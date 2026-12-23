@@ -162,6 +162,9 @@ public:
   // Throttle the CPU to the specified target cycle.
   void Throttle(const s64 target_cycle);
 
+  // Lets time go on for a game that the PowerPC does not run (N64). No events are run.
+  void AdvanceWithoutEvents(s64 cycles);
+
   // May be used from CPU or GPU thread.
   void SleepUntil(TimePoint time_point);
 

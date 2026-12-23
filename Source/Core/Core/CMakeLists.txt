@@ -516,6 +516,10 @@ add_library(core
   MemTools.h
   Movie.cpp
   Movie.h
+  N64/N64Game.cpp
+  N64/N64Game.h
+  N64/N64Library.cpp
+  N64/N64Library.h
   NetPlayClient.cpp
   NetPlayClient.h
   NetPlayCommon.cpp
@@ -726,6 +730,14 @@ elseif(_M_ARM_64)
     PowerPC/JitArmCommon/BackPatch.h
   )
 endif()
+
+# The interface to the N64 library, which is a file of its own (Core/N64)
+target_include_directories(core
+PUBLIC
+  ${PROJECT_SOURCE_DIR}/Externals/N64
+PRIVATE
+  ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include
+)
 
 target_link_libraries(core
 PUBLIC

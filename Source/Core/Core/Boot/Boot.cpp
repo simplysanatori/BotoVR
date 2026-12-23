@@ -276,6 +276,17 @@ std::unique_ptr<BootParameters> BootParameters::GenerateFromFile(std::vector<std
     return {};
   }
 
+  if (DiscIO::IsN64Extension(extension))
+  {
+    if (std::optional<DiscIO::N64Rom> rom = DiscIO::ReadN64Rom(path))
+    {
+      return std::make_unique<BootParameters>(N64{std::move(path), std::move(*rom)},
+                                              std::move(boot_session_data_));
+    }
+    PanicAlertFmtT("\"{0}\" is not an N64 game, or the file is damaged.", path);
+    return {};
+  }
+
   if (extension == ".dff")
     return std::make_unique<BootParameters>(DFF{std::move(path)}, std::move(boot_session_data_));
 
@@ -674,6 +685,14 @@ bool CBoot::BootUp(Core::System& system, const Core::CPUThreadGuard& guard,
       NOTICE_LOG_FMT(BOOT, "Booting DFF: {}", dff.dff_path);
       AchievementManager::GetInstance().LoadGame(nullptr);
       return system.GetFifoPlayer().Open(dff.dff_path);
+    }
+
+    bool operator()(const BootParameters::N64& n64) const
+    {
+      // The game opens on its own thread (N64Thread in Core.cpp). RetroAchievements is not told of
+      // it: it has no N64 games yet, and would look a GameCube game up.
+      NOTICE_LOG_FMT(BOOT, "Booting N64 game: {}", n64.path);
+      return true;
     }
 
   private:
