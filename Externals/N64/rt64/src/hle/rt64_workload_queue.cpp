@@ -5,6 +5,7 @@
 #include "rt64_workload_queue.h"
 
 #include <algorithm>
+#include <cfloat>
 
 #include "common/rt64_thread.h"
 
@@ -441,7 +442,7 @@ namespace RT64 {
         const uint32_t vrBillboardGroupCount = ((vrHost != nullptr) && (vrEye >= 0)) ? vrHost->billboardGroups(&vrBillboardGroups) : 0;
         bool vrMovesSky = false;
         for (uint32_t w : curFrame.workloads) {
-            vrMovesSky = vrMovesSky || !workloads[w].drawData.vrSkyTransforms.empty();
+            vrMovesSky = vrMovesSky || ((vrEye >= 0) && !workloads[w].drawData.vrSkyTransforms.empty());
         }
 
         const bool processTransforms = prevFrame.matched || vrMovesSky || ((vrBillboardGroupCount > 0) && (vrBillboardGroups != nullptr));
@@ -1256,16 +1257,21 @@ namespace RT64 {
     }
 
     void WorkloadQueue::threadVrFindSky(Workload &workload) const {
-        // What the camera draws before anything that uses depth is behind all of it, however near its
-        // vertices are: many games draw the sky as a small box around the camera.
+        // What the camera draws before the frame's first use of depth is behind all of it, however
+        // near its vertices are: many games draw the sky as a small box around the camera. Only with
+        // the camera inside it, so that a floor drawn that way is no sky. The sun and the moon go
+        // with the box they are drawn over.
         DrawData &drawData = workload.drawData;
-        drawData.vrSkyTransforms.assign(drawData.worldTransforms.size(), 0);
+        std::vector<uint8_t> &sky = drawData.vrSkyTransforms;
+        sky.assign(drawData.worldTransforms.size(), 0);
         uint32_t groups[2] = {};
         if (vrInfo.cameraFromGroup) {
             vrHost->cameraGroups(groups[0], groups[1]);
         }
 
-        bool anySky = false;
+        // Around the camera, along the world's axes.
+        float low[3] = { FLT_MAX, FLT_MAX, FLT_MAX };
+        float high[3] = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
         bool seenDepth = false;
         for (uint32_t f = 0; f < workload.fbPairCount; f++) {
             const FramebufferPair &fbPair = workload.fbPairs[f];
@@ -1275,31 +1281,54 @@ namespace RT64 {
                     continue;
                 }
 
+                const interop::float4x4 camera = hlslpp::inverse(hlslpp::float4x4(drawData.viewTransforms[proj.transformsIndex]));
                 for (uint32_t d = 0; d < proj.gameCallCount; d++) {
                     const GameCall &call = proj.gameCalls[d];
                     seenDepth = seenDepth || call.callDesc.otherMode.zCmp() || call.callDesc.otherMode.zUpd();
-                    if (seenDepth && !anySky) {
-                        drawData.vrSkyTransforms.clear();
-                        return;
-                    }
-
                     const size_t start = call.meshDesc.faceIndicesStart;
                     const size_t end = std::min(start + call.callDesc.triangleCount * 3, drawData.faceIndices.size());
                     for (size_t i = start; i < end; i++) {
                         const uint32_t v = drawData.faceIndices[i];
-                        if ((v < drawData.worldIndices.size()) && (drawData.worldIndices[v] < drawData.vrSkyTransforms.size())) {
+                        if ((v >= drawData.worldIndices.size()) || (drawData.worldIndices[v] >= sky.size())) {
+                            continue;
+                        }
+
+                        const uint16_t t = drawData.worldIndices[v];
+                        if (seenDepth) {
                             // A transform the world uses too stays with the world.
-                            drawData.vrSkyTransforms[drawData.worldIndices[v]] = seenDepth ? 0 : 1;
-                            anySky = true;
+                            sky[t] = 0;
+                            continue;
+                        }
+
+                        sky[t] = 1;
+                        const interop::float4x4 &world = drawData.worldTransforms[t];
+                        for (int c = 0; c < 3; c++) {
+                            const float position = drawData.posFloats[v * 3 + 0] * world[0][c] + drawData.posFloats[v * 3 + 1] * world[1][c] +
+                                drawData.posFloats[v * 3 + 2] * world[2][c] + world[3][c] - camera[3][c];
+                            low[c] = std::min(low[c], position);
+                            high[c] = std::max(high[c], position);
                         }
                     }
                 }
             }
         }
 
-        // A game that uses no depth at all has no sky to tell apart.
-        if (!seenDepth) {
-            drawData.vrSkyTransforms.clear();
+        bool around = seenDepth;
+        for (int c = 0; c < 3; c++) {
+            around = around && (low[c] < 0.0f) && (high[c] > 0.0f);
+        }
+
+        // Diagnostics: RT64_VR_LOG_SKY=<period in game frames> prints what was drawn before the depth.
+        static const uint64_t period = (getenv("RT64_VR_LOG_SKY") != nullptr) ? std::max<uint64_t>(1, strtoull(getenv("RT64_VR_LOG_SKY"), nullptr, 10)) : 0;
+        static uint64_t count = 0;
+        if ((period > 0) && ((count++ % period) == 0)) {
+            printf("[vr-sky] game frame %llu: %zu transforms, from %.0f %.0f %.0f to %.0f %.0f %.0f around the camera: %s\n", (unsigned long long)(count - 1),
+                size_t(std::count(sky.begin(), sky.end(), 1)), low[0], low[1], low[2], high[0], high[1], high[2], around ? "sky" : "no sky");
+            fflush(stdout);
+        }
+
+        if (!around) {
+            sky.clear();
         }
     }
 
@@ -2328,6 +2357,14 @@ namespace RT64 {
                         threadVrForgetRightImages();
                     }
 
+                    if (newWorkload) {
+                        // Held for as long as this workload is drawn.
+                        workload.drawData.vrSkyTransforms.clear();
+                        if (stereo || flatPair) {
+                            threadVrFindSky(workload);
+                        }
+                    }
+
                     if (stereo) {
                         const bool useEyeSlots = vrEyeSlotRing.enabled() && !workloadConfig.raytracingEnabled;
                         if (!useEyeSlots) {
@@ -2474,7 +2511,6 @@ namespace RT64 {
                             right.target = std::make_unique<RenderTarget>(interpolationTargetKey.address, Framebuffer::Type::Color, RenderMultisampling(), ext.sharedResources->renderTargetManager.usesHDR);
                         }
 
-                        threadVrFindSky(workload);
                         for (uint32_t eye = 0; eye < 2; eye++) {
                             vrEye = int32_t(eye);
                             threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, 1.0f, 0.0f, deltaTimeMs,
@@ -2483,7 +2519,6 @@ namespace RT64 {
                         }
 
                         vrEye = -1;
-                        workload.drawData.vrSkyTransforms.clear();
                         right.drawn = true;
                         vrManagerLocked = false;
                         threadAdvanceWorkloadId(workload.workloadId);

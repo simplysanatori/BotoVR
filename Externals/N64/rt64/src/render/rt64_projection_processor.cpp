@@ -182,12 +182,22 @@ namespace RT64 {
                 vrHost->eyeCameraGroup(drawData.transformGroups[cameraGroupIndex].matrixId);
                 vrHost->eyeCamera(uint32_t(p.vrEye), gameView, gameProj, eyeView, eyeProj);
                 if (!drawData.vrSkyTransforms.empty() && !drawData.vrSkyOffsetValid && (eyeProj[0] != 0.0f)) {
-                    // What takes the eye's own offset out again, in the world's space.
-                    const hlslpp::float4x4 gameCamera = hlslpp::inverse(viewMatrix);
+                    // From the game's camera to the eye, in the world's space. A panel's eyes are
+                    // beside the camera by their projection only.
+                    const interop::float4x4 gameCamera = hlslpp::inverse(hlslpp::float4x4(viewMatrix));
+                    interop::float4x4 eyeCamera;
+                    for (int r = 0; r < 4; r++) {
+                        for (int c = 0; c < 4; c++) {
+                            eyeCamera[r][c] = eyeView[r * 4 + c];
+                        }
+                    }
+
+                    eyeCamera = hlslpp::inverse(hlslpp::float4x4(eyeCamera));
                     const float offset = (gameProj[12] - eyeProj[12]) / eyeProj[0];
-                    drawData.vrSkyOffset[0] = offset * float(gameCamera[0][0]);
-                    drawData.vrSkyOffset[1] = offset * float(gameCamera[0][1]);
-                    drawData.vrSkyOffset[2] = offset * float(gameCamera[0][2]);
+                    for (int c = 0; c < 3; c++) {
+                        drawData.vrSkyOffset[c] = eyeCamera[3][c] - gameCamera[3][c] + offset * gameCamera[0][c];
+                    }
+
                     drawData.vrSkyOffsetValid = true;
                 }
 

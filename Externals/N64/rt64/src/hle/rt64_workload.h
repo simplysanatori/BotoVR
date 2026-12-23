@@ -61,8 +61,8 @@ namespace RT64 {
         float vrBillboardGameViewpoint[3] = {};
         // Diagnostics: the game camera's back axis (RT64_VR_LOG_BILLBOARDS).
         float vrBillboardGameBack[3] = {};
-        // A pair for a panel (VrFrame::flatPair): the world transforms of the sky (empty: none), and
-        // how far they move with the eye so that it stays the farthest thing.
+        // Eye passes and a pair for a panel: the world transforms of the sky (empty: none), and how
+        // far they move with the eye so that it stays the farthest thing.
         std::vector<uint8_t> vrSkyTransforms;
         bool vrSkyOffsetValid = false;
         float vrSkyOffset[3] = {};
