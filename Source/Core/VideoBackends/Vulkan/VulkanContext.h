@@ -160,8 +160,9 @@ public:
   bool SupportsFrameGen() const { return m_frame_gen_enabled; }
   // The device was made for it (SupportsFrameGen: and the GPU has what it needs).
   bool AskedForFrameGen() const { return m_frame_gen_asked; }
-  // N64 games: RT64 draws them on this device. The features it was made with that RT64 needs, or null
-  // when the GPU lacks one. They are on whatever the game, because a device made for VR is kept.
+  // N64 games: RT64 draws them on this device. The features it was made with that RT64 needs, or
+  // null when the GPU lacks one. They are on whatever the game, because a device made for VR is
+  // kept.
   const VkPhysicalDeviceFeatures2* GetN64Features() const
   {
     return m_n64_enabled ? &m_n64_features : nullptr;

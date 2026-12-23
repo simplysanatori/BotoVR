@@ -13,8 +13,8 @@
 
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 
-#include "Present.h"
 #include "Core/HW/SystemTimers.h"
+#include "Present.h"
 #include "VideoCommon/AbstractGfx.h"
 #include "VideoCommon/FrameDumper.h"
 #include "VideoCommon/FramebufferManager.h"
@@ -339,9 +339,9 @@ void Presenter::ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTe
 {
   // The emulated clock stands still for these games.
   const TimePoint now = Clock::now();
-  const u64 ticks = static_cast<u64>(
-      std::chrono::duration<double>(now.time_since_epoch()).count() *
-      Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond());
+  const u64 ticks =
+      static_cast<u64>(std::chrono::duration<double>(now.time_since_epoch()).count() *
+                       Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond());
 
   const bool is_new = picture != nullptr;
   m_shows_n64 = true;

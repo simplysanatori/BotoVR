@@ -1715,9 +1715,11 @@ void OpenXRManager::FrameThreadLoop()
       // Background: Chroma Key, under the screen (never under Immersive's picture).
       if (!have_frame || last_frame.is_quad || last_frame.is_stereo_quad)
         backdrop = m_ui->BuildBackdrop(m_view_space);
-      const std::size_t game_layers =
-          (!have_frame ? 0 : last_frame.is_stereo_quad ? 2 : 1) + (backdrop ? 1 : 0) +
-          (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE ? 1 : 0);
+      const std::size_t game_layers = (!have_frame               ? 0 :
+                                       last_frame.is_stereo_quad ? 2 :
+                                                                   1) +
+                                      (backdrop ? 1 : 0) +
+                                      (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE ? 1 : 0);
       m_ui->BuildLayers(m_reference_space, game_layers, &ui_layers);
     }
 

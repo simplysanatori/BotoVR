@@ -469,8 +469,8 @@ public:
   // The eyes in the game camera's space, from the last LocateViews (video thread).
   auto GetEyeRigs(float units_per_meter) const { return ComputeEyeRigs(units_per_meter, true); }
   // The HUD of an N64 game, over the eyes' images: from the next PublishFrame on, at
-  // GetVirtualScreenPose. `pixels` is its image's size, `size` its own in metres. No swapchain: none.
-  // Video thread.
+  // GetVirtualScreenPose. `pixels` is its image's size, `size` its own in metres. No swapchain:
+  // none. Video thread.
   void SetHudPanel(XrSwapchain swapchain, XrExtent2Di pixels = {}, XrExtent2Df size = {});
   XrCompositionLayerQuad* GetHudPanel()
   {

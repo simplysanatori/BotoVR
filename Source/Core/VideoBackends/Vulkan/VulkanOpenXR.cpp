@@ -47,9 +47,9 @@
 #include "VideoBackends/Vulkan/VulkanContext.h"
 #include "VideoBackends/Vulkan/VulkanOverlay.h"
 #include "VideoCommon/AbstractGfx.h"
+#include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/TextureConfig.h"
 #include "VideoCommon/VideoConfig.h"
-#include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 
@@ -1012,10 +1012,9 @@ bool VulkanOpenXR::CreateHudSwapchain(uint32_t width, uint32_t height)
   uint32_t image_count = 0;
   xrEnumerateSwapchainImages(sc.swapchain, 0, &image_count, nullptr);
   std::vector<XrSwapchainImageVulkanKHR> images(image_count, {XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR});
-  if (image_count == 0 ||
-      XR_FAILED(xrEnumerateSwapchainImages(
-          sc.swapchain, image_count, &image_count,
-          reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()))))
+  if (image_count == 0 || XR_FAILED(xrEnumerateSwapchainImages(
+                              sc.swapchain, image_count, &image_count,
+                              reinterpret_cast<XrSwapchainImageBaseHeader*>(images.data()))))
   {
     return false;
   }
