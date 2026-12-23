@@ -52,7 +52,8 @@ namespace RT64 {
         v[2][2] = -vp[2][3];
         v[3][2] = -vp[3][3];
 
-        p[2][2] = vp[0][2] / v[0][2];
+        // From the whole axis: a camera that looks along one of the world's has zeros in it.
+        p[2][2] = (vp[0][2] * v[0][2] + vp[1][2] * v[1][2] + vp[2][2] * v[2][2]) / (sqr(v[0][2]) + sqr(v[1][2]) + sqr(v[2][2]));
         p[3][2] = vp[3][2] - p[2][2] * v[3][2];
 
         p[0][0] = sqrtf(sqr(vp[0][0]) + sqr(vp[1][0]) + sqr(vp[2][0]));
