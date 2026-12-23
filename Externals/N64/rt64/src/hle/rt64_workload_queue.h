@@ -185,6 +185,12 @@ namespace RT64 {
         bool vrEyeCopierFailed = false;
         bool vrHudSolverFailed = false;
         RenderFramebuffer *vrHudFramebuffer = nullptr;
+        // About as wide as the HUD is drawn, whatever the size of the eyes.
+        static constexpr uint32_t VrHudWidth = 1280;
+        // Pixels of vrHudTarget for one of the game's, and the part of it that is the game's frame.
+        uint32_t vrHudScale = 1;
+        uint32_t vrHudFrameWidth = 0;
+        uint32_t vrHudFrameHeight = 0;
         uint32_t vrHudWidth = 0;
         uint32_t vrHudHeight = 0;
         // The left eye's pass also draws the HUD (into vrHudTarget, solved into vrHudFramebuffer).

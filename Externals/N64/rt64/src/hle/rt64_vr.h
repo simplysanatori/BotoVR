@@ -204,7 +204,8 @@ namespace RT64 {
         // Workload thread, eye passes (or a Hud frame), a display frame that consumed a new game frame. The HUD (the
         // workload's `hudCalls` 2D draws, which the eye passes leave out) is rendered over black
         // and over white and solved into the returned framebuffer: an R8G8B8A8_UNORM colour
-        // attachment in COLOR_WRITE (left there), the size of the eye image. Null skips the HUD.
+        // attachment in COLOR_WRITE (left there), of any size: 1280x960 is most games' own pixels
+        // four times. Null skips the HUD.
         // Legacy hosts receive hudRecorded after GPU completion. Slot-aware hosts receive it
         // after submission, and record diagnostic copies via recordHud for retirement in eyeDone.
         virtual RenderFramebuffer *hudAcquire(uint32_t hudCalls, uint64_t hudSignature, uint32_t *width, uint32_t *height) = 0;

@@ -691,10 +691,15 @@ namespace RT64 {
                     }
 
 #               if RT64_VR
-                    // The HUD images are half the main color image's size (a quad of about 40
-                    // degrees needs no more), with a depth target of their own.
+                    // The HUD images have a whole number of pixels for each of the game's, the same
+                    // both ways: 2D that keeps the game's own pixels loses rows of its texture
+                    // otherwise (RasterPS), as in an eye's size. With a depth target of their own.
                     if (vrHudInPass() && (colorTarget != nullptr) && (fbPair.colorImage.address == vrInfo.mainColorAddress)) {
-                        const uint32_t hudWidth = (targetWidth + 1) / 2, hudHeight = (targetHeight + 1) / 2;
+                        const uint32_t frameHeight = (workload.viFbSize[1] > 0) ? uint32_t(workload.viFbSize[1]) : nativeColorHeight;
+                        vrHudScale = std::max((VrHudWidth + nativeColorWidth / 2) / nativeColorWidth, 1U);
+                        vrHudFrameWidth = nativeColorWidth * vrHudScale;
+                        vrHudFrameHeight = frameHeight * vrHudScale;
+                        const uint32_t hudWidth = vrHudFrameWidth, hudHeight = std::max(frameHeight, nativeColorHeight) * vrHudScale;
                         for (uint32_t h = 0; h < 2; h++) {
                             if (vrHudTarget[h]->resize(ext.workloadGraphicsWorker, hudWidth, hudHeight)) {
                                 resizedTargets.emplace(vrHudTarget[h].get());
@@ -838,7 +843,7 @@ namespace RT64 {
                             FramebufferRenderer::DrawParams hudParams = drawParams;
                             hudParams.vrEyePass = false;
                             hudParams.fbStorage = &hudStorage;
-                            hudParams.resolutionScale = drawParams.resolutionScale * 0.5f;
+                            hudParams.resolutionScale = float(vrHudScale);
                             hudParams.targetWidth = vrHudTarget[h]->width;
                             hudParams.targetHeight = vrHudTarget[h]->height;
                             hudParams.horizontalMisalignment = 0.0f;
@@ -1156,7 +1161,7 @@ namespace RT64 {
                 };
                 ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, reads, uint32_t(std::size(reads)));
                 vrHost->beginHud(ext.workloadGraphicsWorker->commandList.get());
-                vrHudSolver->record(ext.workloadGraphicsWorker->commandList.get(), black, white, std::min(vrFrame.eyeWidth, vrHudTarget[0]->width), std::min(vrFrame.eyeHeight, vrHudTarget[0]->height),
+                vrHudSolver->record(ext.workloadGraphicsWorker->commandList.get(), black, white, vrHudFrameWidth, vrHudFrameHeight,
                     vrHudFramebuffer, vrHudWidth, vrHudHeight);
                 vrHost->endHud(ext.workloadGraphicsWorker->commandList.get());
                 if (vrActiveSlot != nullptr) {

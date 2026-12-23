@@ -33,6 +33,9 @@ constexpr uint32_t DP_STATUS_FREEZE = 0x02;
 /* A picture stays as it is until the third one after it, and the next is drawn before it is handed
  * over: four sets. */
 constexpr size_t SETS = 4;
+/* The HUD: four pixels each way for one of a 320x240 game's. */
+constexpr uint32_t HUD_WIDTH = 1280;
+constexpr uint32_t HUD_HEIGHT = 960;
 
 struct Image
 {
@@ -114,7 +117,7 @@ public:
       if (m_stereo)
       {
         Prepare(m_eyes, m_old_eyes, view.width, view.height);
-        if (Prepare(m_hud, m_old_hud, view.width, view.height))
+        if (Prepare(m_hud, m_old_hud, HUD_WIDTH, HUD_HEIGHT))
           m_hud_sent = false;
         m_eyes_drawn = 0;
         m_hud_drawn = false;
