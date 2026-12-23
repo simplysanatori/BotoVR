@@ -64,6 +64,8 @@ public:
   VRSettingsPage(QWidget* parent, QBoxLayout* layout, Config::Layer* layer = nullptr,
                  Config::Layer* global_layer = nullptr);
 
+  // Before the rows: those that do nothing in an N64 game are left out.
+  void SetN64() { m_n64 = true; }
   void AddDisplay();
   QGridLayout* AddScreen();
   void AddImmersive();
@@ -91,6 +93,7 @@ public:
                                 const Config::Info<T>& setting,
                                 const std::vector<std::pair<QString, T>>& options)
   {
+    displays = LeaveOut(displays, setting.GetLocation());
     auto* choice = Prepare(new ConfigChoiceMap<T>(options, setting, m_layer, m_global_layer));
     AddRow(layout, displays, MakeLabel(setting.GetLocation()), choice);
     return choice;
@@ -149,6 +152,7 @@ public:
 private:
   bool eventFilter(QObject* object, QEvent* event) override;
 
+  unsigned LeaveOut(unsigned displays, const Config::Location& location) const;
   Display GetDisplay() const;
   void OnDisplayChosen();
   void OnFlatToggled(bool flat);
@@ -158,6 +162,7 @@ private:
   QBoxLayout* m_layout;
   Config::Layer* m_layer;
   Config::Layer* m_global_layer;
+  bool m_n64 = false;
   // What Flat goes back to: Immersive Mode's last choice on this page.
   OpenXRPresentationMode m_headset_display;
   std::vector<std::pair<unsigned, QWidget*>> m_widgets;

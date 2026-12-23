@@ -47,6 +47,10 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
   {
     // The others are for the GameCube's and the Wii's hardware and code.
     AddWrappedPane(info, tr("Info"));
+    const u16 n64_revision = game.GetRevision();
+    AddPane(new VRConfigWidget(game.GetGameID(),
+                               n64_revision ? std::optional<u16>(n64_revision) : std::nullopt, true),
+            tr("VR Config"));
     OnDoneCreatingPanes();
     return;
   }

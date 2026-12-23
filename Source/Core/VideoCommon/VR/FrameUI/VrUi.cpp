@@ -1677,6 +1677,7 @@ void VrUi::RefreshMenuState()
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
+  settings.n64 = Core::System::GetInstance().IsN64();
   // A mapping window is another place to change them.
   const u32 mappings = Pad::GetConfig()->GetChanges() + Wiimote::GetConfig()->GetChanges();
   if (std::exchange(m_mappings_seen, mappings) != mappings)

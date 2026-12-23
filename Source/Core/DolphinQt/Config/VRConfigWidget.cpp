@@ -291,7 +291,8 @@ bool HasTab(const QTabWidget* tab, const QString& name)
 }
 }  // namespace
 
-VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision, QWidget* parent)
+VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision, bool n64,
+                               QWidget* parent)
     : QWidget(parent), m_game_id(std::move(game_id)), m_revision(revision),
       m_global_layer(std::make_unique<Config::Layer>(
           std::make_unique<VRGameConfigLayerLoader>(m_game_id, m_revision, true)))
@@ -299,7 +300,7 @@ VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision,
   auto loader = std::make_unique<VRGameConfigLayerLoader>(m_game_id, m_revision, false);
   m_is_file_changed = [loader = loader.get()] { return loader->IsFileChanged(); };
   m_layer = std::make_unique<Config::Layer>(std::move(loader));
-  CreateWidgets();
+  CreateWidgets(n64);
   m_saved_layer_state = GetLayerState();
 
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, [this] { SaveSettings(); });
@@ -316,18 +317,22 @@ VRConfigWidget::~VRConfigWidget()
     SConfig::GetInstance().ReloadGameVRConfigOverrides();
 }
 
-void VRConfigWidget::CreateWidgets()
+void VRConfigWidget::CreateWidgets(bool n64)
 {
   Config::Layer* const layer = m_layer.get();
 
   auto* settings_page = new QWidget;
   auto* page = new VRSettingsPage(this, new QVBoxLayout(settings_page), layer,
                                   m_global_layer.get());
+  if (n64)
+    page->SetN64();
   page->AddDisplay();
   page->AddScreen();
   page->AddImmersive();
   page->AddHeadset();
-  page->AddAdvanced();
+  // For the GameCube's graphics.
+  if (!n64)
+    page->AddAdvanced();
 
   // Immersive VR only changes these two options' defaults (see GetVRExactScreenDepth): when
   // neither this game's own file nor GFX.ini sets one, show the Immersive default. The options
@@ -335,7 +340,7 @@ void VRConfigWidget::CreateWidgets()
   const auto update_immersive_screen_options = [layer, page] {
     const bool immersive_vr =
         page->Read(Config::GFX_VR_PRESENTATION_MODE) == OpenXRPresentationMode::Immersive;
-    if (!immersive_vr)
+    if (!immersive_vr || !page->m_exact_screen_depth)
       return;
     // A bundled profile's value does not count in Immersive VR (ApplyGameVRConfigOverrides
     // skips it there); only this game's own file and GFX.ini do.
