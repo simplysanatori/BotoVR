@@ -894,6 +894,13 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   }
 #endif
 
+  // N64 games (RT64). The last one is only a gain on tiled GPUs.
+  AddExtension(VK_KHR_MAINTENANCE_3_EXTENSION_NAME, false);
+  AddExtension(VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME, false);
+  AddExtension(VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME, false);
+  AddExtension(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME, false);
+  AddExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME, false);
+
   if (!DriverDetails::HasBug(DriverDetails::BUG_BROKEN_DEPTH_CLAMP_CONTROL))
   {
     // Unrestricted depth range is one of the few extensions that changes the behavior
@@ -1158,6 +1165,51 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     WARN_LOG_FMT(VIDEO, "Frame Generation: this GPU lacks VK_EXT_robustness2 or float16.");
   }
 #endif
+  // N64 games: what RT64's shaders and pipelines can't do without.
+  VkPhysicalDeviceDescriptorIndexingFeatures descriptor_indexing_features = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES};
+  VkPhysicalDeviceScalarBlockLayoutFeatures scalar_layout_features = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES};
+  bool use_n64 = false;
+  if (m_device_info.apiVersion >= VK_API_VERSION_1_1 && vkGetPhysicalDeviceFeatures2 &&
+      Common::Contains(m_device_extensions, VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) &&
+      Common::Contains(m_device_extensions, VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME) &&
+      Common::Contains(m_device_extensions, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME))
+  {
+    VkPhysicalDeviceDescriptorIndexingFeatures indexing = descriptor_indexing_features;
+    VkPhysicalDeviceScalarBlockLayoutFeatures layout = scalar_layout_features;
+    VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+    query.pNext = &indexing;
+    indexing.pNext = &layout;
+    vkGetPhysicalDeviceFeatures2(m_physical_device, &query);
+    use_n64 = indexing.shaderSampledImageArrayNonUniformIndexing &&
+              indexing.descriptorBindingSampledImageUpdateAfterBind &&
+              indexing.descriptorBindingPartiallyBound &&
+              indexing.descriptorBindingVariableDescriptorCount &&
+              indexing.runtimeDescriptorArray && layout.scalarBlockLayout &&
+              device_features.shaderClipDistance && device_features.depthClamp &&
+              device_features.dualSrcBlend;
+    if (use_n64)
+    {
+      descriptor_indexing_features.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+      descriptor_indexing_features.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+      descriptor_indexing_features.descriptorBindingPartiallyBound = VK_TRUE;
+      descriptor_indexing_features.descriptorBindingVariableDescriptorCount = VK_TRUE;
+      descriptor_indexing_features.runtimeDescriptorArray = VK_TRUE;
+      scalar_layout_features.scalarBlockLayout = VK_TRUE;
+      // Only its debug shaders declare it.
+      if (query.features.shaderStorageImageExtendedFormats)
+        device_features.shaderStorageImageExtendedFormats = VK_TRUE;
+
+      m_n64_descriptor_indexing = descriptor_indexing_features;
+      m_n64_scalar_layout = scalar_layout_features;
+      m_n64_features = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &m_n64_descriptor_indexing,
+                        device_features};
+      m_n64_descriptor_indexing.pNext = &m_n64_scalar_layout;
+      m_n64_enabled = true;
+    }
+  }
+  INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run N64 games.", use_n64 ? "" : "not");
   if (use_fragment_density_map)
   {
     fdm_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT;
@@ -1167,7 +1219,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
         m_device_info.fragmentDensityMapNonSubsampled ? VK_TRUE : VK_FALSE;
   }
   if (use_multiview || use_timeline_semaphore || use_fragment_density_map || use_device_fault ||
-      use_address_binding || use_frame_gen || use_fragment_shading_rate)
+      use_address_binding || use_frame_gen || use_fragment_shading_rate || use_n64)
   {
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.features = device_features;
@@ -1227,6 +1279,11 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       InsertIntoChain(&features2, &robustness2_features);
       m_frame_gen_enabled = true;
       INFO_LOG_FMT(VIDEO, "Vulkan: Enabling the features of Frame Generation.");
+    }
+    if (use_n64)
+    {
+      InsertIntoChain(&features2, &descriptor_indexing_features);
+      InsertIntoChain(&features2, &scalar_layout_features);
     }
     if (use_address_binding)
     {

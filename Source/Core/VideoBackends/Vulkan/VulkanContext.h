@@ -160,6 +160,13 @@ public:
   bool SupportsFrameGen() const { return m_frame_gen_enabled; }
   // The device was made for it (SupportsFrameGen: and the GPU has what it needs).
   bool AskedForFrameGen() const { return m_frame_gen_asked; }
+  // N64 games: RT64 draws them on this device. The features it was made with that RT64 needs, or null
+  // when the GPU lacks one. They are on whatever the game, because a device made for VR is kept.
+  const VkPhysicalDeviceFeatures2* GetN64Features() const
+  {
+    return m_n64_enabled ? &m_n64_features : nullptr;
+  }
+  const std::vector<std::string>& GetDeviceExtensions() const { return m_device_extensions; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
   bool SupportsNonSubsampledFragmentDensityMap() const { return m_fdm_non_subsampled_enabled; }
@@ -279,6 +286,10 @@ private:
   bool m_fragment_density_map_enabled = false;
   bool m_frame_gen_enabled = false;
   bool m_frame_gen_asked = false;
+  bool m_n64_enabled = false;
+  VkPhysicalDeviceFeatures2 m_n64_features = {};
+  VkPhysicalDeviceDescriptorIndexingFeatures m_n64_descriptor_indexing = {};
+  VkPhysicalDeviceScalarBlockLayoutFeatures m_n64_scalar_layout = {};
   bool m_fdm_non_subsampled_enabled = false;
   bool m_want_shading_rate_foveation = false;
   bool m_device_fault_enabled = false;
