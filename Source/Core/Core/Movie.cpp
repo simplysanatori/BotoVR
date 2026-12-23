@@ -449,6 +449,13 @@ bool MovieManager::BeginRecordingInput(const ControllerTypeArray& controllers,
       (controllers == ControllerTypeArray{} && wiimotes == WiimoteEnabledArray{}))
     return false;
 
+  if (m_system.IsN64() && Core::IsRunningOrStarting(m_system))
+  {
+    Core::DisplayMessage(
+        Common::GetStringT("Input cannot be recorded or played back in N64 games."), 4000);
+    return false;
+  }
+
   Core::DisplayMessage("Starting movie recording", 2000);
 
   Core::CPUThreadGuard cpu_thread_guard{m_system};
