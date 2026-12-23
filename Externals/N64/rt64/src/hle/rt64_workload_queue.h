@@ -126,6 +126,7 @@ namespace RT64 {
         bool vrManagerLocked = false;
         void threadVrForgetRightImages();
         void threadVrFindSky(Workload &workload) const;
+        float threadVrNearDistance(const Workload &workload) const;
         // Null when there is none for what the framebuffer holds.
         RenderTarget *vrRightImage(const RenderTargetKey &key);
         VrEyeStats vrLastEyeStats;

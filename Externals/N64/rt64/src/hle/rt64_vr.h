@@ -72,6 +72,9 @@ namespace RT64 {
         // primary camera group. The host's camera smoothing keeps a history of these.
         bool cameraViewValid = false;
         float cameraView[16] = {};
+        // With flatPair: how far from the camera the nearest things are that cover a twentieth of
+        // the frame, in the game's units. 0 without a 3D scene.
+        float nearDistance = 0.0f;
     };
 
     // One eye pass, for the host's frame statistics.

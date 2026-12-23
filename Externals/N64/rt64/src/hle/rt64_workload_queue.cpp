@@ -5,7 +5,9 @@
 #include "rt64_workload_queue.h"
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
+#include <cmath>
 
 #include "common/rt64_thread.h"
 
@@ -1332,6 +1334,127 @@ namespace RT64 {
         }
     }
 
+    float WorkloadQueue::threadVrNearDistance(const Workload &workload) const {
+        // The scene drawn into a few cells with a depth buffer of their own, so that what is hidden
+        // doesn't count. Only what tests and writes depth: no skies, glows or HUDs. A scene drawn
+        // without depth, such as a planet on its own, is taken as it is.
+        constexpr int Columns = 32;
+        constexpr int Rows = 24;
+        const DrawData &drawData = workload.drawData;
+        std::array<std::array<float, Columns * Rows>, 2> grids;
+        grids[0].fill(FLT_MAX);
+        grids[1].fill(FLT_MAX);
+        uint32_t groups[2] = {};
+        if (vrInfo.cameraFromGroup) {
+            vrHost->cameraGroups(groups[0], groups[1]);
+        }
+
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                if (!ProjectionProcessor::isVrCamera(workload, fbPair, proj, vrInfo.mainColorAddress, groups)) {
+                    continue;
+                }
+
+                // Some games scale the whole matrix, and w with it.
+                const float scale = std::fabs(float(drawData.projTransforms[proj.transformsIndex][2][3]));
+                if (scale <= 0.0f) {
+                    continue;
+                }
+
+                for (uint32_t d = 0; d < proj.gameCallCount; d++) {
+                    const GameCall &call = proj.gameCalls[d];
+                    const bool depth = call.callDesc.otherMode.zCmp() && call.callDesc.otherMode.zUpd();
+                    std::array<float, Columns * Rows> &cells = grids[depth ? 0 : 1];
+
+                    // Front culling has its corners swapped already (RSP::drawIndexedTri).
+                    const bool culled = (call.callDesc.geometryMode & call.callDesc.cullBothMask) != 0;
+                    const size_t start = call.meshDesc.faceIndicesStart;
+                    const size_t end = std::min(start + call.callDesc.triangleCount * 3, drawData.faceIndices.size());
+                    for (size_t i = start; i + 2 < end; i += 3) {
+                        float v[3][4];
+                        bool valid = true;
+                        for (int c = 0; c < 3; c++) {
+                            const uint32_t index = drawData.faceIndices[i + c];
+                            valid = valid && (index < drawData.posTransformed.size());
+                            for (int e = 0; valid && (e < 4); e++) {
+                                v[c][e] = drawData.posTransformed[index][e];
+                            }
+                        }
+
+                        if (!valid) {
+                            continue;
+                        }
+
+                        // In homogeneous coordinates, so that a corner behind the camera needs no clipping.
+                        const auto edge = [&v](int a, int b, float out[3]) {
+                            out[0] = v[a][1] * v[b][3] - v[a][3] * v[b][1];
+                            out[1] = v[a][3] * v[b][0] - v[a][0] * v[b][3];
+                            out[2] = v[a][0] * v[b][1] - v[a][1] * v[b][0];
+                        };
+
+                        float edges[3][3];
+                        edge(1, 2, edges[0]);
+                        edge(2, 0, edges[1]);
+                        edge(0, 1, edges[2]);
+                        const float det = v[0][0] * edges[0][0] + v[0][1] * edges[0][1] + v[0][3] * edges[0][2];
+                        if ((det == 0.0f) || (culled && (det < 0.0f))) {
+                            continue;
+                        }
+
+                        int left = 0, right = Columns - 1, top = 0, bottom = Rows - 1;
+                        if ((v[0][3] > 0.0f) && (v[1][3] > 0.0f) && (v[2][3] > 0.0f)) {
+                            const auto range = [&v](int c) {
+                                return std::minmax({ v[0][c] / v[0][3], v[1][c] / v[1][3], v[2][c] / v[2][3] });
+                            };
+
+                            const auto [xLow, xHigh] = range(0);
+                            const auto [yLow, yHigh] = range(1);
+                            left = std::max(left, int(std::max(xLow + 1.0f, 0.0f) * 0.5f * Columns));
+                            right = std::min(right, int(std::clamp(xHigh + 1.0f, -1.0f, 2.0f) * 0.5f * Columns));
+                            top = std::max(top, int(std::max(yLow + 1.0f, 0.0f) * 0.5f * Rows));
+                            bottom = std::min(bottom, int(std::clamp(yHigh + 1.0f, -1.0f, 2.0f) * 0.5f * Rows));
+                        }
+
+                        for (int row = top; row <= bottom; row++) {
+                            const float y = (row + 0.5f) * 2.0f / Rows - 1.0f;
+                            for (int column = left; column <= right; column++) {
+                                const float x = (column + 0.5f) * 2.0f / Columns - 1.0f;
+                                float sum = 0.0f;
+                                float z = 0.0f;
+                                bool inside = true;
+                                for (int c = 0; c < 3 && inside; c++) {
+                                    const float weight = (edges[c][0] * x + edges[c][1] * y + edges[c][2]) / det;
+                                    inside = weight >= 0.0f;
+                                    sum += weight;
+                                    z += weight * v[c][2];
+                                }
+
+                                if (inside && (sum > 0.0f) && (z >= -1.0f)) {
+                                    float &cell = cells[row * Columns + column];
+                                    cell = std::min(cell, 1.0f / (sum * scale));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for (std::array<float, Columns * Rows> &cells : grids) {
+            const size_t covered = std::count_if(cells.begin(), cells.end(), [](float cell) { return cell < FLT_MAX; });
+            if (covered >= 8) {
+                // A few things in an empty sky are all there is to look at.
+                const auto nearest = cells.begin() + std::min(cells.size() / 20, covered / 5);
+                std::nth_element(cells.begin(), nearest, cells.end());
+                return *nearest;
+            }
+        }
+
+        return 0.0f;
+    }
+
     RenderTarget *WorkloadQueue::vrRightImage(const RenderTargetKey &key) {
         const auto it = vrRightImages.find(key.hash());
         return ((it != vrRightImages.end()) && it->second.drawn && !it->second.target->isEmpty()) ? it->second.target.get() : nullptr;
@@ -2343,6 +2466,7 @@ namespace RT64 {
                     vrInfo.viWidth = workload.viFbSize[0];
                     vrInfo.viHeight = workload.viFbSize[1];
                     threadVrClassifyCamera(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
+                    vrInfo.nearDistance = vrFrame.flatPair ? threadVrNearDistance(workload) : 0.0f;
                     vrHost->workloadArrived(vrInfo);
                     heldCursor = cursor;
                 }

@@ -185,7 +185,8 @@ private:
     /* Eyes 64 mm apart before a screen 2 m wide. */
     view->screen_shift[0] = -0.032f;
     view->screen_shift[1] = 0.032f;
-    view->screen_distance = 5.0f;
+    static const char* const ratio = std::getenv("SCREEN_DISTANCE");
+    view->screen_distance = ratio ? float(std::atof(ratio)) : 2.0f;
     view->units_per_metre = 100.0f;
     const float turn = m_head[3] * 3.14159265f / 180.0f;
     for (int i = 0; i < 2; ++i)
