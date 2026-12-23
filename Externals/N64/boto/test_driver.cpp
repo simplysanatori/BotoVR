@@ -11,6 +11,7 @@
  *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye)
  *   --keep F:PATH   the picture after frame F of game N goes to PATHN_0.png, PATHN_1.png and
  *                   PATHN_hud.png
+ *   --old-gpu       --video, but the device has none of the features RT64 needs
  *   --expect-end    the games have to end by themselves, with a text */
 
 #include <algorithm>
@@ -96,7 +97,7 @@ int main(int argc, char** argv)
   std::vector<std::string> games;
   std::vector<Press> presses;
   std::string saves, wav;
-  bool expect_end = false, video = false, stereo = false;
+  bool expect_end = false, video = false, stereo = false, old_gpu = false;
   std::vector<std::pair<int, std::string>> keep;
   for (int i = 1; i < argc; ++i)
   {
@@ -110,6 +111,8 @@ int main(int argc, char** argv)
       expect_end = true;
     else if (arg == "--video")
       video = true;
+    else if (arg == "--old-gpu")
+      video = old_gpu = true;
     else if (arg == "--stereo")
       video = stereo = true;
     else if (arg == "--keep" && more)
@@ -196,7 +199,12 @@ int main(int argc, char** argv)
     char error[512] = "";
     if (vulkan)
       vulkan->Start();
-    BotoN64* n64 = boto_n64_open(&host, vulkan ? vulkan->Vulkan() : nullptr,
+    BotoN64Vulkan device{};
+    if (vulkan)
+      device = *vulkan->Vulkan();
+    if (old_gpu)
+      device.features = nullptr;
+    BotoN64* n64 = boto_n64_open(&host, vulkan ? &device : nullptr,
                                  vulkan ? vulkan->Video() : nullptr, rom.data(), rom.size(), save_dir.c_str(),
                                  error, sizeof(error));
     std::string why = error;
