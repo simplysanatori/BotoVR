@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "api/callbacks.h"
+#include "boto_core.h"
 #include "api/debugger.h"
 #include "api/m64p_types.h"
 #include "device/r4300/r4300_core.h"
@@ -237,7 +238,8 @@ void cached_interp_NOTCOMPILED(void)
 #endif
 
     if (mem == NULL) {
-        DebugMessage(M64MSG_ERROR, "not compiled exception");
+        /* Boto VR: upstream runs this same instruction again for ever */
+        boto_core_crashed("not compiled exception");
     }
     else {
         r4300->cached_interp.recompile_block(r4300, mem, r4300->cached_interp.blocks[*r4300_pc(r4300) >> 12], *r4300_pc(r4300));

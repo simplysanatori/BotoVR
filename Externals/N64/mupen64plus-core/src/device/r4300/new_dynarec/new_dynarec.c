@@ -42,6 +42,7 @@
 #include "new_dynarec.h"
 #include "api/m64p_types.h"
 #include "api/callbacks.h"
+#include "boto_core.h"
 #include "main/main.h"
 #include "main/rom.h"
 #include "device/memory/memory.h"
@@ -502,7 +503,7 @@ static uint64_t get_const(struct regstat *cur,signed char reg)
     }
   }
   DebugMessage(M64MSG_ERROR, "Unknown constant in r%d",reg);
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 
 // Least soon needed registers
@@ -4835,7 +4836,7 @@ static void do_ccstub(int n)
       }
       emit_writeword(r,(intptr_t)&g_dev.r4300.new_dynarec_hot_state.pcaddr);
     }
-    else {DebugMessage(M64MSG_ERROR, "Unknown branch type in do_ccstub");exit(1);}
+    else {DebugMessage(M64MSG_ERROR, "Unknown branch type in do_ccstub");boto_core_crashed("recompiler");}
   }
   // Update cycle count
   assert(branch_regs[i].regmap[HOST_CCREG]==CCREG||branch_regs[i].regmap[HOST_CCREG]==-1);
@@ -6217,7 +6218,7 @@ static void shiftimm_assemble(int i,struct regstat *i_regs)
 void shift_assemble(int i,struct regstat *i_regs)
 {
   DebugMessage(M64MSG_ERROR, "Need shift_assemble for this architecture.");
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 #endif
 
@@ -6398,7 +6399,7 @@ static void load_assemble(int i,struct regstat *i_regs)
 static void loadlr_assemble(int i,struct regstat *i_regs)
 {
   DebugMessage(M64MSG_ERROR, "Need loadlr_assemble for this architecture.");
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 #endif
 
@@ -7003,7 +7004,7 @@ static void c1ls_assemble(int i,struct regstat *i_regs)
 void multdiv_assemble(int i,struct regstat *i_regs)
 {
   DebugMessage(M64MSG_ERROR, "Need multdiv_assemble for this architecture.");
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 #endif
 
@@ -7033,7 +7034,7 @@ static void mov_assemble(int i,struct regstat *i_regs)
 void fconv_assemble(int i,struct regstat *i_regs)
 {
   DebugMessage(M64MSG_ERROR, "Need fconv_assemble for this architecture.");
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 #endif
 
@@ -7041,7 +7042,7 @@ void fconv_assemble(int i,struct regstat *i_regs)
 static void float_assemble(int i,struct regstat *i_regs)
 {
   DebugMessage(M64MSG_ERROR, "Need float_assemble for this architecture.");
-  exit(1);
+  boto_core_crashed("recompiler");
 }
 #endif
 
@@ -8940,7 +8941,7 @@ static int new_recompile_block_impl(int addr)
   else {
     //DebugMessage(M64MSG_VERBOSE, "Compile at bogus memory address: %x ", (int)addr);
     DebugMessage(M64MSG_ERROR, "Compile at bogus memory address: %x", (int)addr);
-    exit(1);
+    boto_core_crashed("recompiler");
   }
 
   /* Pass 1: disassemble */
@@ -9696,7 +9697,7 @@ static int new_recompile_block_impl(int addr)
         current.uu&=~((1LL<<us1[i])|(1LL<<us2[i]));
         current.u|=1;
         current.uu|=1;
-      } else { DebugMessage(M64MSG_ERROR, "oops, branch at end of block with no delay slot");exit(1); }
+      } else { DebugMessage(M64MSG_ERROR, "oops, branch at end of block with no delay slot");boto_core_crashed("recompiler"); }
     }
     is_ds[i]=ds;
     if(ds) {

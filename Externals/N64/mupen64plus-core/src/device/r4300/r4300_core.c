@@ -29,6 +29,7 @@
 #include "recomp.h"
 
 #include "api/callbacks.h"
+#include "boto_core.h"
 #include "api/debugger.h"
 #include "api/m64p_types.h"
 #ifdef DBG
@@ -155,7 +156,8 @@ void run_r4300(struct r4300_core* r4300)
         init_blocks(&r4300->cached_interp);
 #ifdef NEW_DYNAREC
         new_dynarec_init();
-        new_dyna_start();
+        if (setjmp(boto_core_escape) == 0)
+            new_dyna_start();
         new_dynarec_cleanup();
 #else
         r4300->cached_interp.fin_block = dynarec_fin_block;
@@ -196,7 +198,8 @@ void run_r4300(struct r4300_core* r4300)
 
         r4300->cp0.last_addr = *r4300_pc(r4300);
 
-        run_cached_interpreter(r4300);
+        if (setjmp(boto_core_escape) == 0)
+            run_cached_interpreter(r4300);
 
         free_blocks(&r4300->cached_interp);
     }

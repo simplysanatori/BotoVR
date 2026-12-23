@@ -289,7 +289,7 @@ static void alloc_reg(struct regstat *cur,int i,signed char reg)
       }
     }
   }
-  DebugMessage(M64MSG_ERROR, "This shouldn't happen (alloc_reg)");exit(1);
+  DebugMessage(M64MSG_ERROR, "This shouldn't happen (alloc_reg)");boto_core_crashed("recompiler");
 }
 
 static void alloc_reg64(struct regstat *cur,int i,signed char reg)
@@ -463,7 +463,7 @@ static void alloc_reg64(struct regstat *cur,int i,signed char reg)
       }
     }
   }
-  DebugMessage(M64MSG_ERROR, "This shouldn't happen");exit(1);
+  DebugMessage(M64MSG_ERROR, "This shouldn't happen");boto_core_crashed("recompiler");
 }
 
 // Allocate a temporary register.  This is done without regard to
@@ -586,7 +586,7 @@ static void alloc_reg_temp(struct regstat *cur,int i,signed char reg)
       }
     }
   }
-  DebugMessage(M64MSG_ERROR, "This shouldn't happen");exit(1);
+  DebugMessage(M64MSG_ERROR, "This shouldn't happen");boto_core_crashed("recompiler");
 }
 // Allocate a specific x64 register.
 static void alloc_x64_reg(struct regstat *cur,int i,signed char reg,int hr)
