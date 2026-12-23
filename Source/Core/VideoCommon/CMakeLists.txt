@@ -245,6 +245,10 @@ add_library(videocommon
   VideoState.h
   VR/VRFrameRegion.cpp
   VR/VRFrameRegion.h
+  VR/Layers/DrawRecorder.cpp
+  VR/Layers/DrawRecorder.h
+  VR/Layers/SceneDepth.cpp
+  VR/Layers/SceneDepth.h
   Widescreen.cpp
   Widescreen.h
   XFMemory.cpp

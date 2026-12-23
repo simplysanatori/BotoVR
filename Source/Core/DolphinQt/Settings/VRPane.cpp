@@ -124,6 +124,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Black Frame Insertion"),
         tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(), {tr("3D Depth"), tr("How strong the 3D is.")}},
+      {Config::GFX_VR_LAYER_SEPARATION.GetLocation(),
+       {tr("Layer Separation"), tr("How far apart the layers are. 0 turns it off.")}},
       {Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
        {tr("HUD Depth"), tr("How far in front of or behind the screen the HUD sits.")}},
       {Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
@@ -496,7 +498,8 @@ unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& loc
 {
   if (!m_n64)
     return displays;
-  const std::array<const Config::Location*, 11> gamecube{
+  const std::array<const Config::Location*, 12> gamecube{
+      &Config::GFX_VR_LAYER_SEPARATION.GetLocation(),
       &Config::GFX_VR_VIRTUAL_SCREEN.GetLocation(),
       &Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
       &Config::GFX_VR_WINDOW_PARALLAX.GetLocation(),
@@ -721,6 +724,9 @@ QGridLayout* VRSettingsPage::AddScreen()
       return tr("Off");
     return value > 99.5f ? tr("Natural") : QString::asprintf("%.0f%%", value);
   });
+  NeedsDepth(layout, AddSlider(layout, Screen3D, Config::GFX_VR_LAYER_SEPARATION, 0.0f,
+                               Config::GFX_VR_LAYER_SEPARATION_MAX, 1.0f,
+                               [](float value) { return QString::asprintf("%.0f", value); }));
   NeedsDepth(layout, AddSlider(layout, Screen3D, Config::GFX_VR_SCREEN_HUD_DEPTH,
                                Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
                                Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
@@ -1439,7 +1445,8 @@ void VRPane::ResetSettings()
   // Screen
   reset(Config::GFX_VR_VIRTUAL_SCREEN, Config::GFX_VR_SCREEN_DISTANCE, Config::GFX_VR_SCREEN_SIZE,
         Config::GFX_VR_SCREEN_YAW, Config::GFX_VR_SCREEN_PITCH, Config::GFX_VR_HUD_THICKNESS,
-        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE, Config::GFX_VR_SCREEN_HUD_DEPTH,
+        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE,
+        Config::GFX_VR_LAYER_SEPARATION, Config::GFX_VR_SCREEN_HUD_DEPTH,
         Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_MOTION_CLARITY, Config::GFX_VR_LOCK_SCREEN);
 
   // Immersive

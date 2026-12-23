@@ -228,7 +228,12 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
 #endif
     [[maybe_unused]] const bool screen_hud_draw = std::exchange(vr_screen_hud_draw, false);
 
-    if (m_projection_changed || openxr_mode || screen_hud_depth)
+    const bool scene_depth = !openxr_mode && vr_scene_depth.has_value();
+    if (std::exchange(m_scene_depth_was_on, scene_depth) && !scene_depth)
+      m_projection_changed = true;
+    if (scene_depth)
+      SetSceneDepthConstants();
+    else if (m_projection_changed || openxr_mode || screen_hud_depth)
     {
       m_projection_changed = false;
 
@@ -764,6 +769,22 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
 }
 
 #ifdef ENABLE_VR
+void GeometryShaderManager::SetSceneDepthConstants()
+{
+  const VR::UI::EyeShifts eyes =
+      VR::UI::ScreenEyeShifts(g_ActiveConfig.vr_screen_depth, GetNaturalScreenShift(),
+                              m_window_parallax, g_ActiveConfig.bStereoSwapEyes);
+  const bool ortho = xfmem.projection.type == ProjectionType::Orthographic;
+  const float4 params{eyes.left, eyes.right, VR::Layers::MIN_SHIFT, ortho ? 1.0f : 0.0f};
+  const float4 depth{vr_scene_depth->coeff_z, vr_scene_depth->coeff_w, vr_scene_depth->base,
+                     vr_scene_depth->screen};
+  if (constants.stereoparams == params && constants.depth_params == depth)
+    return;
+  constants.stereoparams = params;
+  constants.depth_params = depth;
+  dirty = true;
+}
+
 float GeometryShaderManager::GetNaturalScreenShift()
 {
   if (g_ActiveConfig.vr_stereo_screen)

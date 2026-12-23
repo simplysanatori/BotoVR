@@ -62,6 +62,7 @@ enum class SettingId : int
   // Graphics
   ScreenDepth,
   Convergence,
+  LayerSeparation,
   ScreenHudDepth,
   WindowParallax,
   MotionClarity,

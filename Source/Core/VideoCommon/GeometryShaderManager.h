@@ -14,6 +14,7 @@
 #include "VideoCommon/ConstantManager.h"
 #include "VideoCommon/VR/FlatPanelFrames.h"
 #include "VideoCommon/VR/FrameUI/window_parallax.h"
+#include "VideoCommon/VR/Layers/SceneDepth.h"
 
 class DrawDepthSource;
 class PointerWrap;
@@ -129,6 +130,9 @@ public:
   // HUD Depth (Stereoscopic 3D): the next orthographic draw is part of the 2D HUD and moves with
   // it. Set by VertexManagerBase for one draw, consumed in SetConstants.
   bool vr_screen_hud_draw = false;
+  // Stereoscopic 3D of a 2D game: where the draw is in the scene. Set by VertexManagerBase before
+  // every draw while SceneDepth is active, and read by GetGeometryShaderUid too.
+  std::optional<VR::Layers::SceneDepthParams> vr_scene_depth;
 
   // Apply the original perspective viewport as a pane-to-frame NDC remap for one explicit
   // Screen Pane draw. The matching full-frame GPU viewport is installed by VertexManagerBase.
@@ -222,6 +226,9 @@ private:
 
   bool m_projection_changed = false;
   bool m_viewport_changed = false;
+
+  void SetSceneDepthConstants();
+  bool m_scene_depth_was_on = false;
 
   // Window Parallax: -1 to 1, times one eye's 3D shift; 0 when it is off.
   VR::UI::WindowParallax m_window_parallax_follow;

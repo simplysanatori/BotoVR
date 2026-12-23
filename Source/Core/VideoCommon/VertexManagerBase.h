@@ -19,6 +19,7 @@
 #include "VideoCommon/RenderState.h"
 #include "VideoCommon/ShaderCache.h"
 #include "VideoCommon/TextureCacheBase.h"
+#include "VideoCommon/VR/Layers/SceneDepth.h"
 #include "VideoCommon/VideoEvents.h"
 
 class AbstractFramebuffer;
@@ -367,6 +368,11 @@ private:
   std::optional<u32> m_vr_sky_projection_load;
   std::optional<MetroidElementLayer> m_metroid_load_layer;
   std::optional<std::array<float, 6>> m_vr_scene_projection;
+  // Stereoscopic 3D of 2D games: measures the draw and tells the geometry shader where it is.
+  void UpdateSceneDepth(GeometryShaderManager& geometry_shader_manager,
+                        const BitSet32& used_textures);
+  VR::Layers::SceneDepth m_scene_depth;
+  u64 m_scene_depth_ticks = 0;
   bool m_unflushed_efb_copy = false;
   std::vector<u32> m_cpu_accesses_this_frame;
   std::vector<u32> m_scheduled_command_buffer_kicks;

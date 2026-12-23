@@ -389,6 +389,10 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "The game distance that sits at the screen. Higher brings more of the world out of it.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
            SettingStore::LocalGame, RowDisplay::Screen),
+      With(MakeSlider(LayerSeparation, SECTION, "Layer Separation",
+                      "How far apart the layers are. 0 turns it off.",
+                      {0.0f, Config::GFX_VR_LAYER_SEPARATION_MAX, 1.0f}, FormatNumber),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(ScreenHudDepth, SECTION, "HUD Depth",
                       "How far in front of or behind the screen the HUD sits.",
                       {Config::GFX_VR_SCREEN_HUD_DEPTH_MIN, Config::GFX_VR_SCREEN_HUD_DEPTH_MAX,
@@ -1018,6 +1022,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::ShareButtons, Config::GFX_VR_SHARE_BUTTONS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
+      Bind(SettingId::LayerSeparation, Config::GFX_VR_LAYER_SEPARATION),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
       Bind(SettingId::WindowParallax, Config::GFX_VR_WINDOW_PARALLAX),
       Bind(SettingId::InternalResolution, Config::GFX_EFB_SCALE),
@@ -1171,6 +1176,7 @@ static bool DoesNothingInN64(SettingId id, bool immersive)
   case SettingId::DynamicResolution:
     return immersive;
   case SettingId::VirtualScreen:
+  case SettingId::LayerSeparation:
   case SettingId::ScreenHudDepth:
   case SettingId::WindowParallax:
   case SettingId::TextureFiltering:
@@ -1230,7 +1236,7 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::DisplayFixed;
   // 3D Depth Off is plain 2D: the rest of Stereoscopic 3D does nothing.
   if ((row.id == SettingId::Convergence || row.id == SettingId::ScreenHudDepth ||
-       row.id == SettingId::WindowParallax) &&
+       row.id == SettingId::LayerSeparation || row.id == SettingId::WindowParallax) &&
       Config::IsVRScreenDepthOff(state.Get(SettingId::ScreenDepth)))
   {
     return Lock::DepthOff;

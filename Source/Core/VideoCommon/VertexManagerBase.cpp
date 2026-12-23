@@ -49,6 +49,8 @@
 #include "VideoCommon/TextureCacheBase.h"
 #include "VideoCommon/TextureElementManager.h"
 #include "VideoCommon/VR/CameraAnchorSource.h"
+#include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
+#include "VideoCommon/VR/Layers/DrawRecorder.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/VRFrameRegion.h"
 #include "VideoCommon/VertexLoaderManager.h"
@@ -1305,6 +1307,9 @@ void VertexManagerBase::Flush()
 
     if (!skip)
     {
+#ifdef ENABLE_VR
+      UpdateSceneDepth(geometry_shader_manager, used_textures);
+#endif
       UpdatePipelineConfig();
       UpdatePipelineObject();
       bool shader_hunter_force_pink = false;
@@ -2319,6 +2324,25 @@ void VertexManagerBase::Flush()
           }
 #endif
 #ifdef ENABLE_VR
+          if (VR::Layers::IsRecordingDraws()) [[unlikely]]
+          {
+            u32 w = 0, h = 0;
+            bool copy = false;
+            u64 texture = 0;
+            for (const u32 i : used_textures)
+            {
+              copy |= g_texture_cache->IsBoundEfbCopy(i, &w, &h);
+              if (texture == 0)
+                texture = g_texture_cache->GetBoundTextureHash(i);
+            }
+            const VR::VRViewportClass vp_class =
+                VR::ClassifyVRViewport(xfmem.viewport, VR::GetVRScissor(),
+                                       bpmem.scissorOffset.x << 1, bpmem.scissorOffset.y << 1);
+            VR::Layers::RecordDraw(m_draw_counter, draw_depth, m_index_generator.GetNumVerts(),
+                                   texture, copy,
+                                   vp_class == VR::VRViewportClass::RenderToTexture ||
+                                       vp_class == VR::VRViewportClass::Offscreen);
+          }
           // HUD Depth (Stereoscopic 3D): an orthographic draw moves with the 2D HUD, unless it draws
           // into a render target or reads a picture the game copied from its frame (bloom, blur, a
           // block drawn back in place). GeometryShaderGen's hud_edge keeps full-screen passes whole.
@@ -2739,6 +2763,74 @@ void VertexManagerBase::OnEFBCopyForSplit()
   ++m_split_log_splits;
 }
 
+#ifdef ENABLE_VR
+void VertexManagerBase::UpdateSceneDepth(GeometryShaderManager& geometry_shader_manager,
+                                         const BitSet32& used_textures)
+{
+  geometry_shader_manager.vr_scene_depth.reset();
+  if (!g_ActiveConfig.StereoscopicEyes() || g_ActiveConfig.vr_layer_separation == 0.0f ||
+      g_ActiveConfig.stereo_mode == StereoMode::Off ||
+      g_ActiveConfig.stereo_mode == StereoMode::OpenXR)
+  {
+    return;
+  }
+
+  VR::Layers::SceneDraw draw;
+  draw.projection.raw = xfmem.projection.rawProjection;
+  draw.projection.perspective = xfmem.projection.type == ProjectionType::Perspective;
+  draw.depth_test = bpmem.zmode.test_enable.Value();
+  const VR::VRViewportClass vp_class = VR::ClassifyVRViewport(
+      xfmem.viewport, VR::GetVRScissor(), bpmem.scissorOffset.x << 1, bpmem.scissorOffset.y << 1);
+  draw.effect = vp_class == VR::VRViewportClass::RenderToTexture ||
+                vp_class == VR::VRViewportClass::Offscreen;
+  for (const u32 i : used_textures)
+  {
+    u32 width = 0;
+    u32 height = 0;
+    // A small copy on something in the scene (a reflection) moves with it. The whole frame drawn
+    // back has each eye's picture already.
+    if (!draw.effect && g_texture_cache->IsBoundEfbCopy(i, &width, &height))
+      draw.effect = !draw.depth_test || width * height >= EFB_WIDTH * EFB_HEIGHT / 2;
+  }
+
+  bool measured = false;
+  float near_depth = 0.0f;
+  float far_depth = 0.0f;
+  float area = 0.0f;
+  const NativeVertexFormat* const format = VertexLoaderManager::GetCurrentVertexFormat();
+  if (format && !draw.effect && draw.depth_test && m_scene_depth.WantsMeasure())
+  {
+    const u32 stride = format->GetVertexStride();
+    const u32 count = m_index_generator.GetNumVerts();
+    const DrawDepthSource depth(m_cur_buffer_pointer - count * stride, count, stride,
+                                &format->GetVertexDeclaration(), xfmem.posMatrices,
+                                g_main_cp_state.matrix_index_a.PosNormalMtxIdx);
+    const auto extent = VR::Layers::MeasureDraw(depth);
+    const DrawDepthRange& range = depth.Get();
+    if (extent && range.valid)
+    {
+      const auto [left, top, right, bottom] = extent->rect;
+      const float width = std::min(right, float(EFB_WIDTH)) - std::max(left, 0.0f);
+      const float height = std::min(bottom, float(EFB_HEIGHT)) - std::max(top, 0.0f);
+      near_depth = range.min;
+      far_depth = range.max;
+      area = std::max(width, 0.0f) * std::max(height, 0.0f) / float(EFB_WIDTH * EFB_HEIGHT);
+      measured = area > 0.0f;
+    }
+  }
+  m_scene_depth.AddDraw(draw, measured, near_depth, far_depth, area);
+  if (!m_scene_depth.IsActive())
+    return;
+
+  const auto& correction =
+      Core::System::GetInstance().GetVertexShaderManager().constants.pixelcentercorrection;
+  geometry_shader_manager.vr_scene_depth =
+      m_scene_depth.Place(draw, correction[2], correction[3],
+                          VR::UI::HudDepthShift(g_ActiveConfig.vr_screen_hud_depth, 1.0f) /
+                              (g_ActiveConfig.vr_screen_depth * 0.01f));
+}
+#endif
+
 void VertexManagerBase::OnEndFrame()
 {
   auto& hunter = ShaderHunter::GetInstance();
@@ -2765,6 +2857,19 @@ void VertexManagerBase::OnEndFrame()
   m_metroid_prime1_combat_context_seen = false;
   m_metroid_prime1_menu_context_seen = false;
   UpdateVRCullPolicy();
+#ifdef ENABLE_VR
+  const u64 scene_ticks = std::exchange(m_scene_depth_ticks, m_ticks_elapsed);
+  const u32 ticks_per_second = Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond();
+  const bool was_2d = m_scene_depth.IsActive();
+  m_scene_depth.EndFrame(
+      m_ticks_elapsed > scene_ticks ? std::min(static_cast<float>(m_ticks_elapsed - scene_ticks) /
+                                                   static_cast<float>(ticks_per_second),
+                                               0.1f) :
+                                      0.0f,
+      g_ActiveConfig.StereoscopicEyes() ? g_ActiveConfig.vr_layer_separation : 0.0f);
+  if (m_scene_depth.IsActive() != was_2d)
+    INFO_LOG_FMT(VIDEO, "Layer Separation: {}", was_2d ? "a 3D game's frame" : "a 2D game's scene");
+#endif
   m_draw_counter = 0;
   m_vr_culled_flushes = 0;
   m_frame_projection_loads = 0;

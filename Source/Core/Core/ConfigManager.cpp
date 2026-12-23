@@ -222,6 +222,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
   ClearAppliedVRSetting("ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ClearAppliedVRSetting("ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
+  ClearAppliedVRSetting("LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);
   ClearAppliedVRSetting("WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);
   ClearAppliedVRSetting("MotionClarity", Config::GFX_VR_MOTION_CLARITY);
   ClearAppliedVRSetting("RequestedRefreshRate", Config::GFX_VR_REQUESTED_REFRESH_RATE);
@@ -343,6 +344,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
   ApplyVRSetting(values, "ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ApplyVRSetting(values, "ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
+  ApplyVRSetting(values, "LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);
   ApplyVRSetting(values, "WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);
   ApplyVRSetting(values, "MotionClarity", Config::GFX_VR_MOTION_CLARITY);
   ApplyVRSetting(values, "RequestedRefreshRate", Config::GFX_VR_REQUESTED_REFRESH_RATE);

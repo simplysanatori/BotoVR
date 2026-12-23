@@ -773,18 +773,19 @@ TEST(VRFrameUI, LayoutIsAzaharVRs)
   EXPECT_EQ(section(MenuSection::Screen).front()->id, SettingId::Distance);
 
   const auto graphics = section(MenuSection::Graphics);
-  ASSERT_GE(graphics.size(), 5u);
+  ASSERT_GE(graphics.size(), 7u);
   EXPECT_EQ(graphics[0]->kind, RowKind::Header);
   EXPECT_EQ(graphics[0]->label, "Stereoscopic 3D");
   EXPECT_EQ(graphics[1]->id, SettingId::ScreenDepth);
   EXPECT_EQ(graphics[1]->label, "3D Depth");
   EXPECT_EQ(graphics[2]->id, SettingId::Convergence);
-  EXPECT_EQ(graphics[3]->id, SettingId::ScreenHudDepth);
-  EXPECT_EQ(graphics[4]->id, SettingId::WindowParallax);
+  EXPECT_EQ(graphics[3]->id, SettingId::LayerSeparation);
+  EXPECT_EQ(graphics[4]->id, SettingId::ScreenHudDepth);
+  EXPECT_EQ(graphics[5]->id, SettingId::WindowParallax);
   // Azahar VR's order for the rows both have: Super Resolution, Sharpness, then Frame Generation
   // and Flow Scale in Picture; Black Frame Insertion last.
-  EXPECT_EQ(graphics[5]->kind, RowKind::Header);
-  EXPECT_EQ(graphics[5]->label, "Picture");
+  EXPECT_EQ(graphics[6]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[6]->label, "Picture");
   const auto at = [&graphics](SettingId id) {
     return std::ranges::find(graphics, id, &SettingRow::id) - graphics.begin();
   };
@@ -851,8 +852,8 @@ TEST(VRFrameUI, DepthOffLocksTheOther3DRows)
   SettingState state;
   state.scope = SettingScope::Global;
   state.Set(SettingId::ScreenDepth, 50.0f);
-  const SettingId rows[] = {SettingId::Convergence, SettingId::ScreenHudDepth,
-                            SettingId::WindowParallax};
+  const SettingId rows[] = {SettingId::Convergence, SettingId::LayerSeparation,
+                            SettingId::ScreenHudDepth, SettingId::WindowParallax};
   for (const SettingId id : rows)
     EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::None);
   state.Set(SettingId::ScreenDepth, 0.0f);

@@ -5,7 +5,9 @@
 
 #include "Common/CommonTypes.h"
 #include "Common/EnumMap.h"
+#include "Core/System.h"
 #include "VideoCommon/DriverDetails.h"
+#include "VideoCommon/GeometryShaderManager.h"
 #include "VideoCommon/LightingShaderGen.h"
 #include "VideoCommon/VideoCommon.h"
 #include "VideoCommon/VideoConfig.h"
@@ -56,6 +58,10 @@ GeometryShaderUid GetGeometryShaderUid(PrimitiveType primitive_type)
                        g_ActiveConfig.stereo_mode != StereoMode::Off &&
                        g_ActiveConfig.stereo_mode != StereoMode::OpenXR &&
                        xfmem.projection.type == ProjectionType::Orthographic;
+#ifdef ENABLE_VR
+  uid_data->scene_depth =
+      Core::System::GetInstance().GetGeometryShaderManager().vr_scene_depth.has_value();
+#endif
 
   return out;
 }
@@ -568,7 +574,26 @@ ShaderCode GenerateGeometryShaderCode(APIType api_type, const ShaderHostConfig& 
       // pass still covers the whole picture (Azahar VR's rule, across only).
       if (uid_data->hud_edge)
         out.Write("\tif (abs(f.pos.x) >= 0.999 * abs(f.pos.w)) hoffset = 0.0;\n");
-      out.Write("\tf.pos.x += hoffset * (f.pos.w - " I_STEREOPARAMS ".z);\n");
+      if (uid_data->scene_depth)
+      {
+        // The depth of the vertex in the scene, as if the camera were as near as a normal lens is
+        // (SceneDepth.h): 0 at the screen, 1 at infinity.
+        out.Write("\tfloat shift = dot(float3(f.pos.zw, 1.0), " I_VR_DEPTH ".xyz);\n"
+                  "\tif (" I_VR_DEPTH ".w > 0.0)\n\t{{\n"
+                  "\t\tfloat in_front = 1.0 - shift / " I_VR_DEPTH ".w;\n"
+                  "\t\tshift = (in_front > 0.0) ? -in_front / (1.0 - in_front / " I_STEREOPARAMS
+                  ".z) : 1.0 - " I_VR_DEPTH ".w / shift;\n"
+                  "\t}}\n"
+                  "\thoffset *= shift * f.pos.w;\n");
+        // An edge of the picture may move out of it, not in: nothing is drawn past a backdrop.
+        out.Write("\tif (" I_STEREOPARAMS ".w > 0.0 && abs(f.pos.x) >= 0.999 && "
+                  "f.pos.x * hoffset < 0.0) hoffset = 0.0;\n"
+                  "\tf.pos.x += hoffset;\n");
+      }
+      else
+      {
+        out.Write("\tf.pos.x += hoffset * (f.pos.w - " I_STEREOPARAMS ".z);\n");
+      }
     }
   }
 

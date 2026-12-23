@@ -230,6 +230,9 @@ extern const Info<float> GFX_VR_SCREEN_DEPTH;
 // Stereoscopic 3D: the 2D HUD nearer (below 0) or farther (above 0) than the screen, in percent of
 // natural 3D's shift at infinity. 0 is off.
 extern const Info<float> GFX_VR_SCREEN_HUD_DEPTH;
+// Stereoscopic 3D of a 2D game: how far apart the layers of its scene are (VR/Layers/SceneDepth.h),
+// 0 to 6 as Azahar VR's. 0 leaves it as the game draws it.
+extern const Info<float> GFX_VR_LAYER_SEPARATION;
 // Stereoscopic 3D: the head's sideways move is added to both eyes' 3D shift, so the screen acts like
 // a window.
 extern const Info<bool> GFX_VR_WINDOW_PARALLAX;
@@ -421,6 +424,7 @@ constexpr bool IsVRScreenDepthOff(float depth)
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MIN = -50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_MAX = 50.0f;
 static constexpr float GFX_VR_SCREEN_HUD_DEPTH_STEP = 5.0f;
+static constexpr float GFX_VR_LAYER_SEPARATION_MAX = 6.0f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_MIN = 0.5f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_MAX = 10.0f;
 static constexpr float GFX_VR_SCREEN_DISTANCE_STEP = 0.1f;

@@ -309,12 +309,19 @@ void VideoConfig::Refresh()
   vr_screen_hud_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_HUD_DEPTH),
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MAX);
+  // The geometry shader undoes the vertex shader's depth range, which it knows with clip control
+  // only.
+  vr_layer_separation = g_backend_info.bSupportsClipControl ?
+                            std::clamp(Config::Get(Config::GFX_VR_LAYER_SEPARATION), 0.0f,
+                                       Config::GFX_VR_LAYER_SEPARATION_MAX) :
+                            0.0f;
   vr_window_parallax = Config::Get(Config::GFX_VR_WINDOW_PARALLAX);
   // 3D Depth Off: plain 2D. HUD Depth and Window Parallax stay as they are set, but do nothing.
   if (Config::IsVRScreenDepthOff(vr_screen_depth))
   {
     vr_screen_depth = 0.0f;
     vr_screen_hud_depth = 0.0f;
+    vr_layer_separation = 0.0f;
     vr_window_parallax = false;
   }
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);

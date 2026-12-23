@@ -422,6 +422,7 @@ struct VideoConfig final
   int vr_screen_curve = 0;
   float vr_screen_depth = 100.0f;
   float vr_screen_hud_depth = 0.0f;  // GFX_VR_SCREEN_HUD_DEPTH: 0 is off
+  float vr_layer_separation = 0.0f;  // GFX_VR_LAYER_SEPARATION: 0 is off
   bool vr_window_parallax = false;
   bool vr_pointer_beams = true;
   bool vr_toasts = true;
@@ -574,6 +575,11 @@ struct VideoConfig final
   // Stereoscopic 3D's two eyes (its 3D Depth, HUD Depth and Convergence): in the headset, or side
   // by side in the Flat window.
   bool StereoscopicEyes() const { return vr_stereo_screen || vr_flat_side_by_side != 0; }
+  // Stereoscopic 3D tells the scene and the HUD from render targets, by the shown frame's region.
+  bool StereoscopicNeedsFrameRegion() const
+  {
+    return StereoscopicEyes() && (vr_screen_hud_depth != 0.0f || vr_layer_separation != 0.0f);
+  }
   // Hold one head pose for every draw of a game frame, refreshed only at the XFB-copy
   // boundary. Required whenever ImmediateXFB is off: presentation then happens at VI
   // time, interleaved with the NEXT frame's draw stream, so a per-draw pose refresh

@@ -27,6 +27,9 @@ struct geometry_shader_uid_data
   // HUD Depth (Stereoscopic 3D) on an orthographic draw: a vertex on or past the left or right edge
   // of the view keeps its place. 0 otherwise, so the shaders without it are as they were.
   u32 hud_edge : 1;
+  // Stereoscopic 3D of a 2D game (VR::Layers::SceneDepth): the shift follows the depth of the
+  // scene.
+  u32 scene_depth : 1;
 };
 #pragma pack()
 
