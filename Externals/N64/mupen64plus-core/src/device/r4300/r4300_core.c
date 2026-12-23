@@ -155,9 +155,12 @@ void run_r4300(struct r4300_core* r4300)
         r4300->emumode = EMUMODE_DYNAREC;
         init_blocks(&r4300->cached_interp);
 #ifdef NEW_DYNAREC
-        new_dynarec_init();
         if (setjmp(boto_core_escape) == 0)
+        {
+            /* Boto VR: in here, as it can fail too (no executable memory) */
+            new_dynarec_init();
             new_dyna_start();
+        }
         new_dynarec_cleanup();
 #else
         r4300->cached_interp.fin_block = dynarec_fin_block;

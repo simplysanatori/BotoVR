@@ -13,6 +13,14 @@ set(BOTO_N64_DXC "" CACHE PATH "RT64's prebuilt shader compiler, the folder with
 option(BOTO_N64_RT64 "Build RT64 in: without it a game runs with no picture" ON)
 option(BOTO_N64_TESTS "Build the test driver" ON)
 
+# The Adreno driver of standalone headsets has subgroup operations in compute shaders only. Boto VR asks
+# a GPU for what is built here: VulkanContext.cpp, use_n64.
+set(WAVE_OPS ON)
+if (ANDROID)
+  set(WAVE_OPS OFF)
+endif()
+option(BOTO_N64_WAVE_OPS "Subgroup operations in RT64's pixel shaders" ${WAVE_OPS})
+
 if (NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -171,7 +179,8 @@ if (BOTO_N64_RT64)
   set(RT64_DXC_DIR "${BOTO_N64_DXC}")
   if (CMAKE_CROSSCOMPILING)
     # RT64 turns shaders into C files with this, on the machine that builds.
-    find_program(BOTO_N64_HOST_CXX NAMES clang++ g++ c++ NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+    find_program(BOTO_N64_HOST_CXX NAMES clang++ g++ c++ NO_CMAKE_PATH
+      NO_CMAKE_FIND_ROOT_PATH REQUIRED)
     set(FILE_TO_C ${CMAKE_BINARY_DIR}/host/file_to_c)
     file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/host)
     execute_process(COMMAND ${BOTO_N64_HOST_CXX} -std=c++17 -O2 -o ${FILE_TO_C}
@@ -186,8 +195,12 @@ if (BOTO_N64_RT64)
   set(RT64_BUILD_PLUGIN OFF)
   set(RT64_SDL_WINDOW_VULKAN ON)
   set(RT64_VR ON)
+  set(RT64_WAVE_OPS ${BOTO_N64_WAVE_OPS})
   set(ZSTD_BUILD_PROGRAMS OFF)
   set(ZSTD_BUILD_SHARED OFF)
+  if (ANDROID)
+    set(ZSTD_BUILD_DICTBUILDER OFF) # its qsort_r came with Android 16, and nothing here uses it
+  endif()
   set(SDL2_DIR ${STUBS})
   set(NFD ${CMAKE_CURRENT_SOURCE_DIR}/rt64/src/contrib/nativefiledialog-extended/src/include)
   add_library(nfd INTERFACE)
@@ -204,6 +217,9 @@ if (BOTO_N64_RT64)
   if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/boto/video.cpp)
     target_sources(boto-n64 PRIVATE boto/video.cpp)
     target_compile_definitions(boto-n64 PRIVATE BOTO_N64_HAS_VIDEO)
+    if (BOTO_N64_WAVE_OPS)
+      target_compile_definitions(boto-n64 PRIVATE BOTO_N64_WAVE_OPS)
+    endif()
   endif()
   target_include_directories(boto-n64 PRIVATE rt64/src rt64/src/contrib rt64/src/contrib/plume
     rt64/src/contrib/imgui

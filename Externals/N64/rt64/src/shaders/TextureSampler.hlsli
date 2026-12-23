@@ -394,7 +394,7 @@ float4 sampleTextureTile(OtherMode otherMode, RenderFlags renderFlags, float2 in
 float4 sampleTexture(OtherMode otherMode, RenderFlags renderFlags, float2 inputUV, float2 ddxUV, float2 ddyUV, const RDPTile rdpTile, const GPUTile gpuTile, bool nextPixelBug) {
     // Without LOD every pixel of the draw reads the same tiles (UNIFORM_TEXTURE_INDEX).
     const bool uniformIndex = UNIFORM_TEXTURE_INDEX && (otherMode.textLOD() != G_TL_LOD);
-#if UNIFORM_TEXTURE_INDEX
+#if UNIFORM_TEXTURE_INDEX && !defined(RT64_NO_WAVE_OPS)
     // With LOD each pixel picks its tile, but whole waves usually pick the same one: those read it
     // through the wave's first lane, which the compiler knows to be uniform.
     if (!uniformIndex && WaveActiveAllEqual(gpuTile.textureIndex)) {

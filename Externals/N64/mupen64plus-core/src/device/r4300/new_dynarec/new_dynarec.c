@@ -8793,10 +8793,11 @@ void new_dynarec_init(void)
   assert(base_addr_rx!=(void*)-1);
   close(fd);
 #elif CACHE_ADDR==FIXED_CACHE_ADDR
-  mprotect ((u_char *)g_dev.r4300.extra_memory, 1<<TARGET_SIZE_2,
-            PROT_READ | PROT_WRITE | PROT_EXEC);
   base_addr = g_dev.r4300.extra_memory;
   base_addr_rx = base_addr;
+  if (mprotect ((u_char *)g_dev.r4300.extra_memory, 1<<TARGET_SIZE_2,
+                PROT_READ | PROT_WRITE | PROT_EXEC) != 0)
+    boto_core_crashed("no executable memory for the recompiler");
 #else /*DYNAMIC_CACHE_ADDR*/
   base_addr = mmap (NULL, 1<<TARGET_SIZE_2,
                     PROT_READ | PROT_WRITE | PROT_EXEC,

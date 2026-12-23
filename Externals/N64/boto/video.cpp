@@ -491,6 +491,7 @@ const char* FindMissingFeature(const BotoN64Vulkan& vulkan)
   if (!mirror_clamp)
     return VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME;
 
+#ifdef BOTO_N64_WAVE_OPS
   const auto get_properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties2>(
       vulkan.get_instance_proc_addr(vulkan.instance, "vkGetPhysicalDeviceProperties2"));
   if (!get_properties)
@@ -507,6 +508,7 @@ const char* FindMissingFeature(const BotoN64Vulkan& vulkan)
   {
     return "subgroup vote and ballot in fragment shaders";
   }
+#endif
   return nullptr;
 }
 
