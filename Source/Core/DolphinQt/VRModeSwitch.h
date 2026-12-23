@@ -94,6 +94,7 @@ private:
       File,
       Title,
       IPL,
+      N64,
     };
 
     Kind kind = Kind::None;
@@ -148,6 +149,9 @@ private:
   Recipe m_recipe;
   std::string m_state_path;
   u64 m_state_ticks = 0;
+  // The switch of an N64 game that the player was asked to repeat.
+  std::optional<ModeSwitch::Mode> m_restart_asked;
+  s64 m_restart_asked_ns = 0;
   // The display the game had in VR, for the way back.
   std::string m_vr_game_id;
   OpenXRPresentationMode m_vr_display = OpenXRPresentationMode::Vulkan;

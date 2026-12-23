@@ -285,6 +285,8 @@ private:
   VRGames* m_vr_games = nullptr;
   // m_pending_boot is of the VR menu: no boxes that only the window shows.
   bool m_pending_from_vr = false;
+  // The running N64 game's, or empty.
+  std::string m_n64_path;
   TheaterDock* m_theater_dock = nullptr;
   VRHomeDriver* m_vr_home = nullptr;
   VRMirror* m_vr_mirror = nullptr;
