@@ -35,7 +35,14 @@ SDK_INCLUDE_OVERLAY="$SDK_OVERLAY/usr/include"
 IMAGE="localhost/botovr-cross:latest"
 IMAGE_STAMP="$PWD/state/cross-sdk-image-$ENGINE.sha256"
 
+# The N64 library is built apart (scripts/build-n64.sh aarch64) and put into the stage after it.
+. "$PWD/scripts/n64-lib.sh"
+BOTO_N64_LIB="${BOTO_N64_LIB:-}"
+
 PREFLIGHT_ERRORS=()
+if [[ -n "$BOTO_N64_LIB" ]] && ! n64_check "$BOTO_N64_LIB" aarch64; then
+  PREFLIGHT_ERRORS+=("BOTO_N64_LIB is not an arm64 N64 library: $BOTO_N64_LIB")
+fi
 for required_command in podman sha256sum cut mkdir ln cp; do
   if ! command -v "$required_command" >/dev/null 2>&1; then
     PREFLIGHT_ERRORS+=("Required command '$required_command' was not found in PATH.")
@@ -300,5 +307,15 @@ fi
       \"\$PLUGIN_ROOT/xcbglintegrations/libqxcb-glx-integration.so\" \
       \"\$PLUGIN_ROOT/imageformats/libqsvg.so\"
   "
+
+N64_DIR="$STAGE_DIR$INSTALL_PREFIX/lib/botovr"
+if [[ -n "$BOTO_N64_LIB" ]]; then
+  n64_take "$BOTO_N64_LIB" "$N64_DIR" aarch64
+elif [[ -f "$N64_DIR/libboto-n64.so" ]]; then
+  echo "warning: BOTO_N64_LIB is not set; the stage keeps the N64 library it had, which may be old." >&2
+else
+  # The stage is still good for trying the rest; make-release.sh refuses it.
+  n64_missing "the stage $STAGE_DIR" || true
+fi
 
 echo "Build and staging complete: $STAGE_DIR (install prefix $INSTALL_PREFIX)"

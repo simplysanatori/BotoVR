@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define BOTO_N64_API 2
+#define BOTO_N64_API 3
 
 /* The N64 pad's own bits, as mupen64plus' BUTTONS has them. */
 enum
@@ -83,7 +83,8 @@ typedef struct
   float units_per_metre;
   BotoN64Eye eyes[2];
   /* BOTO_N64_SCREEN: how far each eye's picture moves at infinity, in half widths, right positive, and
-   * how many metres from the game's camera things stay where they are. Nearer ones move the other way. */
+   * how many times as far away as the nearest things in the picture something stays where it is. What is
+   * nearer moves the other way. */
   float screen_shift[2];
   float screen_distance;
   uint64_t cookie; /* handed back with the picture that was drawn with these eyes */

@@ -21,8 +21,7 @@ namespace
 /* What RT64 can use, as far as the GPU has it. */
 constexpr const char* EXTENSIONS[] = {
     VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME, VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME,
-    VK_EXT_ROBUSTNESS_2_EXTENSION_NAME, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME,
-    VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME};
+    VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME, VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME};
 
 /* EYE_SIZE=N in the environment: the headset's size, for speed. */
 uint32_t EyeSize()
@@ -50,7 +49,11 @@ public:
 
   bool Open()
   {
+#ifdef __ANDROID__
+    void* const loader = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+#else
     void* const loader = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     if (!loader)
       return false;
     m_vulkan.get_instance_proc_addr =
@@ -98,6 +101,8 @@ public:
     m_layout = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES, &m_robustness};
     m_robustness = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
     Get<PFN_vkGetPhysicalDeviceFeatures2>("vkGetPhysicalDeviceFeatures2")(m_gpu, &m_features);
+    PrintLimits();
+    UseBotosFeatures();
 
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queue{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
@@ -176,6 +181,64 @@ private:
     return reinterpret_cast<T>(m_vulkan.get_instance_proc_addr(m_instance, name));
   }
 
+  /* What a driver may be short of. Without the names it's hard to tell from a report. */
+  void PrintLimits() const
+  {
+    VkPhysicalDeviceDescriptorIndexingProperties indexing{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};
+    VkPhysicalDeviceSubgroupProperties subgroup{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, &indexing};
+    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &subgroup};
+    Get<PFN_vkGetPhysicalDeviceProperties2>("vkGetPhysicalDeviceProperties2")(m_gpu, &properties);
+    std::fprintf(stderr,
+                 "  indexing: non-uniform %u, update after bind %u, partly bound %u, variable count %u, "
+                 "runtime array %u; scalar layout %u; null descriptor %u\n",
+                 m_indexing.shaderSampledImageArrayNonUniformIndexing,
+                 m_indexing.descriptorBindingSampledImageUpdateAfterBind,
+                 m_indexing.descriptorBindingPartiallyBound,
+                 m_indexing.descriptorBindingVariableDescriptorCount, m_indexing.runtimeDescriptorArray,
+                 m_layout.scalarBlockLayout, m_robustness.nullDescriptor);
+    std::fprintf(stderr,
+                 "  update after bind: sampled images %u a set, %u a stage, resources %u a stage, %u in "
+                 "all pools, native non-uniform %u; subgroups: stages %x, operations %x, size %u\n",
+                 indexing.maxDescriptorSetUpdateAfterBindSampledImages,
+                 indexing.maxPerStageDescriptorUpdateAfterBindSampledImages,
+                 indexing.maxPerStageUpdateAfterBindResources,
+                 indexing.maxUpdateAfterBindDescriptorsInAllPools,
+                 indexing.shaderSampledImageArrayNonUniformIndexingNative, subgroup.supportedStages,
+                 subgroup.supportedOperations, subgroup.subgroupSize);
+  }
+
+  /* Boto VR turns on no more than this (VulkanContext.cpp), so neither does the test. */
+  void UseBotosFeatures()
+  {
+    const VkPhysicalDeviceFeatures has = m_features.features;
+    VkPhysicalDeviceFeatures& on = m_features.features;
+    on = {};
+    on.dualSrcBlend = has.dualSrcBlend;
+    on.independentBlend = has.independentBlend;
+    on.geometryShader = has.geometryShader;
+    on.samplerAnisotropy = has.samplerAnisotropy;
+    on.fragmentStoresAndAtomics = has.fragmentStoresAndAtomics;
+    on.sampleRateShading = has.sampleRateShading;
+    on.shaderClipDistance = has.shaderClipDistance;
+    on.depthClamp = has.depthClamp;
+    on.textureCompressionBC = has.textureCompressionBC;
+    on.shaderStorageImageExtendedFormats = has.shaderStorageImageExtendedFormats;
+
+    const VkPhysicalDeviceDescriptorIndexingFeatures indexing = m_indexing;
+    m_indexing = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES, &m_layout};
+    m_indexing.shaderSampledImageArrayNonUniformIndexing =
+        indexing.shaderSampledImageArrayNonUniformIndexing;
+    m_indexing.descriptorBindingSampledImageUpdateAfterBind =
+        indexing.descriptorBindingSampledImageUpdateAfterBind;
+    m_indexing.descriptorBindingPartiallyBound = indexing.descriptorBindingPartiallyBound;
+    m_indexing.descriptorBindingVariableDescriptorCount =
+        indexing.descriptorBindingVariableDescriptorCount;
+    m_indexing.runtimeDescriptorArray = indexing.runtimeDescriptorArray;
+    m_layout.pNext = nullptr; /* no robustness2 */
+  }
+
   void BeginFrame(BotoN64View* view)
   {
     *view = {};
@@ -185,7 +248,8 @@ private:
     /* Eyes 64 mm apart before a screen 2 m wide. */
     view->screen_shift[0] = -0.032f;
     view->screen_shift[1] = 0.032f;
-    view->screen_distance = 5.0f;
+    static const char* const ratio = std::getenv("SCREEN_DISTANCE");
+    view->screen_distance = ratio ? float(std::atof(ratio)) : 2.0f;
     view->units_per_metre = 100.0f;
     const float turn = m_head[3] * 3.14159265f / 180.0f;
     for (int i = 0; i < 2; ++i)

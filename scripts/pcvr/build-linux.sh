@@ -6,11 +6,15 @@
 # result does not depend on the distribution's fmt, zstd and so on.
 # The program reads Sys/ beside itself when it is there. The build links
 # Sys/ there, so it runs straight from the build folder (and tarball/AppImage packaging copies it).
+# BOTO_N64_LIB names a libboto-n64.so (scripts/build-n64.sh x86_64) to put beside the program.
 # JOBS (default 4) and NICE=0 to build at normal priority.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD="${1:-$ROOT/state/build-pcvr-x86_64}"
+. "$ROOT/scripts/n64-lib.sh"
+BOTO_N64_LIB="${BOTO_N64_LIB:-}"
+[[ -z "$BOTO_N64_LIB" ]] || n64_check "$BOTO_N64_LIB" x86_64
 shift || true
 [[ "${1:-}" == "--" ]] && shift
 JOBS="${JOBS:-4}"
@@ -39,4 +43,5 @@ command -v ccache > /dev/null && LAUNCHER=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -D
 
 # Sys/ beside the binaries (the unit tests read it too).
 ln -sfn "$ROOT/Data/Sys" "$BUILD/Binaries/Sys"
+[[ -z "$BOTO_N64_LIB" ]] || n64_take "$BOTO_N64_LIB" "$BUILD/Binaries" x86_64
 echo "$BUILD/Binaries/botovr"

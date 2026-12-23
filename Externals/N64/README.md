@@ -23,11 +23,29 @@ FOLDER is `src/contrib/dxc` of RT64's repository, with `bin/` and `lib/`. It run
 builds. For arm64 on another machine, add `-DCMAKE_TOOLCHAIN_FILE=Externals/N64/toolchain-aarch64.cmake`
 and `-DBOTO_N64_SYSROOT=` with an arm64 Linux in it.
 
+For Android, with the NDK (r28c is what I use):
+
+```
+cmake -S Externals/N64 -B build-n64-android -G Ninja -DCMAKE_BUILD_TYPE=Release -DBOTO_N64_DXC=FOLDER \
+      -DCMAKE_TOOLCHAIN_FILE=NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a \
+      -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+```
+
+Then `N64_LIB=.../libboto-n64.so Source/Android/build-botovr.sh` puts it in the APK.
+
+`BOTO_N64_DXC=FOLDER scripts/build-n64.sh x86_64 OUT` does the same (`aarch64` with
+`BOTO_N64_SYSROOT`). The packaging scripts take the result in `BOTO_N64_LIB`.
+
+Windows (`scripts/build-n64.sh windows OUT`, clang-cl) doesn't build yet: RT64's Direct3D 12 sources and
+its Dear ImGui Direct3D 12 and Win32 backends aren't in this copy.
+
 Out comes `libboto-n64.so`. Boto VR looks for it beside its program, in `../lib/botovr` and in `../lib`.
 It has no data files: the shaders and mupen64plus' table of games are inside. It writes saves, and
 only into the folder it's given.
 
 - arm64 runs new_dynarec. x86-64 runs the cached interpreter, since its recompiler needs nasm.
+- `BOTO_N64_WAVE_OPS` is off for Android: Adreno's driver has subgroup operations in compute shaders
+  only. Boto VR's check of the GPU (VulkanContext.cpp, `use_n64`) has to say the same.
 - `boto/stubs` stands in for SDL2 and the file dialogs, so no second SDL is in Boto VR's process.
 - `boto-n64-test` runs a game with no Boto VR: options at the top of `boto/test_driver.cpp`.
 

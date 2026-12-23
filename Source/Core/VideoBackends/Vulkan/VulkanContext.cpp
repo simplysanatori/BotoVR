@@ -1172,6 +1172,7 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES};
   bool use_n64 = false;
   if (m_device_info.apiVersion >= VK_API_VERSION_1_1 && vkGetPhysicalDeviceFeatures2 &&
+      vkGetPhysicalDeviceProperties2 &&
       Common::Contains(m_device_extensions, VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) &&
       Common::Contains(m_device_extensions, VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME) &&
       Common::Contains(m_device_extensions, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME))
@@ -1189,6 +1190,19 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
               indexing.runtimeDescriptorArray && layout.scalarBlockLayout &&
               device_features.shaderClipDistance && device_features.depthClamp &&
               device_features.dualSrcBlend;
+#ifndef ANDROID
+    // Android's library is built without them (BOTO_N64_WAVE_OPS): Adreno's driver has none in
+    // pixel shaders.
+    VkPhysicalDeviceSubgroupProperties subgroup{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+    VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                           &subgroup};
+    vkGetPhysicalDeviceProperties2(m_physical_device, &properties);
+    constexpr VkSubgroupFeatureFlags operations =
+        VK_SUBGROUP_FEATURE_VOTE_BIT | VK_SUBGROUP_FEATURE_BALLOT_BIT;
+    use_n64 = use_n64 && (subgroup.supportedStages & VK_SHADER_STAGE_FRAGMENT_BIT) &&
+              (subgroup.supportedOperations & operations) == operations;
+#endif
     if (use_n64)
     {
       descriptor_indexing_features.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;

@@ -9,16 +9,122 @@
 #ifndef BOTO_N64_SDL_H
 #define BOTO_N64_SDL_H
 
-#include <pthread.h>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 #include <stdint.h>
 #include <stdlib.h>
-#include <time.h>
 
 /* For the core: locks, threads, time. */
 
+typedef int (*SDL_ThreadFunction)(void*);
+
+#ifdef _WIN32
+
+typedef struct SDL_mutex { CRITICAL_SECTION section; } SDL_mutex; /* recursive, as SDL's are */
+typedef CONDITION_VARIABLE SDL_cond;
+typedef struct SDL_Thread
+{
+  HANDLE handle;
+  SDL_ThreadFunction run;
+  void* data;
+  int result;
+} SDL_Thread;
+
+static inline SDL_mutex* SDL_CreateMutex(void)
+{
+  SDL_mutex* m = (SDL_mutex*)malloc(sizeof(*m));
+  if (m != NULL)
+    InitializeCriticalSection(&m->section);
+  return m;
+}
+static inline void SDL_DestroyMutex(SDL_mutex* m)
+{
+  if (m != NULL)
+    DeleteCriticalSection(&m->section);
+  free(m);
+}
+static inline int SDL_LockMutex(SDL_mutex* m)
+{
+  if (m != NULL)
+    EnterCriticalSection(&m->section);
+  return 0;
+}
+static inline int SDL_UnlockMutex(SDL_mutex* m)
+{
+  if (m != NULL)
+    LeaveCriticalSection(&m->section);
+  return 0;
+}
+
+static inline SDL_cond* SDL_CreateCond(void)
+{
+  SDL_cond* c = (SDL_cond*)malloc(sizeof(*c));
+  if (c != NULL)
+    InitializeConditionVariable(c);
+  return c;
+}
+static inline void SDL_DestroyCond(SDL_cond* c) { free(c); }
+static inline int SDL_CondSignal(SDL_cond* c)
+{
+  WakeConditionVariable(c);
+  return 0;
+}
+static inline int SDL_CondWait(SDL_cond* c, SDL_mutex* m)
+{
+  return SleepConditionVariableCS(c, &m->section, INFINITE) ? 0 : -1;
+}
+
+static inline DWORD WINAPI boto_n64_thread_main(LPVOID p)
+{
+  SDL_Thread* t = (SDL_Thread*)p;
+  t->result = t->run(t->data);
+  return 0;
+}
+static inline SDL_Thread* SDL_CreateThread(SDL_ThreadFunction run, const char* name, void* data)
+{
+  SDL_Thread* t = (SDL_Thread*)calloc(1, sizeof(*t));
+  (void)name;
+  if (t == NULL)
+    return NULL;
+  t->run = run;
+  t->data = data;
+  t->handle = CreateThread(NULL, 0, boto_n64_thread_main, t, 0, NULL);
+  if (t->handle == NULL)
+  {
+    free(t);
+    return NULL;
+  }
+  return t;
+}
+static inline void SDL_WaitThread(SDL_Thread* t, int* status)
+{
+  if (t == NULL)
+    return;
+  WaitForSingleObject(t->handle, INFINITE);
+  CloseHandle(t->handle);
+  if (status != NULL)
+    *status = t->result;
+  free(t);
+}
+
+static inline uint32_t SDL_GetTicks(void) { return (uint32_t)GetTickCount64(); }
+static inline void SDL_Delay(uint32_t ms) { Sleep(ms); }
+
+#else
+
+#include <pthread.h>
+#include <time.h>
+
 typedef struct SDL_mutex { pthread_mutex_t mutex; } SDL_mutex;
 typedef pthread_cond_t SDL_cond;
-typedef int (*SDL_ThreadFunction)(void*);
 typedef struct SDL_Thread
 {
   pthread_t id;
@@ -108,6 +214,8 @@ static inline void SDL_Delay(uint32_t ms)
   t.tv_nsec = (long)(ms % 1000) * 1000000;
   nanosleep(&t, NULL);
 }
+
+#endif
 
 /* "Somebody else has SDL running": the core then never quits it. */
 static inline uint32_t SDL_WasInit(uint32_t flags) { return flags != 0 ? flags : 1; }

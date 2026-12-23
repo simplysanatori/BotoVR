@@ -11,7 +11,9 @@
 #include "boto_n64.h"
 #pragma GCC visibility pop
 
+#ifdef __linux__
 #include <pthread.h>
+#endif
 
 #include <chrono>
 #include <condition_variable>

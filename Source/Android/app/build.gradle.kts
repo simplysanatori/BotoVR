@@ -170,6 +170,10 @@ android {
                     "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
                     // , "-DENABLE_GENERIC=ON"
                 )
+                // The log's file names, without this machine's folders in the app.
+                val macroPrefix = "-fmacro-prefix-map=${file("../../..").canonicalPath}=."
+                cFlags(macroPrefix)
+                cppFlags(macroPrefix)
                 // -PnativeJobs=4: at most that many compiles at once (a shared machine).
                 if (project.hasProperty("nativeJobs")) {
                     val jobs = project.property("nativeJobs").toString()
@@ -188,6 +192,12 @@ android {
 
     packaging {
         jniLibs.useLegacyPackaging = true
+    }
+
+    // N64 games: a folder with arm64-v8a/libboto-n64.so in it, built before from Externals/N64.
+    // Without it the app is the same, and N64 games say what's missing.
+    if (project.hasProperty("n64Libs")) {
+        sourceSets.getByName("quest").jniLibs.srcDir(project.property("n64Libs").toString())
     }
 }
 

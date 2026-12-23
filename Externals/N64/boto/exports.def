@@ -1,0 +1,8 @@
+; The same names as exports.map, for Windows.
+EXPORTS
+  boto_n64_open
+  boto_n64_run_frame
+  boto_n64_frame_rate
+  boto_n64_error
+  boto_n64_close
+  boto_n64_api

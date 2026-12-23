@@ -5,6 +5,7 @@
 #pragma once
 
 #include <array>
+#include <unordered_set>
 
 #include "common/rt64_enhancement_configuration.h"
 #include "common/rt64_profiling_timer.h"
@@ -122,10 +123,13 @@ namespace RT64 {
         };
         static constexpr size_t VrRightImagesMax = 8;
         std::unordered_map<uint64_t, VrRightImage> vrRightImages;
+        // The game's color images that an eye pass has drawn into the rim of.
+        std::unordered_set<const RenderTarget *> vrOpenedTargets;
         // The caller of threadRenderFrame has that mutex already.
         bool vrManagerLocked = false;
         void threadVrForgetRightImages();
         void threadVrFindSky(Workload &workload) const;
+        float threadVrNearDistance(const Workload &workload) const;
         // Null when there is none for what the framebuffer holds.
         RenderTarget *vrRightImage(const RenderTargetKey &key);
         VrEyeStats vrLastEyeStats;
@@ -179,7 +183,7 @@ namespace RT64 {
         std::unique_ptr<RenderQueryPool> vrPassMarkPool;
         uint64_t vrPassMarkFrames = 0;
         // Per game call of the held workload: where it is drawn in VR (VrCallClass).
-        enum VrCallClass : uint8_t { VrCallEye = 0, VrCallHud = 1, VrCallOffscreen = 2 };
+        enum VrCallClass : uint8_t { VrCallEye = 0, VrCallHud = 1, VrCallOffscreen = 2, VrCallBackdrop = 3, VrCallBlanking = 4 };
         enum class VrPass { None, Eye };
         std::vector<uint8_t> vrCallClass;
         uint64_t vrHudParts[7] = {};
@@ -191,6 +195,16 @@ namespace RT64 {
         bool vrHudCleared = false;
         std::unique_ptr<RenderTarget> vrHudTarget[2];
         std::unique_ptr<RenderTarget> vrHudDepthTarget;
+        // The 2D picture behind the world (VrCallBackdrop), drawn once for a game frame and shown to
+        // both eyes at infinity: the framebuffer pair of its last call (-1: none), and where it is in
+        // the frame (0..1, y down).
+        int32_t vrBackdropPair = -1;
+        bool vrBackdropDrawn = false;
+        float vrBackdropRect[4] = {};
+        std::unique_ptr<RenderTarget> vrBackdropTarget;
+        std::unique_ptr<RenderTarget> vrBackdropDepthTarget;
+        std::unique_ptr<VrBackdrop> vrBackdrop;
+        bool vrBackdropFailed = false;
         std::unique_ptr<VrHudSolver> vrHudSolver;
         std::unique_ptr<VrEyeCopier> vrEyeCopier;
         std::unique_ptr<VrHiddenMask> vrHiddenMask;
@@ -235,8 +249,10 @@ namespace RT64 {
 #   if RT64_VR
         void renderThreadLoopVR();
         void threadDetectInterpolationTarget(const Workload &workload, RenderTargetKey &targetKey, int32_t &targetFbPairIndex);
+        void threadVrFindOwnViews(Workload &workload, uint32_t mainColorAddress) const;
         void threadVrClassifyCamera(const Workload &workload, uint32_t mainColorAddress);
         void threadVrClassifyCalls(const Workload &workload, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
+        void threadVrFindBackdrop(const Workload &workload, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
         void threadVrLogProjections(const Workload &workload, uint32_t mainColorAddress, const uint32_t cameraGroups[2]);
 #   endif
         void idleThreadLoop();

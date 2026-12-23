@@ -1663,6 +1663,11 @@ namespace RT64 {
                     }
 
                     clearRect.rect = convertFixedRect(call.callDesc.rect, p.resolutionScale, p.fbWidth, invRatioScale, extOriginPercentage, horizontalMisalignment, call.callDesc.rectLeftOrigin, call.callDesc.rectRightOrigin);
+#               if RT64_VR
+                    if (p.vrFillsFrame(call.callDesc.rect)) {
+                        clearRect.rect = RenderRect(0, 0, int32_t(p.targetWidth), int32_t(p.targetHeight));
+                    }
+#               endif
                 }
                 else if (call.callDesc.extendedType != DrawExtendedType::None) {
                     switch (call.callDesc.extendedType) {
@@ -1772,6 +1777,11 @@ namespace RT64 {
                             }
 
                             RenderViewport viewportRect = convertViewportRect(call.callDesc.rect, p.resolutionScale, p.fbWidth, invRatioScale, extOriginPercentage, horizontalMisalignment, call.callDesc.rectLeftOrigin, call.callDesc.rectRightOrigin);
+#                       if RT64_VR
+                            if (p.vrFillsFrame(call.callDesc.rect)) {
+                                viewportRect = RenderViewport(0.0f, 0.0f, float(p.targetWidth), float(p.targetHeight));
+                            }
+#                       endif
                             triangles.screenScale = { viewportRect.width / framebuffer.viewport.width, viewportRect.height / framebuffer.viewport.height };
                             triangles.screenOffset.x = halfPixelOffset.x + ((viewportRect.x + viewportRect.width / 2.0f) - halfViewportSize.x) / halfViewportSize.x;
                             triangles.screenOffset.y = halfPixelOffset.y + (halfViewportSize.y - (viewportRect.y + viewportRect.height / 2.0f)) / halfViewportSize.y;
@@ -1813,6 +1823,17 @@ namespace RT64 {
                         if (usesViewport) {
                             triangles.scissor = viewportScissorIntersection(viewportClip, triangles.scissor);
                         }
+
+#                   if RT64_VR
+                        // To the edges of the eye: the camera's draws, whose projection has been
+                        // fitted to them (ProjectionProcessor), and 2D over the whole frame.
+                        const bool wholeRect = (proj.type == Projection::Type::Rectangle) && p.vrFillsFrame(call.callDesc.rect);
+                        static const int16_t unitClipRatios[4] = { -1, -1, 1, 1 };
+                        const bool wholeView = (proj.type == Projection::Type::Perspective) && p.vrFillsFrame(drawData.rspViewports[proj.transformsIndex].rect(unitClipRatios));
+                        if ((wholeRect || wholeView) && p.vrFillsFrame(call.callDesc.scissorRect)) {
+                            triangles.scissor = RenderRect(0, 0, int32_t(p.targetWidth), int32_t(p.targetHeight));
+                        }
+#                   endif
                         
                         if (triangles.vertexTestZ && usesViewport) {
                             instanceDrawCallVector[vertexTestZCallIndex].vertexTestZ.indexCount += call.callDesc.triangleCount * 3;
