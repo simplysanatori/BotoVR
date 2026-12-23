@@ -1289,13 +1289,6 @@ void MainWindow::Reset()
   auto& movie = m_system.GetMovie();
   if (movie.IsRecordingInput())
     movie.SetReset(true);
-  if (m_system.IsN64())
-  {
-    // Its library has no reset button: the game is started again.
-    if (const std::string refusal = PlayFromVR(m_n64_path); !refusal.empty())
-      OSD::AddMessage(refusal, OSD::Duration::NORMAL);
-    return;
-  }
   m_system.GetProcessorInterface().ResetButton_Tap();
 }
 

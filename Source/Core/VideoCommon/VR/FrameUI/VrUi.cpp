@@ -282,8 +282,7 @@ void QueueSave(std::string path)
   QueueJob([path = std::move(path)](Core::System& system) {
     // Says it is saved (PostEmulatorMessage) once it is.
     File::CreateFullPath(path);
-    if (!system.IsN64())  // it has none, and SaveAs says so
-      ShowSaveStateNotice();
+    ShowSaveStateNotice();
     State::SaveAs(system, path);
   });
 }
@@ -3154,19 +3153,8 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::Restart:
     CloseMenu();
-    QueueJob([](Core::System& system) {
-      if (!system.IsN64())
-      {
-        system.GetProcessorInterface().ResetButton_Tap();
-        return;
-      }
-      // Its library has no reset button: the game is started again.
-      const GamesHost* const host = GetGamesHost();
-      const std::string refusal =
-          host && host->restart ? host->restart() : "Games Start in Boto VR's Window";
-      if (!refusal.empty())
-        VrUi::PostToast(refusal, 5000);
-    });
+    QueueJob(
+        [](Core::System& system) { system.GetProcessorInterface().ResetButton_Tap(); });
     break;
   case MenuItem::Screenshot:
     CloseMenu();
