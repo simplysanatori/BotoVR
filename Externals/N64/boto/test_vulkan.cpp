@@ -127,7 +127,11 @@ public:
       return 1;
     };
     m_video.picture = [](void* user, const BotoN64Picture* picture) {
-      static_cast<Impl*>(user)->Picture(*picture);
+      Impl* const impl = static_cast<Impl*>(user);
+      if (picture)
+        impl->Picture(*picture);
+      else
+        impl->Forget(); /* the images go; nothing here is using them */
     };
     return true;
   }
@@ -135,12 +139,16 @@ public:
   const BotoN64Vulkan* Vulkan() const override { return &m_vulkan; }
   const BotoN64Video* Video() const override { return &m_video; }
 
+  void Forget()
+  {
+    std::lock_guard guard(m_lock);
+    m_hud = VK_NULL_HANDLE;
+  }
   void Start() override
   {
     std::lock_guard guard(m_lock);
     m_keep.clear();
     m_pictures = 0;
-    m_hud = VK_NULL_HANDLE;
   }
   void Keep(const std::string& path) override
   {

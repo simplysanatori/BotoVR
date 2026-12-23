@@ -1124,6 +1124,7 @@ namespace RT64 {
                     uint32_t eyeFbWidth = 0, eyeFbHeight = 0;
                     RenderFramebuffer *eyeFramebuffer = (vrEyeCopier != nullptr) ? vrHost->eyeFramebuffer(uint32_t(vrEye), &eyeFbWidth, &eyeFbHeight) : nullptr;
                     if (eyeFramebuffer != nullptr) {
+                        vrHost->beginEye(uint32_t(vrEye), ext.workloadGraphicsWorker->commandList.get());
                         VrEyeOverlay eyeOverlay;
                         const bool overlaid = vrHost->eyeOverlay(uint32_t(vrEye), eyeOverlay);
                         vrEyeCopier->record(ext.workloadGraphicsWorker->commandList.get(), uint32_t(vrEye), eyeTarget.texture.get(), eyeFramebuffer,
@@ -1143,8 +1144,10 @@ namespace RT64 {
                     RenderTextureBarrier(white, RenderTextureLayout::SHADER_READ)
                 };
                 ext.workloadGraphicsWorker->commandList->barriers(RenderBarrierStage::GRAPHICS, reads, uint32_t(std::size(reads)));
+                vrHost->beginHud(ext.workloadGraphicsWorker->commandList.get());
                 vrHudSolver->record(ext.workloadGraphicsWorker->commandList.get(), black, white, std::min(vrFrame.eyeWidth, vrHudTarget[0]->width), std::min(vrFrame.eyeHeight, vrHudTarget[0]->height),
                     vrHudFramebuffer, vrHudWidth, vrHudHeight);
+                vrHost->endHud(ext.workloadGraphicsWorker->commandList.get());
                 if (vrActiveSlot != nullptr) {
                     vrHost->recordHud(ext.workloadGraphicsWorker->commandList.get());
                 }
@@ -2111,6 +2114,14 @@ namespace RT64 {
         uint32_t configuredEyeHeight = 0;
         uint32_t configuredFlatHeight = 0;
         while (threadsRunning) {
+            if (vrFrame.mode == VrFrame::Mode::Flat) {
+                // Nothing follows the head: wait for a workload, not for the display.
+                std::unique_lock<std::mutex> cursorLock(cursorMutex);
+                cursorCondition.wait_for(cursorLock, std::chrono::milliseconds(5), [&]() {
+                    return (writeCursor != threadCursor) || !threadsRunning;
+                });
+            }
+
             vrFrame = vrHost->beginFrame();
             threadVrFinishSubmission();
             const bool displayFrame = (vrFrame.mode != VrFrame::Mode::None);

@@ -170,6 +170,11 @@ namespace RT64 {
         uint8_t opCode;
         GBIFunction func;
         while (dl != nullptr) {
+            // A list can load another microcode.
+            if (unsupportedUCode()) {
+                break;
+            }
+
             opCode = (dl->w0 >> 24);
 
             if ((extendedOpCode != 0) && (opCode == extendedOpCode)) {

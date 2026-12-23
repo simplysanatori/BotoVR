@@ -19,7 +19,7 @@ public:
 
   virtual const BotoN64Vulkan* Vulkan() const = 0;
   virtual const BotoN64Video* Video() const = 0;
-  /* Before a game: forgets the last one's images. */
+  /* Before a game. */
   virtual void Start() = 0;
   /* The next picture is written to PATH_0.png, and in stereo PATH_1.png and PATH_hud.png too. */
   virtual void Keep(const std::string& path) = 0;

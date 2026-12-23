@@ -494,6 +494,11 @@ namespace plume {
         const RenderDeviceDescription &getDescription() const override;
         RenderSampleCounts getSampleCountsSupported(RenderFormat format) const override;
         void release();
+#if PLUME_VULKAN_CREATE_HOOKS
+        // Takes the host's device: its queue, and what is on as the capabilities.
+        void useHostDevice();
+#endif
+        void createAllocatorAndCapabilities(bool bufferDeviceAddressSupported);
         bool isValid() const;
         bool beginCapture() override;
         bool endCapture() override;
@@ -542,6 +547,28 @@ namespace plume {
         // Called once the device is complete. Every queue's mutex exists by then.
         void (*deviceCreated)(void *user, VulkanDevice *device) = nullptr;
     };
+
+    // A device the host already has. plume then creates and destroys neither the instance nor the
+    // device, uses the one queue given and nothing but the extensions and features listed as on.
+    struct VulkanHostDevice {
+        PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr;
+        VkInstance instance = VK_NULL_HANDLE;
+        VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+        VkDevice device = VK_NULL_HANDLE;
+        uint32_t queueFamily = 0;
+        VkQueue queue = VK_NULL_HANDLE;
+        // Held around every use of the queue, which the host uses too.
+        void *user = nullptr;
+        void (*lockQueue)(void *user) = nullptr;
+        void (*unlockQueue)(void *user) = nullptr;
+        std::unordered_set<std::string> extensions;
+        // Read while the device is created. Null: none.
+        const VkPhysicalDeviceFeatures2 *features = nullptr;
+    };
+
+    // Set before creating the interface; null goes back to a device of plume's own, and only once
+    // the interface is gone.
+    void SetVulkanHostDevice(const VulkanHostDevice *hostDevice);
 
     void SetVulkanCreateHooks(const VulkanCreateHooks &hooks);
     const VulkanCreateHooks &GetVulkanCreateHooks();

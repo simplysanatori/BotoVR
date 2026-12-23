@@ -170,6 +170,9 @@ namespace RT64 {
         // attachment in COLOR_WRITE (a view of the swapchain image keeping its bits), for RT64
         // to draw the finished image into. Null: RT64 lets recordEye copy it.
         virtual RenderFramebuffer *eyeFramebuffer(uint32_t eye, uint32_t *width, uint32_t *height) = 0;
+        // Workload thread, eye passes, with eyeFramebuffer: just before RT64 draws into it, in the
+        // same command list. For a host whose image isn't in COLOR_WRITE yet.
+        virtual void beginEye(uint32_t eye, RenderCommandList *commandList) { }
         // Workload thread, eye passes, with eyeFramebuffer. True: the image is drawn into it through
         // the phosphor mask described in `overlay` instead of copied unchanged.
         virtual bool eyeOverlay(uint32_t eye, VrEyeOverlay &overlay) { return false; }
@@ -205,6 +208,9 @@ namespace RT64 {
         // Legacy hosts receive hudRecorded after GPU completion. Slot-aware hosts receive it
         // after submission, and record diagnostic copies via recordHud for retirement in eyeDone.
         virtual RenderFramebuffer *hudAcquire(uint32_t hudCalls, uint64_t hudSignature, uint32_t *width, uint32_t *height) = 0;
+        // Around the draw into hudAcquire's image, in its command list, as beginEye.
+        virtual void beginHud(RenderCommandList *commandList) { }
+        virtual void endHud(RenderCommandList *commandList) { }
         virtual void hudRecorded(double cpuMs, double gpuMs) = 0;
 
         // Workload thread. Ends the display frame begun by beginFrame (any mode but None).

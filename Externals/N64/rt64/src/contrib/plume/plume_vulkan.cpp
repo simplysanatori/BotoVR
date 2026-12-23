@@ -104,6 +104,29 @@ namespace plume {
         return createHooks;
     }
 
+    static VulkanHostDevice hostDevice;
+
+    void SetVulkanHostDevice(const VulkanHostDevice *newHostDevice) {
+        hostDevice = (newHostDevice != nullptr) ? *newHostDevice : VulkanHostDevice();
+    }
+
+    // The queue's own mutex, then the host's lock on it.
+    struct VulkanQueueLock {
+        std::scoped_lock<std::mutex> lock;
+
+        VulkanQueueLock(std::mutex &mutex) : lock(mutex) {
+            if (hostDevice.lockQueue != nullptr) {
+                hostDevice.lockQueue(hostDevice.user);
+            }
+        }
+
+        ~VulkanQueueLock() {
+            if (hostDevice.unlockQueue != nullptr) {
+                hostDevice.unlockQueue(hostDevice.user);
+            }
+        }
+    };
+
     std::mutex *GetVulkanQueueMutex(VulkanDevice *device, uint32_t familyIndex, uint32_t queueIndex) {
         if ((device == nullptr) || (familyIndex >= device->queueFamilies.size()) || (queueIndex >= device->queueFamilies[familyIndex].queues.size())) {
             return nullptr;
@@ -126,6 +149,8 @@ namespace plume {
     const VulkanPassOptions &GetVulkanPassOptions() {
         return passOptions;
     }
+#else
+    typedef std::scoped_lock<std::mutex> VulkanQueueLock;
 #endif
 
     // Common functions.
@@ -2336,7 +2361,7 @@ namespace plume {
         
         VkResult res;
         {
-            const std::scoped_lock queueLock(*commandQueue->queue->mutex);
+            const VulkanQueueLock queueLock(*commandQueue->queue->mutex);
             res = vkQueuePresentKHR(commandQueue->queue->vk, &presentInfo);
         }
 
@@ -3969,7 +3994,7 @@ namespace plume {
 
         VkResult res;
         {
-            const std::scoped_lock queueLock(*queue->mutex);
+            const VulkanQueueLock queueLock(*queue->mutex);
             res = vkQueueSubmit(queue->vk, 1, &submitInfo, submitFence);
         }
 
@@ -4086,6 +4111,13 @@ namespace plume {
         assert(renderInterface != nullptr);
 
         this->renderInterface = renderInterface;
+
+#   if PLUME_VULKAN_CREATE_HOOKS
+        if (hostDevice.device != VK_NULL_HANDLE) {
+            useHostDevice();
+            return;
+        }
+#   endif
 
         uint32_t deviceCount = 0;
         vkEnumeratePhysicalDevices(renderInterface->instance, &deviceCount, nullptr);
@@ -4430,6 +4462,33 @@ namespace plume {
             }
         }
 
+        // Fill capabilities.
+        capabilities.geometryShader = deviceFeatures.features.geometryShader;
+        capabilities.raytracing = rayTracingSupported;
+        capabilities.sampleLocations = (sampleLocationProperties.sampleLocationSampleCounts != 0);
+        capabilities.descriptorIndexing = descriptorIndexingSupported;
+        capabilities.scalarBlockLayout = scalarBlockLayoutSupported;
+        capabilities.bufferDeviceAddress = bufferDeviceAddressSupported;
+        capabilities.samplerMirrorClampToEdge = supportedOptionalExtensions.find(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME) != supportedOptionalExtensions.end();
+        capabilities.presentWait = presentWaitSupported;
+        capabilities.displayTiming = supportedOptionalExtensions.find(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME) != supportedOptionalExtensions.end();
+
+        // Fill Vulkan-only capabilities.
+        loadStoreOpNoneSupported = supportedOptionalExtensions.find(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME) != supportedOptionalExtensions.end();
+
+        createAllocatorAndCapabilities(bufferDeviceAddressSupported);
+        if (allocator == VK_NULL_HANDLE) {
+            return;
+        }
+
+#   if PLUME_VULKAN_CREATE_HOOKS
+        if (createHooks.deviceCreated != nullptr) {
+            createHooks.deviceCreated(createHooks.user, this);
+        }
+#   endif
+    }
+
+    void VulkanDevice::createAllocatorAndCapabilities(bool bufferDeviceAddressSupported) {
         VmaVulkanFunctions vmaFunctions = {};
         vmaFunctions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
         vmaFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
@@ -4459,9 +4518,10 @@ namespace plume {
         allocatorInfo.instance = renderInterface->instance;
         allocatorInfo.vulkanApiVersion = renderInterface->appInfo.apiVersion;
 
-        res = vmaCreateAllocator(&allocatorInfo, &allocator);
+        VkResult res = vmaCreateAllocator(&allocatorInfo, &allocator);
         if (res != VK_SUCCESS) {
             fprintf(stderr, "vmaCreateAllocator failed with error code 0x%X.\n", res);
+            allocator = VK_NULL_HANDLE;
             release();
             return;
         }
@@ -4489,18 +4549,9 @@ namespace plume {
         description.dedicatedVideoMemory = memoryHeapSize;
 
         // Fill capabilities.
-        capabilities.geometryShader = deviceFeatures.features.geometryShader;
-        capabilities.raytracing = rayTracingSupported;
         capabilities.raytracingStateUpdate = false;
-        capabilities.sampleLocations = (sampleLocationProperties.sampleLocationSampleCounts != 0);
         capabilities.resolveRegion = true;
         capabilities.resolveModes = false;
-        capabilities.descriptorIndexing = descriptorIndexingSupported;
-        capabilities.scalarBlockLayout = scalarBlockLayoutSupported;
-        capabilities.bufferDeviceAddress = bufferDeviceAddressSupported;
-        capabilities.samplerMirrorClampToEdge = supportedOptionalExtensions.find(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME) != supportedOptionalExtensions.end();
-        capabilities.presentWait = presentWaitSupported;
-        capabilities.displayTiming = supportedOptionalExtensions.find(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME) != supportedOptionalExtensions.end();
         capabilities.maxTextureSize = physicalDeviceProperties.limits.maxImageDimension2D;
         capabilities.preferHDR = memoryHeapSize > (512 * 1024 * 1024);
         capabilities.dynamicDepthBias = true;
@@ -4517,19 +4568,66 @@ namespace plume {
         capabilities.triangleFan = true;
 #   endif
 
-        // Fill Vulkan-only capabilities.
-        loadStoreOpNoneSupported = supportedOptionalExtensions.find(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME) != supportedOptionalExtensions.end();
-
         if (!nullDescriptorSupported) {
             nullBuffer = createBuffer(RenderBufferDesc::DefaultBuffer(16, RenderBufferFlag::VERTEX));
         }
-
-#   if PLUME_VULKAN_CREATE_HOOKS
-        if (createHooks.deviceCreated != nullptr) {
-            createHooks.deviceCreated(createHooks.user, this);
-        }
-#   endif
     }
+
+#if PLUME_VULKAN_CREATE_HOOKS
+    // The structure of this type in the host's chain, or one of zeros.
+    template<typename T>
+    static T hostFeatures(VkStructureType type) {
+        const VkBaseInStructure *next = (hostDevice.features != nullptr) ? static_cast<const VkBaseInStructure *>(hostDevice.features->pNext) : nullptr;
+        while (next != nullptr) {
+            if (next->sType == type) {
+                return *reinterpret_cast<const T *>(next);
+            }
+
+            next = next->pNext;
+        }
+
+        return T{};
+    }
+
+    void VulkanDevice::useHostDevice() {
+        physicalDevice = hostDevice.physicalDevice;
+        vk = hostDevice.device;
+        vkGetPhysicalDeviceProperties(physicalDevice, &physicalDeviceProperties);
+        description.name = physicalDeviceProperties.deviceName;
+        description.type = toDeviceType(physicalDeviceProperties.deviceType);
+        description.driverVersion = physicalDeviceProperties.driverVersion;
+        description.vendor = RenderDeviceVendor(physicalDeviceProperties.vendorID);
+
+        // Every kind of command list goes to the one queue.
+        uint32_t queueFamilyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &queueFamilyCount, nullptr);
+        queueFamilies.resize(queueFamilyCount);
+        queueFamilies[hostDevice.queueFamily].queues.resize(1);
+        VulkanQueue &queue = queueFamilies[hostDevice.queueFamily].queues.front();
+        queue.vk = hostDevice.queue;
+        queue.mutex = std::make_unique<std::mutex>();
+        std::fill(std::begin(queueFamilyIndices), std::end(queueFamilyIndices), hostDevice.queueFamily);
+
+        // What is on, not what the GPU could do. A feature is either in its own structure or in Vulkan 1.2's.
+        const auto extensionOn = [](const char *name) { return hostDevice.extensions.find(name) != hostDevice.extensions.end(); };
+        const auto vulkan12 = hostFeatures<VkPhysicalDeviceVulkan12Features>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES);
+        const auto indexing = hostFeatures<VkPhysicalDeviceDescriptorIndexingFeatures>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES);
+        const auto layout = hostFeatures<VkPhysicalDeviceScalarBlockLayoutFeatures>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SCALAR_BLOCK_LAYOUT_FEATURES);
+        const auto robustness = hostFeatures<VkPhysicalDeviceRobustness2FeaturesEXT>(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT);
+        capabilities.geometryShader = (hostDevice.features != nullptr) && hostDevice.features->features.geometryShader;
+        capabilities.descriptorIndexing =
+            (indexing.descriptorBindingPartiallyBound && indexing.descriptorBindingVariableDescriptorCount && indexing.runtimeDescriptorArray &&
+             indexing.descriptorBindingSampledImageUpdateAfterBind && indexing.shaderSampledImageArrayNonUniformIndexing) ||
+            (vulkan12.descriptorBindingPartiallyBound && vulkan12.descriptorBindingVariableDescriptorCount && vulkan12.runtimeDescriptorArray &&
+             vulkan12.descriptorBindingSampledImageUpdateAfterBind && vulkan12.shaderSampledImageArrayNonUniformIndexing);
+        capabilities.scalarBlockLayout = layout.scalarBlockLayout || vulkan12.scalarBlockLayout;
+        capabilities.samplerMirrorClampToEdge = extensionOn(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME) || vulkan12.samplerMirrorClampToEdge;
+        nullDescriptorSupported = robustness.nullDescriptor;
+        loadStoreOpNoneSupported = extensionOn(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
+
+        createAllocatorAndCapabilities(false);
+    }
+#endif
 
     VulkanDevice::~VulkanDevice() {
         release();
@@ -4812,6 +4910,12 @@ namespace plume {
             allocator = VK_NULL_HANDLE;
         }
 
+#   if PLUME_VULKAN_CREATE_HOOKS
+        if (hostDevice.device != VK_NULL_HANDLE) {
+            vk = VK_NULL_HANDLE;
+        }
+#   endif
+
         if (vk != VK_NULL_HANDLE) {
             vkDestroyDevice(vk, nullptr);
             vk = VK_NULL_HANDLE;
@@ -4839,6 +4943,19 @@ namespace plume {
 #else
     VulkanInterface::VulkanInterface() {
 #endif
+#   if PLUME_VULKAN_CREATE_HOOKS
+        if (hostDevice.device != VK_NULL_HANDLE) {
+            volkInitializeCustom(hostDevice.getInstanceProcAddr);
+            volkLoadInstanceOnly(hostDevice.instance);
+            volkLoadDevice(hostDevice.device);
+            instance = hostDevice.instance;
+            // The host's instance may be a 1.1 one, and nothing here needs more.
+            appInfo.apiVersion = VK_API_VERSION_1_1;
+            capabilities.shaderFormat = RenderShaderFormat::SPIRV;
+            return;
+        }
+#   endif
+
         VkResult res = volkInitialize();
         if (res != VK_SUCCESS) {
             fprintf(stderr, "volkInitialize failed with error code 0x%X.\n", res);
@@ -5001,6 +5118,12 @@ namespace plume {
     }
 
     VulkanInterface::~VulkanInterface() {
+#   if PLUME_VULKAN_CREATE_HOOKS
+        if (hostDevice.device != VK_NULL_HANDLE) {
+            return;
+        }
+#   endif
+
         if (instance != nullptr) {
             if (VulkanExternal.destroyInstance != nullptr) {
                 VulkanExternal.destroyInstance();
