@@ -61,6 +61,7 @@ namespace
 {
 constexpr int POLL_MS = 50;
 constexpr u32 MESSAGE_MS = 6000;
+constexpr s64 RESTART_ANSWER_NS = 10'000'000'000;
 
 // The corner buttons, as Azahar VR's VR, FLAT and 2D: bold, the mode switch in its blue.
 const QString BOLD_STYLE = QStringLiteral("QToolButton { font-weight: bold; }");
@@ -296,6 +297,11 @@ VRModeSwitch::Recipe VRModeSwitch::MakeRecipe(const BootParameters& boot)
     recipe.kind = Recipe::Kind::File;
     recipe.path = file->path;
   }
+  else if (const auto* const n64 = std::get_if<BootParameters::N64>(&boot.parameters))
+  {
+    recipe.kind = Recipe::Kind::N64;
+    recipe.path = n64->path;
+  }
   else if (const auto* const wad = std::get_if<DiscIO::VolumeWAD>(&boot.parameters))
   {
     // It is installed as it boots.
@@ -336,6 +342,7 @@ std::unique_ptr<BootParameters> VRModeSwitch::MakeBoot(const Recipe& recipe)
     return boot;
   }
   case Recipe::Kind::File:
+  case Recipe::Kind::N64:
     return File::Exists(recipe.path) ? BootParameters::GenerateFromFile(recipe.path) : nullptr;
   case Recipe::Kind::Title:
     return std::make_unique<BootParameters>(BootParameters::NANDTitle{recipe.title_id});
@@ -521,13 +528,31 @@ void VRModeSwitch::Request(Mode mode)
     return;
   }
 
+  // An N64 game has no save states: it is started again, and that is said first.
+  const bool restarts = recipe.kind == Recipe::Kind::N64;
+  if (restarts)
+  {
+    const s64 now = Now();
+    if (m_restart_asked != mode || now - m_restart_asked_ns > RESTART_ANSWER_NS)
+    {
+      m_restart_asked = mode;
+      m_restart_asked_ns = now;
+      OSD::AddMessage(fmt::format("Switch to {0}: this restarts the N64 game. Save in the game, "
+                                  "then switch again.",
+                                  GetName(mode)),
+                      static_cast<u32>(RESTART_ANSWER_NS / 1'000'000));
+      return;
+    }
+    m_restart_asked.reset();
+  }
+
   INFO_LOG_FMT(CORE, "Switching to {}", GetName(mode));
   OSD::AddMessage(fmt::format("Switching to {}", GetName(mode)), MESSAGE_MS);
   // What the game writes from now on would not be in the state.
   const bool was_running = Core::GetState(m_system) == Core::State::Running;
   Core::SetState(m_system, Core::State::Paused, true, true);
-  m_state_path = GetStatePath(recipe.game_id);
-  if (!SaveState())
+  m_state_path = restarts ? std::string() : GetStatePath(recipe.game_id);
+  if (!restarts && !SaveState())
   {
     ERROR_LOG_FMT(CORE, "Switching to {}: the state was not saved", GetName(mode));
     if (was_running)
@@ -605,7 +630,8 @@ void VRModeSwitch::Boot()
     return;
   }
   // Not deleted there: whether it was loaded is seen in OnRunning.
-  boot->boot_session_data.SetSavestateData(m_state_path, DeleteSavestateAfterBoot::No);
+  if (!m_state_path.empty())
+    boot->boot_session_data.SetSavestateData(m_state_path, DeleteSavestateAfterBoot::No);
   OnConfigChanged();
   m_actions.boot(std::move(boot));
 }
@@ -640,7 +666,7 @@ void VRModeSwitch::OnRunning(u64 ticks, bool in_vr)
   }
 
   // A game that starts anew is at the beginning of its time.
-  const bool loaded = ticks >= m_state_ticks;
+  const bool loaded = m_state_path.empty() || ticks >= m_state_ticks;
   INFO_LOG_FMT(CORE, "Switched to {}: in the headset {}, time {} (saved at {})", GetName(m_target),
                in_vr, ticks, m_state_ticks);
   if (m_target == Mode::VR && !in_vr && !m_fell_back)
@@ -658,7 +684,8 @@ void VRModeSwitch::OnRunning(u64 ticks, bool in_vr)
     return;
   }
   m_phase = Phase::Idle;
-  File::Delete(m_state_path);
+  if (!m_state_path.empty())
+    File::Delete(m_state_path);
   UpdateButton();
   if (m_fell_back)
     OSD::AddMessage("VR did not start. Back in Flat.", MESSAGE_MS);

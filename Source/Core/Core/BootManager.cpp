@@ -17,6 +17,8 @@
 
 #include "Core/BootManager.h"
 
+#include <functional>
+
 #include <fmt/format.h>
 
 #include "Common/CommonTypes.h"
@@ -156,6 +158,26 @@ bool BootCore(Core::System& system, std::unique_ptr<BootParameters> boot,
     }
   }
 
+  if (system.IsN64())
+  {
+    // No memory card is opened or made, and no network adapter or other console is plugged in. A
+    // port that has something other than a pad has nothing for the N64.
+    for (const auto& device : {std::cref(Config::MAIN_SLOT_A), std::cref(Config::MAIN_SLOT_B),
+                               std::cref(Config::MAIN_SERIAL_PORT_1)})
+    {
+      Config::SetCurrent(device.get(), ExpansionInterface::EXIDeviceType::None);
+    }
+    for (int i = 0; i < SerialInterface::MAX_SI_CHANNELS; ++i)
+    {
+      const auto& port = Config::GetInfoForSIDevice(i);
+      if (!SerialInterface::SIDevice_IsGCController(Config::Get(port)))
+        Config::SetCurrent(port, SerialInterface::SIDevices::SIDEVICE_NONE);
+    }
+    // The picture is shown from the video thread, whatever the setting is: this thread is inside the
+    // game's library for all of a frame.
+    Config::SetCurrent(Config::MAIN_CPU_THREAD, true);
+  }
+
   system.Initialize();
 
   Core::UpdateWantDeterminism(system, /*initial*/ true);
@@ -220,6 +242,7 @@ void RestoreConfig()
   Config::RemoveLayer(Config::LayerType::GlobalGame);
   Config::RemoveLayer(Config::LayerType::LocalGame);
   SConfig::GetInstance().ResetRunningGameMetadata();
+  Core::System::GetInstance().SetIsN64(false);
 }
 
 }  // namespace BootManager

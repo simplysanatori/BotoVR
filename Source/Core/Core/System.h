@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <memory>
 
 #include "Common/CommonTypes.h"
@@ -148,12 +149,15 @@ public:
   bool IsMIOS() const { return m_is_mios; }
   bool IsTriforce() const { return m_is_triforce; }
   bool IsWii() const { return m_is_wii; }
+  // An N64 game runs in a library of its own (Core/N64): none of the GameCube's hardware does.
+  bool IsN64() const { return m_is_n64; }
   bool IsBranchWatchIgnoreApploader() { return m_branch_watch_ignore_apploader; }
   u32 GetSimulatedMemorySize() const { return m_simulated_memory_size; }
 
   void SetIsMIOS(bool is_mios) { m_is_mios = is_mios; }
   void SetIsTriforce(bool is_triforce) { m_is_triforce = is_triforce; }
   void SetIsWii(bool is_wii) { m_is_wii = is_wii; }
+  void SetIsN64(bool is_n64) { m_is_n64 = is_n64; }
   void SetIsBranchWatchIgnoreApploader(bool enable) { m_branch_watch_ignore_apploader = enable; }
 
   SoundStream* GetSoundStream() const;
@@ -218,6 +222,7 @@ private:
   bool m_is_mios = false;
   bool m_is_triforce = false;
   bool m_is_wii = false;
+  std::atomic<bool> m_is_n64 = false;
   bool m_branch_watch_ignore_apploader = false;
   u32 m_simulated_memory_size{0};
 };

@@ -40,6 +40,7 @@
 #include "DiscIO/DiscExtractor.h"
 #include "DiscIO/Enums.h"
 #include "DiscIO/GameModDescriptor.h"
+#include "DiscIO/N64Rom.h"
 #include "DiscIO/Volume.h"
 #include "DiscIO/WiiSaveBanner.h"
 
@@ -158,6 +159,27 @@ GameFile::GameFile(std::string path) : m_file_path(std::move(path))
     m_is_nkit = false;
     m_platform = DiscIO::Platform::ELFOrDOL;
     m_blob_type = DiscIO::BlobType::DIRECTORY;
+  }
+
+  if (!IsValid() && DiscIO::IsN64Extension(GetExtension()))
+  {
+    if (const std::optional<DiscIO::N64Rom> rom = DiscIO::ReadN64Rom(m_file_path))
+    {
+      m_valid = true;
+      m_file_size = m_volume_size = rom->size;
+      m_volume_size_type = DiscIO::DataSizeType::Accurate;
+      m_is_datel_disc = false;
+      m_is_nkit = false;
+      m_platform = DiscIO::Platform::N64;
+      m_blob_type = DiscIO::BlobType::PLAIN;
+      m_region = rom->region;
+      m_country = rom->country;
+      m_revision = rom->revision;
+      m_internal_name = rom->name;
+      m_long_names.emplace(DiscIO::Language::English, DiscIO::GetN64Title(*rom, m_file_name));
+      // No GameTDB ID, and with it no cover: its N64 codes are the Wii's Virtual Console games.
+      m_game_id = DiscIO::GetN64GameID(*rom, m_file_name);
+    }
   }
 
   if (!IsValid() && GetExtension() == ".json")
@@ -838,6 +860,7 @@ bool GameFile::ShouldShowFileFormatDetails() const
   case DiscIO::Platform::WiiWAD:
     return false;
   case DiscIO::Platform::ELFOrDOL:
+  case DiscIO::Platform::N64:
     return false;
   default:
     return true;
@@ -852,6 +875,7 @@ std::string GameFile::GetFileFormatName() const
     return "WAD";
 
   case DiscIO::Platform::ELFOrDOL:
+  case DiscIO::Platform::N64:
   {
     std::string extension = GetExtension();
     Common::ToUpper(&extension);

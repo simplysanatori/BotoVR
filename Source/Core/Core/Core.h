@@ -29,6 +29,8 @@ bool GetIsThrottlerTempDisabled();
 void SetIsThrottlerTempDisabled(bool disable);
 
 void Callback_NewField(Core::System& system);
+// The same for an N64 game's frame.
+void Callback_N64Frame(Core::System& system);
 
 enum class State
 {

@@ -19,6 +19,7 @@ enum class Platform
   WiiDisc,
   WiiWAD,
   ELFOrDOL,
+  N64,
   NumberOfPlatforms,
 };
 

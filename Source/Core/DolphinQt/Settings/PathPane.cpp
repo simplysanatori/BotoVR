@@ -48,8 +48,8 @@ void PathPane::BrowseDefaultGame()
   QString file = QDir::toNativeSeparators(DolphinFileDialog::getOpenFileName(
       this, tr("Select a Game"), Settings::Instance().GetDefaultGame(),
       QStringLiteral("%1 (*.elf *.dol *.gcm *.bin *.iso *.tgc *.wbfs *.ciso *.gcz *.wia *.rvz "
-                     "hif_000000.nfs *.wad *.m3u *.json);;%2 (*)")
-          .arg(tr("All GC/Wii files"))
+                     "hif_000000.nfs *.wad *.m3u *.json *.z64 *.n64 *.v64);;%2 (*)")
+          .arg(tr("All GC/Wii/N64 files"))
           .arg(tr("All Files"))));
 
   if (!file.isEmpty())

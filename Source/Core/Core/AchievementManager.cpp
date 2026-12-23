@@ -574,6 +574,9 @@ void AchievementManager::SetHardcoreMode()
 
 bool AchievementManager::IsHardcoreModeActive() const
 {
+  // RetroAchievements has nothing to do with an N64 game here, and neither have its limits.
+  if (Core::System::GetInstance().IsN64())
+    return false;
   std::lock_guard lg{m_lock};
   if (!rc_client_get_hardcore_enabled(m_client))
     return false;

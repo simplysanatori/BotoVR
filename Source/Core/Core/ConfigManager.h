@@ -24,6 +24,7 @@ class System;
 
 namespace DiscIO
 {
+struct N64Rom;
 enum class Language;
 enum class Platform;
 enum class Region;
@@ -81,6 +82,7 @@ struct SConfig
   void SetRunningGameMetadata(const DiscIO::Volume& volume, const DiscIO::Partition& partition);
   void SetRunningGameMetadata(const IOS::ES::TMDReader& tmd, DiscIO::Platform platform);
   void SetRunningGameMetadata(const std::string& game_id);
+  void SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view file_name);
 
   void SetElfDolID(const std::string& game_id);
 

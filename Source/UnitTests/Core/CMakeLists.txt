@@ -78,3 +78,26 @@ target_sources(PowerPCTest PRIVATE
   PowerPC/TestValues.h
   StubJit.h
 )
+
+add_dolphin_test(N64Test N64/N64GameTest.cpp N64/N64RomTest.cpp)
+target_include_directories(N64Test PRIVATE ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include)
+# Libraries that stand in for libboto-n64, where only the tests find them. The second has another
+# version of the interface.
+foreach(fake IN ITEMS fake-n64 fake-n64-other)
+  add_library(${fake} MODULE EXCLUDE_FROM_ALL N64/FakeBotoN64.cpp N64/FakeBotoN64.h)
+  target_include_directories(${fake} PRIVATE
+    ${PROJECT_SOURCE_DIR}/Externals/N64
+    ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include
+  )
+  set_target_properties(${fake} PROPERTIES
+    OUTPUT_NAME boto-n64
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${fake}"
+  )
+  if(WIN32)
+    set_target_properties(${fake} PROPERTIES PREFIX "")
+  elseif(APPLE)
+    set_target_properties(${fake} PROPERTIES SUFFIX ".dylib")
+  endif()
+  add_dependencies(tests ${fake})
+endforeach()
+target_compile_definitions(fake-n64-other PRIVATE FAKE_N64_API=999)

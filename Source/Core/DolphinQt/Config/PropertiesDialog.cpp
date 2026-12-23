@@ -43,6 +43,14 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
                           QString::fromStdString(game.GetLongName())));
 
   auto* const info = new InfoWidget(game);
+  if (game.GetPlatform() == DiscIO::Platform::N64)
+  {
+    // The others are for the GameCube's and the Wii's hardware and code.
+    AddWrappedPane(info, tr("Info"));
+    OnDoneCreatingPanes();
+    return;
+  }
+
   auto* const ar = new ARCodeWidget(game.GetGameID(), game.GetRevision());
   auto* const gecko =
       new GeckoCodeWidget(game.GetGameID(), game.GetGameTDBID(), game.GetRevision());

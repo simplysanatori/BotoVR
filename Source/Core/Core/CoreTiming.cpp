@@ -579,6 +579,11 @@ void CoreTimingManager::UpdateVISkip(TimePoint current_time, TimePoint target_ti
   m_throttle_disable_vi_int = target_time < vi_target;
 }
 
+void CoreTimingManager::AdvanceWithoutEvents(s64 cycles)
+{
+  m_globals.global_timer += cycles;
+}
+
 bool CoreTimingManager::GetVISkip() const
 {
   return m_throttle_disable_vi_int && g_ActiveConfig.bVISkip && !Core::WantsDeterminism();

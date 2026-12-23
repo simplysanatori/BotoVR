@@ -61,6 +61,7 @@ VRGames::VRGames(GameListModel& model, Play play, QObject* parent)
 
   VR::UI::SetGamesHost(
       {.play = [this](const std::string& path) { return PlayGame(path); },
+       .restart = [this] { return PlayGame(m_running); },
        .toggle_favourite = [this](const std::string& path) { ToggleFavourite(path); },
        .choose_cover =
            [this](const std::string& path, VR::UI::CoverChoice choice, const std::string& image) {

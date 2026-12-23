@@ -33,7 +33,7 @@ InfoWidget::InfoWidget(const UICommon::GameFile& game) : m_game(game)
   layout->addWidget(CreateFileDetails());
   layout->addWidget(CreateGameDetails());
 
-  if (!game.GetLanguages().empty())
+  if (!game.GetLanguages().empty() && game.GetPlatform() != DiscIO::Platform::N64)
     layout->addWidget(CreateBannerDetails());
 
   layout->addStretch(1);

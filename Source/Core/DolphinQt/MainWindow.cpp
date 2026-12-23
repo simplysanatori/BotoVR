@@ -42,6 +42,7 @@
 #include "Common/CrashRecord.h"
 #include "Common/FileUtil.h"
 #include "Common/ScopeGuard.h"
+#include "Common/StringUtil.h"
 #include "Common/Version.h"
 #include "Common/WindowSystemInfo.h"
 
@@ -68,6 +69,7 @@
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/USB/Bluetooth/BTEmu.h"
 #include "Core/Movie.h"
+#include "Core/N64/N64Library.h"
 #include "Core/NetPlayClient.h"
 #include "Core/NetPlayProto.h"
 #include "Core/NetPlayServer.h"
@@ -76,6 +78,7 @@
 #include "Core/WiiUtils.h"
 
 #include "DiscIO/DirectoryBlob.h"
+#include "DiscIO/N64Rom.h"
 #include "DiscIO/NANDImporter.h"
 #include "DiscIO/RiivolutionPatcher.h"
 
@@ -893,8 +896,8 @@ QStringList MainWindow::PromptFileNames()
       this, tr("Select a File"),
       settings.value(QStringLiteral("mainwindow/lastdir"), QString{}).toString(),
       QStringLiteral("%1 (*.elf *.dol *.gcm *.bin *.iso *.tgc *.wbfs *.ciso *.gcz *.wia *.rvz "
-                     "hif_000000.nfs *.wad *.dff *.m3u *.json);;%2 (*)")
-          .arg(tr("All GC/Wii files"))
+                     "hif_000000.nfs *.wad *.dff *.m3u *.json *.z64 *.n64 *.v64);;%2 (*)")
+          .arg(tr("All GC/Wii/N64 files"))
           .arg(tr("All Files")));
 
   if (!paths.isEmpty())
@@ -1259,6 +1262,11 @@ std::string MainWindow::PlayFromVR(const std::string& path)
   std::unique_ptr<BootParameters> boot = BootParameters::GenerateFromFile(paths);
   if (!boot)
     return "Could Not Read the Game's File";
+  if (std::holds_alternative<BootParameters::N64>(boot->parameters))
+  {
+    if (std::string error = N64::GetBootError(); !error.empty())
+      return error;
+  }
 
   m_pending_boot = std::move(boot);
   m_pending_from_vr = true;
@@ -1281,6 +1289,13 @@ void MainWindow::Reset()
   auto& movie = m_system.GetMovie();
   if (movie.IsRecordingInput())
     movie.SetReset(true);
+  if (m_system.IsN64())
+  {
+    // Its library has no reset button: the game is started again.
+    if (const std::string refusal = PlayFromVR(m_n64_path); !refusal.empty())
+      OSD::AddMessage(refusal, OSD::Duration::NORMAL);
+    return;
+  }
   m_system.GetProcessorInterface().ResetButton_Tap();
 }
 
@@ -1372,10 +1387,14 @@ static bool IsForVR(const BootParameters* parameters)
   OpenXRPresentationMode mode = Config::Get(setting);
   const auto* const disc =
       parameters ? std::get_if<BootParameters::Disc>(&parameters->parameters) : nullptr;
-  if (disc && disc->volume && Config::GetActiveLayerForConfig(setting) == Config::LayerType::Base)
+  const auto* const n64 =
+      parameters ? std::get_if<BootParameters::N64>(&parameters->parameters) : nullptr;
+  if (((disc && disc->volume) || n64) &&
+      Config::GetActiveLayerForConfig(setting) == Config::LayerType::Base)
   {
-    const std::string id = disc->volume->GetGameID();
-    const u16 revision = disc->volume->GetRevision().value_or(0);
+    const std::string id = n64 ? DiscIO::GetN64GameID(n64->rom, PathToFileName(n64->path)) :
+                                 disc->volume->GetGameID();
+    const u16 revision = n64 ? n64->rom.revision : disc->volume->GetRevision().value_or(0);
     const Config::Layer global(ConfigLoaders::GenerateGlobalGameConfigLoader(id, revision));
     const Config::Layer local(ConfigLoaders::GenerateLocalGameConfigLoader(id, revision));
     if (const auto own = local.Get<OpenXRPresentationMode>(setting.GetLocation()))
@@ -1467,12 +1486,15 @@ void MainWindow::BootGame(std::unique_ptr<BootParameters>&& parameters)
   // Boot up, show an error if it fails to load the game.
   if (parameters)
     m_vr_mode_switch->BeforeBoot(*parameters);
+  const auto* const n64 =
+      parameters ? std::get_if<BootParameters::N64>(&parameters->parameters) : nullptr;
+  m_n64_path = n64 ? n64->path : std::string();
 #ifdef ENABLE_VR
   const auto* const disc =
       parameters ? std::get_if<BootParameters::Disc>(&parameters->parameters) : nullptr;
   const auto* const file =
       parameters ? std::get_if<BootParameters::Executable>(&parameters->parameters) : nullptr;
-  m_vr_games->SetRunning(disc ? disc->path : file ? file->path : std::string());
+  m_vr_games->SetRunning(disc ? disc->path : file ? file->path : m_n64_path);
 #endif
   const bool booted = BootManager::BootCore(m_system, std::move(parameters),
                                             ::GetWindowSystemInfo(m_render_widget->windowHandle()));
@@ -2261,6 +2283,15 @@ void MainWindow::OnStartRecording()
       Core::GetState(m_system) == Core::State::Stopping || movie.IsRecordingInput() ||
       movie.IsPlayingInput())
   {
+    return;
+  }
+
+  // The game that would start with it. While one runs, BeginRecordingInput refuses.
+  const auto game = m_game_list->GetSelectedGame();
+  if (Core::IsUninitialized(m_system) && game && game->GetPlatform() == DiscIO::Platform::N64)
+  {
+    ModalMessageBox::warning(this, tr("Error"),
+                             tr("Input cannot be recorded or played back in N64 games."));
     return;
   }
 

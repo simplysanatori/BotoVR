@@ -49,6 +49,9 @@
 #include "Core/Host.h"
 #include "Core/IOS/ES/ES.h"
 #include "Core/IOS/ES/Formats.h"
+#include "Core/Movie.h"
+#include "Core/N64/N64Library.h"
+#include "Core/NetPlayProto.h"
 #include "Core/PatchEngine.h"
 #include "Core/PowerPC/PPCSymbolDB.h"
 #include "Core/System.h"
@@ -674,6 +677,17 @@ void SConfig::SetRunningGameMetadata(const std::string& game_id)
   SetRunningGameMetadata(game_id, "", 0, 0, DiscIO::Region::Unknown, 0);
 }
 
+void SConfig::SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view file_name)
+{
+  std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
+  const std::string game_id = DiscIO::GetN64GameID(rom, file_name);
+  // No GameTDB ID: its N64 codes are the Wii's Virtual Console games.
+  SetRunningGameMetadata(game_id, "", 0, rom.revision, rom.region, 0);
+  m_title_name = DiscIO::GetN64Title(rom, file_name);
+  m_title_description = fmt::format("{} ({})", m_title_name, game_id);
+  Host_TitleChanged();
+}
+
 void SConfig::SetRunningGameMetadata(const std::string& game_id, const std::string& gametdb_id,
                                      u64 title_id, u16 revision, DiscIO::Region region,
                                      u32 simulated_memory_size)
@@ -989,6 +1003,39 @@ struct SetGameMetadata
     return true;
   }
 
+  bool operator()(const BootParameters::N64& n64) const
+  {
+    if (NetPlay::IsNetPlayRunning())
+    {
+      PanicAlertFmtT("N64 games cannot be played with NetPlay.");
+      return false;
+    }
+    if (system.GetMovie().IsMovieActive())
+    {
+      PanicAlertFmtT("Input cannot be recorded or played back in N64 games.");
+      return false;
+    }
+
+    *region = n64.rom.region;
+    system.SetIsWii(false);
+    system.SetIsTriforce(false);
+    system.SetIsN64(true);
+    config->SetRunningGameMetadata(n64.rom, PathToFileName(n64.path));
+
+    // After the game's own settings, which may choose a backend.
+    if (const std::string error = N64::GetBootError(); !error.empty())
+    {
+      system.SetIsN64(false);
+      config->ResetRunningGameMetadata();
+      Config::ClearCurrentRunLayer();
+      Config::RemoveLayer(Config::LayerType::GlobalGame);
+      Config::RemoveLayer(Config::LayerType::LocalGame);
+      PanicAlertFmt("{}", error);
+      return false;
+    }
+    return true;
+  }
+
 private:
   SConfig* config;
   Core::System& system;
@@ -998,6 +1045,7 @@ private:
 bool SConfig::SetPathsAndGameMetadata(Core::System& system, const BootParameters& boot)
 {
   system.SetIsMIOS(false);
+  system.SetIsN64(false);
   m_disc_booted_from_game_list = false;
   if (!std::visit(SetGameMetadata(this, system, &m_region), boot.parameters))
     return false;

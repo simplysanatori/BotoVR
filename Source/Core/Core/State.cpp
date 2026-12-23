@@ -222,9 +222,21 @@ static void DoState(Core::System& system, PointerWrap& p)
 #endif  // USE_RETRO_ACHIEVEMENTS
 }
 
+// An N64 game's state is in a library that Boto does not save yet.
+static bool RefuseForN64(Core::System& system)
+{
+  if (!system.IsN64() || !Core::IsRunningOrStarting(system))
+    return false;
+  OSD::AddMessage(Common::GetStringT("N64 games have no save states yet."));
+  return true;
+}
+
 static bool CheckIfStateLoadIsAllowed(Core::System& system)
 {
   if (!Core::IsRunningOrStarting(system))
+    return false;
+
+  if (RefuseForN64(system))
     return false;
 
   if (NetPlay::IsNetPlayRunning())
@@ -537,6 +549,9 @@ static void SaveAsFromCore(Core::System& system, std::string filename, SaveOptio
 
 void SaveAs(Core::System& system, std::string filename, SaveOptions options)
 {
+  if (RefuseForN64(system))
+    return;
+
   if (options.wait_for_completion)
   {
     std::promise<void> completion;
@@ -1034,6 +1049,9 @@ void LoadLastSaved(Core::System& system, int i)
 
 void SaveFirstSaved(Core::System& system)
 {
+  if (RefuseForN64(system))
+    return;
+
   Core::RunOnCPUThread(system, [&system, lock = GetStateSaveTaskLock()] {
     // Data must reach the filesystem for up to date "UsedSlots".
     WaitForPendingSaves();

@@ -28,6 +28,7 @@
 #include "Common/CommonTypes.h"
 #include "Common/FatFsUtil.h"
 #include "Common/FileUtil.h"
+#include "Common/IOFile.h"
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 #include "Common/OneShotEvent.h"
@@ -66,6 +67,8 @@
 #include "Core/IOS/IOS.h"
 #include "Core/MemTools.h"
 #include "Core/Movie.h"
+#include "Core/N64/N64Game.h"
+#include "Core/N64/N64Library.h"
 #include "Core/NetPlayClient.h"
 #include "Core/NetPlayProto.h"
 #include "Core/PatchEngine.h"
@@ -89,6 +92,7 @@
 #include "VideoCommon/AsyncRequests.h"
 #include "VideoCommon/Fifo.h"
 #include "VideoCommon/FrameDumper.h"
+#include "VideoCommon/N64Video.h"
 #include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/VideoBackendBase.h"
@@ -272,7 +276,8 @@ bool Init(Core::System& system, std::unique_ptr<BootParameters> boot, const Wind
   // Drain any left over jobs
   HostDispatchJobs(system);
 
-  INFO_LOG_FMT(BOOT, "Starting core = {} mode", system.IsWii() ? "Wii" : "GameCube");
+  INFO_LOG_FMT(BOOT, "Starting core = {} mode",
+               system.IsN64() ? "N64" : (system.IsWii() ? "Wii" : "GameCube"));
   INFO_LOG_FMT(BOOT, "CPU Thread separate = {}", system.IsDualCoreMode() ? "Yes" : "No");
 
   // Manually reactivate the video backend in case a GameINI overrides the video backend setting.
@@ -497,6 +502,83 @@ static void FifoPlayerThread(Core::System& system, const std::optional<std::stri
   }
 }
 
+static bool ReadN64File(const std::string& path, std::vector<u8>* data)
+{
+  File::IOFile file(path, "rb");
+  data->resize(file.GetSize());
+  return file && !data->empty() && file.ReadBytes(data->data(), data->size());
+}
+
+// Runs an N64 game in place of the PowerPC. What is wrong with it, for the player, or empty.
+static std::string RunN64Game(Core::System& system, const BootParameters::N64& boot)
+{
+  std::string error;
+  const N64::Library* const library = N64::GetLibrary(&error);
+  if (!library)
+    return error;
+
+  std::vector<u8> rom;
+  if (!ReadN64File(boot.path, &rom))
+    return Common::FmtFormatT("\"{0}\" could not be read.", boot.path);
+
+  // Stopped while it was read.
+  if (GetState(system) == State::Stopping)
+    return {};
+
+  // The library is done with the video backend's device before the backend shuts down.
+  const N64Video::Connection video = N64Video::Connect();
+  const Common::ScopeGuard video_guard{[] { N64Video::Disconnect(); }};
+  if (!video.error.empty())
+    return video.error;
+  const std::unique_ptr<N64::Game> game =
+      N64::Game::Open(system, *library, N64::GetDevices(system), video.vulkan, video.video, rom,
+                      N64::GetSaveDirectory(boot.rom), &error);
+  if (!game)
+    return error;
+  // The library has its own copy.
+  std::vector<u8>().swap(rom);
+
+  system.GetPowerPC().InjectExternalCPUCore(game.get());
+
+  {
+    std::lock_guard core_lock(s_core_mutex);
+
+    // If s_state is Starting, change it to Running. But if it's already been set to Stopping
+    // because another thread called Stop, don't change it.
+    State expected = State::Starting;
+    s_state.compare_exchange_strong(expected, State::Running);
+  }
+
+  CPUSetInitialExecutionState(system);
+
+  system.GetCPU().Run();
+
+  system.GetPowerPC().InjectExternalCPUCore(nullptr);
+  ResetRumble();
+  return game->GetError();
+}
+
+static void N64Thread(Core::System& system, const BootParameters::N64& boot)
+{
+  Common::SetCurrentThreadName("N64 thread");
+
+#if defined(ANDROID) && defined(ENABLE_VR)
+  RegisterCurrentThreadWithOpenXR(system.IsDualCoreMode() ?
+                                      VR::OpenXRManager::AndroidThreadType::ApplicationMain :
+                                      VR::OpenXRManager::AndroidThreadType::RendererMain,
+                                  "N64 thread");
+#endif
+  PinEmulationThreadToPerformanceCore(Common::ThreadCoreRole::EmuCPU, "N64 thread");
+
+  // Clear performance data collected from previous threads.
+  system.GetPerfMetrics().Reset();
+
+  // Only once the game is closed: a stop waits for this thread, and the alert may wait for the
+  // thread that stops.
+  if (const std::string error = RunN64Game(system, boot); !error.empty())
+    PanicAlertFmt("{}", error);
+}
+
 // Returns a RAII object for video backend initialization and deinitialization.
 // Returns nullptr on failure.
 [[nodiscard]] static auto GetInitializedVideoGuard(Core::System& system,
@@ -698,6 +780,10 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
   const auto cpu_thread_func =
       std::holds_alternative<BootParameters::DFF>(boot->parameters) ? FifoPlayerThread : CpuThread;
 
+  std::optional<BootParameters::N64> n64;
+  if (auto* const parameters = std::get_if<BootParameters::N64>(&boot->parameters))
+    n64 = *parameters;
+
   std::optional<DiscIO::Riivolution::SavegameRedirect> savegame_redirect = std::nullopt;
   if (system.IsWii())
     savegame_redirect = DiscIO::Riivolution::ExtractSavegameRedirect(boot->riivolution_patches);
@@ -740,7 +826,10 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
   UpdateTitle(system);
 
   // Become the CPU thread.
-  cpu_thread_func(system, savestate_path, delete_savestate);
+  if (n64)
+    N64Thread(system, *n64);
+  else
+    cpu_thread_func(system, savestate_path, delete_savestate);
 }
 
 // Set or get the running state
@@ -974,6 +1063,18 @@ void Callback_NewField(Core::System& system)
 
   AchievementManager::GetInstance().DoFrame();
   Autosave::OnField(system);
+}
+
+// Called from the N64 game's thread after each of its frames
+void Callback_N64Frame(Core::System& system)
+{
+  // Whether a new picture was shown is not known here: every frame is a step.
+  if (s_frame_step)
+  {
+    s_frame_step = false;
+    system.GetCPU().Break();
+    NotifyStateChanged(Core::GetState(system));
+  }
 }
 
 void UpdateTitle(Core::System& system)
