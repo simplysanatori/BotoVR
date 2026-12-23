@@ -447,7 +447,8 @@ namespace RT64 {
         const uint32_t vrBillboardGroupCount = ((vrHost != nullptr) && (vrEye >= 0)) ? vrHost->billboardGroups(&vrBillboardGroups) : 0;
         bool vrMovesSky = false;
         for (uint32_t w : curFrame.workloads) {
-            vrMovesSky = vrMovesSky || ((vrEye >= 0) && !workloads[w].drawData.vrSkyTransforms.empty());
+            const DrawData &skyData = workloads[w].drawData;
+            vrMovesSky = vrMovesSky || ((vrEye >= 0) && (!skyData.vrSkyTransforms.empty() || !skyData.vrFlatSkyTransforms.empty()));
         }
 
         const bool processTransforms = prevFrame.matched || vrMovesSky || ((vrBillboardGroupCount > 0) && (vrBillboardGroups != nullptr));
@@ -1142,7 +1143,8 @@ namespace RT64 {
                             }
                         }
 
-                        if (ProjectionProcessor::vrFillsFrame(drawn, workload.drawData.vrFrame)) {
+                        // Unless the CPU has drawn a part of this one.
+                        if (ProjectionProcessor::vrFillsFrame(drawn, workload.drawData.vrFrame) || fbPair.startFbOperations.empty()) {
                             colorTarget->clearColorTarget(ext.workloadGraphicsWorker);
                             ext.workloadGraphicsWorker->commandList->setFramebuffer(nullptr);
                         }
@@ -1655,6 +1657,201 @@ namespace RT64 {
         if (!around) {
             sky.clear();
         }
+    }
+
+    void WorkloadQueue::threadVrFindFlatSky(Workload &workload) {
+        // Some games draw their sky as a few flat pieces that face the camera and end where the game's
+        // view does: F-Zero X's skylines. An eye sees past them. When they cover the top of the frame
+        // they are a picture behind the world (threadVrFindBackdrop), seen by the game's own camera.
+        DrawData &drawData = workload.drawData;
+        if ((vrBackdropPair >= 0) || drawData.vrFrame.isNull()) {
+            return;
+        }
+
+        uint32_t groups[2] = {};
+        if (vrInfo.cameraFromGroup) {
+            vrHost->cameraGroups(groups[0], groups[1]);
+        }
+
+        struct Piece {
+            uint32_t callIndex;
+            uint32_t pair;
+            std::vector<std::array<float, 4>> points;
+            std::vector<uint16_t> transforms;
+        };
+
+        std::vector<Piece> pieces;
+        std::vector<uint32_t> fills;
+        std::vector<uint8_t> world(drawData.worldTransforms.size(), 0);
+        uint32_t skyProjection = 0;
+        bool seenDepth = false;
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                const bool camera = ProjectionProcessor::isVrCamera(workload, fbPair, proj, vrInfo.mainColorAddress, groups);
+                if (camera && (skyProjection == 0) && (proj.gameCallCount > 0)) {
+                    skyProjection = proj.transformsIndex;
+                }
+
+                if ((proj.type != Projection::Type::Perspective) && (proj.type != Projection::Type::Orthographic)) {
+                    // Without transforms. What fills the frame before the sky is behind it.
+                    for (uint32_t d = 0; (d < proj.gameCallCount) && !seenDepth && (fbPair.colorImage.address == vrInfo.mainColorAddress); d++) {
+                        const DrawCall &desc = proj.gameCalls[d].callDesc;
+                        if ((desc.otherMode.cycleType() == G_CYC_FILL) && (desc.callIndex < vrCallClass.size())) {
+                            fills.emplace_back(desc.callIndex);
+                        }
+                    }
+
+                    continue;
+                }
+
+                for (uint32_t d = 0; d < proj.gameCallCount; d++) {
+                    const GameCall &call = proj.gameCalls[d];
+                    const size_t start = call.meshDesc.faceIndicesStart;
+                    const size_t end = std::min(start + call.callDesc.triangleCount * 3, drawData.faceIndices.size());
+                    seenDepth = seenDepth || (camera && call.callDesc.otherMode.zCmp());
+                    Piece piece;
+                    piece.callIndex = call.callDesc.callIndex;
+                    piece.pair = f;
+                    bool flat = camera && !seenDepth && !call.callDesc.otherMode.zUpd() && (proj.transformsIndex == skyProjection) && (call.callDesc.triangleCount > 0) &&
+                        (call.callDesc.triangleCount <= 8) && (call.callDesc.callIndex < vrCallClass.size()) && (call.callDesc.extendedType == DrawExtendedType::None);
+                    float nearest = FLT_MAX, farthest = -FLT_MAX, left = FLT_MAX, right = -FLT_MAX;
+                    for (size_t i = start; i < end; i++) {
+                        const uint32_t v = drawData.faceIndices[i];
+                        if ((v * 3 + 2 >= drawData.posFloats.size()) || (v >= drawData.worldIndices.size()) || (v >= drawData.viewProjIndices.size()) || (drawData.worldIndices[v] >= world.size())) {
+                            flat = false;
+                            continue;
+                        }
+
+                        const uint16_t t = drawData.worldIndices[v];
+                        piece.transforms.emplace_back(t);
+                        flat = flat && (drawData.viewProjIndices[v] == skyProjection);
+                        if (flat) {
+                            const interop::float4x4 &m = drawData.worldTransforms[t];
+                            const interop::float4x4 &vp = drawData.viewProjTransforms[skyProjection];
+                            const float in[4] = { drawData.posFloats[v * 3 + 0], drawData.posFloats[v * 3 + 1], drawData.posFloats[v * 3 + 2], 1.0f };
+                            float moved[4] = {};
+                            std::array<float, 4> clip = {};
+                            for (int c = 0; c < 4; c++) {
+                                for (int k = 0; k < 4; k++) {
+                                    moved[c] += in[k] * m[k][c];
+                                }
+                            }
+
+                            for (int c = 0; c < 4; c++) {
+                                for (int k = 0; k < 4; k++) {
+                                    clip[c] += moved[k] * vp[k][c];
+                                }
+                            }
+
+                            nearest = std::min(nearest, clip[3]);
+                            farthest = std::max(farthest, clip[3]);
+                            left = std::min(left, clip[0]);
+                            right = std::max(right, clip[0]);
+                            piece.points.emplace_back(clip);
+                        }
+                    }
+
+                    // Facing the camera: about as far away all over. Those beside and behind it belong to
+                    // the same sky, and come into the picture when the game turns.
+                    if (flat && ((farthest - nearest) <= (right - left + std::fabs(nearest)) * 0.2f)) {
+                        pieces.emplace_back(std::move(piece));
+                    }
+                    else {
+                        for (uint16_t t : piece.transforms) {
+                            world[t] = 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        // What shares a transform with the world stays there.
+        for (bool dropped = seenDepth; dropped;) {
+            dropped = false;
+            for (size_t i = 0; i < pieces.size(); i++) {
+                const std::vector<uint16_t> &transforms = pieces[i].transforms;
+                if (std::any_of(transforms.begin(), transforms.end(), [&](uint16_t t) { return world[t] != 0; })) {
+                    for (uint16_t t : transforms) {
+                        world[t] = 1;
+                    }
+
+                    pieces.erase(pieces.begin() + i);
+                    dropped = true;
+                    break;
+                }
+            }
+        }
+
+        if (!seenDepth || pieces.empty()) {
+            return;
+        }
+
+        // How far down the frame they cover all of it.
+        constexpr int Columns = 32, Rows = 48;
+        const FixedRect &frame = drawData.vrFrame;
+        const interop::RSPViewport &viewport = drawData.rspViewports[skyProjection];
+        std::array<bool, Columns * Rows> covered = {};
+        for (const Piece &piece : pieces) {
+            for (size_t i = 0; i + 2 < piece.points.size(); i += 3) {
+                float x[3], y[3];
+                if ((piece.points[i][3] <= 0.0f) || (piece.points[i + 1][3] <= 0.0f) || (piece.points[i + 2][3] <= 0.0f)) {
+                    continue;
+                }
+
+                for (int k = 0; k < 3; k++) {
+                    const std::array<float, 4> &point = piece.points[i + k];
+                    x[k] = ((viewport.translate.x + point[0] / point[3] * viewport.scale.x) * 4.0f - frame.ulx) / float(frame.lrx - frame.ulx) * Columns;
+                    y[k] = ((viewport.translate.y - point[1] / point[3] * viewport.scale.y) * 4.0f - frame.uly) / float(frame.lry - frame.uly) * Rows;
+                }
+
+                for (int r = 0; r < Rows; r++) {
+                    for (int c = 0; c < Columns; c++) {
+                        int signs = 0;
+                        for (int k = 0; k < 3; k++) {
+                            const int n = (k + 1) % 3;
+                            signs |= (((x[n] - x[k]) * (float(r) + 0.5f - y[k]) - (y[n] - y[k]) * (float(c) + 0.5f - x[k])) >= 0.0f) ? 1 : 2;
+                        }
+
+                        covered[r * Columns + c] = covered[r * Columns + c] || (signs != 3);
+                    }
+                }
+            }
+        }
+
+        int rows = 0;
+        while ((rows < Rows) && std::all_of(covered.begin() + rows * Columns, covered.begin() + (rows + 1) * Columns, [](bool c) { return c; })) {
+            rows++;
+        }
+
+        if (rows < 2) {
+            return;
+        }
+
+        // With the ground such pieces can look like a box around the camera (threadVrFindSky).
+        drawData.vrSkyTransforms.clear();
+        drawData.vrFlatSkyTransforms.assign(drawData.worldTransforms.size(), 0);
+        drawData.vrFlatSkyProjection = skyProjection;
+        for (uint32_t callIndex : fills) {
+            vrCallClass[callIndex] = VrCallBackdrop;
+        }
+
+        for (const Piece &piece : pieces) {
+            vrCallClass[piece.callIndex] = VrCallBackdrop;
+            vrBackdropPair = std::max(vrBackdropPair, int32_t(piece.pair));
+            for (uint16_t t : piece.transforms) {
+                drawData.vrFlatSkyTransforms[t] = 1;
+            }
+        }
+
+        const float imageWidth = float(workload.fbPairs[vrBackdropPair].colorImage.width) * 4.0f;
+        const float imageHeight = ((workload.viFbSize[1] > 0) ? float(workload.viFbSize[1]) : 240.0f) * 4.0f;
+        vrBackdropRect[0] = float(frame.ulx) / imageWidth;
+        vrBackdropRect[1] = float(frame.uly) / imageHeight;
+        vrBackdropRect[2] = float(frame.lrx) / imageWidth;
+        vrBackdropRect[3] = (float(frame.uly) + float(frame.lry - frame.uly) * float(rows) / Rows) / imageHeight;
+        vrBackdropWindow = FixedRect();
     }
 
     float WorkloadQueue::threadVrNearDistance(const Workload &workload) const {
@@ -3015,6 +3212,7 @@ namespace RT64 {
                     countFrame(workload);
                     threadVrTrackClears(workload, 0, true);
                     workload.drawData.vrSkyTransforms.clear();
+                    workload.drawData.vrFlatSkyTransforms.clear();
                     threadRenderFrame(vrAsideFrame, vrAsideFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, 1.0f, 0.0f, deltaTimeMs,
                         targetKey, targetFbPairIndex, nullptr, 0, false, false, false, false);
                     threadAdvanceWorkloadId(workload.workloadId);
@@ -3066,6 +3264,7 @@ namespace RT64 {
                     vrInfo.viOriginalRate = workload.viOriginalRate;
                     vrInfo.viWidth = workload.viFbSize[0];
                     vrInfo.viHeight = workload.viFbSize[1];
+                    workload.drawData.vrFlatSkyTransforms.clear();
                     threadVrFindOwnViews(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
                     threadVrClassifyCamera(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
                     // Held for as long as this workload is drawn.
@@ -3115,6 +3314,7 @@ namespace RT64 {
                     if (newWorkload && stereo) {
                         workload.drawData.vrSkyTransforms.clear();
                         threadVrFindSky(workload);
+                        threadVrFindFlatSky(workload);
                     }
 
                     if (stereo) {

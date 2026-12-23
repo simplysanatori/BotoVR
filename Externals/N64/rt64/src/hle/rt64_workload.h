@@ -80,6 +80,12 @@ namespace RT64 {
         // angle moves it, each across and down.
         float vrFarLens[4] = {};
         float vrSkyOffset[3] = {};
+        // The world transforms of a flat sky that the camera draws (empty: none), that camera's
+        // projection, and what puts them where the game shows them although an eye's camera follows.
+        std::vector<uint8_t> vrFlatSkyTransforms;
+        uint32_t vrFlatSkyProjection = 0;
+        bool vrFlatSkyMatrixValid = false;
+        interop::float4x4 vrFlatSkyMatrix;
 #   endif
         std::vector<interop::float4x4> prevViewTransforms;
         std::vector<interop::float4x4> prevProjTransforms;
