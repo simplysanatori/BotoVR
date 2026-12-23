@@ -8,5 +8,34 @@ Built as one library, `libboto-n64`, with the interface in `boto/boto_n64.h`.
 | mupen64plus-rsp-hle | RMG-RT64 e7aedc5a, Source/3rdParty | GPL-2.0-or-later |
 | rt64 | RMG-RT64 e7aedc5a's RT64, with banjo-vr 1e6bae69's rt64-vr.patch and plume-vr.patch and my changes | MIT |
 
-Left out of rt64: the prebuilt shader compiler (src/contrib/dxc), SDL2, project64, examples and tests.
-The shader compiler's folder is given to CMake.
+Left out: the shader compiler, SDL2, and everything the library isn't built from (tests, other
+platforms, other dynarecs, the Vulkan registry). Every licence file is still there.
+
+## Build
+
+```
+cmake -S Externals/N64 -B build-n64 -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+      -DCMAKE_BUILD_TYPE=Release -DBOTO_N64_DXC=FOLDER
+ninja -C build-n64
+```
+
+FOLDER is `src/contrib/dxc` of RT64's repository, with `bin/` and `lib/`. It runs on the machine that
+builds. For arm64 on another machine, add `-DCMAKE_TOOLCHAIN_FILE=Externals/N64/toolchain-aarch64.cmake`
+and `-DBOTO_N64_SYSROOT=` with an arm64 Linux in it.
+
+Out comes `libboto-n64.so`. Boto VR looks for it beside its program, in `../lib/botovr` and in `../lib`.
+It has no data files: the shaders and mupen64plus' table of games are inside. It writes saves, and
+only into the folder it's given.
+
+- arm64 runs new_dynarec. x86-64 runs the cached interpreter, since its recompiler needs nasm.
+- `boto/stubs` stands in for SDL2 and the file dialogs, so no second SDL is in Boto VR's process.
+- `boto-n64-test` runs a game with no Boto VR: options at the top of `boto/test_driver.cpp`.
+
+## What I changed
+
+- mupen64plus-core: no speed limiter, pause loop or key checks of its own; the table of games is
+  built in; the places that called `exit()` end the game instead; the assembly offsets are made in the
+  build.
+- rsp-hle: nothing. Its plugin functions are renamed by CMake.
+- rt64: the VR patches, a Vulkan device from outside, and in CMake the shader compiler's folder and two
+  parts that can come from outside.

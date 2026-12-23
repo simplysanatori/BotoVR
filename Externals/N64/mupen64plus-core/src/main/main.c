@@ -58,6 +58,7 @@
 #include "backends/plugins_compat/plugins_compat.h"
 #include "backends/clock_ctime_plus_delta.h"
 #include "backends/file_storage.h"
+#include "boto_core.h"
 #include "cheat.h"
 #include "device/device.h"
 #include "device/dd/disk.h"
@@ -382,14 +383,6 @@ void main_message(m64p_msg_level level, unsigned int corner, const char *format,
         osd_new_message((enum osd_corner) corner, "%s", buffer);
     /* send message to front-end */
     DebugMessage(level, "%s", buffer);
-}
-
-static void main_check_inputs(void)
-{
-#ifdef WITH_LIRC
-    lircCheckInput();
-#endif
-    SDL_PumpEvents();
 }
 
 /*********************************************************************************************************
@@ -967,75 +960,6 @@ void new_frame(void)
     }
 }
 
-static void apply_speed_limiter(void)
-{
-    static unsigned long totalVIs = 0;
-    static int resetOnce = 0;
-    static int lastSpeedFactor = 100;
-    static uint64_t StartFPSTime = 0;
-    static const double defaultSpeedFactor = 100.0;
-    uint64_t CurrentFPSTime = SDL_GetTicks();
-
-    // calculate frame duration based upon ROM setting (50/60hz) and mupen64plus speed adjustment
-    const double VILimitMilliseconds = 1000.0 / g_dev.vi.expected_refresh_rate;
-    const double SpeedFactorMultiple = defaultSpeedFactor/l_SpeedFactor;
-    const double AdjustedLimit = VILimitMilliseconds * SpeedFactorMultiple;
-
-    //if this is the first time or we are resuming from pause
-    if(StartFPSTime == 0 || !resetOnce || lastSpeedFactor != l_SpeedFactor)
-    {
-       StartFPSTime = CurrentFPSTime;
-       totalVIs = 0;
-       resetOnce = 1;
-    }
-    else
-    {
-        ++totalVIs;
-    }
-
-    lastSpeedFactor = l_SpeedFactor;
-
-#if defined(PROFILE)
-    timed_section_start(TIMED_SECTION_IDLE);
-#endif
-
-#ifdef DBG
-    if(g_DebuggerActive) DebuggerCallback(DEBUG_UI_VI, 0);
-#endif
-
-    double totalElapsedGameTime = AdjustedLimit*totalVIs;
-    double elapsedRealTime = CurrentFPSTime - StartFPSTime;
-    double sleepTime = totalElapsedGameTime - elapsedRealTime;
-
-    //Reset if the sleep needed is an unreasonable value
-    static const double minSleepNeeded = -50;
-    static const double maxSleepNeeded = 50;
-    if(sleepTime < minSleepNeeded || sleepTime > (maxSleepNeeded*SpeedFactorMultiple))
-    {
-       resetOnce = 0;
-    }
-
-    if (sleepTime < minSleepNeeded) {
-        totalVIs += (unsigned long)(minSleepNeeded/AdjustedLimit);
-    }
-
-    if(l_MainSpeedLimit && sleepTime > 0 && sleepTime < maxSleepNeeded*SpeedFactorMultiple)
-    {
-        while(sleepTime >= 0) {
-            SDL_Delay((unsigned int) sleepTime);
-
-            CurrentFPSTime = SDL_GetTicks();
-            elapsedRealTime = CurrentFPSTime - StartFPSTime;
-            sleepTime = totalElapsedGameTime - elapsedRealTime;
-        }
-    }
-
-
-#if defined(PROFILE)
-    timed_section_end(TIMED_SECTION_IDLE);
-#endif
-}
-
 /* TODO: make a GameShark module and move that there */
 static void gs_apply_cheats(struct cheat_ctx* ctx)
 {
@@ -1053,36 +977,14 @@ static void gs_apply_cheats(struct cheat_ctx* ctx)
     }
 }
 
-static void pause_loop(void)
-{
-    if(g_rom_pause)
-    {
-        osd_render();  // draw Paused message in case gfx.updateScreen didn't do it
-        VidExt_GL_SwapBuffers();
-        while(g_rom_pause)
-        {
-            SDL_Delay(10);
-            main_check_inputs();
-        }
-    }
-}
-
 /* called on vertical interrupt.
  * Allow the core to perform various things */
 void new_vi(void)
 {
-#if defined(PROFILE)
-    timed_sections_refresh();
-#endif
-
     gs_apply_cheats(&g_cheat_ctx);
 
-    apply_speed_limiter();
-    main_check_inputs();
-
-    pause_loop();
-
-    netplay_check_sync(&g_dev.r4300.cp0);
+    /* Boto VR: it paces the game and pauses it. Returns when the next frame is wanted. */
+    boto_core_vi();
 }
 
 static void main_switch_pak(int control_id)

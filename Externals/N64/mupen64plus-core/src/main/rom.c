@@ -33,6 +33,7 @@
 #define M64P_CORE_PROTOTYPES 1
 #include "api/callbacks.h"
 #include "api/config.h"
+#include "boto_core.h"
 #include "api/m64p_config.h"
 #include "api/m64p_types.h"
 #include "device/dd/disk.h"
@@ -591,15 +592,14 @@ void romdatabase_open(void)
 
     int counter, value, lineno;
     unsigned char index;
-    const char *pathname = ConfigGetSharedDataFilepath("mupen64plus.ini");
 
     if(g_romdatabase.have_database)
         return;
 
-    /* Open romdatabase. */
-    if (pathname == NULL || (fPtr = osal_file_open(pathname, "rb")) == NULL)
+    /* Open romdatabase. Boto VR: it is inside the library. */
+    if ((fPtr = boto_core_games()) == NULL)
     {
-        DebugMessage(M64MSG_ERROR, "Unable to open rom database file '%s'.", pathname);
+        DebugMessage(M64MSG_ERROR, "Unable to open rom database.");
         return;
     }
 
