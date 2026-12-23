@@ -51,7 +51,12 @@
 /* mupen64plus makes the timing of the console's drives a little random with this. It is part of no state,
  * so --state starts it again with each run of the frames it compares. */
 static std::atomic<unsigned> s_random{1};
-extern "C" __attribute__((visibility("default"))) int rand() noexcept
+#ifdef __BIONIC__
+#define RAND_THROWS
+#else
+#define RAND_THROWS noexcept
+#endif
+extern "C" __attribute__((visibility("default"))) int rand() RAND_THROWS
 {
   const unsigned next = s_random.load() * 1103515245u + 12345u;
   s_random = next;
