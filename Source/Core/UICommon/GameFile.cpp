@@ -177,7 +177,7 @@ GameFile::GameFile(std::string path) : m_file_path(std::move(path))
       m_revision = rom->revision;
       m_internal_name = rom->name;
       m_long_names.emplace(DiscIO::Language::English, DiscIO::GetN64Title(*rom, m_file_name));
-      // No GameTDB ID, and with it no cover: its N64 codes are the Wii's Virtual Console games.
+      // No GameTDB ID: its N64 codes are the Wii's Virtual Console games.
       m_game_id = DiscIO::GetN64GameID(*rom, m_file_name);
     }
   }
@@ -251,18 +251,28 @@ bool GameFile::CustomCoverChanged()
   return success;
 }
 
+std::string GameFile::GetCoverID() const
+{
+  if (m_platform != DiscIO::Platform::N64)
+    return m_gametdb_id;
+  // Not the four characters alone, which a Wii channel can have too. A game without a code has the
+  // file's name in its ID.
+  return m_game_id.size() == 4 ? "N64" + m_game_id : std::string();
+}
+
 CoverState GameFile::GetCoverState() const
 {
+  const std::string id = GetCoverID();
   std::string path, name;
   SplitPath(m_file_path, &path, &name, nullptr);
-  CoverState state{.game_id = m_gametdb_id,
+  CoverState state{.game_id = id,
                    .has_custom = !m_custom_cover.buffer.empty() ||
                                  File::Exists(path + name + ".cover.png") ||
                                  File::Exists(path + "cover.png")};
   FillCoverCacheState(&state);
   if (GetBannerImage().empty())
   {
-    CoverState logo{.game_id = m_gametdb_id};
+    CoverState logo{.game_id = id};
     FillCoverCacheState(&logo, CoverKind::Logo);
     state.needs_banner = !logo.has_cached && !logo.known_missing;
   }
@@ -271,7 +281,7 @@ CoverState GameFile::GetCoverState() const
 
 void GameFile::DownloadDefaultCover(bool force)
 {
-  if (m_gametdb_id.empty())
+  if (GetCoverID().empty())
     return;
   if (!COVERS_ARE_SHOWN || !HandlesCovers() || !(force || DownloadsCovers()))
     return;
@@ -284,31 +294,36 @@ void GameFile::DownloadDefaultCover(bool force)
 
 bool GameFile::DownloadCover(CoverKind kind) const
 {
-  if (m_gametdb_id.empty())
+  const std::string id = GetCoverID();
+  if (id.empty())
     return false;
-  if (File::Exists(GetCoverPath(m_gametdb_id, kind)))
+  if (File::Exists(GetCoverPath(id, kind)))
     return true;
   // Built once, when the first game without a cover comes.
   static const Core::TitleDatabase title_database;
 
-  const bool is_wii = DiscIO::IsWii(GetPlatform());
+  const bool n64 = GetPlatform() == DiscIO::Platform::N64;
   return EnsureCover(
-      {.game_id = m_gametdb_id,
-       .is_wii = is_wii,
+      {.game_id = id,
+       .system = n64                          ? CoverSystem::N64 :
+                 DiscIO::IsWii(GetPlatform()) ? CoverSystem::Wii :
+                                                CoverSystem::GameCube,
        .region = m_region,
        .file_name = m_file_name,
-       .title = title_database.GetTitleName(m_gametdb_id, DiscIO::Language::English),
+       .title = n64 ? GetLongName() :
+                      title_database.GetTitleName(m_gametdb_id, DiscIO::Language::English),
        .kind = kind});
 }
 
 bool GameFile::DefaultCoverChanged()
 {
-  if (!m_default_cover.buffer.empty() || !HandlesCovers() || m_gametdb_id.empty())
+  const std::string id = GetCoverID();
+  if (!m_default_cover.buffer.empty() || !HandlesCovers() || id.empty())
     return false;
 
   std::string contents;
 
-  File::ReadFileToString(GetCoverPath(m_gametdb_id), contents);
+  File::ReadFileToString(GetCoverPath(id), contents);
 
   if (contents.empty())
     return false;

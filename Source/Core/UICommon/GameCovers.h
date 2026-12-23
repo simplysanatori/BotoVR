@@ -37,10 +37,17 @@ enum class CoverKind
   Logo,
 };
 
+enum class CoverSystem
+{
+  GameCube,
+  Wii,
+  N64,
+};
+
 struct CoverQuery
 {
   std::string game_id;  // the cache file's name
-  bool is_wii = false;
+  CoverSystem system = CoverSystem::GameCube;
   DiscIO::Region region = DiscIO::Region::Unknown;
   std::string file_name;  // with its extension
   std::string title;      // the database's name for the game
@@ -72,6 +79,9 @@ PickGrid(const std::vector<OnlineLibrary::SteamGridDB::Grid>& grids);
 
 // True when the cover is in the cache (it was, or it is now).
 bool EnsureCover(const CoverQuery& query);
+
+// For tests: a web server that has libretro-thumbnails' folders, in place of GitHub. "" for GitHub.
+void SetCoverServer(std::string url);
 
 // Names to try in libretro-thumbnails, best first.
 std::vector<std::string> LibretroNames(const CoverQuery& query);

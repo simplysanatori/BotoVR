@@ -112,7 +112,7 @@ void VRGames::Publish()
   for (const auto& game : games)
   {
     covers.emplace(game->GetFilePath(), UICommon::GetCoverFiles(*game, m_store));
-    const std::string& id = game->GetGameTDBID();
+    const std::string id = game->GetCoverID();
     banners.emplace(game->GetFilePath(),
                     id.empty() ? std::vector<std::string>{} :
                                  std::vector{UICommon::GetCoverPath(id, UICommon::CoverKind::Logo)});

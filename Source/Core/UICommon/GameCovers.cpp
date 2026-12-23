@@ -41,6 +41,11 @@ constexpr auto MISSING_TIME = std::chrono::hours{24 * 7};
 constexpr s64 MAX_COVER_BYTES = 8 << 20;
 constexpr u32 MAX_COVER_SIDE = 4096;
 
+constexpr std::string_view COVER_SERVER = "https://raw.githubusercontent.com/libretro-thumbnails";
+
+std::mutex s_server_mutex;
+std::string s_server;  // of a test
+
 std::string HostOf(const std::string& url)
 {
   const size_t start = url.find("://") + 3;
@@ -212,6 +217,36 @@ std::string KnownName(const CoverQuery& query)
   return it == names.end() ? std::string{} : it->second[static_cast<size_t>(query.kind)];
 }
 
+const char* GetRepository(CoverSystem system)
+{
+  switch (system)
+  {
+  case CoverSystem::Wii:
+    return "Nintendo_-_Wii";
+  case CoverSystem::N64:
+    return "Nintendo_-_Nintendo_64";
+  default:
+    return "Nintendo_-_GameCube";
+  }
+}
+
+// "The Legend of Zelda - Ocarina of Time" is "Legend of Zelda, The - Ocarina of Time" there. The
+// discs' names come from Sys/covers.txt.
+std::string MoveArticle(std::string name)
+{
+  for (const std::string_view article : {"The ", "A ", "An "})
+  {
+    if (!name.starts_with(article))
+      continue;
+    const size_t end = std::min({name.find(" - "), name.find(" ("), name.size()});
+    if (end <= article.size())
+      break;
+    return fmt::format("{}, {}{}", name.substr(article.size(), end - article.size()),
+                       article.substr(0, article.size() - 1), name.substr(end));
+  }
+  return name;
+}
+
 std::string WithoutTag(const std::string& name, std::string_view tag)
 {
   const size_t start = name.find(fmt::format(" ({}", tag));
@@ -230,8 +265,9 @@ std::string GetCoverPath(const std::string& game_id, CoverKind kind)
 std::vector<std::string> LibretroNames(const CoverQuery& query)
 {
   std::vector<std::string> names;
+  const bool n64 = query.system == CoverSystem::N64;
   const auto add = [&](const std::string& name) {
-    std::string escaped = LibretroEscape(name);
+    std::string escaped = LibretroEscape(n64 ? MoveArticle(name) : name);
     if (!escaped.empty() && std::ranges::find(names, escaped) == names.end())
       names.push_back(std::move(escaped));
   };
@@ -258,8 +294,13 @@ std::vector<std::string> LibretroNames(const CoverQuery& query)
     for (size_t at = title.find(": "); at != std::string::npos; at = title.find(": ", at))
       title.replace(at, 2, " - ");
     for (const char* const languages : {"", " (En,Fr,Es)", " (En,Fr,De,Es,It)"})
-      add(fmt::format("{} ({}){}", title, RegionName(query.region), languages));
-    if (query.region == DiscIO::Region::PAL)
+    {
+      if (!n64 || !languages[0])
+        add(fmt::format("{} ({}){}", title, RegionName(query.region), languages));
+    }
+    if (n64 && query.region == DiscIO::Region::PAL)
+      add(fmt::format("{} (Europe) (En,Fr,De)", title));
+    else if (query.region == DiscIO::Region::PAL)
     {
       for (const char* const languages : {"", " (En,Fr,De,Es,It)"})
         add(fmt::format("{} (Europe, Australia){}", title, languages));
@@ -296,7 +337,6 @@ std::vector<std::string> CoverUrls(const CoverQuery& query, const std::string& k
   static constexpr std::array FOLDERS{"Named_Boxarts", "Named_Titles", "Named_Snaps",
                                       "Named_Logos"};
   const char* const folder = FOLDERS[static_cast<size_t>(query.kind)];
-  const char* const system = query.is_wii ? "Nintendo_-_Wii" : "Nintendo_-_GameCube";
   std::vector<std::string> names = LibretroNames(query);
   if (!known_name.empty())
   {
@@ -305,9 +345,8 @@ std::vector<std::string> CoverUrls(const CoverQuery& query, const std::string& k
   }
   for (const std::string& name : names)
   {
-    urls.push_back(fmt::format(
-        "https://raw.githubusercontent.com/libretro-thumbnails/{}/master/{}/{}.png", system, folder,
-        UrlEncode(name)));
+    urls.push_back(fmt::format("{}/{}/master/{}/{}.png", COVER_SERVER, GetRepository(query.system),
+                               folder, UrlEncode(name)));
   }
   return urls;
 }
@@ -401,6 +440,14 @@ bool EnsureCover(const CoverQuery& query)
 
   bool all_answered = true;
   std::vector<std::string> urls = CoverUrls(query, KnownName(query));
+  {
+    std::lock_guard lk{s_server_mutex};
+    if (!s_server.empty())
+    {
+      for (std::string& url : urls)
+        url.replace(0, COVER_SERVER.size(), s_server);
+    }
+  }
   bool linked = false;
   for (size_t i = 0; i < urls.size(); ++i)
   {
@@ -450,6 +497,12 @@ bool EnsureCover(const CoverQuery& query)
   // Not in libretro-thumbnails: the real box is better than most of SteamGridDB's pictures.
   File::WriteStringToFile(MissingPath(query.game_id, query.kind), "");
   return is_box && StoreGridCover(query, path);
+}
+
+void SetCoverServer(std::string url)
+{
+  std::lock_guard lk{s_server_mutex};
+  s_server = std::move(url);
 }
 
 void SetSteamGridDbKeySource(std::function<std::string()> get_key)

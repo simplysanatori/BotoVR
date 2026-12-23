@@ -2,8 +2,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <algorithm>
+#include <map>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
+
+#ifdef __linux__
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
+#include <fmt/format.h>
 
 #include <gtest/gtest.h>
 
@@ -11,6 +23,8 @@
 #include "Common/FileUtil.h"
 #include "Common/Image.h"
 #include "UICommon/GameCovers.h"
+#include "UICommon/GameFile.h"
+#include "UICommon/UICommon.h"
 
 using namespace UICommon;
 
@@ -19,7 +33,16 @@ namespace
 CoverQuery Query(std::string file, std::string title = {})
 {
   return {.game_id = "RSBE01",
-          .is_wii = true,
+          .system = CoverSystem::Wii,
+          .region = DiscIO::Region::NTSC_U,
+          .file_name = std::move(file),
+          .title = std::move(title)};
+}
+
+CoverQuery N64Query(std::string file, std::string title)
+{
+  return {.game_id = "N64CZLE",
+          .system = CoverSystem::N64,
           .region = DiscIO::Region::NTSC_U,
           .file_name = std::move(file),
           .title = std::move(title)};
@@ -42,6 +65,28 @@ TEST(GameCovers, NamesFromTitle)
   EXPECT_EQ(names[0], "Fire Emblem - Radiant Dawn (USA)");
   EXPECT_EQ(LibretroNames(Query("x.iso", "Who? / What"))[0], "Who_ _ What (USA)");
   EXPECT_TRUE(LibretroNames(Query("x.iso")).empty());
+}
+
+TEST(GameCovers, N64Names)
+{
+  EXPECT_EQ(LibretroNames(N64Query("The Legend of Zelda - Ocarina of Time (USA) (Rev 2).z64",
+                                   "The Legend of Zelda - Ocarina of Time")),
+            (std::vector<std::string>{"Legend of Zelda, The - Ocarina of Time (USA) (Rev 2)",
+                                      "Legend of Zelda, The - Ocarina of Time (USA)"}));
+  EXPECT_EQ(LibretroNames(N64Query("The New Tetris (USA).z64", "The New Tetris"))[0],
+            "New Tetris, The (USA)");
+  EXPECT_EQ(LibretroNames(N64Query("a.n64", "Super Mario 64")),
+            (std::vector<std::string>{"Super Mario 64 (USA)"}));
+  CoverQuery pal = N64Query("mario.v64", "Super Mario 64");
+  pal.region = DiscIO::Region::PAL;
+  EXPECT_EQ(LibretroNames(pal), (std::vector<std::string>{"Super Mario 64 (Europe)",
+                                                          "Super Mario 64 (Europe) (En,Fr,De)"}));
+  EXPECT_EQ(CoverUrls(N64Query("Super Mario 64 (USA).z64", {})),
+            (std::vector<std::string>{
+                "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/"
+                "master/Named_Boxarts/Super%20Mario%2064%20%28USA%29.png"}));
+  // A disc's names are as before.
+  EXPECT_EQ(LibretroNames(Query("The Game (USA).iso"))[0], "The Game (USA)");
 }
 
 TEST(GameCovers, Urls)
@@ -154,3 +199,127 @@ TEST(GameCovers, PicksAGridItCanStore)
   EXPECT_EQ(PickGrid(std::vector(grids.begin(), grids.begin() + 2))->id, 2);
   EXPECT_FALSE(PickGrid({grids[0], grids[4]}));
 }
+
+#ifdef __linux__
+namespace
+{
+// A web server on this machine, with files by their path.
+class PictureServer
+{
+public:
+  explicit PictureServer(std::map<std::string, std::string> files) : m_files(std::move(files))
+  {
+    m_socket = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    EXPECT_EQ(bind(m_socket, reinterpret_cast<sockaddr*>(&address), sizeof(address)), 0);
+    EXPECT_EQ(listen(m_socket, 4), 0);
+    socklen_t size = sizeof(address);
+    getsockname(m_socket, reinterpret_cast<sockaddr*>(&address), &size);
+    SetCoverServer(fmt::format("http://127.0.0.1:{}", ntohs(address.sin_port)));
+    m_thread = std::thread(&PictureServer::Run, this);
+  }
+  ~PictureServer()
+  {
+    SetCoverServer({});
+    shutdown(m_socket, SHUT_RDWR);
+    m_thread.join();
+    close(m_socket);
+  }
+  // The paths that were asked for since the last call.
+  std::vector<std::string> TakeAsked()
+  {
+    std::lock_guard lock(m_mutex);
+    return std::exchange(m_asked, {});
+  }
+
+private:
+  void Run()
+  {
+    for (int client; (client = accept4(m_socket, nullptr, nullptr, SOCK_CLOEXEC)) >= 0;
+         close(client))
+    {
+      const timeval wait{5, 0};
+      setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &wait, sizeof(wait));
+      std::string request;
+      char buffer[4096];
+      while (!request.contains("\r\n\r\n"))
+      {
+        const ssize_t size = recv(client, buffer, sizeof(buffer), 0);
+        if (size <= 0)
+          break;
+        request.append(buffer, static_cast<size_t>(size));
+      }
+      const size_t start = request.find(' ') + 1;
+      const std::string path = request.substr(start, request.find(' ', start) - start);
+      {
+        std::lock_guard lock(m_mutex);
+        m_asked.push_back(path);
+      }
+      const auto file = m_files.find(path);
+      const std::string body = file == m_files.end() ? "404: Not Found" : file->second;
+      const std::string answer =
+          fmt::format("HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                      file == m_files.end() ? "404 Not Found" : "200 OK", body.size()) +
+          body;
+      send(client, answer.data(), answer.size(), MSG_NOSIGNAL);
+    }
+  }
+
+  const std::map<std::string, std::string> m_files;
+  std::mutex m_mutex;
+  std::vector<std::string> m_asked;
+  int m_socket = -1;
+  std::thread m_thread;
+};
+}  // namespace
+
+TEST(GameCovers, N64FromAServer)
+{
+  const std::string dir = File::CreateTempDir();
+  UICommon::SetUserDirectory(dir);
+  File::CreateFullPath(File::GetUserPath(D_COVERCACHE_IDX));
+  const std::vector<u8> pixels(64 * 48 * 4, 200);
+  ASSERT_TRUE(Common::SavePNG(dir + "/in.png", pixels.data(), Common::ImageByteFormat::RGBA, 64, 48,
+                              64 * 4));
+  std::string png;
+  ASSERT_TRUE(File::ReadFileToString(dir + "/in.png", png));
+
+  // A cartridge with only a header, whose own code is in it.
+  std::string rom(0x1000, '\0');
+  rom.replace(0, 4, "\x80\x37\x12\x40");
+  rom.replace(0x20, 9, "THE GAME ");
+  rom.replace(0x3B, 4, "CZLE");
+  const std::string rom_path = dir + "/The Game - Part (USA) (Rev 2).z64";
+  ASSERT_TRUE(File::WriteStringToFile(rom_path, rom));
+  const GameFile game(rom_path);
+  ASSERT_TRUE(game.IsValid());
+  EXPECT_EQ(game.GetCoverID(), "N64CZLE");
+  EXPECT_EQ(game.GetGameTDBID(), "");
+  EXPECT_TRUE(NeedsCover(game.GetCoverState()));
+
+  const std::string folder = "/Nintendo_-_Nintendo_64/master/";
+  const std::string rev = "Game%2C%20The%20-%20Part%20%28USA%29%20%28Rev%202%29.png";
+  const std::string plain = "Game%2C%20The%20-%20Part%20%28USA%29.png";
+  {
+    PictureServer server({{folder + "Named_Boxarts/" + plain, png}});
+    // The file's name first, then without its revision.
+    EXPECT_TRUE(game.DownloadCover(CoverKind::Box));
+    EXPECT_EQ(server.TakeAsked(), (std::vector<std::string>{folder + "Named_Boxarts/" + rev,
+                                                            folder + "Named_Boxarts/" + plain}));
+    EXPECT_TRUE(File::Exists(GetCoverPath("N64CZLE")));
+    EXPECT_FALSE(NeedsCover({.game_id = "N64CZLE", .has_cached = true}));
+    EXPECT_TRUE(game.GetCoverState().has_cached);
+    EXPECT_TRUE(game.DownloadCover(CoverKind::Box));
+    EXPECT_TRUE(server.TakeAsked().empty());
+
+    // One that is not there is not asked for again.
+    EXPECT_FALSE(game.DownloadCover(CoverKind::Logo));
+    EXPECT_EQ(server.TakeAsked().size(), 2u);
+    EXPECT_FALSE(game.DownloadCover(CoverKind::Logo));
+    EXPECT_TRUE(server.TakeAsked().empty());
+  }
+  File::DeleteDirRecursively(dir);
+}
+#endif

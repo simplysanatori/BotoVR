@@ -584,7 +584,7 @@ void GameTracker::DownloadCoverInternal(const std::string& path, UICommon::Cover
 {
   const auto game = m_cache.Find(path);
   const bool found = game && game->DownloadCover(kind);
-  UICommon::CoverState state{.game_id = game ? game->GetGameTDBID() : std::string()};
+  UICommon::CoverState state{.game_id = game ? game->GetCoverID() : std::string()};
   UICommon::FillCoverCacheState(&state, kind);
   emit CoverDownloaded(path, kind, found, !found && UICommon::NeedsCover(state));
 }

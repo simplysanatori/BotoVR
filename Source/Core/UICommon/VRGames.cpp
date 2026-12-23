@@ -161,7 +161,7 @@ std::vector<std::string> GetCoverFiles(const GameFile& game, const VRGameStore& 
   using Cover = VRGameStore::Cover;
   const std::string key = GetVRGameKey(game);
   const Cover cover = store.GetCover(key);
-  const std::string& id = game.GetGameTDBID();
+  const std::string id = game.GetCoverID();
   std::vector<std::string> files;
   if (cover == Cover::None)
     return files;
