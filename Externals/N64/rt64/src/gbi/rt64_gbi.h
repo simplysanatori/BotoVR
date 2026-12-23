@@ -27,6 +27,7 @@ namespace RT64 {
         F3DEX2,
         F3DZEX2,
         F3DFLX2,
+        F3DEXBG,
         S2DEX,
         S2DEX2,
         L3DEX2,
@@ -39,6 +40,10 @@ namespace RT64 {
         bool ReJ = false;
         bool computeMVP = false;
         bool pointLighting = false;
+
+        // Conker's microcodes: without normals, and point lights that go on top of the vertex's colour.
+        bool background = false;
+        bool brightPoints = false;
     };
 
     struct GBIInstance {
