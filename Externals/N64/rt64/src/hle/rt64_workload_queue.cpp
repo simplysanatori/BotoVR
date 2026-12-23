@@ -25,18 +25,29 @@ namespace RT64 {
     }
 
     WorkloadQueue::~WorkloadQueue() {
-        threadsRunning = false;
+        stop();
+    }
+
+    void WorkloadQueue::stop() {
+        // Under the locks, or a thread that has just looked at the flag sleeps through the call.
+        {
+            const std::scoped_lock lock(cursorMutex, idleMutex, workloadIdMutex);
+            threadsRunning = false;
+        }
+
         cursorCondition.notify_all();
         idleCondition.notify_all();
 
         if (renderThread != nullptr) {
             renderThread->join();
             delete renderThread;
+            renderThread = nullptr;
         }
 
         if (idleThread != nullptr) {
             idleThread->join();
             delete idleThread;
+            idleThread = nullptr;
         }
 
         workloadIdCondition.notify_all();

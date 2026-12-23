@@ -741,6 +741,10 @@ namespace RT64 {
 #   endif
 
         state.reset();
+
+        // Each thread uses the other's queue.
+        if (workloadQueue != nullptr) workloadQueue->stop();
+        if (presentQueue != nullptr) presentQueue->stop();
         workloadQueue.reset();
         presentQueue.reset();
 

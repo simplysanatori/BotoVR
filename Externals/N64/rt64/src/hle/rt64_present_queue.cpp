@@ -17,12 +17,22 @@ namespace RT64 {
     }
 
     PresentQueue::~PresentQueue() {
-        presentThreadRunning = false;
+        stop();
+    }
+
+    void PresentQueue::stop() {
+        // Under the locks, or a thread that has just looked at the flag sleeps through the call.
+        {
+            const std::scoped_lock lock(cursorMutex, presentIdMutex);
+            presentThreadRunning = false;
+        }
+
         cursorCondition.notify_all();
 
         if (presentThread != nullptr) {
             presentThread->join();
             delete presentThread;
+            presentThread = nullptr;
         }
 
         presentIdCondition.notify_all();

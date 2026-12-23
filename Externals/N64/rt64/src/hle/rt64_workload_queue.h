@@ -194,6 +194,7 @@ namespace RT64 {
         WorkloadQueue();
         ~WorkloadQueue();
         void reset();
+        void stop();
         void advanceToNextWorkload();
         void repeatLastWorkload();
         uint32_t previousWriteCursor() const;

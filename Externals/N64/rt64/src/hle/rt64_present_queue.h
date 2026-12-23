@@ -65,6 +65,7 @@ namespace RT64 {
         PresentQueue();
         ~PresentQueue();
         void reset();
+        void stop();
         void advanceToNextPresent();
         void repeatLastPresent();
         uint32_t previousWriteCursor() const;
