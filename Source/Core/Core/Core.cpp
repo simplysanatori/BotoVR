@@ -1036,8 +1036,14 @@ void RunOnCPUThread(Core::System& system, Common::MoveOnlyFunction<void()> funct
 // Called from Renderer::Swap (GPU thread) when a frame is presented to the host screen.
 void Callback_FramePresented(const PresentInfo& present_info)
 {
-  auto& perf_metrics = Core::System::GetInstance().GetPerfMetrics();
-  perf_metrics.CountFrame();
+  Core::System& system = Core::System::GetInstance();
+  auto& perf_metrics = system.GetPerfMetrics();
+  // Between an N64 game's pictures the last one is shown again: no frame of the game.
+  if (!system.IsN64() ||
+      present_info.reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
+  {
+    perf_metrics.CountFrame();
+  }
 
   const auto presentation_offset =
       present_info.actual_present_time - present_info.intended_present_time;
