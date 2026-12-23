@@ -278,6 +278,7 @@ private:
 TEST(GameCovers, N64FromAServer)
 {
   const std::string dir = File::CreateTempDir();
+  const std::string user = File::GetUserPath(D_USER_IDX);
   UICommon::SetUserDirectory(dir);
   File::CreateFullPath(File::GetUserPath(D_COVERCACHE_IDX));
   const std::vector<u8> pixels(64 * 48 * 4, 200);
@@ -303,7 +304,9 @@ TEST(GameCovers, N64FromAServer)
   const std::string rev = "Game%2C%20The%20-%20Part%20%28USA%29%20%28Rev%202%29.png";
   const std::string plain = "Game%2C%20The%20-%20Part%20%28USA%29.png";
   {
-    PictureServer server({{folder + "Named_Boxarts/" + plain, png}});
+    PictureServer server({{folder + "Named_Boxarts/" + plain, png},
+                          {folder + "Named_Titles/" + rev, "Game, The - Part (USA).png"},
+                          {folder + "Named_Titles/" + plain, png}});
     // The file's name first, then without its revision.
     EXPECT_TRUE(game.DownloadCover(CoverKind::Box));
     EXPECT_EQ(server.TakeAsked(), (std::vector<std::string>{folder + "Named_Boxarts/" + rev,
@@ -314,12 +317,18 @@ TEST(GameCovers, N64FromAServer)
     EXPECT_TRUE(game.DownloadCover(CoverKind::Box));
     EXPECT_TRUE(server.TakeAsked().empty());
 
+    // A revision's picture is often a link to the first one's.
+    EXPECT_TRUE(game.DownloadCover(CoverKind::Title));
+    EXPECT_EQ(server.TakeAsked(), (std::vector<std::string>{folder + "Named_Titles/" + rev,
+                                                            folder + "Named_Titles/" + plain}));
+
     // One that is not there is not asked for again.
     EXPECT_FALSE(game.DownloadCover(CoverKind::Logo));
     EXPECT_EQ(server.TakeAsked().size(), 2u);
     EXPECT_FALSE(game.DownloadCover(CoverKind::Logo));
     EXPECT_TRUE(server.TakeAsked().empty());
   }
+  UICommon::SetUserDirectory(user);
   File::DeleteDirRecursively(dir);
 }
 #endif
