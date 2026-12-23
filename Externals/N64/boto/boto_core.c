@@ -297,6 +297,12 @@ void boto_core_stop(const char* why)
   main_stop();
 }
 
+void boto_core_interrupt(void)
+{
+  /* The interpreter looks at it before every instruction, the recompiler at every interrupt. */
+  __atomic_store_n(r4300_stop(&g_dev.r4300), 1, __ATOMIC_RELAXED);
+}
+
 void boto_core_crashed(const char* why)
 {
   char text[128];

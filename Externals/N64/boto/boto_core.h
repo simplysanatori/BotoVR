@@ -33,6 +33,8 @@ void boto_core_crashed(const char* why) __attribute__((noreturn));
 const char* boto_core_run(const void* rom, size_t rom_size, const char* save_dir);
 /* The game ends at the next interrupt. `why` is a text that stays, or null. The first one counts. */
 void boto_core_stop(const char* why);
+/* From another thread, for a game that doesn't come to an interrupt any more. */
+void boto_core_interrupt(void);
 
 /* In boto_n64.cpp. */
 void boto_host_log(int level, const char* text);

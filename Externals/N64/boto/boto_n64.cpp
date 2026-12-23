@@ -34,8 +34,8 @@ namespace
 {
 constexpr int PORTS = 4;
 /* A frame can take seconds while shaders are made, never this long. */
-constexpr std::chrono::seconds FRAME_LIMIT{30};
-constexpr std::chrono::seconds CLOSE_LIMIT{10};
+constexpr std::chrono::seconds FRAME_LIMIT{15};
+constexpr std::chrono::seconds CLOSE_LIMIT{5};
 
 struct Sound
 {
@@ -187,6 +187,7 @@ struct BotoN64
   std::shared_ptr<Game> game;
   std::thread thread;
   std::string error;
+  bool hangs = false;
 };
 
 extern "C" {
@@ -381,6 +382,7 @@ int boto_n64_run_frame(BotoN64* n64)
   if (!game.changed.wait_for(guard, FRAME_LIMIT, [&] { return !game.wanted || game.finished; }))
   {
     n64->error = "The game has stopped responding.";
+    n64->hangs = true;
     guard.unlock();
     Log(game, 1, n64->error.c_str());
     return 0;
@@ -411,7 +413,13 @@ void boto_n64_close(BotoN64* n64)
   std::unique_lock guard(game.lock);
   game.closing = true;
   game.changed.notify_all();
-  const bool ended = game.changed.wait_for(guard, CLOSE_LIMIT, [&] { return game.finished; });
+  const auto finished = [&] { return game.finished; };
+  bool ended = n64->hangs ? game.finished : game.changed.wait_for(guard, CLOSE_LIMIT, finished);
+  if (!ended)
+  {
+    boto_core_interrupt();
+    ended = game.changed.wait_for(guard, CLOSE_LIMIT, finished);
+  }
   guard.unlock();
   if (ended)
   {
@@ -419,7 +427,7 @@ void boto_n64_close(BotoN64* n64)
   }
   else
   {
-    /* It hangs in one frame. Its thread stays, and no other game can start. */
+    /* It hangs in one instruction. Its thread stays, and no other game can start. */
     std::lock_guard log_guard(game.log_lock);
     game.host = {};
     n64->thread.detach();

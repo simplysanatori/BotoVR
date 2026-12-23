@@ -13,6 +13,7 @@
  *   --expect-end    the games have to end by themselves, with a text */
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -58,6 +59,8 @@ uint64_t Hash(const void* data, size_t size, uint64_t hash = 0xcbf29ce484222325u
 
 int CountThreads()
 {
+  /* One that was just joined can still be in the list. */
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
   int count = 0;
   for ([[maybe_unused]] const auto& entry : std::filesystem::directory_iterator("/proc/self/task"))
     ++count;
