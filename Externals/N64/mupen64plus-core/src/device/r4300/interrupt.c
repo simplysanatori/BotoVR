@@ -322,8 +322,14 @@ void load_eventqueue_infos(struct cp0* cp0, const char *buf)
         len += 8;
     }
 
-    remove_event(&cp0->q, SPECIAL_INT);
-    add_interrupt_event_count(cp0, SPECIAL_INT, ((cp0_regs[CP0_COUNT_REG] & UINT32_C(0x80000000)) ^ UINT32_C(0x80000000)));
+    /* Boto VR: only when it isn't right, or it goes behind another one that is due at the same time. */
+    const unsigned int special = (cp0_regs[CP0_COUNT_REG] & UINT32_C(0x80000000)) ^ UINT32_C(0x80000000);
+    const unsigned int* saved = get_event(&cp0->q, SPECIAL_INT);
+    if (saved == NULL || *saved != special)
+    {
+        remove_event(&cp0->q, SPECIAL_INT);
+        add_interrupt_event_count(cp0, SPECIAL_INT, special);
+    }
 }
 
 void init_interrupt(struct cp0* cp0)

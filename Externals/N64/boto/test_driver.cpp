@@ -88,6 +88,7 @@ bool TestStates(BotoN64* n64, Run* run, int frames)
   const std::vector<uint8_t> state = Save(n64);
   if (state.empty())
     return false;
+  bool loaded_same = true;
   std::vector<uint8_t> ends[2];
   std::vector<int16_t> sounds[2];
   for (int i = 0; i < 2; ++i)
@@ -102,10 +103,16 @@ bool TestStates(BotoN64* n64, Run* run, int frames)
     if (boto_n64_load_state(n64, state.data(), state.size()) != BOTO_N64_STATE_LOADED)
       return false;
     run->frame = start;
-    if (Save(n64) != state)
+    if (const std::vector<uint8_t> again = Save(n64); again != state)
     {
-      std::printf("  a state saved right after it was loaded is another one\n");
-      return false;
+      size_t other = 0;
+      for (size_t b = 0; b < std::min(state.size(), again.size()); ++b)
+      {
+        if (state[b] != again[b] && ++other <= 48)
+          std::printf("  byte %zu: %02x or %02x\n", b, state[b], again[b]);
+      }
+      std::printf("  a state saved right after it was loaded is another one: %zu bytes\n", other);
+      loaded_same = false;
     }
   }
   size_t different = 0;
@@ -118,7 +125,7 @@ bool TestStates(BotoN64* n64, Run* run, int frames)
               state.size(), frames, different, sounds[0] == sounds[1] ? "the same" : "DIFFERS",
               sounds[0].size());
 
-  bool good = different == 0 && sounds[0] == sounds[1];
+  bool good = loaded_same && different == 0 && sounds[0] == sounds[1];
   for (int i = 0; i < 20; ++i)
   {
     const std::vector<uint8_t> again = Save(n64);
