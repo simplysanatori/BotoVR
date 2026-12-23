@@ -33,7 +33,7 @@ cmake -S Externals/N64 -B build-n64-android -G Ninja -DCMAKE_BUILD_TYPE=Release 
 
 Then `N64_LIB=.../libboto-n64.so Source/Android/build-botovr.sh` puts it in the APK.
 
-`BOTO_N64_DXC=FOLDER scripts/build-n64.sh x86_64 OUT` does the same (`aarch64` with
+For packages, `BOTO_N64_DXC=FOLDER scripts/build-n64.sh x86_64 OUT` builds it (`aarch64` with
 `BOTO_N64_SYSROOT`). The packaging scripts take the result in `BOTO_N64_LIB`.
 
 Windows (`scripts/build-n64.sh windows OUT`, clang-cl) doesn't build yet: RT64's Direct3D 12 sources and

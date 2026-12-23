@@ -30,7 +30,14 @@
 #   include "rt64_vr_eye_slots.h"
 #endif
 
-#define WORKLOAD_QUEUE_SIZE 4
+// VR: a frame is drawn again and again while the ones aside of the next go by (threadVrIsAside), and it
+// and the one before it are kept. The game still gets no further ahead than with four.
+#define WORKLOAD_QUEUE_AHEAD 4
+#if RT64_VR
+#   define WORKLOAD_QUEUE_SIZE 8
+#else
+#   define WORKLOAD_QUEUE_SIZE WORKLOAD_QUEUE_AHEAD
+#endif
 
 namespace RT64 {
     struct PresentQueue;
@@ -119,16 +126,41 @@ namespace RT64 {
         // key. The present thread shows it with the framebuffer. Under sharedResources->workloadMutex.
         struct VrRightImage {
             std::unique_ptr<RenderTarget> target;
+            uint32_t address = 0;
             bool drawn = false;  // it belongs to what the framebuffer holds now
         };
         static constexpr size_t VrRightImagesMax = 8;
         std::unordered_map<uint64_t, VrRightImage> vrRightImages;
+        // The right eye's depth for each of the game's depth images, by its render target key.
+        std::unordered_map<uint64_t, std::unique_ptr<RenderTarget>> vrRightDepths;
         // The game's color images that an eye pass has drawn into the rim of.
         std::unordered_set<const RenderTarget *> vrOpenedTargets;
         // The caller of threadRenderFrame has that mutex already.
         bool vrManagerLocked = false;
-        void threadVrForgetRightImages();
+        // All of them, or those of the framebuffers that a workload draws to, except one.
+        void threadVrForgetRightImages(const Workload *workload = nullptr, uint32_t exceptAddress = 0);
         void threadVrFindSky(Workload &workload) const;
+        // Some games send clears in workloads of their own. While a scene is held, those are drawn once
+        // and don't take its place.
+        static constexpr uint32_t VrAsidesMax = 2;
+        GameFrame vrAsideFrame;
+        uint32_t vrAsides = 0;           // since the scene
+        uint32_t vrSceneCameras = 0;
+        // Others draw a scene in several, or the text over it. Those are flat while they do.
+        static constexpr uint32_t VrSplitHold = 300;
+        uint32_t vrSplitWorkloads = 0;
+        uint32_t vrSceneAddress = 0;
+        uint64_t vrScenePresentId = 0;
+        bool vrSceneTurns = false;
+        bool threadVrIsSplit(const Workload &workload, uint32_t mainColorAddress);
+        bool threadVrIsAside(const Workload &workload, const RenderTargetKey &targetKey) const;
+        void threadVrMoveBarrier(int heldCursor);
+        // What earlier workloads have cleared for this one: each eye starts with it clear.
+        std::unordered_set<uint32_t> vrFilled;
+        std::unordered_set<uint32_t> vrAsideFilled;
+        uint32_t vrStartColor = 0;
+        uint32_t vrStartDepth = 0;
+        void threadVrTrackClears(const Workload &workload, uint32_t mainColorAddress, bool aside);
         float threadVrNearDistance(const Workload &workload) const;
         // Null when there is none for what the framebuffer holds.
         RenderTarget *vrRightImage(const RenderTargetKey &key);

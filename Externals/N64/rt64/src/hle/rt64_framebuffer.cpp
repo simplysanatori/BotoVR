@@ -45,6 +45,7 @@ namespace RT64 {
         sizChanged = false;
         rdramChanged = false;
         interpolationEnabled = false;
+        vrShown = false;
         everUsedAsDepth = false;
     }
 

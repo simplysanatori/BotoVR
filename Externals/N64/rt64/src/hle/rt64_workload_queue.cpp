@@ -639,6 +639,19 @@ namespace RT64 {
                     if (depthFb != nullptr) {
                         fbKey.depthTargetKey = RenderTargetKey(depthFb->addressStart, depthFb->width, depthFb->siz, Framebuffer::Type::Depth);
                         depthTarget = &targetManager.get(fbKey.depthTargetKey);
+#                   if RT64_VR
+                        // The right eye has a depth image of its own: a game that draws a frame in several
+                        // workloads tests against what the ones before it have left there.
+                        if ((vrEye == 1) && !usingMSAA) {
+                            std::unique_ptr<RenderTarget> &rightDepth = vrRightDepths[fbKey.depthTargetKey.hash()];
+                            if (rightDepth == nullptr) {
+                                rightDepth = std::make_unique<RenderTarget>(depthFb->addressStart, Framebuffer::Type::Depth, targetManager.multisampling, targetManager.usesHDR);
+                            }
+
+                            depthTarget = rightDepth.get();
+                            fbKey.modifierKey |= 0x10000;
+                        }
+#                   endif
                         depthTarget->resolutionScale = fixedResScale;
                         rtWidth = std::max(rtWidth, depthTarget->width);
                         rtHeight = std::max(rtHeight, depthTarget->height);
@@ -1016,6 +1029,10 @@ namespace RT64 {
             
             // Record all framebuffer pairs.
             uint32_t framebufferIndex = 0;
+#       if RT64_VR
+            bool startColor = (vrEye >= 0) && (vrPass == VrPass::Eye) && (vrStartColor != 0);
+            bool startDepth = (vrEye >= 0) && (vrStartDepth != 0);
+#       endif
             for (uint32_t f = 0; f < fbPairCount; f++) {
                 const FramebufferPair &fbPair = workload.fbPairs[f];
                 bool validTargets = getTargetsFromPair(f);
@@ -1026,6 +1043,19 @@ namespace RT64 {
                     const auto &colorImg = fbPair.colorImage;
                     const auto &depthImg = fbPair.depthImage;
                     bool colorFormatUpdated = false;
+#               if RT64_VR
+                    if (startColor && (colorFb != nullptr) && (colorImg.address == vrStartColor)) {
+                        colorTarget->clearColorTarget(ext.workloadGraphicsWorker);
+                        colorFb->discardLastWrite();
+                        startColor = false;
+                    }
+
+                    if (startDepth && (colorFb != nullptr) && (depthFb != nullptr) && (depthImg.address == vrStartDepth)) {
+                        depthTarget->clearDepthTarget(ext.workloadGraphicsWorker);
+                        depthFb->discardLastWrite();
+                        startDepth = false;
+                    }
+#               endif
                     if (colorFb != nullptr) {
                         if (colorImg.formatChanged) {
                             colorFb->discardLastWrite();
@@ -1399,10 +1429,110 @@ namespace RT64 {
     }
 
 #if RT64_VR
-    void WorkloadQueue::threadVrForgetRightImages() {
+    void WorkloadQueue::threadVrForgetRightImages(const Workload *workload, uint32_t exceptAddress) {
         const std::scoped_lock lock(ext.sharedResources->workloadMutex);
         for (auto &it : vrRightImages) {
-            it.second.drawn = false;
+            bool drawnTo = (workload == nullptr);
+            for (uint32_t f = 0; !drawnTo && (f < workload->fbPairCount); f++) {
+                const FramebufferPair &fbPair = workload->fbPairs[f];
+                drawnTo = !fbPair.drawColorRect.isEmpty() && (fbPair.colorImage.address == it.second.address);
+            }
+
+            if (drawnTo && ((workload == nullptr) || (it.second.address != exceptAddress))) {
+                it.second.drawn = false;
+            }
+        }
+    }
+
+    bool WorkloadQueue::threadVrIsAside(const Workload &workload, const RenderTargetKey &targetKey) const {
+        // Not for long: a menu may have no camera either, and a black screen is one rectangle.
+        if ((vrSceneCameras == 0) || (vrAsides >= VrAsidesMax)) {
+            return false;
+        }
+
+        bool fillsOnly = true;
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            fillsOnly = fillsOnly && ((fbPair.gameCallCount == 0) || fbPair.fillRectOnly);
+            for (uint32_t p = 0; p < fbPair.projectionCount; p++) {
+                const Projection &proj = fbPair.projections[p];
+                if ((proj.type == Projection::Type::Perspective) && (proj.gameCallCount > 0)) {
+                    return false;
+                }
+            }
+        }
+
+        return targetKey.isEmpty() || fillsOnly;
+    }
+
+    bool WorkloadQueue::threadVrIsSplit(const Workload &workload, uint32_t mainColorAddress) {
+        // More of the frame before this one: the same image, before the game has shown it. Games
+        // that draw in turn into several images never do two frames in one.
+        const bool again = (mainColorAddress != 0) && (mainColorAddress == vrSceneAddress);
+        if (again && ((workload.presentId == vrScenePresentId) || vrSceneTurns)) {
+            vrSplitWorkloads = VrSplitHold;
+        }
+        else if (vrSplitWorkloads > 0) {
+            vrSplitWorkloads--;
+        }
+
+        if (mainColorAddress != 0) {
+            vrSceneTurns = !again && (vrSceneAddress != 0);
+            vrSceneAddress = mainColorAddress;
+            vrScenePresentId = workload.presentId;
+        }
+
+        return vrSplitWorkloads > 0;
+    }
+
+    void WorkloadQueue::threadVrMoveBarrier(int heldCursor) {
+        // The scene before this one is at most VrAsidesMax + 1 back, and stays too: its cameras are read.
+        const int size = int(workloads.size());
+        static_assert(WORKLOAD_QUEUE_SIZE >= (WORKLOAD_QUEUE_AHEAD - 1) + int(VrAsidesMax) + int(VrAsidesMax) + 1);
+        const std::scoped_lock<std::mutex> cursorLock(cursorMutex);
+        barrierCursor = (heldCursor + WORKLOAD_QUEUE_AHEAD - 1 + int(vrAsides)) % size;
+    }
+
+    void WorkloadQueue::threadVrTrackClears(const Workload &workload, uint32_t mainColorAddress, bool aside) {
+        if (!aside) {
+            // The frame's own clear counts too: it is seen by the first eye that is drawn after it.
+            vrStartDepth = 0;
+            std::unordered_set<uint32_t> filled = vrFilled;
+            for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+                const FramebufferPair &fbPair = workload.fbPairs[f];
+                if (fbPair.fillRectOnly) {
+                    filled.insert(fbPair.colorImage.address);
+                }
+                else if (fbPair.depthRead || fbPair.depthWrite) {
+                    vrStartDepth = (filled.count(fbPair.depthImage.address) > 0) ? fbPair.depthImage.address : 0;
+                    break;
+                }
+            }
+
+            vrStartColor = (vrAsideFilled.count(mainColorAddress) > 0) ? mainColorAddress : 0;
+            vrAsideFilled.clear();
+        }
+
+        for (uint32_t f = 0; f < workload.fbPairCount; f++) {
+            const FramebufferPair &fbPair = workload.fbPairs[f];
+            if (fbPair.drawColorRect.isEmpty()) {
+                continue;
+            }
+
+            if (fbPair.fillRectOnly) {
+                vrFilled.insert(fbPair.colorImage.address);
+                if (aside) {
+                    vrAsideFilled.insert(fbPair.colorImage.address);
+                }
+            }
+            else {
+                vrFilled.erase(fbPair.colorImage.address);
+                vrAsideFilled.erase(fbPair.colorImage.address);
+            }
+
+            if (fbPair.depthWrite) {
+                vrFilled.erase(fbPair.depthImage.address);
+            }
         }
     }
 
@@ -1502,8 +1632,8 @@ namespace RT64 {
 
     float WorkloadQueue::threadVrNearDistance(const Workload &workload) const {
         // The scene drawn into a few cells with a depth buffer of their own, so that what is hidden
-        // doesn't count. Only what tests and writes depth: no skies, glows or HUDs. A scene drawn
-        // without depth, such as a planet on its own, is taken as it is.
+        // doesn't count. First what tests and writes depth: no skies, glows or HUDs. The rest apart:
+        // some games draw their ground without, or a whole scene, such as a planet on its own.
         constexpr int Columns = 32;
         constexpr int Rows = 24;
         const DrawData &drawData = workload.drawData;
@@ -1533,6 +1663,10 @@ namespace RT64 {
                     const GameCall &call = proj.gameCalls[d];
                     const bool depth = call.callDesc.otherMode.zCmp() && call.callDesc.otherMode.zUpd();
                     std::array<float, Columns * Rows> &cells = grids[depth ? 0 : 1];
+                    const uint32_t callIndex = call.callDesc.callIndex;
+                    if (!depth && (callIndex < vrCallClass.size()) && (vrCallClass[callIndex] != VrCallEye)) {
+                        continue;
+                    }
 
                     // Front culling has its corners swapped already (RSP::drawIndexedTri).
                     const bool culled = (call.callDesc.geometryMode & call.callDesc.cullBothMask) != 0;
@@ -1544,6 +1678,11 @@ namespace RT64 {
                         for (int c = 0; c < 3; c++) {
                             const uint32_t index = drawData.faceIndices[i + c];
                             valid = valid && (index < drawData.posTransformed.size());
+                            if (valid && !depth && (index < drawData.worldIndices.size())) {
+                                const uint16_t t = drawData.worldIndices[index];
+                                valid = (t >= drawData.vrSkyTransforms.size()) || (drawData.vrSkyTransforms[t] == 0);
+                            }
+
                             for (int e = 0; valid && (e < 4); e++) {
                                 v[c][e] = drawData.posTransformed[index][e];
                             }
@@ -1608,17 +1747,22 @@ namespace RT64 {
             }
         }
 
-        for (std::array<float, Columns * Rows> &cells : grids) {
+        const auto nearest = [](std::array<float, Columns * Rows> &cells) {
             const size_t covered = std::count_if(cells.begin(), cells.end(), [](float cell) { return cell < FLT_MAX; });
-            if (covered >= 8) {
-                // A few things in an empty sky are all there is to look at.
-                const auto nearest = cells.begin() + std::min(cells.size() / 20, covered / 5);
-                std::nth_element(cells.begin(), nearest, cells.end());
-                return *nearest;
+            if (covered < 8) {
+                return 0.0f;
             }
-        }
 
-        return 0.0f;
+            // A few things in an empty sky are all there is to look at.
+            const auto cell = cells.begin() + std::min(cells.size() / 20, covered / 5);
+            std::nth_element(cells.begin(), cell, cells.end());
+            return *cell;
+        };
+
+        // The ground counts too, but what only looks near, such as a glow, mustn't push the scene away.
+        const float solid = nearest(grids[0]);
+        const float loose = nearest(grids[1]);
+        return ((solid > 0.0f) && (loose > 0.0f)) ? std::clamp(loose, solid * 0.5f, solid) : std::max(solid, loose);
     }
 
     RenderTarget *WorkloadQueue::vrRightImage(const RenderTargetKey &key) {
@@ -2013,6 +2157,16 @@ namespace RT64 {
         FramebufferManager &fbManager = ext.sharedResources->framebufferManager;
         std::vector<uint32_t> &colorVector = ext.sharedResources->colorImageAddressVector;
         std::unordered_set<uint32_t> &colorSet = ext.sharedResources->colorImageAddressSet;
+        const auto setTarget = [&](int32_t f) {
+            const auto &colorImg = workload.fbPairs[f].colorImage;
+            interpolationTargetKey.fbType = Framebuffer::Type::Color;
+            interpolationTargetKey.address = colorImg.address;
+            interpolationTargetKey.siz = colorImg.siz;
+            interpolationTargetKey.width = colorImg.width;
+            interpolationTargetFbPairIndex = f;
+        };
+
+        int32_t shownFbPairIndex = -1;
         colorVector.clear();
         colorSet.clear();
         for (int32_t f = workload.fbPairCount - 1; f >= 0; f--) {
@@ -2039,13 +2193,22 @@ namespace RT64 {
             }
 
             Framebuffer *interpolationFb = fbManager.find(colorImg.address);
-            if ((interpolationFb != nullptr) && interpolationFb->interpolationEnabled) {
-                interpolationTargetKey.fbType = Framebuffer::Type::Color;
-                interpolationTargetKey.address = fbPair.colorImage.address;
-                interpolationTargetKey.siz = fbPair.colorImage.siz;
-                interpolationTargetKey.width = fbPair.colorImage.width;
-                interpolationTargetFbPairIndex = f;
+            if (interpolationFb == nullptr) {
+                continue;
             }
+
+            if (interpolationFb->interpolationEnabled) {
+                setTarget(f);
+            }
+            else if ((shownFbPairIndex < 0) && interpolationFb->vrShown) {
+                shownFbPairIndex = f;
+            }
+        }
+
+        // Presented early goes by a frame's last workload only. In games that draw a frame in several
+        // it is the image that has been on the screen before.
+        if (interpolationTargetKey.isEmpty() && (shownFbPairIndex >= 0)) {
+            setTarget(shownFbPairIndex);
         }
     }
 
@@ -2673,29 +2836,35 @@ namespace RT64 {
             threadVrPollEyeSlots();
 
             // Take the next workload if it is complete and its present event has been processed.
-            int cursor = -1;
-            {
-                const std::scoped_lock lock(cursorMutex);
-                if (writeCursor != threadCursor) {
-                    cursor = threadCursor;
-                }
-            }
-
-            if (cursor >= 0) {
-                uint64_t presentQueueId;
+            const auto takeWorkload = [this]() {
+                int cursor = -1;
                 {
-                    const std::scoped_lock lock(ext.presentQueue->presentIdMutex);
-                    presentQueueId = ext.presentQueue->presentId;
+                    const std::scoped_lock lock(cursorMutex);
+                    if (writeCursor != threadCursor) {
+                        cursor = threadCursor;
+                    }
                 }
 
-                if (workloads[cursor].presentId > presentQueueId) {
-                    cursor = -1;
+                if (cursor >= 0) {
+                    uint64_t presentQueueId;
+                    {
+                        const std::scoped_lock lock(ext.presentQueue->presentIdMutex);
+                        presentQueueId = ext.presentQueue->presentId;
+                    }
+
+                    if (workloads[cursor].presentId > presentQueueId) {
+                        cursor = -1;
+                    }
+                    else {
+                        const std::scoped_lock lock(cursorMutex);
+                        threadCursor = (threadCursor + 1) % workloads.size();
+                    }
                 }
-                else {
-                    const std::scoped_lock lock(cursorMutex);
-                    threadCursor = (threadCursor + 1) % workloads.size();
-                }
-            }
+
+                return cursor;
+            };
+
+            int cursor = takeWorkload();
 
             if (!threadsRunning) {
                 if (displayFrame) {
@@ -2718,6 +2887,47 @@ namespace RT64 {
                 if (modeChanged) {
                     threadVrDrainEyeSlots();
                 }
+                // The present queue's frame counters, as for a workload with one display frame.
+                const auto countFrame = [this](const Workload &workload) {
+                    const bool useDifferentCounters = (lastPresentId != workload.presentId);
+                    if (useDifferentCounters) {
+                        ext.sharedResources->interpolatedFramesIndex = ext.sharedResources->interpolatedFramesIndex ^ 1;
+                        lastPresentId = workload.presentId;
+                    }
+
+                    std::scoped_lock<std::mutex> interpolatedLock(ext.sharedResources->interpolatedMutex);
+                    InterpolatedFrameCounters &curFrameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
+                    curFrameCounters.skipped = false;
+                    curFrameCounters.presented = 0;
+                    curFrameCounters.available = 0;
+                    curFrameCounters.count = 1;
+                };
+
+                // Between two frames of a scene that the eyes are drawn from: once, into the game's own images.
+                while ((cursor >= 0) && (heldCursor >= 0) && (vrFrame.mode == VrFrame::Mode::Stereo) && !modeChanged && !interpolationTargetKey.isEmpty()) {
+                    Workload &workload = workloads[cursor];
+                    RenderTargetKey targetKey;
+                    int32_t targetFbPairIndex = -1;
+                    threadDetectInterpolationTarget(workload, targetKey, targetFbPairIndex);
+                    if (!threadVrIsAside(workload, targetKey)) {
+                        break;
+                    }
+
+                    threadVrDrainEyeSlots();
+                    uint32_t workloadIndex = cursor;
+                    vrAsideFrame.set(*this, &workloadIndex, 1);
+                    countFrame(workload);
+                    threadVrTrackClears(workload, 0, true);
+                    workload.drawData.vrSkyTransforms.clear();
+                    threadRenderFrame(vrAsideFrame, vrAsideFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, 1.0f, 0.0f, deltaTimeMs,
+                        targetKey, targetFbPairIndex, nullptr, 0, false, false, false, false);
+                    threadAdvanceWorkloadId(workload.workloadId);
+                    threadConfigurationValidate();
+                    vrAsides++;
+                    threadVrMoveBarrier(heldCursor);
+                    cursor = takeWorkload();
+                }
+
                 const int configCursor = (cursor >= 0) ? cursor : heldCursor;
                 if ((configCursor >= 0) && ((cursor >= 0) || modeChanged)) {
                     threadConfigurationUpdate(workloads[configCursor].viFbSize, workloadConfig);
@@ -2754,30 +2964,41 @@ namespace RT64 {
                     deltaTimeMs = (workload.viOriginalRate > 0) ? (1.0f / float(workload.viOriginalRate)) : (1.0f / 30.0f);
                     ext.sharedResources->viOriginalRate = workload.viOriginalRate;
 
-                    // The present queue's frame counters, as for a workload with one display frame.
-                    const bool useDifferentCounters = (lastPresentId != workload.presentId);
-                    if (useDifferentCounters) {
-                        ext.sharedResources->interpolatedFramesIndex = ext.sharedResources->interpolatedFramesIndex ^ 1;
-                        lastPresentId = workload.presentId;
-                    }
-
-                    {
-                        std::scoped_lock<std::mutex> interpolatedLock(ext.sharedResources->interpolatedMutex);
-                        InterpolatedFrameCounters &curFrameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
-                        curFrameCounters.skipped = false;
-                        curFrameCounters.presented = 0;
-                        curFrameCounters.available = 0;
-                        curFrameCounters.count = 1;
-                    }
-
+                    countFrame(workload);
+                    const bool aside = threadVrIsAside(workload, interpolationTargetKey);
                     vrInfo = VrWorkloadInfo();
                     vrInfo.viOriginalRate = workload.viOriginalRate;
                     vrInfo.viWidth = workload.viFbSize[0];
                     vrInfo.viHeight = workload.viFbSize[1];
                     threadVrFindOwnViews(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
                     threadVrClassifyCamera(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address);
-                    vrInfo.nearDistance = vrFrame.flatPair ? threadVrNearDistance(workload) : 0.0f;
-                    vrHost->workloadArrived(vrInfo);
+                    // Held for as long as this workload is drawn.
+                    workload.drawData.vrSkyTransforms.clear();
+                    if (vrFrame.flatPair) {
+                        threadVrFindSky(workload);
+                        vrInfo.nearDistance = threadVrNearDistance(workload);
+                    }
+
+                    threadVrTrackClears(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address, aside);
+                    if (aside) {
+                        vrAsides++;
+                    }
+                    else {
+                        vrAsides = 0;
+                        // An eye would only get the last part of such a frame.
+                        if (threadVrIsSplit(workload, interpolationTargetKey.isEmpty() ? 0 : interpolationTargetKey.address) && !vrFrame.flatPair) {
+                            vrInfo.cameraProjections = 0;
+                        }
+
+                        vrSceneCameras = vrInfo.cameraProjections;
+                    }
+
+                    // Without a pair the host goes by the scene: this isn't the one to tell it that there is
+                    // no camera.
+                    if (!aside || vrFrame.flatPair) {
+                        vrHost->workloadArrived(vrInfo);
+                    }
+
                     heldCursor = cursor;
                 }
 
@@ -2787,16 +3008,17 @@ namespace RT64 {
                     const GameFrame &prevFrame = gameFrames[prevFrameIndex];
                     const bool stereo = (vrFrame.mode == VrFrame::Mode::Stereo) && !interpolationTargetKey.isEmpty() && (vrFrame.eyeWidth > 0);
                     const bool flatPair = newWorkload && (vrFrame.mode == VrFrame::Mode::Flat) && vrFrame.flatPair && !interpolationTargetKey.isEmpty();
-                    if (newWorkload && !flatPair) {
+                    if (newWorkload && !vrFrame.flatPair) {
                         threadVrForgetRightImages();
                     }
+                    else if (newWorkload) {
+                        // Some games draw a frame in several workloads, and some of those draw nothing.
+                        threadVrForgetRightImages(&workload, flatPair ? interpolationTargetKey.address : 0);
+                    }
 
-                    if (newWorkload) {
-                        // Held for as long as this workload is drawn.
+                    if (newWorkload && stereo) {
                         workload.drawData.vrSkyTransforms.clear();
-                        if (stereo || flatPair) {
-                            threadVrFindSky(workload);
-                        }
+                        threadVrFindSky(workload);
                     }
 
                     if (stereo) {
@@ -2953,6 +3175,7 @@ namespace RT64 {
                         }
 
                         vrEye = -1;
+                        right.address = interpolationTargetKey.address;
                         right.drawn = true;
                         vrManagerLocked = false;
                         threadAdvanceWorkloadId(workload.workloadId);
@@ -3009,18 +3232,17 @@ namespace RT64 {
                             std::scoped_lock<std::mutex> cursorLock(cursorMutex);
                             releasedCursor = barrierCursor;
                         }
+                        const int size = int(workloads.size());
+                        const int released = (heldCursor + WORKLOAD_QUEUE_AHEAD - 1 + int(vrAsides) - releasedCursor + size) % size;
                         for (uint32_t s = 0; s < vrEyeSlotRing.size(); ++s) {
-                            if (vrEyeSlotRing.submissions[s].pending && (vrEyeSlots[s]->workloadIndex == uint32_t(releasedCursor))) {
+                            if (vrEyeSlotRing.submissions[s].pending && (((int(vrEyeSlots[s]->workloadIndex) - releasedCursor + size) % size) < released)) {
                                 threadVrRetireEyeSlot(s, true);
                             }
                         }
 
                         // Keep the previous game frame's workload (and this one) from being
                         // overwritten while the pair is held.
-                        {
-                            std::scoped_lock<std::mutex> cursorLock(cursorMutex);
-                            barrierCursor = (heldCursor + int(workloads.size()) - 1) % int(workloads.size());
-                        }
+                        threadVrMoveBarrier(heldCursor);
                     }
                 }
 

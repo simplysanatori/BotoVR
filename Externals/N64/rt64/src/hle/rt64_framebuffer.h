@@ -58,6 +58,7 @@ namespace RT64 {
         bool sizChanged;
         bool rdramChanged;
         bool interpolationEnabled;
+        bool vrShown; // it has been on the screen
         bool everUsedAsDepth;
 
         Framebuffer();

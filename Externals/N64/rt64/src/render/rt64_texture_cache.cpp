@@ -334,8 +334,8 @@ namespace RT64 {
             
             // The max age allowed is the difference between the last time the texture was used and the time it was uploaded.
             // Ensure the textures live long enough for the frame queue to use them.
-            const uint64_t MinimumMaxAge = WORKLOAD_QUEUE_SIZE * 2;
-            const uint64_t MaximumMaxAge = WORKLOAD_QUEUE_SIZE * 32;
+            const uint64_t MinimumMaxAge = WORKLOAD_QUEUE_AHEAD * 2;
+            const uint64_t MaximumMaxAge = WORKLOAD_QUEUE_AHEAD * 32;
             const uint64_t age = submissionFrame - it->second;
             const uint64_t maxAge = std::clamp(it->second - creationFrames[it->first], MinimumMaxAge, MaximumMaxAge);
 

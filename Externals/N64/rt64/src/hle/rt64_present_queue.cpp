@@ -184,6 +184,7 @@ namespace RT64 {
             }
             
             if ((presentFb != nullptr) && (viFb != nullptr)) {
+                viFb->vrShown = true;
                 for (uint32_t colorAddress : ext.sharedResources->colorImageAddressVector) {
                     Framebuffer *colorFb = fbManager.find(colorAddress);
                     if (colorFb == nullptr) {
@@ -226,9 +227,27 @@ namespace RT64 {
                 RenderTargetKey colorTargetKey(presentFb->addressStart, presentFb->width, presentFb->siz, Framebuffer::Type::Color);
                 colorTarget = &targetManager.get(colorTargetKey, true);
 #           if RT64_VR
-                // What the CPU has written since is only in the framebuffer.
-                if (present.fbOperations.empty()) {
+                if (!presentFb->isLastWriteDifferent(Framebuffer::Type::Color)) {
                     vrShownKey = colorTargetKey;
+                }
+
+                // What the CPU has written since goes into the right eye's image too.
+                if (!present.fbOperations.empty() && !vrShownKey.isEmpty()) {
+                    std::unique_lock<std::mutex> rightLock(ext.sharedResources->workloadMutex, std::defer_lock);
+                    if (!lockedWorkloadMutex) {
+                        rightLock.lock();
+                    }
+
+                    RenderTarget *rightTarget = ext.workloadQueue->vrRightImage(vrShownKey);
+                    if (rightTarget != nullptr) {
+                        const std::scoped_lock poolLock(screenFbChangePoolMutex);
+                        RenderWorkerExecution workerExecution(ext.presentGraphicsWorker);
+                        for (const FramebufferOperation &op : present.fbOperations) {
+                            if ((op.type == FramebufferOperation::Type::WriteChanges) && (op.writeChanges.address == presentFb->addressStart)) {
+                                rightTarget->copyFromChanges(ext.presentGraphicsWorker, *screenFbChangePool.get(op.writeChanges.id), presentFb->width, presentFb->height, 0, ext.shaderLibrary);
+                            }
+                        }
+                    }
                 }
 #           endif
                 if (!colorTarget->isEmpty()) {
