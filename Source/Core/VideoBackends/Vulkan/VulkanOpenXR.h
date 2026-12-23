@@ -229,7 +229,7 @@ private:
   std::array<XRVkEyeSwapchain, 2> m_eye_swapchains{};
   XRVkLayeredSwapchain m_layered_swapchain{};
   // The HUD of N64 games, made at the first one, the size of an eye.
-  bool CreateHudSwapchain();
+  bool CreateHudSwapchain(uint32_t width, uint32_t height);
   XRVkEyeSwapchain m_hud_swapchain{};
   bool m_hud_failed = false;
   bool m_hud_shown = false;

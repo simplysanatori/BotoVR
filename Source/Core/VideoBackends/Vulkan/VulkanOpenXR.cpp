@@ -979,11 +979,11 @@ std::unique_ptr<VR::UI::Overlay> VulkanOpenXR::CreateUIOverlay(uint32_t width, u
                              [this] { return AcquireGraphicsQueueLock(); });
 }
 
-bool VulkanOpenXR::CreateHudSwapchain()
+bool VulkanOpenXR::CreateHudSwapchain(uint32_t width, uint32_t height)
 {
   auto& sc = m_hud_swapchain;
-  sc.width = GetEyeWidth();
-  sc.height = GetEyeHeight();
+  sc.width = width;
+  sc.height = height;
 
   XrSwapchainCreateInfo info{XR_TYPE_SWAPCHAIN_CREATE_INFO};
   info.usageFlags = XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT |
@@ -1037,7 +1037,8 @@ bool VulkanOpenXR::CopyToHud(AbstractTexture* texture)
 {
   if (m_hud_failed)
     return false;
-  if (m_hud_swapchain.swapchain == XR_NULL_HANDLE && !CreateHudSwapchain())
+  if (m_hud_swapchain.swapchain == XR_NULL_HANDLE &&
+      !CreateHudSwapchain(texture->GetWidth(), texture->GetHeight()))
   {
     // What there is of it goes with the others (DestroySwapchains).
     m_hud_failed = true;

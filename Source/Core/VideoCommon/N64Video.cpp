@@ -212,14 +212,17 @@ void ShowHud(bool visible)
 {
   if (!visible || !s_shown.hud)
   {
-    VR::g_openxr->SetHudPanel({}, 0.0f, 0.0f);
+    VR::g_openxr->SetHudPanel(XR_NULL_HANDLE);
     return;
   }
   VR::IOpenXRSwapchain* const swapchain = VR::g_openxr->GetSwapchain();
   if (s_shown.hud_changed && swapchain->CopyToHud(s_shown.hud.get()))
     s_shown.hud_changed = false;
   const float height = g_ActiveConfig.vr_screen_size;
-  VR::g_openxr->SetHudPanel(swapchain->GetHudSwapchain(), height * 4.0f / 3.0f, height);
+  VR::g_openxr->SetHudPanel(swapchain->GetHudSwapchain(),
+                            {static_cast<int32_t>(s_shown.hud->GetWidth()),
+                             static_cast<int32_t>(s_shown.hud->GetHeight())},
+                            {height * 4.0f / 3.0f, height});
 }
 #endif
 
@@ -387,7 +390,7 @@ void Disconnect()
     AsyncRequests::GetInstance()->PushBlockingEvent([] {
 #ifdef ENABLE_VR
       if (VR::g_openxr)
-        VR::g_openxr->SetHudPanel({}, 0.0f, 0.0f);
+        VR::g_openxr->SetHudPanel(XR_NULL_HANDLE);
 #endif
       s_shown = {};
     });

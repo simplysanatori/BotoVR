@@ -4349,7 +4349,7 @@ void OpenXRManager::StampXFBPose(uint32_t xfb_addr)
   slot->views = m_submitted_eye_views;
 }
 
-void OpenXRManager::SetHudPanel(XrSwapchain swapchain, float width, float height)
+void OpenXRManager::SetHudPanel(XrSwapchain swapchain, XrExtent2Di pixels, XrExtent2Df size)
 {
   m_hud_panel = {XR_TYPE_COMPOSITION_LAYER_QUAD};
   if (swapchain == XR_NULL_HANDLE)
@@ -4360,11 +4360,10 @@ void OpenXRManager::SetHudPanel(XrSwapchain swapchain, float width, float height
   m_hud_panel.space = m_reference_space;
   m_hud_panel.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
   m_hud_panel.subImage.swapchain = swapchain;
-  m_hud_panel.subImage.imageRect.extent = {static_cast<int32_t>(m_swapchain->GetEyeWidth()),
-                                           static_cast<int32_t>(m_swapchain->GetEyeHeight())};
+  m_hud_panel.subImage.imageRect.extent = pixels;
   m_hud_panel.pose = {{orientation.x, orientation.y, orientation.z, orientation.w},
                       {position.x, position.y, position.z}};
-  m_hud_panel.size = {width, height};
+  m_hud_panel.size = size;
 }
 
 void OpenXRManager::SelectPresentPoseForXFB(uint32_t xfb_addr)
