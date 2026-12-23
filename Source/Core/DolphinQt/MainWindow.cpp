@@ -2286,6 +2286,15 @@ void MainWindow::OnStartRecording()
     return;
   }
 
+  // The game that would start with it. While one runs, BeginRecordingInput refuses.
+  const auto game = m_game_list->GetSelectedGame();
+  if (Core::IsUninitialized(m_system) && game && game->GetPlatform() == DiscIO::Platform::N64)
+  {
+    ModalMessageBox::warning(this, tr("Error"),
+                             tr("Input cannot be recorded or played back in N64 games."));
+    return;
+  }
+
   if (movie.IsReadOnly())
   {
     // The user just chose to record a movie, so that should take precedence
