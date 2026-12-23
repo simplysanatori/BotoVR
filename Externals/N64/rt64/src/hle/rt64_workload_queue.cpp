@@ -1158,10 +1158,14 @@ namespace RT64 {
                             const float frameHeight = gameHeight * float(vrHudScale);
                             VrBackdrop::Constants constants;
                             memcpy(constants.rows, workload.drawData.vrFarMap, sizeof(constants.rows));
-                            constants.clampRect[0] = vrBackdropRect[0] * frameWidth + 1.0f;
-                            constants.clampRect[1] = vrBackdropRect[1] * frameHeight + 1.0f;
-                            constants.clampRect[2] = vrBackdropRect[2] * frameWidth - 1.0f;
-                            constants.clampRect[3] = vrBackdropRect[3] * frameHeight - 1.0f;
+                            memcpy(constants.lens, workload.drawData.vrFarLens, sizeof(constants.lens));
+                            // From the middle of the picture's second pixel on: the outer ones can be
+                            // half drawn, and they would go on as a dark band.
+                            const float inset = 1.5f * float(vrHudScale);
+                            constants.clampRect[0] = vrBackdropRect[0] * frameWidth + inset;
+                            constants.clampRect[1] = vrBackdropRect[1] * frameHeight + inset;
+                            constants.clampRect[2] = vrBackdropRect[2] * frameWidth - inset;
+                            constants.clampRect[3] = vrBackdropRect[3] * frameHeight - inset;
                             constants.size[0] = float(targetWidth);
                             constants.size[1] = gameHeight * float(fixedResScale.y);
                             constants.size[2] = frameWidth;

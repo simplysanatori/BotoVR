@@ -227,7 +227,12 @@ namespace RT64 {
                         }
                     }
 
-                    drawData.vrFarMapValid = true;
+                    const float gainX = viewport.scale.x / (gameW * frameWidth), gainY = viewport.scale.y / (gameW * frameHeight);
+                    drawData.vrFarLens[0] = viewport.translate.x / frameWidth - own[2][0] * gainX;
+                    drawData.vrFarLens[1] = viewport.translate.y / frameHeight + own[2][1] * gainY;
+                    drawData.vrFarLens[2] = own[0][0] * gainX;
+                    drawData.vrFarLens[3] = own[1][1] * gainY;
+                    drawData.vrFarMapValid = (gameW > 0.0f) && (std::fabs(drawData.vrFarLens[2]) > 1e-6f) && (std::fabs(drawData.vrFarLens[3]) > 1e-6f);
                 }
 
                 if (!drawData.vrSkyTransforms.empty() && !drawData.vrSkyOffsetValid && (eyeProj[0] != 0.0f)) {

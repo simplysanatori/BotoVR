@@ -86,6 +86,7 @@ namespace RT64 {
             float rows[3][4] = {};
             float clampRect[4] = {};
             float size[4] = {};
+            float lens[4] = {};
         };
 
         bool setup(RenderDevice *device);

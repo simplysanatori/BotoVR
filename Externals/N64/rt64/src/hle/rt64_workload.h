@@ -72,6 +72,9 @@ namespace RT64 {
         // the last), for what is infinitely far away.
         bool vrFarMapValid = false;
         float vrFarMap[3][4] = {};
+        // The game's own view: the frame's place (0..1) straight ahead, and how far the tangent of an
+        // angle moves it, each across and down.
+        float vrFarLens[4] = {};
         float vrSkyOffset[3] = {};
 #   endif
         std::vector<interop::float4x4> prevViewTransforms;
