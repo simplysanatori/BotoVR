@@ -114,6 +114,19 @@ namespace RT64 {
         VrWorkloadInfo vrInfo;
         int32_t vrEye = -1;
         std::unique_ptr<RenderTarget> vrRightEyeTarget;
+        // flatPair: the right eye's image for each of the game's framebuffers, by its render target
+        // key. The present thread shows it with the framebuffer. Under sharedResources->workloadMutex.
+        struct VrRightImage {
+            std::unique_ptr<RenderTarget> target;
+            bool drawn = false;  // it belongs to what the framebuffer holds now
+        };
+        static constexpr size_t VrRightImagesMax = 8;
+        std::unordered_map<uint64_t, VrRightImage> vrRightImages;
+        // The caller of threadRenderFrame has that mutex already.
+        bool vrManagerLocked = false;
+        void threadVrForgetRightImages();
+        // Null when there is none for what the framebuffer holds.
+        RenderTarget *vrRightImage(const RenderTargetKey &key);
         VrEyeStats vrLastEyeStats;
         // The last eye pass of a display frame is submitted without waiting (RT64_VR_DEFER_WAIT=0
         // waits as before); threadVrFinishSubmission waits for it after the next xrWaitFrame.

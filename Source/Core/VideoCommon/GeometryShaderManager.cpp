@@ -37,20 +37,6 @@ namespace
 {
 static constexpr float PERSPECTIVE_HUD_FORWARD_OFFSET = 1.0f;
 
-#ifdef ENABLE_VR
-// Stereoscopic 3D's shift at infinity for natural 3D, in NDC: the headset's screen and eyes, or in
-// Flat's Side by Side the same screen (Screen Size, the game's shape) for eyes kFallbackM apart.
-float NaturalScreenShift()
-{
-  if (g_ActiveConfig.vr_stereo_screen)
-    return VR::g_openxr ? VR::g_openxr->GetNaturalScreenShift() : 0.0f;
-  if (g_ActiveConfig.vr_flat_side_by_side == 0)
-    return 0.0f;
-  const float aspect = g_presenter ? g_presenter->CalculateOpenXRScreenAspect() : 16.0f / 9.0f;
-  return VR::UI::FlatNaturalShift(g_ActiveConfig.vr_screen_size, aspect, FrameXr::Ipd::kFallbackM);
-}
-#endif
-
 struct PerspectiveHudTransform
 {
   std::array<float, 3> scale{};
@@ -719,7 +705,7 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
           // 3D Depth of natural 3D, and Window Parallax's head move, the same in both eyes (Swap
           // Eyes swaps the eyes' own shifts, not where the head is). 3D Depth Off: no shift.
           const VR::UI::EyeShifts eyes =
-              VR::UI::ScreenEyeShifts(g_ActiveConfig.vr_screen_depth, NaturalScreenShift(),
+              VR::UI::ScreenEyeShifts(g_ActiveConfig.vr_screen_depth, GetNaturalScreenShift(),
                                       m_window_parallax, g_ActiveConfig.bStereoSwapEyes);
           params[0] = eyes.left;
           params[1] = eyes.right;
@@ -741,7 +727,7 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
         {
           const VR::UI::EyeShifts eyes = VR::UI::HudEyeShifts(
               g_ActiveConfig.vr_screen_depth, g_ActiveConfig.vr_screen_hud_depth,
-              NaturalScreenShift(), g_ActiveConfig.bStereoSwapEyes);
+              GetNaturalScreenShift(), g_ActiveConfig.bStereoSwapEyes);
           if (eyes.left != 0.0f || eyes.right != 0.0f)
           {
             params[0] = eyes.left;
@@ -776,6 +762,18 @@ void GeometryShaderManager::SetConstants(PrimitiveType prim)
     dirty = true;
   }
 }
+
+#ifdef ENABLE_VR
+float GeometryShaderManager::GetNaturalScreenShift()
+{
+  if (g_ActiveConfig.vr_stereo_screen)
+    return VR::g_openxr ? VR::g_openxr->GetNaturalScreenShift() : 0.0f;
+  if (g_ActiveConfig.vr_flat_side_by_side == 0)
+    return 0.0f;
+  const float aspect = g_presenter ? g_presenter->CalculateOpenXRScreenAspect() : 16.0f / 9.0f;
+  return VR::UI::FlatNaturalShift(g_ActiveConfig.vr_screen_size, aspect, FrameXr::Ipd::kFallbackM);
+}
+#endif
 
 void GeometryShaderManager::LatchWindowParallax()
 {

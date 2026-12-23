@@ -8,7 +8,8 @@
  *   --saves DIR     one folder per game is made in there (needed)
  *   --wav FILE      the sound of the last game
  *   --pad F:B:X:Y   from frame F on, pad 1 holds buttons B (hex) and the stick at X, Y
- *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye)
+ *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye,
+ *                   --screen: for a screen with depth)
  *   --keep F:PATH   the picture after frame F of game N goes to PATHN_0.png, PATHN_1.png and
  *                   PATHN_hud.png
  *   --old-gpu       --video, but the device has none of the features RT64 needs
@@ -97,7 +98,8 @@ int main(int argc, char** argv)
   std::vector<std::string> games;
   std::vector<Press> presses;
   std::string saves, wav;
-  bool expect_end = false, video = false, stereo = false, old_gpu = false;
+  bool expect_end = false, video = false, old_gpu = false;
+  int stereo = BOTO_N64_FLAT;
   std::vector<std::pair<int, std::string>> keep;
   for (int i = 1; i < argc; ++i)
   {
@@ -114,7 +116,15 @@ int main(int argc, char** argv)
     else if (arg == "--old-gpu")
       video = old_gpu = true;
     else if (arg == "--stereo")
-      video = stereo = true;
+    {
+      video = true;
+      stereo = BOTO_N64_EYES;
+    }
+    else if (arg == "--screen")
+    {
+      video = true;
+      stereo = BOTO_N64_SCREEN;
+    }
     else if (arg == "--keep" && more)
     {
       const std::string value = argv[++i];

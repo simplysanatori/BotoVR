@@ -97,6 +97,9 @@ namespace RT64 {
         this->ext = ext;
 
         viRenderer = std::make_unique<VIRenderer>();
+#   if RT64_VR
+        viRightRenderer = std::make_unique<VIRenderer>();
+#   endif
 
         presentThreadRunning = true;
         presentThread = new std::thread(&PresentQueue::threadLoop, this);
@@ -129,6 +132,9 @@ namespace RT64 {
         }
 
         RenderTarget *colorTarget = nullptr;
+#   if RT64_VR
+        RenderTargetKey vrShownKey;
+#   endif
         int32_t framesToPresent = 1;
         bool lockedWorkloadMutex = false;
         InterpolatedFrameCounters &frameCounters = ext.sharedResources->interpolatedFrames[ext.sharedResources->interpolatedFramesIndex];
@@ -219,6 +225,12 @@ namespace RT64 {
 
                 RenderTargetKey colorTargetKey(presentFb->addressStart, presentFb->width, presentFb->siz, Framebuffer::Type::Color);
                 colorTarget = &targetManager.get(colorTargetKey, true);
+#           if RT64_VR
+                // What the CPU has written since is only in the framebuffer.
+                if (present.fbOperations.empty()) {
+                    vrShownKey = colorTargetKey;
+                }
+#           endif
                 if (!colorTarget->isEmpty()) {
                     // If a depth framebuffer is about to be shown, convert it to color.
                     if (presentFb->isLastWriteDifferent(Framebuffer::Type::Color)) {
@@ -357,6 +369,10 @@ namespace RT64 {
                     if ((colorTarget != nullptr) && !uiOnly && vrResourceSlots) {
                         ext.workloadQueue->waitForVrResourceUsers();
                     }
+
+                    RenderTarget *rightTarget = ((colorTarget != nullptr) && !uiOnly && !vrShownKey.isEmpty()) ? ext.workloadQueue->vrRightImage(vrShownKey) : nullptr;
+                    RenderTexture *rightTexture = nullptr;
+                    RenderFramebuffer *rightFramebuffer = (rightTarget != nullptr) ? vrHost->panelRightEye(&rightTexture) : nullptr;
                     RenderCommandList *commandList = ext.presentGraphicsWorker->commandList.get();
                     commandList->begin();
                     VIRenderer::RenderParams renderParams;
@@ -391,6 +407,20 @@ namespace RT64 {
                     }
 
                     commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(panelTexture, RenderTextureLayout::COLOR_WRITE));
+                    if (rightFramebuffer != nullptr) {
+                        rightTarget->resolveTarget(ext.presentGraphicsWorker, ext.shaderLibrary);
+                        renderParams.textureFormat = rightTarget->format;
+                        renderParams.resolutionScale = rightTarget->resolutionScale;
+                        renderParams.texture = rightTarget->getResolvedTexture();
+                        renderParams.textureWidth = rightTarget->width;
+                        renderParams.textureHeight = rightTarget->height;
+                        commandList->setFramebuffer(rightFramebuffer);
+                        commandList->clearColor(0, RenderColor());
+                        commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(renderParams.texture, RenderTextureLayout::SHADER_READ));
+                        viRightRenderer->render(renderParams);
+                        commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(rightTexture, RenderTextureLayout::COLOR_WRITE));
+                    }
+
                     commandList->end();
                     ext.presentGraphicsWorker->execute();
                     ext.presentGraphicsWorker->wait();

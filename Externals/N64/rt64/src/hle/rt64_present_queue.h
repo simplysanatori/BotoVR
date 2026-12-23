@@ -57,6 +57,10 @@ namespace RT64 {
         std::unique_ptr<RenderCommandSemaphore> acquiredSemaphore;
         std::vector<std::unique_ptr<RenderCommandSemaphore>> drawSemaphores;
         std::unique_ptr<VIRenderer> viRenderer;
+#   if RT64_VR
+        // The right eye's picture (VrFrame::flatPair) goes into the same command list as the left's.
+        std::unique_ptr<VIRenderer> viRightRenderer;
+#   endif
         std::unique_ptr<Inspector> inspector;
         ProfilingTimer presentProfiler = ProfilingTimer(120);
         Timestamp presentTimestamp;

@@ -383,7 +383,7 @@ namespace RT64 {
 #   if RT64_VR
         // A slot pass holds the manager mutex while swapping its resources in and out.
         std::unique_lock<std::mutex> managerLock(ext.sharedResources->workloadMutex, std::defer_lock);
-        if (vrActiveSlot == nullptr) {
+        if ((vrActiveSlot == nullptr) && !vrManagerLocked) {
             managerLock.lock();
         }
 #   else
@@ -1123,7 +1123,7 @@ namespace RT64 {
 #       if RT64_VR
             VrPassMark(ext.workloadGraphicsWorker->commandList.get(), 0x400);
             // Eye pass: copy the finished main color image to the eye's output in this submission.
-            if ((vrHost != nullptr) && (vrEye >= 0) && !overrideTargetKey.isEmpty()) {
+            if ((vrHost != nullptr) && (vrPass == VrPass::Eye) && (vrEye >= 0) && !overrideTargetKey.isEmpty()) {
                 RenderTarget &eyeTarget = targetManager.get(overrideTargetKey);
                 if (eyeTarget.texture != nullptr) {
                     // A draw into the host's image where it offers one (RT64_VR_EYE_COPY=transfer
@@ -1243,6 +1243,18 @@ namespace RT64 {
     }
 
 #if RT64_VR
+    void WorkloadQueue::threadVrForgetRightImages() {
+        const std::scoped_lock lock(ext.sharedResources->workloadMutex);
+        for (auto &it : vrRightImages) {
+            it.second.drawn = false;
+        }
+    }
+
+    RenderTarget *WorkloadQueue::vrRightImage(const RenderTargetKey &key) {
+        const auto it = vrRightImages.find(key.hash());
+        return ((it != vrRightImages.end()) && it->second.drawn && !it->second.target->isEmpty()) ? it->second.target.get() : nullptr;
+    }
+
     void WorkloadQueue::threadVrFinishSubmission() {
         if (!vrPendingFinish) {
             return;
@@ -2258,6 +2270,11 @@ namespace RT64 {
                     GameFrame &curFrame = gameFrames[curFrameIndex];
                     const GameFrame &prevFrame = gameFrames[prevFrameIndex];
                     const bool stereo = (vrFrame.mode == VrFrame::Mode::Stereo) && !interpolationTargetKey.isEmpty() && (vrFrame.eyeWidth > 0);
+                    const bool flatPair = newWorkload && (vrFrame.mode == VrFrame::Mode::Flat) && vrFrame.flatPair && !interpolationTargetKey.isEmpty();
+                    if (newWorkload && !flatPair) {
+                        threadVrForgetRightImages();
+                    }
+
                     if (stereo) {
                         const bool useEyeSlots = vrEyeSlotRing.enabled() && !workloadConfig.raytracingEnabled;
                         if (!useEyeSlots) {
@@ -2381,6 +2398,40 @@ namespace RT64 {
                             }
                         }
 
+                    }
+                    else if (flatPair) {
+                        threadVrDrainEyeSlots();
+                        // The whole frame with its 2D for each eye: the left one into the game's own
+                        // framebuffer, as without a pair, the right one into an image that goes with
+                        // it. The present thread sees both or neither.
+                        const std::scoped_lock pairLock(ext.sharedResources->workloadMutex);
+                        vrManagerLocked = true;
+                        const uint64_t rightKey = interpolationTargetKey.hash();
+                        if ((vrRightImages.find(rightKey) == vrRightImages.end()) && (vrRightImages.size() >= VrRightImagesMax)) {
+                            // A game that moves its framebuffers about: nothing on the GPU uses these.
+                            for (auto &it : vrRightImages) {
+                                renderFramebufferManager->destroyAllWithRenderTarget(it.second.target.get());
+                            }
+
+                            vrRightImages.clear();
+                        }
+
+                        VrRightImage &right = vrRightImages[rightKey];
+                        if (right.target == nullptr) {
+                            right.target = std::make_unique<RenderTarget>(interpolationTargetKey.address, Framebuffer::Type::Color, RenderMultisampling(), ext.sharedResources->renderTargetManager.usesHDR);
+                        }
+
+                        for (uint32_t eye = 0; eye < 2; eye++) {
+                            vrEye = int32_t(eye);
+                            threadRenderFrame(curFrame, prevFrame, workloadConfig, workload.debuggerRenderer, workload.debuggerCamera, 1.0f, 0.0f, deltaTimeMs,
+                                interpolationTargetKey, interpolationTargetFbPairIndex, (eye == 1) ? right.target.get() : nullptr, (eye == 1) ? 0x7E4 : 0,
+                                velocityUploaderUsed, false, tileInterpolationUsed, lookAtInterpolationUsed);
+                        }
+
+                        vrEye = -1;
+                        right.drawn = true;
+                        vrManagerLocked = false;
+                        threadAdvanceWorkloadId(workload.workloadId);
                     }
                     else if (newWorkload) {
                         threadVrDrainEyeSlots();

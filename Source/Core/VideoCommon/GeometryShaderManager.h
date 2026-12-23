@@ -192,6 +192,13 @@ public:
   // frame's draws. Video thread, at the XFB copy (a frame's draws all use one value).
   void LatchWindowParallax();
 
+#ifdef ENABLE_VR
+  // Stereoscopic 3D's shift at infinity for natural 3D, in NDC: the headset's screen and eyes, or
+  // in Flat's Side by Side the same screen (Screen Size, the game's shape) for eyes kFallbackM
+  // apart.
+  static float GetNaturalScreenShift();
+#endif
+
 private:
   // OpenXR projection rows for one world scale, all built from the same pose.
   struct VREyeRows

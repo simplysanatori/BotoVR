@@ -69,12 +69,23 @@ typedef struct
   float left, right, up, down; /* tangents, left and down negative */
 } BotoN64Eye;
 
+enum
+{
+  BOTO_N64_FLAT = 0,   /* one flat picture */
+  BOTO_N64_EYES = 1,   /* the world as eyes[] see it, the HUD apart */
+  BOTO_N64_SCREEN = 2, /* the flat picture for each eye, its 3D moved across by its depth */
+};
+
 typedef struct
 {
-  int stereo; /* 0: one flat picture */
+  int stereo; /* one of the above */
   uint32_t width, height;
   float units_per_metre;
   BotoN64Eye eyes[2];
+  /* BOTO_N64_SCREEN: how far each eye's picture moves at infinity, in half widths, right positive, and
+   * how many metres from the game's camera things stay where they are. Nearer ones move the other way. */
+  float screen_shift[2];
+  float screen_distance;
   uint64_t cookie; /* handed back with the picture that was drawn with these eyes */
 } BotoN64View;
 
@@ -83,6 +94,7 @@ typedef struct
   uint64_t cookie;
   uint32_t width, height;
   VkFormat format;
+  int stereo;      /* what it was drawn as: BOTO_N64_FLAT also when there was no 3D to draw */
   VkImage eyes[2]; /* the flat picture in [0]; submitted, in SHADER_READ_ONLY_OPTIMAL */
   VkImage hud;     /* null: none, or the same as before */
   uint32_t hud_width, hud_height;

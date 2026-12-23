@@ -24,11 +24,13 @@
 #include "VideoCommon/AsyncRequests.h"
 #include "VideoCommon/Fifo.h"
 #include "VideoCommon/FramebufferManager.h"
+#include "VideoCommon/GeometryShaderManager.h"
 #include "VideoCommon/N64Picture.h"
 #include "VideoCommon/Present.h"
 #include "VideoCommon/TextureCacheBase.h"
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
+#include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #endif
 
@@ -40,6 +42,10 @@ constexpr u32 NATIVE_HEIGHT = 480;
 // World Scale 1 is this many of the game's units a metre: the N64's games count in centimetres, or
 // near it.
 constexpr float UNITS_PER_METRE = 100.0f;
+// What one of Convergence is in Virtual Screen, in metres. It counts the game's own units, and the
+// GameCube and Wii games as big as these have theirs at 400 to 900 (GameSettings): this puts the
+// default, 20, at 500, and the slider's end at 5000.
+constexpr float METRES_PER_CONVERGENCE = 0.25f;
 // Without a new picture the menus and messages are still drawn this often.
 constexpr u64 IDLE_PRESENT_US = 33'000;
 constexpr auto REFRESH_TIMEOUT = std::chrono::milliseconds(100);
@@ -85,7 +91,7 @@ void WakeVideoThread()
 int BeginFrame(void*, BotoN64View* view)
 {
   std::unique_lock lock(s_mutex);
-  if (!s_view.stereo)
+  if (s_view.stereo != BOTO_N64_EYES)
   {
     // RT64 waits for the game by itself.
     if (Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >=
@@ -207,6 +213,21 @@ bool FillEyes(BotoN64View* view)
   return true;
 }
 
+// Stereoscopic 3D as GeometryShaderManager has it for a GameCube game, without Window Parallax.
+void FillScreen(BotoN64View* view)
+{
+  const VR::UI::EyeShifts shifts = VR::UI::ScreenEyeShifts(
+      g_ActiveConfig.vr_screen_depth, GeometryShaderManager::GetNaturalScreenShift(), 0.0f,
+      g_ActiveConfig.bStereoSwapEyes);
+  if (shifts == VR::UI::EyeShifts{})
+    return;
+  view->stereo = BOTO_N64_SCREEN;
+  view->screen_shift[0] = shifts.left;
+  view->screen_shift[1] = shifts.right;
+  view->screen_distance = g_ActiveConfig.stereo_convergence * METRES_PER_CONVERGENCE;
+  view->units_per_metre = UNITS_PER_METRE;
+}
+
 // The HUD on a panel of its own, where Immersive has its virtual screen.
 void ShowHud(bool visible)
 {
@@ -233,7 +254,7 @@ void UpdateView()
   if (immersive)
   {
 #ifdef ENABLE_VR
-    view.stereo = 1;
+    view.stereo = BOTO_N64_EYES;
     if (!FillEyes(&view))
       return;
 #endif
@@ -242,6 +263,10 @@ void UpdateView()
   {
     view.height = NATIVE_HEIGHT * g_framebuffer_manager->GetEFBScale();
     view.width = view.height * 4 / 3;
+#ifdef ENABLE_VR
+    if (g_ActiveConfig.StereoscopicEyes())
+      FillScreen(&view);
+#endif
   }
 
   const std::lock_guard lock(s_mutex);
@@ -251,20 +276,23 @@ void UpdateView()
 }
 
 // RT64's images into Boto's own textures. False: there is nothing new.
-bool TakePicture(BotoN64Picture* picture)
+bool TakePicture(BotoN64Picture* picture, bool immersive)
 {
   {
     const std::lock_guard lock(s_mutex);
     if (!s_picture)
       return false;
     *picture = *std::exchange(s_picture, std::nullopt);
+    // Immersive was just left: an eye's view is no picture for a screen.
+    if (picture->stereo == BOTO_N64_EYES && !immersive)
+      return false;
     s_copying = s_pictures;
   }
 
   // Immersive puts a frame with one layer on a panel. Side by Side and the headset's 3D screen show
   // a layer to each eye, whatever is in it.
-  const bool both_eyes = picture->eyes[1] != VK_NULL_HANDLE ||
-                         (g_ActiveConfig.stereo_mode != StereoMode::Off && !IsImmersive());
+  const bool both_eyes =
+      immersive ? picture->stereo == BOTO_N64_EYES : g_ActiveConfig.stereo_mode != StereoMode::Off;
   const TextureConfig config(picture->width, picture->height, 1, both_eyes ? 2 : 1, 1,
                              AbstractTextureFormat::RGBA8, 0, AbstractTextureType::Texture_2DArray);
   if (!s_shown.picture || s_shown.picture->texture->GetConfig() != config)
@@ -327,9 +355,9 @@ void RunOnVideoThread()
     UpdateView();
 
   BotoN64Picture picture;
-  if (TakePicture(&picture))
+  if (TakePicture(&picture, immersive))
   {
-    const bool both_eyes = picture.eyes[1] != VK_NULL_HANDLE;
+    const bool both_eyes = picture.stereo == BOTO_N64_EYES;
     const bool hud = both_eyes && picture.hud_visible;
 #ifdef ENABLE_VR
     if (immersive)

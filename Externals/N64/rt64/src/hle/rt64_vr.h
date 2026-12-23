@@ -39,6 +39,9 @@ namespace RT64 {
         uint32_t eyeHeight = 0;
         // Height of the flat output in pixels (the panel); 0 keeps RT64's own resolution.
         uint32_t flatHeight = 0;
+        // Flat: each workload is rendered twice, through eyeCamera, for a panel with depth. The 2D
+        // stays in both pictures, and the right one goes to panelRightEye.
+        bool flatPair = false;
     };
 
     struct VrWorkloadInfo {
@@ -222,6 +225,10 @@ namespace RT64 {
         // present is then skipped. Released by panelRelease once its commands completed.
         virtual RenderFramebuffer *panelAcquire(RenderTexture **texture, uint32_t *width, uint32_t *height) = 0;
         virtual void panelRelease() = 0;
+        // Present thread, between the two, when the frame was rendered as a pair (flatPair): the
+        // image for the right eye, like panelAcquire's (which is the left one's) and of its size.
+        // Null shows the left one alone.
+        virtual RenderFramebuffer *panelRightEye(RenderTexture **texture) { return nullptr; }
 
         // Present thread, after a successful panelAcquire: true draws only the UI hook into the
         // panel image, over transparent black (a menu that floats over the world), without the

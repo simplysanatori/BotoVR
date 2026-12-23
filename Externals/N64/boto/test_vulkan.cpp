@@ -26,7 +26,7 @@ constexpr const char* EXTENSIONS[] = {
 class Impl final : public TestVulkan
 {
 public:
-  explicit Impl(bool stereo) : m_stereo(stereo) {}
+  explicit Impl(int stereo) : m_stereo(stereo) {}
 
   ~Impl() override
   {
@@ -172,8 +172,12 @@ private:
   {
     *view = {};
     view->stereo = m_stereo;
-    view->width = m_stereo ? 1200 : 1280;
-    view->height = m_stereo ? 1200 : 960;
+    view->width = m_stereo == BOTO_N64_EYES ? 1200 : 1280;
+    view->height = m_stereo == BOTO_N64_EYES ? 1200 : 960;
+    /* Eyes 64 mm apart before a screen 2 m wide. */
+    view->screen_shift[0] = -0.032f;
+    view->screen_shift[1] = 0.032f;
+    view->screen_distance = 5.0f;
     view->units_per_metre = 100.0f;
     for (int i = 0; i < 2; ++i)
     {
@@ -287,7 +291,7 @@ private:
     Get<PFN_vkFreeMemory>("vkFreeMemory")(m_device, memory, nullptr);
   }
 
-  const bool m_stereo;
+  const int m_stereo; /* BotoN64View's */
   BotoN64Vulkan m_vulkan{};
   BotoN64Video m_video{};
   VkInstance m_instance = VK_NULL_HANDLE;
@@ -311,7 +315,7 @@ private:
 };
 }  // namespace
 
-std::unique_ptr<TestVulkan> TestVulkan::Create(bool stereo)
+std::unique_ptr<TestVulkan> TestVulkan::Create(int stereo)
 {
   auto vulkan = std::make_unique<Impl>(stereo);
   if (!vulkan->Open())

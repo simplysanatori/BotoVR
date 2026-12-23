@@ -90,9 +90,11 @@ public:
     m_eyes = {};
     m_hud = {};
     m_flat = {};
+    m_flat_right = {};
     m_old_eyes.clear();
     m_old_hud.clear();
     m_old_flat.clear();
+    m_old_flat_right.clear();
     m_fence.reset();
     m_list.reset();
     m_queue.reset();
@@ -113,7 +115,7 @@ public:
         m_view.units_per_metre = 100.0f;
       /* A frame without a camera is a menu or a logo: nothing in it has a place in the world, so it
        * is shown as a picture. The first one after the switch is found out while it is drawn. */
-      m_stereo = view.stereo && m_has_camera;
+      m_stereo = view.stereo == BOTO_N64_EYES && m_has_camera;
       if (m_stereo)
       {
         Prepare(m_eyes, m_old_eyes, view.width, view.height);
@@ -129,6 +131,7 @@ public:
       {
         frame.mode = RT64::VrFrame::Mode::Flat;
         frame.flatHeight = view.height;
+        frame.flatPair = view.stereo == BOTO_N64_SCREEN;
       }
     }
     return frame;
@@ -152,6 +155,12 @@ public:
   void eyeCamera(uint32_t eye, const float view[16], const float proj[16], float out_view[16],
                  float out_proj[16]) override
   {
+    if (m_view.stereo == BOTO_N64_SCREEN)
+    {
+      ScreenCamera(eye, view, proj, out_view, out_proj);
+      return;
+    }
+
     const BotoN64Eye& e = m_view.eyes[eye];
     const float x = e.rotation[0], y = e.rotation[1], z = e.rotation[2], w = e.rotation[3];
     /* The head's right, up and back, in the game camera's space. */
@@ -247,6 +256,7 @@ public:
     picture.width = m_eyes.width;
     picture.height = m_eyes.height;
     picture.format = VK_FORMAT_R8G8B8A8_UNORM;
+    picture.stereo = BOTO_N64_EYES;
     picture.eyes[0] = m_eyes.Current()[0].Get();
     picture.eyes[1] = m_eyes.Current()[1].Get();
     if (m_hud_drawn)
@@ -272,8 +282,9 @@ public:
 
     /* In stereo the size is an eye's; the picture is still the console's 4:3. */
     m_flat_cookie = m_view.cookie;
-    Prepare(m_flat, m_old_flat, m_view.stereo ? m_view.height * 4 / 3 : m_view.width,
-            m_view.height);
+    m_right_drawn = false;
+    Prepare(m_flat, m_old_flat,
+            m_view.stereo == BOTO_N64_EYES ? m_view.height * 4 / 3 : m_view.width, m_view.height);
     Image& image = m_flat.Current()[0];
     lock.unlock();
 
@@ -284,10 +295,27 @@ public:
     return image.framebuffer.get();
   }
 
+  RenderFramebuffer* panelRightEye(RenderTexture** texture) override
+  {
+    std::unique_lock lock(m_mutex);
+    Prepare(m_flat_right, m_old_flat_right, m_flat.width, m_flat.height);
+    Image& image = m_flat_right.Current()[0];
+    lock.unlock();
+
+    *texture = image.texture.get();
+    Submit([&](RenderCommandList* list) { image.Barrier(list, RenderTextureLayout::COLOR_WRITE); });
+    m_right_drawn = true;
+    return image.framebuffer.get();
+  }
+
   void panelRelease() override
   {
     Image& image = m_flat.Current()[0];
-    Submit([&](RenderCommandList* list) { image.Barrier(list, RenderTextureLayout::SHADER_READ); });
+    Submit([&](RenderCommandList* list) {
+      image.Barrier(list, RenderTextureLayout::SHADER_READ);
+      if (m_right_drawn)
+        m_flat_right.Current()[0].Barrier(list, RenderTextureLayout::SHADER_READ);
+    });
 
     const std::lock_guard lock(m_mutex);
     /* The other thread has gone over to the eyes since. */
@@ -300,6 +328,12 @@ public:
     picture.format = VK_FORMAT_R8G8B8A8_UNORM;
     picture.eyes[0] = image.Get();
     m_flat.Advance();
+    if (m_right_drawn)
+    {
+      picture.stereo = BOTO_N64_SCREEN;
+      picture.eyes[1] = m_flat_right.Current()[0].Get();
+      m_flat_right.Advance();
+    }
     m_hud_sent = m_hud_visible = false;
     Send(picture);
   }
@@ -307,6 +341,22 @@ public:
   void threadExit() override {}
 
 private:
+  /* One eye of a screen with depth. In the picture a point moves by shift * (1 - distance / depth),
+   * which is an eye that far to the side with its frustum sheared so that both meet at the distance.
+   * All in the projection: what the game derives from its camera's place stays as it is. */
+  void ScreenCamera(uint32_t eye, const float view[16], const float proj[16], float out_view[16],
+                    float out_proj[16]) const
+  {
+    std::memcpy(out_view, view, sizeof(float) * 16);
+    std::memcpy(out_proj, proj, sizeof(float) * 16);
+    const float shift = m_view.screen_shift[eye];
+    for (int row = 0; row < 4; row++)
+      out_proj[row * 4] += shift * proj[row * 4 + 3];
+    /* Some games scale the whole matrix, and w with it: proj[11] says by how much. */
+    out_proj[12] -=
+        shift * m_view.screen_distance * m_view.units_per_metre * std::fabs(proj[11]);
+  }
+
   template <size_t COUNT>
   struct Retired
   {
@@ -380,6 +430,9 @@ private:
   Ring<1> m_flat;
   std::vector<Retired<1>> m_old_flat;
   uint64_t m_flat_cookie = 0;
+  Ring<1> m_flat_right;
+  std::vector<Retired<1>> m_old_flat_right;
+  bool m_right_drawn = false; /* present thread only */
 
   /* Present thread only. */
   std::unique_ptr<RenderCommandQueue> m_queue;
