@@ -16,6 +16,7 @@
 #include "rt64_gbi_f3dex2.h"
 #include "rt64_gbi_f3dexbg.h"
 #include "rt64_gbi_f3dflx2.h"
+#include "rt64_gbi_f3dsote.h"
 #include "rt64_gbi_f3dwave.h"
 #include "rt64_gbi_f3dzex2.h"
 #include "rt64_gbi_l3dex2.h"
@@ -134,6 +135,7 @@ namespace RT64 {
     const GBIInstance   F3DZEX2_NON_FIFO_2_06H    = { "F3DZEX2.NoN.fifo 2.06H",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  false } };
     const GBIInstance   F3DZEX2_NON_FIFO_2_08I    = { "F3DZEX2.NoN.fifo 2.08I",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  true  } };
     const GBIInstance   F3DZEX2_NON_FIFO_2_08J    = { "F3DZEX2.NoN.fifo 2.08J",                    GBIUCode::F3DZEX2,     { false,  true,   false,  false,  true  } };
+    const GBIInstance   F3D_SOTE                  = { "2.0D, 04-01-96 (F3D SOTE)",                 GBIUCode::F3DSOTE,     { false,  false,  false,  false,  false } };
     const GBIInstance   F3DEX_NON_CBFD            = { "F3DEX.NoN.fifo 2.08 (Conker)",              GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, false, false } };
     const GBIInstance   F3DEX_CBFD                = { "F3DEX.fifo 2.08 (Conker)",                  GBIUCode::F3DEXBG,     { false,  false,  false,  false,  false, false, false } }; // Needs confirmation.
     const GBIInstance   F3DEXBS_NON_CBFD          = { "F3DEXBS.NoN.fifo 2.08 (Conker)",            GBIUCode::F3DEXBG,     { false,  true,   false,  false,  false, false, true } }; // Needs confirmation.
@@ -174,7 +176,7 @@ namespace RT64 {
     // 
     //                  Length      Hash                    Known instances               
     //     
-    static std::array<GBISegment, 105> textSegments = {
+    static std::array<GBISegment, 106> textSegments = {
             GBISegment{ 0x1408,     0x9C0926F5E466BE70ULL,  { &F3D_SDK_E } }, // Needs confirmation.
             GBISegment{ 0x1400,     0x34EAA6E921BCF1B2ULL,  { &F3D_SDK_F, &F3D_SDK_UNKNOWN_G, &F3D_SDK_UNKNOWN_H } }, // Needs confirmation.
             GBISegment{ 0x1408,     0x3E05E9BBE814C700ULL,  { &F3D_FIFO_SDK_E } }, // Needs confirmation.
@@ -250,6 +252,7 @@ namespace RT64 {
             GBISegment{ 0x1390,     0x1A24186AD41D2568ULL,  { &F3DZEX2_NON_FIFO_2_06H } },
             GBISegment{ 0x1630,     0xF5EE0949F308CFE3ULL,  { &F3DZEX2_NON_FIFO_2_08I } },
             GBISegment{ 0x1630,     0x7502444D3DDBD4BFULL,  { &F3DZEX2_NON_FIFO_2_08J } },
+            GBISegment{ 0x1408,     0x17A54DD9DD20B1CFULL,  { &F3D_SOTE } },
             GBISegment{ 0x1510,     0x5C1B21290CECB813ULL,  { &F3DEX_NON_CBFD } },
             GBISegment{ 0x1510,     0x03264D6F0EC69D2CULL,  { &F3DEX_CBFD } }, // Needs confirmation.
             GBISegment{ 0x1528,     0x4D6DA143A67D0816ULL,  { &F3DEXBS_NON_CBFD } }, // Needs confirmation.
@@ -282,7 +285,7 @@ namespace RT64 {
             GBISegment{ 0x10B0,     0xE8028E4BC6529E6EULL,  { &ZSORTP_0_33 } }, // Needs confirmation.
     };
 
-    static std::array<GBISegment, 116> dataSegments = {
+    static std::array<GBISegment, 117> dataSegments = {
             GBISegment{ 0x800,      0xEEB10D73400213B3ULL,  { &F3D_SDK_E } }, // Needs confirmation.
             GBISegment{ 0x800,      0x49651E384B48F694ULL,  { &F3D_SDK_F } }, // Needs confirmation.
             GBISegment{ 0x800,      0x1A736198F90E81C5ULL,  { &F3D_SDK_UNKNOWN_G } }, // Needs confirmation.
@@ -368,6 +371,7 @@ namespace RT64 {
             GBISegment{ 0x420,      0xE3E5C20BC750105EULL,  { &F3DZEX2_NON_FIFO_2_06H } },
             GBISegment{ 0x420,      0x002D7FA254ABD8E7ULL,  { &F3DZEX2_NON_FIFO_2_08I } },
             GBISegment{ 0x420,      0x6069A2803CB39E66ULL,  { &F3DZEX2_NON_FIFO_2_08J } },
+            GBISegment{ 0x800,      0xBD0BAAE05C1B4EE0ULL,  { &F3D_SOTE } },
             GBISegment{ 0x6C0,      0xD7843E48A0715C70ULL,  { &F3DEX_NON_CBFD } },
             GBISegment{ 0x6C0,      0xE66E0527A610422FULL,  { &F3DEX_CBFD } }, // Needs confirmation.
             GBISegment{ 0x6C0,      0x950AAC1BC68963DCULL,  { &F3DEXBS_NON_CBFD } }, // Needs confirmation.
@@ -531,6 +535,9 @@ namespace RT64 {
                 break;
             case GBIUCode::F3DFLX2:
                 GBI_F3DFLX2::setup(&gbi);
+                break;
+            case GBIUCode::F3DSOTE:
+                GBI_F3DSOTE::setup(&gbi);
                 break;
             case GBIUCode::F3DEXBG:
                 GBI_F3DEXBG::setup(&gbi);
