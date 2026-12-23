@@ -105,4 +105,6 @@ copyright notices and licence texts are in LICENSES/N64-libraries.txt:
 - stb: MIT or public domain
 - Zstandard: BSD 3-Clause
 - Native File Dialog Extended (headers only): zlib license
+- CIC-NUS-6105 by X-Scale (in mupen64plus-core): BSD 2-Clause
+- Gaussian filter shader from Microsoft's DirectX-Graphics-Samples (in RT64): MIT
 

@@ -2,7 +2,7 @@
 
 # n64_check FILE ARCH: FILE is an ELF library for ARCH (x86_64 or aarch64) that names no home folder.
 n64_check() {
-  local machine want
+  local machine want paths
   [ -f "$1" ] || { echo "N64 library: no file $1" >&2; return 1; }
   case "$2" in
     x86_64) want="3e00" ;;
@@ -11,7 +11,10 @@ n64_check() {
   machine=$(od -An -tx1 -j18 -N2 "$1" | tr -d ' \n')
   [ "$(head -c 4 "$1")" = "$(printf '\177ELF')" ] && [ "$machine" = "$want" ] ||
     { echo "N64 library: $1 is not an $2 library" >&2; return 1; }
-  if strings -a "$1" | grep -F '/home/' | grep -v '/home/steamos' | sort -u | head -n 8 | cut -c1-140 | grep . >&2; then
+  # Taken whole first: with pipefail, a head that stops early would read as "none found".
+  paths=$(strings -a "$1" | grep -F '/home/' | grep -v '/home/steamos' | sort -u || true)
+  if [ -n "$paths" ]; then
+    printf '%s\n' "$paths" | sed -n '1,8p' | cut -c1-140 >&2
     echo "N64 library: $1 names the /home/ paths above" >&2
     return 1
   fi
