@@ -22,7 +22,6 @@
 #include "shaders/FbWriteDepthCSMS.hlsl.spirv.h"
 #include "shaders/GaussianFilterRGB3x3CS.hlsl.spirv.h"
 #include "shaders/BoxFilterCS.hlsl.spirv.h"
-#include "shaders/BicubicScalingCS.hlsl.spirv.h"
 #include "shaders/HistogramAverageCS.hlsl.spirv.h"
 #include "shaders/HistogramClearCS.hlsl.spirv.h"
 #include "shaders/HistogramSetCS.hlsl.spirv.h"
@@ -68,7 +67,6 @@
 #   include "shaders/FbWriteDepthCSMS.hlsl.dxil.h"
 #   include "shaders/GaussianFilterRGB3x3CS.hlsl.dxil.h"
 #   include "shaders/BoxFilterCS.hlsl.dxil.h"
-#   include "shaders/BicubicScalingCS.hlsl.dxil.h"
 #   include "shaders/HistogramAverageCS.hlsl.dxil.h"
 #   include "shaders/HistogramClearCS.hlsl.dxil.h"
 #   include "shaders/HistogramSetCS.hlsl.dxil.h"
@@ -113,7 +111,6 @@
 #   include "shaders/FbWriteDepthCSMS.hlsl.metal.h"
 #   include "shaders/GaussianFilterRGB3x3CS.hlsl.metal.h"
 #   include "shaders/BoxFilterCS.hlsl.metal.h"
-#   include "shaders/BicubicScalingCS.hlsl.metal.h"
 #   include "shaders/HistogramAverageCS.hlsl.metal.h"
 #   include "shaders/HistogramClearCS.hlsl.metal.h"
 #   include "shaders/HistogramSetCS.hlsl.metal.h"
@@ -256,20 +253,6 @@ namespace RT64 {
 
         fillSamplerSet(samplerLibrary.nearest, RenderFilter::NEAREST, false);
         fillSamplerSet(samplerLibrary.linear, RenderFilter::LINEAR, true);
-
-        // Bicubic scaling.
-        {
-            BicubicScalingDescriptorSet descriptorSet(samplerLibrary);
-            layoutBuilder.begin();
-            layoutBuilder.addPushConstant(0, 0, sizeof(uint32_t) * 4, RenderShaderStageFlag::COMPUTE);
-            layoutBuilder.addDescriptorSet(descriptorSet);
-            layoutBuilder.end();
-            bicubicScaling.pipelineLayout = layoutBuilder.create(device);
-            
-            std::unique_ptr<RenderShader> computeShader = device->createShader(CREATE_SHADER_INPUTS(BicubicScalingCSBlobDXIL, BicubicScalingCSBlobSPIRV, BicubicScalingCSBlobMSL, "CSMain", shaderFormat));
-            RenderComputePipelineDesc pipelineDesc(bicubicScaling.pipelineLayout.get(), computeShader.get(), 8, 8, 1);
-            bicubicScaling.pipeline = device->createComputePipeline(pipelineDesc);
-        }
 
         // Box filter.
         {

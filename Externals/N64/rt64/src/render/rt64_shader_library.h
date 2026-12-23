@@ -18,7 +18,6 @@ namespace RT64 {
         bool usesHardwareResolve = false;
 
         // All shaders.
-        ShaderRecord bicubicScaling;
         ShaderRecord boxFilter;
         ShaderRecord compose;
         ShaderRecord debug;

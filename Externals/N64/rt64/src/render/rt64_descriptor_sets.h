@@ -14,24 +14,6 @@
 #include "rt64_sampler_library.h"
 
 namespace RT64 {
-    struct BicubicScalingDescriptorSet : RenderDescriptorSetBase {
-        uint32_t gInput;
-        uint32_t gOutput;
-        uint32_t gSampler;
-
-        BicubicScalingDescriptorSet(const SamplerLibrary &samplerLibrary, RenderDevice *device = nullptr) {
-            builder.begin();
-            gInput = builder.addTexture(1);
-            gOutput = builder.addReadWriteTexture(2);
-            gSampler = builder.addImmutableSampler(3, samplerLibrary.nearest.clampClamp.get());
-            builder.end();
-
-            if (device != nullptr) {
-                create(device);
-            }
-        }
-    };
-
     struct BoxFilterDescriptorSet : RenderDescriptorSetBase {
         uint32_t gInput;
         uint32_t gOutput;

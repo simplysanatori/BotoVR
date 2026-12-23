@@ -23,11 +23,6 @@
 // TODO: Move to shared.
 
 namespace interop {
-    struct BicubicCB {
-        uint2 InputResolution;
-        uint2 OutputResolution;
-    };
-
     struct HistogramAverageCB {
         uint pixelCount;
         float minLuminance;
@@ -1072,25 +1067,7 @@ namespace RT64 {
             const uint32_t ThreadGroupWorkRegionDim = 8;
             worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderTextureBarrier(rtResources->downscaledOutputTexture.get(), RenderTextureLayout::GENERAL));
 
-            RT64_LOG_PRINTF("Do the downscaling shader");
-            {
-                // Execute the compute shader for downscaling the image.
-                const ShaderRecord &bicubicScaling = shaderLibrary->bicubicScaling;
-                uint32_t dispatchX = ((rtResources->textureWidth / 8) + ThreadGroupWorkRegionDim - 1) / ThreadGroupWorkRegionDim;
-                uint32_t dispatchY = ((rtResources->textureHeight / 8) + ThreadGroupWorkRegionDim - 1) / ThreadGroupWorkRegionDim;
-                interop::BicubicCB bicubicCB;
-                bicubicCB.InputResolution = { rtResources->textureWidth, rtResources->textureHeight };
-                bicubicCB.OutputResolution = { rtResources->textureWidth / 8, rtResources->textureHeight / 8 };
-                worker->commandList->setPipeline(bicubicScaling.pipeline.get());
-                worker->commandList->setComputePipelineLayout(bicubicScaling.pipelineLayout.get());
-                worker->commandList->setComputePushConstants(0, &bicubicCB);
-                worker->commandList->setComputeDescriptorSet(rtResources->downscaleSet->get(), 0);
-                worker->commandList->dispatch(dispatchX, dispatchY, 1);
-            }
-
-
-            worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderTextureBarrier(rtResources->downscaledOutputTexture.get(), RenderTextureLayout::GENERAL));
-
+            // Boto: the bicubic downscaling is left out, its shader has no licence. This part (ray tracing) is never built.
             RT64_LOG_PRINTF("Do the luminance histogram shader");
             {
                 // Execute the compute shader for the luminance histogram.

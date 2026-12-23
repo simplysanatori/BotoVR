@@ -9,7 +9,8 @@ Built as one library, `libboto-n64`, with the interface in `boto/boto_n64.h`.
 | rt64 | RMG-RT64 e7aedc5a's RT64, with banjo-vr 1e6bae69's rt64-vr.patch and plume-vr.patch and my changes | MIT |
 
 Left out: the shader compiler, SDL2, and everything the library isn't built from (tests, other
-platforms, other dynarecs, the Vulkan registry). Every licence file is still there.
+platforms, other dynarecs, the Vulkan registry), and RT64's bicubic scaling, which has no licence. Every
+licence file is still there.
 
 ## Build
 
