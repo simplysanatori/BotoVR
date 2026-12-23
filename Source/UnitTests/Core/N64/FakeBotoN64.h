@@ -25,6 +25,7 @@ struct FakeN64Control
   std::atomic<bool> wrong_thread{false};  // not every call came from the thread that opened it
   std::atomic<std::uint32_t> rom_start{0};
   std::atomic<std::size_t> rom_size{0};
+  std::atomic<int> connected_at_open{0};
   std::atomic<int> connected[4]{};
   std::atomic<int> buttons[4]{};
   std::atomic<int> stick_x[4]{};

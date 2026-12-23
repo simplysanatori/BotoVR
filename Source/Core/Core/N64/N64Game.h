@@ -80,6 +80,7 @@ public:
 private:
   Game(Core::System& system, const Library& library, Devices devices);
 
+  void ReadPads();
   void RunFrame();
 
   static void OnLog(void* user, int level, const char* text);

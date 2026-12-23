@@ -173,6 +173,8 @@ std::unique_ptr<Game> Game::Open(Core::System& system, const Library& library, D
                          .audio = OnAudio,
                          .read_pad = OnReadPad,
                          .rumble = OnRumble};
+  // The library may ask for them as it opens the game.
+  game->ReadPads();
   std::array<char, 512> reason{};
   game->m_game = library.open(&host, vulkan, video, rom.data(), rom.size(), save_directory.c_str(),
                               reason.data(), reason.size());
@@ -215,10 +217,8 @@ void Game::SingleStep()
     RunFrame();
 }
 
-void Game::RunFrame()
+void Game::ReadPads()
 {
-  CPUThreadConfigCallback::CheckForConfigChanges();
-
   m_devices.update_input();
   for (int port = 0; port < PADS; ++port)
   {
@@ -227,7 +227,13 @@ void Game::RunFrame()
     pad.connected = m_devices.read_pad(port, &status);
     pad.state = pad.connected ? ConvertPad(status) : BotoN64Pad{};
   }
+}
 
+void Game::RunFrame()
+{
+  CPUThreadConfigCallback::CheckForConfigChanges();
+
+  ReadPads();
   if (m_stopped || !m_library.run_frame(m_game))
   {
     if (!std::exchange(m_stopped, true))

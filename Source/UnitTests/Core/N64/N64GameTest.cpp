@@ -175,6 +175,7 @@ TEST_F(N64Game, RunsPausesGoesOnAndStops)
   ASSERT_TRUE(WaitFor([this] { return m_fake->frames >= 5; }));
   EXPECT_EQ(m_fake->rom_start, 0x80371240u);
   EXPECT_EQ(m_fake->rom_size, 8u);
+  EXPECT_EQ(m_fake->connected_at_open, 1);
   EXPECT_EQ(m_fake->connected[0], 1);
   EXPECT_EQ(m_fake->buttons[0], BOTO_N64_A);
   EXPECT_EQ(m_fake->connected[1], 0);

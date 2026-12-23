@@ -78,6 +78,8 @@ EXPORT BotoN64* boto_n64_open(const BotoN64Host* host, const BotoN64Vulkan*, con
   const auto* const bytes = static_cast<const unsigned char*>(rom);
   s_control.rom_start = bytes[0] << 24 | bytes[1] << 16 | bytes[2] << 8 | bytes[3];
   s_control.rom_size = rom_size;
+  BotoN64Pad pad{};
+  s_control.connected_at_open = host->read_pad(host->user, 0, &pad);
   ++s_control.opens;
   host->log(host->user, 3, "fake: opened");
   return new BotoN64{.host = *host, .save_dir = save_dir, .thread = std::this_thread::get_id()};
