@@ -54,7 +54,9 @@ only into the folder it's given.
 
 - mupen64plus-core: no speed limiter, pause loop or key checks of its own; the table of games is
   built in; the places that called `exit()` end the game instead; the assembly offsets are made in the
-  build; its save states also go to and from memory, and a frame ends after the whole interrupt.
+  build; its save states also go to and from memory, and a frame ends after the whole interrupt. Cheats
+  can't write past the memory, and the old values are put back in the right order, not after a state or a
+  reset.
 - rsp-hle: nothing. Its plugin functions are renamed by CMake.
 - rt64: the VR patches, a Vulkan device from outside, and in CMake the shader compiler's folder and two
   parts that can come from outside.

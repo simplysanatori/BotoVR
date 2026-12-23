@@ -51,6 +51,14 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
     AddPane(new VRConfigWidget(game.GetGameID(),
                                n64_revision ? std::optional<u16>(n64_revision) : std::nullopt, true),
             tr("VR Config"));
+    auto* const cheats = new ARCodeWidget(game.GetGameID(), n64_revision, true, true);
+    connect(cheats, &ARCodeWidget::OpenGeneralSettings, this,
+            &PropertiesDialog::OpenGeneralSettings);
+#ifdef USE_RETRO_ACHIEVEMENTS
+    connect(cheats, &ARCodeWidget::OpenAchievementSettings, this,
+            &PropertiesDialog::OpenAchievementSettings);
+#endif  // USE_RETRO_ACHIEVEMENTS
+    AddPane(cheats, tr("GameShark Codes"));
     OnDoneCreatingPanes();
     return;
   }

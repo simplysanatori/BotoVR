@@ -25,7 +25,8 @@ class CheatCodeEditor : public QDialog
 public:
   explicit CheatCodeEditor(QWidget* parent);
 
-  void SetARCode(ActionReplay::ARCode* code);
+  // `n64`: a GameShark code.
+  void SetARCode(ActionReplay::ARCode* code, bool n64 = false);
   void SetGeckoCode(Gecko::GeckoCode* code);
 
 private:
@@ -33,6 +34,7 @@ private:
   void ConnectWidgets();
 
   bool AcceptAR();
+  bool AcceptGameShark();
   bool AcceptGecko();
 
   void accept() override;
@@ -47,5 +49,6 @@ private:
   QDialogButtonBox* m_button_box;
 
   ActionReplay::ARCode* m_ar_code = nullptr;
+  bool m_n64 = false;
   Gecko::GeckoCode* m_gecko_code = nullptr;
 };

@@ -203,6 +203,24 @@ EXPORT int boto_n64_reset(BotoN64* n64)
   return 1;
 }
 
+EXPORT int boto_n64_set_cheats(BotoN64* n64, const BotoN64Cheat* cheats, size_t count)
+{
+  CheckThread(n64);
+  int lines = 0;
+  for (size_t i = 0; i < count; ++i)
+  {
+    for (size_t line = 0; line < cheats[i].count; ++line, ++lines)
+    {
+      s_control.cheat_address = cheats[i].codes[line].address;
+      s_control.cheat_value = cheats[i].codes[line].value;
+    }
+  }
+  s_control.cheat_lines = lines;
+  s_control.cheats = static_cast<int>(count);
+  ++s_control.cheat_calls;
+  return 1;
+}
+
 EXPORT const char* boto_n64_error(const BotoN64* n64)
 {
   return n64->error.empty() ? nullptr : n64->error.c_str();

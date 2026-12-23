@@ -23,6 +23,7 @@ struct Library
   decltype(&boto_n64_save_state) save_state = nullptr;
   decltype(&boto_n64_load_state) load_state = nullptr;
   decltype(&boto_n64_reset) reset = nullptr;
+  decltype(&boto_n64_set_cheats) set_cheats = nullptr;
   decltype(&boto_n64_memory) memory = nullptr;
   decltype(&boto_n64_error) error = nullptr;
   decltype(&boto_n64_frame_rate) frame_rate = nullptr;

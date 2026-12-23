@@ -341,6 +341,9 @@ int boto_core_state_check(const void* state, size_t size)
 void boto_core_state_load(void* state)
 {
   savestates_load_memory(state);
+  cheat_forget_old_values(&g_cheat_ctx);
+  /* A state is from a game that runs: it is not at its start, where the F0 and F1 codes are for. */
+  g_gs_vi_counter = 60;
 }
 
 const void* boto_core_memory(size_t* size)
@@ -354,6 +357,16 @@ void boto_core_reset(void)
   /* The game is told, and has half a second until the reset. Not twice at once. */
   if (get_event(&g_dev.r4300.cp0.q, NMI_INT) == NULL)
     main_reset(0);
+}
+
+int boto_core_cheat_add(const char* name, const m64p_cheat_code* codes, int count)
+{
+  return cheat_add_new(&g_cheat_ctx, name, (m64p_cheat_code*)codes, count);
+}
+
+void boto_core_cheat_set(const char* name, int on)
+{
+  cheat_set_enabled(&g_cheat_ctx, name, on);
 }
 
 void boto_core_stop(const char* why)

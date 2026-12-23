@@ -51,7 +51,7 @@ CheatsManager::~CheatsManager()
 void CheatsManager::OnStateChanged(Core::State state)
 {
   RefreshCodeTabs(state);
-  if (state == Core::State::Paused)
+  if (state == Core::State::Paused && !m_system.IsN64())
     UpdateAllCheatSearchWidgetCurrentValues();
 }
 
@@ -121,6 +121,12 @@ void CheatsManager::RefreshCodeTabs(Core::State state)
   const auto& game_tdb_id = SConfig::GetInstance().GetGameTDBID();
   const u16 revision = SConfig::GetInstance().GetRevision();
 
+  const bool n64 = !game_id.empty() && m_system.IsN64();
+  // The others are for the GameCube's and the Wii's code and memory.
+  m_tab_widget->setTabText(0, n64 ? tr("GameShark Codes") : tr("AR Code"));
+  for (int i = 1; i < m_tab_widget->count(); ++i)
+    m_tab_widget->setTabVisible(i, !n64);
+
   if (m_game_id == game_id && m_game_tdb_id == game_tdb_id && m_revision == revision)
     return;
 
@@ -128,8 +134,8 @@ void CheatsManager::RefreshCodeTabs(Core::State state)
   m_game_tdb_id = game_tdb_id;
   m_revision = revision;
 
-  m_ar_code->ChangeGame(m_game_id, m_revision);
-  m_gecko_code->ChangeGame(m_game_id, m_game_tdb_id, m_revision);
+  m_ar_code->ChangeGame(m_game_id, m_revision, n64);
+  m_gecko_code->ChangeGame(n64 ? std::string() : m_game_id, m_game_tdb_id, m_revision);
 }
 
 void CheatsManager::CreateWidgets()

@@ -3,6 +3,8 @@
 
 #include "DolphinQt/Config/CheatCodeEditor.h"
 
+#include <algorithm>
+#include <optional>
 #include <regex>
 
 #include <QDialogButtonBox>
@@ -18,6 +20,7 @@
 #include "Core/ARDecrypt.h"
 #include "Core/ActionReplay.h"
 #include "Core/GeckoCodeConfig.h"
+#include "Core/N64/GameShark.h"
 
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 
@@ -29,14 +32,17 @@ CheatCodeEditor::CheatCodeEditor(QWidget* parent) : QDialog(parent)
   ConnectWidgets();
 }
 
-void CheatCodeEditor::SetARCode(ActionReplay::ARCode* code)
+void CheatCodeEditor::SetARCode(ActionReplay::ARCode* code, bool n64)
 {
   m_name_edit->setText(QString::fromStdString(code->name));
 
   m_code_edit->clear();
 
-  for (ActionReplay::AREntry& e : code->ops)
-    m_code_edit->append(QString::fromStdString(ActionReplay::SerializeLine(e)));
+  for (size_t i = 0; i < code->ops.size(); ++i)
+  {
+    m_code_edit->append(QString::fromStdString(n64 ? GameShark::SerializeLine(*code, i) :
+                                                     ActionReplay::SerializeLine(code->ops[i])));
+  }
 
   m_creator_label->setHidden(true);
   m_creator_edit->setHidden(true);
@@ -44,6 +50,7 @@ void CheatCodeEditor::SetARCode(ActionReplay::ARCode* code)
   m_notes_edit->setHidden(true);
 
   m_ar_code = code;
+  m_n64 = n64;
   m_gecko_code = nullptr;
 }
 
@@ -204,6 +211,62 @@ bool CheatCodeEditor::AcceptAR()
   return true;
 }
 
+bool CheatCodeEditor::AcceptGameShark()
+{
+  QString name = m_name_edit->text();
+
+  std::vector<std::string> lines;
+  for (const QString& line : m_code_edit->toPlainText().split(QLatin1Char{'\n'}))
+    lines.push_back(line.toStdString());
+
+  if (lines[0].starts_with('$'))
+  {
+    if (name.isEmpty())
+      name = QString::fromStdString(lines[0].substr(1));
+    lines[0].clear();
+  }
+
+  ActionReplay::ARCode code;
+  while (const std::optional<size_t> bad = GameShark::ParseLines(lines, &code))
+  {
+    auto result = ModalMessageBox::warning(
+        this, tr("Parsing Error"),
+        tr("Unable to parse line %1 of the entered GameShark code as a valid "
+           "code. Make sure you typed it correctly.\n\n"
+           "Would you like to ignore this line and continue parsing?")
+            .arg(*bad + 1),
+        QMessageBox::Ok | QMessageBox::Abort);
+
+    if (result == QMessageBox::Abort)
+      return false;
+    lines[*bad].clear();
+  }
+
+  if (code.ops.empty())
+  {
+    ModalMessageBox::critical(this, tr("Error"),
+                              tr("This GameShark code doesn't contain any lines."));
+    return false;
+  }
+
+  // The value that was chosen stays, if it is still one of them.
+  if (!m_ar_code->choices.empty())
+  {
+    const auto chosen =
+        std::ranges::find(code.choices, m_ar_code->choices[GameShark::GetChoice(*m_ar_code)]);
+    if (chosen != code.choices.end())
+      GameShark::SetChoice(&code, static_cast<size_t>(chosen - code.choices.begin()));
+  }
+
+  m_ar_code->name = name.trimmed().toStdString();
+  m_ar_code->ops = std::move(code.ops);
+  m_ar_code->choices = std::move(code.choices);
+  m_ar_code->choice_lines = std::move(code.choice_lines);
+  m_ar_code->user_defined = true;
+
+  return true;
+}
+
 bool CheatCodeEditor::AcceptGecko()
 {
   QString name = m_name_edit->text();
@@ -277,7 +340,7 @@ bool CheatCodeEditor::AcceptGecko()
 
 void CheatCodeEditor::accept()
 {
-  bool success = m_gecko_code != nullptr ? AcceptGecko() : AcceptAR();
+  bool success = m_gecko_code != nullptr ? AcceptGecko() : m_n64 ? AcceptGameShark() : AcceptAR();
 
   if (success)
     QDialog::accept();

@@ -67,18 +67,30 @@ typedef struct cheat {
 } cheat_t;
 
 /* private functions */
+/* Boto VR: a code comes from the player, and its address may be past the end of the memory. */
+static int in_memory(const struct r4300_core* r4300, uint32_t address, uint32_t size)
+{
+    return (address & 0xFFFFFF) + size <= r4300->rdram->dram_size;
+}
+
 static uint16_t read_address_16bit(struct r4300_core* r4300, uint32_t address)
 {
+    if (!in_memory(r4300, address, 2))
+        return 0;
     return *(uint16_t*)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S16)));
 }
 
 static uint8_t read_address_8bit(struct r4300_core* r4300, uint32_t address)
 {
+    if (!in_memory(r4300, address, 1))
+        return 0;
     return *(uint8_t*)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S8)));
 }
 
 static void update_address_16bit(struct r4300_core* r4300, uint32_t address, uint16_t new_value)
 {
+    if (!in_memory(r4300, address, 2))
+        return;
     *(uint16_t*)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S16))) = new_value;
     /* mask out bit 24 which is used by GS codes to specify 8/16 bits */
     address &= 0xfeffffff;
@@ -87,6 +99,8 @@ static void update_address_16bit(struct r4300_core* r4300, uint32_t address, uin
 
 static void update_address_8bit(struct r4300_core* r4300, uint32_t address, uint8_t new_value)
 {
+    if (!in_memory(r4300, address, 1))
+        return;
     *(uint8_t*)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S8))) = new_value;
     invalidate_r4300_cached_code(r4300, address, 1);
 }
@@ -94,14 +108,14 @@ static void update_address_8bit(struct r4300_core* r4300, uint32_t address, uint
 static int address_equal_to_8bit(struct r4300_core* r4300, uint32_t address, uint8_t value)
 {
     uint8_t value_read;
-    value_read = *(uint8_t*)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S8)));
+    value_read = read_address_8bit(r4300, address);
     return value_read == value;
 }
 
 static int address_equal_to_16bit(struct r4300_core* r4300, uint32_t address, uint16_t value)
 {
     uint16_t value_read;
-    value_read = *(unsigned short *)(((unsigned char*)r4300->rdram->dram + ((address & 0xFFFFFF)^S16)));
+    value_read = read_address_16bit(r4300, address);
     return value_read == value;
 }
 
@@ -195,6 +209,32 @@ static cheat_t *find_or_create_cheat(struct cheat_ctx* ctx, const char *name)
 }
 
 
+/* Boto VR: the old values of the cheats that are off now, the last write first, and all of them
+ * before anything is written: two cheats can be for one address (another value of the same code), and
+ * the first value there is the game's. */
+static void restore_disabled(struct cheat_ctx* ctx, struct r4300_core* r4300)
+{
+    struct list_head *i, *j;
+
+    for (i = ctx->active_cheats.prev; i != &ctx->active_cheats; i = i->prev)
+    {
+        cheat_t *cheat = list_entry(i, cheat_t, list);
+        if (cheat->enabled || !cheat->was_enabled)
+            continue;
+        cheat->was_enabled = 0;
+        for (j = cheat->cheat_codes.prev; j != &cheat->cheat_codes; j = j->prev)
+        {
+            cheat_code_t *code = list_entry(j, cheat_code_t, list);
+            /* set memory back to old value and clear saved copy of old value */
+            if (code->old_value != CHEAT_CODE_MAGIC_VALUE)
+            {
+                execute_cheat(r4300, code->address, code->old_value, NULL);
+                code->old_value = CHEAT_CODE_MAGIC_VALUE;
+            }
+        }
+    }
+}
+
 /* public functions */
 void cheat_init(struct cheat_ctx* ctx)
 {
@@ -226,6 +266,9 @@ void cheat_apply_cheats(struct cheat_ctx* ctx, struct r4300_core* r4300, int ent
     }
 
     SDL_LockMutex(ctx->mutex);
+
+    if (entry == ENTRY_VI)
+        restore_disabled(ctx, r4300);
 
     list_for_each_entry_t(cheat, &ctx->active_cheats, cheat_t, list) {
         if (cheat->enabled)
@@ -298,26 +341,27 @@ void cheat_apply_cheats(struct cheat_ctx* ctx, struct r4300_core* r4300, int ent
                 break;
             }
         }
-        /* if cheat was enabled, but is now disabled, restore old memory values */
-        else if (cheat->was_enabled)
-        {
-            cheat->was_enabled = 0;
-            switch(entry)
-            {
-            case ENTRY_VI:
-                list_for_each_entry_t(code, &cheat->cheat_codes, cheat_code_t, list) {
-                    /* set memory back to old value and clear saved copy of old value */
-                    if(code->old_value != CHEAT_CODE_MAGIC_VALUE)
-                    {
-                        execute_cheat(r4300, code->address, code->old_value, NULL);
-                        code->old_value = CHEAT_CODE_MAGIC_VALUE;
-                    }
-                }
-                break;
-            default:
-                break;
-            }
-        }
+    }
+
+    SDL_UnlockMutex(ctx->mutex);
+}
+
+/* Boto VR: the memory is another one, from a state or a reset: what was there before is not to be
+ * put back into it. */
+void cheat_forget_old_values(struct cheat_ctx* ctx)
+{
+    cheat_t *cheat;
+    cheat_code_t *code;
+
+    if (ctx->mutex == NULL)
+        return;
+
+    SDL_LockMutex(ctx->mutex);
+
+    list_for_each_entry_t(cheat, &ctx->active_cheats, cheat_t, list) {
+        cheat->was_enabled = 0;
+        list_for_each_entry_t(code, &cheat->cheat_codes, cheat_code_t, list)
+            code->old_value = CHEAT_CODE_MAGIC_VALUE;
     }
 
     SDL_UnlockMutex(ctx->mutex);

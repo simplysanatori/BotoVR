@@ -86,6 +86,7 @@ enum
 static std::mutex s_lock;
 static std::vector<ARCode> s_active_codes;
 static std::vector<ARCode> s_synced_codes;
+static std::atomic<u32> s_active_serial{0};
 static std::vector<std::string> s_internal_log;
 static std::atomic<bool> s_use_internal_log{false};
 // pointer to the code currently being run, (used by log messages that include the code name)
@@ -127,6 +128,18 @@ void ApplyCodes(std::span<const ARCode> codes, const std::string& game_id, u16 r
   };
   std::copy_if(codes.begin(), codes.end(), std::back_inserter(s_active_codes), should_be_activated);
   s_active_codes.shrink_to_fit();
+  ++s_active_serial;
+}
+
+u32 GetActiveSerial()
+{
+  return s_active_serial;
+}
+
+std::vector<ARCode> GetActiveCodes()
+{
+  std::lock_guard guard(s_lock);
+  return s_active_codes;
 }
 
 void SetSyncedCodesAsActive()

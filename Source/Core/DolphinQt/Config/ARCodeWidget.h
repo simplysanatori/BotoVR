@@ -20,19 +20,22 @@ class CheatWarningWidget;
 #ifdef USE_RETRO_ACHIEVEMENTS
 class HardcoreWarningWidget;
 #endif  // USE_RETRO_ACHIEVEMENTS
+class QComboBox;
 class QLabel;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
 
+// The AR codes of a GameCube or Wii game, or an N64 game's GameShark codes.
 class ARCodeWidget : public QWidget
 {
   Q_OBJECT
 public:
-  explicit ARCodeWidget(std::string game_id, u16 game_revision, bool restart_required = true);
+  explicit ARCodeWidget(std::string game_id, u16 game_revision, bool restart_required = true,
+                        bool n64 = false);
   ~ARCodeWidget() override;
 
-  void ChangeGame(std::string game_id, u16 game_revision);
+  void ChangeGame(std::string game_id, u16 game_revision, bool n64 = false);
   void AddCode(ActionReplay::ARCode code);
 
 signals:
@@ -62,6 +65,9 @@ private:
   void OnCodeToggleAllClicked();
 
   void OnListReordered();
+  // For a code whose value can be chosen.
+  void UpdateChoices();
+  void OnChoiceChanged(int choice);
 
   bool IsEveryCodeEnabled();
 
@@ -73,6 +79,8 @@ private:
   HardcoreWarningWidget* m_hc_warning;
 #endif  // USE_RETRO_ACHIEVEMENTS
   QListWidget* m_code_list;
+  QWidget* m_choice_row;
+  QComboBox* m_choice;
   QPushButton* m_code_add;
   QPushButton* m_code_edit;
   QPushButton* m_code_remove;
@@ -82,4 +90,5 @@ private:
 
   std::vector<ActionReplay::ARCode> m_ar_codes;
   bool m_restart_required;
+  bool m_n64;
 };

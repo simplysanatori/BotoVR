@@ -48,6 +48,10 @@ void boto_core_state_load(void* state); /* a checked one, which may be changed *
 const void* boto_core_memory(size_t* size);
 /* The console's reset button. Only in boto_host_frame(1). */
 void boto_core_reset(void);
+/* The player's cheats, by a name that no other one has: the core has some of its own for a few games.
+ * While the core stands still. What was at their addresses is put back when they go off. */
+int boto_core_cheat_add(const char* name, const m64p_cheat_code* codes, int count); /* on */
+void boto_core_cheat_set(const char* name, int on);
 
 /* In boto_n64.cpp. */
 void boto_host_log(int level, const char* text);

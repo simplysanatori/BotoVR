@@ -79,7 +79,7 @@ target_sources(PowerPCTest PRIVATE
   StubJit.h
 )
 
-add_dolphin_test(N64Test N64/N64GameTest.cpp N64/N64RomTest.cpp)
+add_dolphin_test(N64Test N64/GameSharkTest.cpp N64/N64GameTest.cpp N64/N64RomTest.cpp)
 target_include_directories(N64Test PRIVATE ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include)
 # Libraries that stand in for libboto-n64, where only the tests find them. The second has another
 # version of the interface.

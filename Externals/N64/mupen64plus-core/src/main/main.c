@@ -968,7 +968,10 @@ static void gs_apply_cheats(struct cheat_ctx* ctx)
     if (g_gs_vi_counter < 60)
     {
         if (g_gs_vi_counter == 0)
+        {
+            cheat_forget_old_values(ctx);
             cheat_apply_cheats(ctx, r4300, ENTRY_BOOT);
+        }
         g_gs_vi_counter++;
     }
     else

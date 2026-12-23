@@ -7,11 +7,13 @@
 #include <functional>
 #include <utility>
 
+#include <QComboBox>
 #include <QCursor>
 #include <QHBoxLayout>
 #ifdef USE_RETRO_ACHIEVEMENTS
 #include <QIcon>
 #endif  // USE_RETRO_ACHIEVEMENTS
+#include <QLabel>
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
@@ -26,6 +28,7 @@
 #include "Core/AchievementManager.h"
 #include "Core/ActionReplay.h"
 #include "Core/ConfigManager.h"
+#include "Core/N64/GameShark.h"
 
 #include "DolphinQt/Config/CheatCodeEditor.h"
 #include "DolphinQt/Config/CheatWarningWidget.h"
@@ -35,9 +38,9 @@
 #include "DolphinQt/Settings.h"
 #endif  // USE_RETRO_ACHIEVEMENTS
 
-ARCodeWidget::ARCodeWidget(std::string game_id, u16 game_revision, bool restart_required)
+ARCodeWidget::ARCodeWidget(std::string game_id, u16 game_revision, bool restart_required, bool n64)
     : m_game_id(std::move(game_id)), m_game_revision(game_revision),
-      m_restart_required(restart_required)
+      m_restart_required(restart_required), m_n64(n64)
 {
   CreateWidgets();
   ConnectWidgets();
@@ -47,8 +50,9 @@ ARCodeWidget::ARCodeWidget(std::string game_id, u16 game_revision, bool restart_
 
 ARCodeWidget::~ARCodeWidget() = default;
 
-void ARCodeWidget::ChangeGame(std::string game_id, const u16 game_revision)
+void ARCodeWidget::ChangeGame(std::string game_id, const u16 game_revision, const bool n64)
 {
+  m_n64 = n64;
   m_game_id = std::move(game_id);
   m_game_revision = game_revision;
   m_restart_required = false;
@@ -70,6 +74,8 @@ void ARCodeWidget::CreateWidgets()
   m_hc_warning = new HardcoreWarningWidget(this);
 #endif  // USE_RETRO_ACHIEVEMENTS
   m_code_list = new QListWidget;
+  m_choice_row = new QWidget;
+  m_choice = new QComboBox;
   m_code_add = new NonDefaultQPushButton(tr("&Add New Code..."));
   m_code_edit = new NonDefaultQPushButton(tr("&Edit Code..."));
   m_code_remove = new NonDefaultQPushButton(tr("&Remove Code"));
@@ -78,6 +84,12 @@ void ARCodeWidget::CreateWidgets()
   m_cheat_code_editor = new CheatCodeEditor(this);
 
   m_code_list->setContextMenuPolicy(Qt::CustomContextMenu);
+
+  auto* const choice_layout = new QHBoxLayout{m_choice_row};
+  choice_layout->setContentsMargins(0, 0, 0, 0);
+  choice_layout->addWidget(new QLabel(tr("Value:")));
+  choice_layout->addWidget(m_choice, 1);
+  m_choice_row->hide();
 
   auto* button_layout = new QHBoxLayout;
 
@@ -93,6 +105,7 @@ void ARCodeWidget::CreateWidgets()
   layout->addWidget(m_hc_warning);
 #endif  // USE_RETRO_ACHIEVEMENTS
   layout->addWidget(m_code_list);
+  layout->addWidget(m_choice_row);
   layout->addLayout(button_layout);
 }
 
@@ -113,6 +126,7 @@ void ARCodeWidget::ConnectWidgets()
   connect(m_code_list, &QListWidget::customContextMenuRequested, this,
           &ARCodeWidget::OnContextMenuRequested);
 
+  connect(m_choice, &QComboBox::activated, this, &ARCodeWidget::OnChoiceChanged);
   connect(m_code_add, &QPushButton::clicked, this, &ARCodeWidget::OnCodeAddClicked);
   connect(m_code_edit, &QPushButton::clicked, this, &ARCodeWidget::OnCodeEditClicked);
   connect(m_code_remove, &QPushButton::clicked, this, &ARCodeWidget::OnCodeRemoveClicked);
@@ -201,6 +215,7 @@ void ARCodeWidget::OnSelectionChanged()
 
   m_code_edit->setDisabled(empty);
   m_code_remove->setDisabled(empty);
+  UpdateChoices();
 
   if (empty)
     return;
@@ -211,6 +226,35 @@ void ARCodeWidget::OnSelectionChanged()
 
   m_code_remove->setEnabled(user_defined);
   m_code_edit->setText(user_defined ? tr("&Edit Code...") : tr("Clone and &Edit Code..."));
+}
+
+void ARCodeWidget::UpdateChoices()
+{
+  const QList<QListWidgetItem*> items = m_code_list->selectedItems();
+  const ActionReplay::ARCode* const code =
+      items.empty() ? nullptr : &m_ar_codes[m_code_list->row(items[0])];
+
+  m_choice->clear();
+  m_choice_row->setHidden(!code || code->choices.empty());
+  if (m_choice_row->isHidden())
+    return;
+  for (const ActionReplay::ARChoice& choice : code->choices)
+    m_choice->addItem(QString::fromStdString(choice.name));
+  m_choice->setCurrentIndex(static_cast<int>(GameShark::GetChoice(*code)));
+}
+
+void ARCodeWidget::OnChoiceChanged(int choice)
+{
+  const QList<QListWidgetItem*> items = m_code_list->selectedItems();
+  if (items.empty())
+    return;
+
+  ActionReplay::ARCode& code = m_ar_codes[m_code_list->row(items[0])];
+  GameShark::SetChoice(&code, static_cast<size_t>(choice));
+
+  if (!m_restart_required && code.enabled)
+    ActionReplay::ApplyCodes(m_ar_codes, m_game_id, m_game_revision);
+  SaveCodes();
 }
 
 void ARCodeWidget::UpdateList()
@@ -249,11 +293,16 @@ void ARCodeWidget::UpdateList()
 
   m_code_list->setDragDropMode(QAbstractItemView::InternalMove);
   UpdateToggleButton();
+  UpdateChoices();
 }
 
 void ARCodeWidget::LoadCodes()
 {
-  if (!m_game_id.empty())
+  if (m_n64)
+  {
+    m_ar_codes = GameShark::LoadGameCodes(m_game_id, m_game_revision);
+  }
+  else if (!m_game_id.empty())
   {
     Common::IniFile game_ini_local;
 
@@ -279,6 +328,12 @@ void ARCodeWidget::SaveCodes()
   if (m_game_id.empty())
     return;
 
+  if (m_n64)
+  {
+    GameShark::SaveGameCodes(m_game_id, m_ar_codes);
+    return;
+  }
+
   const auto ini_path =
       std::string(File::GetUserPath(D_GAMESETTINGS_IDX)).append(m_game_id).append(".ini");
 
@@ -301,7 +356,7 @@ void ARCodeWidget::OnCodeAddClicked()
   ActionReplay::ARCode ar;
   ar.enabled = false;
 
-  m_cheat_code_editor->SetARCode(&ar);
+  m_cheat_code_editor->SetARCode(&ar, m_n64);
   if (m_cheat_code_editor->exec() == QDialog::Rejected)
     return;
 
@@ -324,14 +379,14 @@ void ARCodeWidget::OnCodeEditClicked()
 
   if (current_ar.user_defined)
   {
-    m_cheat_code_editor->SetARCode(&current_ar);
+    m_cheat_code_editor->SetARCode(&current_ar, m_n64);
     if (m_cheat_code_editor->exec() == QDialog::Rejected)
       return;
   }
   else
   {
     ActionReplay::ARCode ar = current_ar;
-    m_cheat_code_editor->SetARCode(&ar);
+    m_cheat_code_editor->SetARCode(&ar, m_n64);
     if (m_cheat_code_editor->exec() == QDialog::Rejected)
       return;
 
@@ -355,6 +410,10 @@ void ARCodeWidget::OnCodeRemoveClicked()
   const auto* selected = items[0];
 
   m_ar_codes.erase(m_ar_codes.begin() + m_code_list->row(selected));
+
+  // What it wrote over is put back.
+  if (m_n64 && !m_restart_required)
+    ActionReplay::ApplyCodes(m_ar_codes, m_game_id, m_game_revision);
 
   SaveCodes();
   UpdateList();

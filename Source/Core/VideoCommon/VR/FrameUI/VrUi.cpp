@@ -30,6 +30,8 @@
 #include "Common/OpenPage.h"
 #include "Common/VR/OpenXRInputState.h"
 
+#include "Core/AchievementManager.h"
+#include "Core/ActionReplay.h"
 #include "Core/Autosave.h"
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
@@ -38,12 +40,13 @@
 #include "Core/FastForward.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/GameSettingScope.h"
-#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/HW/GCPad.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/Wiimote.h"
 #include "Core/ModeSwitch.h"
+#include "Core/N64/GameShark.h"
 #include "Core/NetPlayProto.h"
+#include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/State.h"
 #include "Core/System.h"
 #include "Core/VRPatch/VRPatch.h"
@@ -329,6 +332,51 @@ MenuSaves ReadSaves()
                                Autosave::LocalTime(entry.time)});
   }
   return saves;
+}
+
+// The player's own cheats, for the Mods page.
+std::vector<GameMods::Item> GetN64Cheats(const std::string& game_id, u16 revision)
+{
+  std::vector<GameMods::Item> items;
+  for (const ActionReplay::ARCode& code : GameShark::LoadGameCodes(game_id, revision))
+  {
+    GameMods::Item item;
+    item.id = item.name = code.name;
+    item.state = code.enabled ? GameMods::State::On : GameMods::State::Off;
+    for (const ActionReplay::ARChoice& choice : code.choices)
+      item.editions.push_back({.name = choice.name});
+    item.edition = static_cast<int>(GameShark::GetChoice(code));
+    items.push_back(std::move(item));
+  }
+  return items;
+}
+
+// In the running game at once, and for its next start.
+void ChangeN64Cheat(std::string name, std::function<void(ActionReplay::ARCode*)> change)
+{
+  QueueJob([name = std::move(name), change = std::move(change)](Core::System&) {
+    const std::string game_id = SConfig::GetInstance().GetGameID();
+    const u16 revision = SConfig::GetInstance().GetRevision();
+    std::vector<ActionReplay::ARCode> codes = GameShark::LoadGameCodes(game_id, revision);
+    bool on = false;
+    for (ActionReplay::ARCode& code : codes)
+    {
+      if (code.name != name)
+        continue;
+      change(&code);
+      on |= code.enabled;
+    }
+    if (!GameShark::SaveGameCodes(game_id, codes))
+      VrUi::PostToast(fmt::format("Could not save {}", name), 5000);
+    // As a GameCube game's codes on this page do.
+    if (on && !Config::AreCheatsEnabled())
+      GameSettingScope::SetForGame(Config::MAIN_ENABLE_CHEATS, true,
+                                   GameSettingScope::Store::LocalGame);
+    ActionReplay::ApplyCodes(codes, game_id, revision);
+    if (on && AchievementManager::GetInstance().IsHardcoreModeActive())
+      VrUi::PostToast("Disable hardcore mode to enable this code.", 5000);
+    ++s_mods_changed;
+  });
 }
 
 // A picture scaled down to what the menu shows.
@@ -2325,6 +2373,13 @@ void VrUi::ChooseEdition(int pack, int option)
   }
   GameMods::Item& item = m_menu.mods[index];
   item.edition = option;
+  if (m_menu.settings.n64)
+  {
+    ChangeN64Cheat(item.id, [option](ActionReplay::ARCode* code) {
+      GameShark::SetChoice(code, static_cast<size_t>(option));
+    });
+    return;
+  }
   QueueJob([game = SConfig::GetInstance().GetGameID(), id = item.id,
             edition = item.editions[static_cast<std::size_t>(option)].id](Core::System&) {
     if (const GameMods::Result result = GameMods::SetEdition(game, id, edition); !result.ok)
@@ -2340,6 +2395,13 @@ void VrUi::ChangeMod(const MenuWidget& widget)
     return;
   GameMods::Item& item = m_menu.mods[index];
   const std::string& game = SConfig::GetInstance().GetGameID();
+  if (m_menu.settings.n64)
+  {
+    const bool on = item.state != GameMods::State::On;
+    item.state = on ? GameMods::State::On : GameMods::State::Off;
+    ChangeN64Cheat(item.id, [on](ActionReplay::ARCode* code) { code->enabled = on; });
+    return;
+  }
   if (m_menu.mods_list == 2)
   {
     const bool on = item.state != GameMods::State::On;
@@ -2927,10 +2989,13 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     m_menu.tab = MenuTab::Mods;
     m_menu.page = MenuPage::Main;
     // Retro Rewind's newest version too, once in a while and only when it is installed.
-    QueueJob([](Core::System&) {
-      GameMods::RefreshCatalogAsync();
-      GameMods::CheckUpdatesAsync();
-    });
+    if (!m_menu.settings.n64)
+    {
+      QueueJob([](Core::System&) {
+        GameMods::RefreshCatalogAsync();
+        GameMods::CheckUpdatesAsync();
+      });
+    }
     RequestMods();
     break;
   case MenuItem::TabOnline:
@@ -3877,7 +3942,11 @@ void VrUi::DrawThread()
       lock.unlock();
       const SConfig& config = SConfig::GetInstance();
       std::vector<GameMods::Item> items;
-      if (list == 2)
+      if (Core::System::GetInstance().IsN64())
+      {
+        items = GetN64Cheats(config.GetGameID(), config.GetRevision());
+      }
+      else if (list == 2)
       {
         for (const VRPatch::PatchInfo& patch :
              VRPatch::ListPatches(config.GetGameID(), config.GetRevision()))

@@ -63,6 +63,7 @@ bool LoadLibraryFrom(std::span<const std::string> folders, Common::DynamicLibrar
       !handle->GetSymbol("boto_n64_save_state", &library->save_state) ||
       !handle->GetSymbol("boto_n64_load_state", &library->load_state) ||
       !handle->GetSymbol("boto_n64_reset", &library->reset) ||
+      !handle->GetSymbol("boto_n64_set_cheats", &library->set_cheats) ||
       !handle->GetSymbol("boto_n64_memory", &library->memory) ||
       !handle->GetSymbol("boto_n64_error", &library->error) ||
       !handle->GetSymbol("boto_n64_frame_rate", &library->frame_rate) ||

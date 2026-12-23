@@ -22,6 +22,10 @@
  *   --save F:FILE   the state after frame F
  *   --load FILE     the game starts from it, with its frame count at F of --at F
  *   --reset F       the reset button after frame F
+ *   --cheat F:CODES from frame F on these cheats are on, and no others: ADDRESS-VALUE in hex, lines of
+ *                   one with commas and cheats with slashes between them. Frame 0: from the start
+ *   --back F:FILE   after frame F the state in FILE is loaded
+ *   --byte F:ADDR   prints the console's byte at ADDR (hex) after frame F
  *   --old-gpu       --video, but the device has none of the features RT64 needs
  *   --expect-end    the games have to end by themselves, with a text */
 
@@ -151,6 +155,26 @@ bool TestStates(BotoN64* n64, Run* run, int frames)
   return good;
 }
 
+bool SetCheats(BotoN64* n64, const std::string& text)
+{
+  std::vector<std::vector<BotoN64Code>> lists(1);
+  for (size_t at = 0; at < text.size();)
+  {
+    BotoN64Code code{};
+    int length = 0;
+    if (std::sscanf(text.c_str() + at, "%8x-%4x%n", &code.address, &code.value, &length) != 2)
+      return false;
+    lists.back().push_back(code);
+    at += length;
+    if (at < text.size() && text[at++] == '/')
+      lists.emplace_back();
+  }
+  std::vector<BotoN64Cheat> cheats;
+  for (const auto& codes : lists)
+    cheats.push_back({codes.data(), codes.size()});
+  return boto_n64_set_cheats(n64, cheats.data(), cheats.size()) != 0;
+}
+
 uint64_t Hash(const void* data, size_t size, uint64_t hash = 0xcbf29ce484222325ull)
 {
   const uint8_t* bytes = static_cast<const uint8_t*>(data);
@@ -202,6 +226,7 @@ int main(int argc, char** argv)
   float head[4] = {};
   std::vector<std::pair<int, std::string>> keep, save_state;
   std::string load_state;
+  std::vector<std::pair<int, std::string>> cheats, back, bytes;
   int load_at = 0, state_frame = -1, state_frames = 0, reset = -1;
   for (int i = 1; i < argc; ++i)
   {
@@ -245,13 +270,14 @@ int main(int argc, char** argv)
       load_at = std::atoi(argv[++i]);
     else if (arg == "--reset" && more)
       reset = std::atoi(argv[++i]);
-    else if (arg == "--save" && more)
+    else if ((arg == "--save" || arg == "--cheat" || arg == "--back" || arg == "--byte") && more)
     {
       const std::string value = argv[++i];
       const size_t colon = value.find(':');
       if (colon == std::string::npos)
         return 2;
-      save_state.emplace_back(std::atoi(value.c_str()), value.substr(colon + 1));
+      auto& list = arg == "--save" ? save_state : arg == "--cheat" ? cheats : arg == "--back" ? back : bytes;
+      list.emplace_back(std::atoi(value.c_str()), value.substr(colon + 1));
     }
     else if (arg == "--keep" && more)
     {
@@ -361,9 +387,35 @@ int main(int argc, char** argv)
         if (result == BOTO_N64_STATE_LOADED)
           run.frame = load_at;
       }
+      const auto step = [&] {
+        for (const auto& [frame, path] : back)
+        {
+          if (frame != run.frame)
+            continue;
+          std::ifstream in(path, std::ios::binary);
+          const std::vector<char> state((std::istreambuf_iterator<char>(in)), {});
+          std::printf("  frame %d: loading %s: %d\n", frame, path.c_str(),
+                      boto_n64_load_state(n64, state.data(), state.size()));
+        }
+        for (const auto& [frame, text] : bytes)
+        {
+          size_t size = 0;
+          const auto* const memory = static_cast<const uint8_t*>(boto_n64_memory(n64, &size));
+          const size_t at = std::strtoul(text.c_str(), nullptr, 16);
+          if (frame == run.frame && at < size)
+            std::printf("  frame %d: %06zx is %02x\n", frame, at, memory[at ^ 3]);
+        }
+        for (const auto& [frame, text] : cheats)
+        {
+          if (frame == run.frame)
+            good &= SetCheats(n64, text);
+        }
+      };
+      step();
       while (run.frame < frames && boto_n64_run_frame(n64))
       {
         ++run.frame;
+        step();
         if (paced)
         {
           std::this_thread::sleep_until(

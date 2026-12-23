@@ -34,4 +34,10 @@ struct FakeN64Control
   std::atomic<int> buttons[4]{};
   std::atomic<int> stick_x[4]{};
   std::atomic<int> stick_y[4]{};
+
+  std::atomic<int> cheat_calls{0};
+  std::atomic<int> cheats{0};                   // that are on
+  std::atomic<int> cheat_lines{0};              // of all of them
+  std::atomic<std::uint32_t> cheat_address{0};  // the last line's
+  std::atomic<std::uint32_t> cheat_value{0};
 };

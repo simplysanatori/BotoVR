@@ -93,6 +93,7 @@ private:
   Game(Core::System& system, const Library& library, Devices devices);
 
   void ReadPads();
+  void UpdateCheats();
   void RunFrame();
 
   static void OnLog(void* user, int level, const char* text);
@@ -112,6 +113,13 @@ private:
     bool rumble = false;
   };
   std::array<Pad, PADS> m_pads;
+
+  // The player's codes are read from the files when the first of these goes on or the second
+  // changes.
+  bool m_cheats_on = false;
+  bool m_hardcore = false;
+  u32 m_cheats_serial = 0;
+  bool m_has_cheats = false;  // in the library
 
   // What is left of a frame's time in the GameCube's cycles, which Boto counts time in.
   double m_cycle_rest = 0;

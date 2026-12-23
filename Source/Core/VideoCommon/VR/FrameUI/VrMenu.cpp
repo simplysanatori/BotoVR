@@ -1001,12 +1001,17 @@ std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
 
 void AddMods(Builder* builder, const MenuState& state)
 {
-  MenuWidget& list = builder->Add(Kind::Segmented, MenuItem::ModsList);
-  list.rect = {LEFT + 56.0f, PANE.y0 + 16.0f, RIGHT - 56.0f, PANE.y0 + 64.0f};
-  list.control = list.rect;
-  list.options = {"Mods and Cheats", "Textures", "VR Patches"};
-  list.selected = state.mods_list;
-  builder->Gap(64.0f);
+  // An N64 game has only the player's own cheats.
+  const bool n64 = state.settings.n64;
+  if (!n64)
+  {
+    MenuWidget& list = builder->Add(Kind::Segmented, MenuItem::ModsList);
+    list.rect = {LEFT + 56.0f, PANE.y0 + 16.0f, RIGHT - 56.0f, PANE.y0 + 64.0f};
+    list.control = list.rect;
+    list.options = {"Mods and Cheats", "Textures", "VR Patches"};
+    list.selected = state.mods_list;
+    builder->Gap(64.0f);
+  }
 
   const float top = builder->GetY();
   const float footer = PANE.y1 - 16.0f - 48.0f;
@@ -1050,7 +1055,7 @@ void AddMods(Builder* builder, const MenuState& state)
       }
       MenuWidget& label = builder->Add(Kind::Text, MenuItem::None);
       label.rect = {rect.x0, rect.y0, rect.x0 + 160.0f, rect.y1};
-      label.label = item.editions.size() > 1 ? "Edition" : "";
+      label.label = item.editions.size() <= 1 ? "" : n64 ? "Value" : "Edition";
       float right = rect.x1;
       if (item.editions.size() > 1)
       {
@@ -1127,7 +1132,7 @@ void AddMods(Builder* builder, const MenuState& state)
     {
       MenuWidget& on = control(Kind::Switch, MenuItem::ModSwitch, 60.0f);
       on.active = item.state == GameMods::State::On;
-      if (item.downloads || !item.editions.empty())
+      if (item.downloads || (!item.editions.empty() && !n64))
       {
         MenuWidget& remove = control(Kind::IconButton, MenuItem::ModRemove, 48.0f);
         remove.icon = Icon::kRemove;
@@ -1174,7 +1179,7 @@ void AddMods(Builder* builder, const MenuState& state)
     }
     AddMenu(builder, *edition_menu, 300.0f, std::move(names), item.edition, tooltips);
   }
-  if (state.mods_changed)
+  if (state.mods_changed && !n64)
   {
     MenuWidget& text = builder->Add(Kind::Text, MenuItem::None);
     text.rect = {LEFT, footer, RIGHT - 200.0f, footer + 48.0f};
@@ -2414,7 +2419,9 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
       const bool chip = item.verified && !item.recommended;
       const float extra = item.recommended ? 28.0f : chip ? chip_w + 10.0f : 0.0f;
       const std::string name = kit->Fit(Type::Label, item.name, t.W() - extra);
-      const float y = w.rect.y0 + 23.0f;
+      const std::string about = item.notes.empty() ? item.author : item.notes;
+      // A player's own cheat has only its name.
+      const float y = about.empty() ? w.rect.Cy() : w.rect.y0 + 23.0f;
       kit->TextMid(t.x0, y, Type::Label, Tok::kOnSurface, name);
       const float after = t.x0 + kit->TextWidth(Type::Label, name) + 10.0f;
       if (item.recommended)
@@ -2427,7 +2434,6 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
         kit->TextMid(after + 8.0f, y, Type::Tooltip, Tok::kOnSecondaryContainer,
                      std::string(VERIFIED));
       }
-      const std::string about = item.notes.empty() ? item.author : item.notes;
       kit->TextMid(t.x0, w.rect.y1 - 20.0f, Type::Tooltip, Tok::kOnSurfaceVariant,
                    kit->Fit(Type::Tooltip, about, t.W()));
       if (state.mods_progress.id == item.id && IsInstalling(state.mods_progress))

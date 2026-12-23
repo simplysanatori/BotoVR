@@ -5,6 +5,7 @@
     boto_n64_save_state;
     boto_n64_load_state;
     boto_n64_reset;
+    boto_n64_set_cheats;
     boto_n64_memory;
     boto_n64_frame_rate;
     boto_n64_error;

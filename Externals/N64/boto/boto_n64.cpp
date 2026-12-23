@@ -23,6 +23,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -95,6 +96,7 @@ struct Game
   bool failed = false;
   bool video_open = false;
   std::string video_error;
+  std::set<std::string> cheats; /* all that the core was given, by name: their own lines */
 };
 
 std::mutex s_open_lock;
@@ -531,6 +533,41 @@ int boto_n64_reset(BotoN64* n64)
     return 0;
   RunJob(game, guard, [] { boto_core_reset(); });
   return 1;
+}
+
+int boto_n64_set_cheats(BotoN64* n64, const BotoN64Cheat* cheats, size_t count)
+{
+  /* No job: the game's thread also waits for its first frame here, and only the core's list changes. */
+  Game& game = *n64->game;
+  std::lock_guard guard(game.lock);
+  if (game.finished || !n64->error.empty())
+    return 0;
+  /* One that is off stays in the core's list, which is what puts the old values back. */
+  for (const std::string& name : game.cheats)
+    boto_core_cheat_set(name.c_str(), 0);
+  bool good = true;
+  for (size_t i = 0; i < count; ++i)
+  {
+    std::string name = "PLAYER";
+    std::vector<m64p_cheat_code> codes;
+    for (size_t line = 0; line < cheats[i].count; ++line)
+    {
+      const BotoN64Code& code = cheats[i].codes[line];
+      codes.push_back({code.address, int(code.value & 0xffff)});
+      char text[16];
+      std::snprintf(text, sizeof(text), " %08X%04X", code.address, code.value & 0xffff);
+      name += text;
+    }
+    if (codes.empty())
+      continue;
+    if (game.cheats.contains(name))
+      boto_core_cheat_set(name.c_str(), 1);
+    else if (boto_core_cheat_add(name.c_str(), codes.data(), int(codes.size())))
+      game.cheats.insert(name);
+    else
+      good = false;
+  }
+  return good;
 }
 
 const char* boto_n64_error(const BotoN64* n64)

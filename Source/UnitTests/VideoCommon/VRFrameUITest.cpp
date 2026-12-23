@@ -1637,6 +1637,29 @@ TEST(VRFrameUI, ModRows)
   }
 }
 
+// The player's own cheats: a switch, and a row for one with values to choose from.
+TEST(VRFrameUI, N64CheatRows)
+{
+  MenuState s;
+  s.tab = MenuTab::Mods;
+  s.settings.n64 = true;
+  s.mods.resize(2);
+  s.mods[0].state = GameMods::State::Off;
+  s.mods[0].editions = {{.name = "One"}, {.name = "Two"}};
+  s.mods[0].edition = 1;
+  s.mods[1].state = GameMods::State::On;
+  const auto widgets = VrMenu::Layout(s);
+  const auto count = [&](MenuItem item) {
+    return std::ranges::count(widgets, item, &MenuWidget::item);
+  };
+  EXPECT_EQ(count(MenuItem::ModsList), 0);
+  EXPECT_EQ(count(MenuItem::ModSwitch), 2);
+  EXPECT_EQ(count(MenuItem::ModRemove), 0);
+  ASSERT_EQ(count(MenuItem::ModEdition), 1);
+  EXPECT_EQ(std::ranges::find(widgets, MenuItem::ModEdition, &MenuWidget::item)->value, "Two");
+  EXPECT_EQ(std::ranges::count(widgets, "Value", &MenuWidget::label), 1);
+}
+
 TEST(VRFrameUI, PackRows)
 {
   MenuState s;

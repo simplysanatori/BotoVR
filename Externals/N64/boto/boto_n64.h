@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define BOTO_N64_API 4
+#define BOTO_N64_API 5
 
 /* The N64 pad's own bits, as mupen64plus' BUTTONS has them. */
 enum
@@ -147,6 +147,24 @@ size_t boto_n64_save_state(BotoN64* n64, void* state, size_t size);
 int boto_n64_load_state(BotoN64* n64, const void* state, size_t size);
 /* The console's reset button: the game starts again within a second. 0: not now. */
 int boto_n64_reset(BotoN64* n64);
+
+/* A GameShark line: 8 and 4 hex digits. */
+typedef struct
+{
+  uint32_t address;
+  uint32_t value;
+} BotoN64Code;
+typedef struct
+{
+  const BotoN64Code* codes;
+  size_t count;
+} BotoN64Cheat;
+/* The player's cheats that are on, in place of those of the call before. Also right after
+ * boto_n64_open, and between two calls of boto_n64_run_frame, on the same thread. They write from the
+ * next vertical interrupt on, a second after the game's start or reset at the earliest (F0 and F1 lines
+ * only then, at once). A cheat that is no longer there has what it wrote over put back. A state has
+ * what is in the console's memory, not which cheats were on. 0: not now. */
+int boto_n64_set_cheats(BotoN64* n64, const BotoN64Cheat* cheats, size_t count);
 
 /* The console's memory between two calls of boto_n64_run_frame, in words of this machine's byte
  * order: a byte of the console is at its address with the lowest two bits turned over. */

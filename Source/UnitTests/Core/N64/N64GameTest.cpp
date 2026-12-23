@@ -21,14 +21,19 @@
 #include "Common/DynamicLibrary.h"
 #include "Common/FileUtil.h"
 #include "Common/IOFile.h"
+#include "Core/AchievementManager.h"
+#include "Core/ActionReplay.h"
 #include "Core/Boot/Boot.h"
+#include "Core/Config/AchievementSettings.h"
 #include "Core/Config/MainSettings.h"
+#include "Core/ConfigLoaders/BaseConfigLoader.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/HW/CPU.h"
 #include "Core/HW/GCPadEmu.h"
 #include "Core/HW/SystemTimers.h"
+#include "Core/N64/GameShark.h"
 #include "Core/N64/N64Game.h"
 #include "Core/N64/N64Library.h"
 #include "Core/PowerPC/PowerPC.h"
@@ -340,6 +345,101 @@ TEST_F(N64Game, StatesAndReset)
   EXPECT_FALSE(m_fake->wrong_thread);
   EXPECT_EQ(N64::Game::GetCurrent(), nullptr);
 }
+
+TEST_F(N64Game, CheatsChangeWhileItRuns)
+{
+  Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, true);
+  const std::string id = SConfig::GetInstance().GetGameID();
+  const u16 revision = SConfig::GetInstance().GetRevision();
+  std::vector<ActionReplay::ARCode> codes(2);
+  codes[0].name = "On";
+  codes[0].enabled = codes[0].user_defined = codes[1].user_defined = true;
+  codes[1].name = "Off";
+  const std::vector<std::string> on{"801DAE8B 0002"};
+  const std::vector<std::string> off{"D0000010 0020", "81000020 ???? 0001:\"One\",0002:\"Two\""};
+  ASSERT_FALSE(GameShark::ParseLines(on, &codes[0]));
+  ASSERT_FALSE(GameShark::ParseLines(off, &codes[1]));
+  File::CreateFullPath(File::GetUserPath(D_GAMESETTINGS_IDX));
+  ASSERT_TRUE(GameShark::SaveGameCodes(id, codes));
+
+  // The one that is on is there before the first frame.
+  Start();
+  m_system.GetCPU().SetStepping(false);
+  ASSERT_TRUE(WaitFor([this] { return m_fake->frames >= 1; }));
+  EXPECT_EQ(m_fake->cheats, 1);
+  EXPECT_EQ(m_fake->cheat_address, 0x801DAE8Bu);
+  EXPECT_EQ(m_fake->cheat_value, 2u);
+  const int from = m_fake->frames;
+  ASSERT_TRUE(WaitFor([&] { return m_fake->frames >= from + 20; }));
+  EXPECT_EQ(m_fake->cheat_calls, 1);
+
+  // As the pages do.
+  codes[1].enabled = true;
+  GameShark::SetChoice(&codes[1], 1);
+  ActionReplay::ApplyCodes(codes, id, revision);
+  ASSERT_TRUE(WaitFor([this] { return m_fake->cheats == 2; }));
+  EXPECT_EQ(m_fake->cheat_lines, 3);
+  EXPECT_EQ(m_fake->cheat_value, 2u);
+  codes[0].enabled = codes[1].enabled = false;
+  ActionReplay::ApplyCodes(codes, id, revision);
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 0; }));
+
+  // All of them off and on again, as the file has them.
+  ActionReplay::ApplyCodes({}, id, revision);
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, false);
+  const int calls = m_fake->cheat_calls;
+  std::this_thread::sleep_for(20ms);
+  EXPECT_EQ(m_fake->cheat_calls, calls);
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, true);
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 1; }));
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, false);
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 0; }));
+  Stop();
+  EXPECT_FALSE(m_fake->wrong_thread);
+}
+
+#ifdef USE_RETRO_ACHIEVEMENTS
+TEST_F(N64Game, HardcoreRefusesCheats)
+{
+  Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, true);
+  // It changes some of the player's settings.
+  Config::AddLayer(ConfigLoaders::GenerateBaseConfigLoader());
+  // No account: nothing is asked of the server.
+  Config::SetCurrent(Config::RA_ENABLED, true);
+  Config::SetCurrent(Config::RA_HARDCORE_ENABLED, true);
+  auto& achievements = AchievementManager::GetInstance();
+  achievements.Init(nullptr);
+  ASSERT_TRUE(achievements.IsHardcoreModeActive());
+
+  const std::string id = SConfig::GetInstance().GetGameID();
+  std::vector<ActionReplay::ARCode> codes(1);
+  codes[0].name = "On";
+  codes[0].enabled = codes[0].user_defined = true;
+  const std::vector<std::string> lines{"801DAE8B 0002"};
+  ASSERT_FALSE(GameShark::ParseLines(lines, &codes[0]));
+  File::CreateFullPath(File::GetUserPath(D_GAMESETTINGS_IDX));
+  ASSERT_TRUE(GameShark::SaveGameCodes(id, codes));
+
+  Start();
+  m_system.GetCPU().SetStepping(false);
+  ASSERT_TRUE(WaitFor([this] { return m_fake->frames >= 5; }));
+  EXPECT_EQ(m_fake->cheats, 0);
+  ActionReplay::ApplyCodes(codes, id, SConfig::GetInstance().GetRevision());
+  int from = m_fake->frames;
+  ASSERT_TRUE(WaitFor([&] { return m_fake->frames >= from + 5; }));
+  EXPECT_EQ(m_fake->cheats, 0);
+
+  // Switched off and on while the game runs.
+  Config::SetCurrent(Config::RA_HARDCORE_ENABLED, false);
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 1; }));
+  Config::SetCurrent(Config::RA_HARDCORE_ENABLED, true);
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 0; }));
+  Stop();
+  achievements.Shutdown();
+}
+#endif
 
 TEST_F(N64Game, StopsByItself)
 {

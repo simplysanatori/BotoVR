@@ -23,8 +23,10 @@
 #include "Common/MsgHandler.h"
 
 #include "Core/AchievementManager.h"
+#include "Core/ActionReplay.h"
 #include "Core/CPUThreadConfigCallback.h"
 #include "Core/Config/MainSettings.h"
+#include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
 #include "Core/HW/CPU.h"
@@ -33,6 +35,7 @@
 #include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/SI/SI_DeviceGCController.h"
 #include "Core/HW/SystemTimers.h"
+#include "Core/N64/GameShark.h"
 #include "Core/System.h"
 
 #include "DiscIO/N64Rom.h"
@@ -337,9 +340,52 @@ void Game::ReadPads()
   }
 }
 
+// The pages change the list on their own threads, with ActionReplay::ApplyCodes, which also leaves
+// out what hardcore doesn't allow. The library gets it here, between two frames.
+void Game::UpdateCheats()
+{
+  const bool on = Config::AreCheatsEnabled();
+  const bool hardcore = on && AchievementManager::GetInstance().IsHardcoreModeActive();
+  if (on && (!m_cheats_on || hardcore != m_hardcore))
+  {
+    const SConfig& config = SConfig::GetInstance();
+    const std::string game_id = config.GetGameID();
+    ActionReplay::ApplyCodes(GameShark::LoadGameCodes(game_id, config.GetRevision()), game_id,
+                             config.GetRevision());
+  }
+  const bool was_on = std::exchange(m_cheats_on, on);
+  m_hardcore = hardcore;
+
+  const u32 serial = ActionReplay::GetActiveSerial();
+  if (was_on == on && (!on || serial == m_cheats_serial))
+    return;
+  const std::vector<ActionReplay::ARCode> active =
+      on ? ActionReplay::GetActiveCodes() : std::vector<ActionReplay::ARCode>{};
+  std::vector<std::vector<BotoN64Code>> lines;
+  for (const ActionReplay::ARCode& code : active)
+  {
+    auto& to = lines.emplace_back();
+    for (const ActionReplay::AREntry& op : code.ops)
+      to.push_back({op.cmd_addr, op.value});
+  }
+  std::vector<BotoN64Cheat> cheats;
+  for (const auto& code : lines)
+    cheats.push_back({code.data(), code.size()});
+  m_cheats_serial = serial;
+  if (cheats.empty() && !m_has_cheats)
+    return;
+  if (!m_library.set_cheats(m_game, cheats.data(), cheats.size()))
+    WARN_LOG_FMT(CORE, "N64: the cheats could not all be switched on");
+  m_has_cheats = !cheats.empty();
+  INFO_LOG_FMT(CORE, "N64: {} cheats are on", cheats.size());
+  if (m_has_cheats && !was_on)
+    OSD::AddMessage(fmt::format("{} cheat(s) enabled", cheats.size()), OSD::Duration::NORMAL);
+}
+
 void Game::RunFrame()
 {
   CPUThreadConfigCallback::CheckForConfigChanges();
+  UpdateCheats();
 
   ReadPads();
   if (m_stopped || !m_library.run_frame(m_game))
