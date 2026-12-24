@@ -49,6 +49,15 @@ struct SceneProjection
   bool IsSameCamera(const SceneProjection& other) const;
 };
 
+// The part of the picture a draw covers, 0..1 from its top left corner.
+struct SceneRect
+{
+  float left = 0.0f;
+  float top = 0.0f;
+  float right = 0.0f;
+  float bottom = 0.0f;
+};
+
 struct SceneDraw
 {
   SceneProjection projection;
@@ -79,8 +88,9 @@ public:
   // Whether the next draw is one to measure: all of them would cost too much, so they take turns.
   bool WantsMeasure() const;
   // A draw of this frame, in order. `depth` is its middle's distance from the camera along the view
-  // (-z in view space), `area` the part of the picture it covers (0..1); only with `measured`.
-  void AddDraw(const SceneDraw& draw, bool measured, float near_depth, float far_depth, float area);
+  // (-z in view space), `rect` the part of the picture it covers; only with `measured`.
+  void AddDraw(const SceneDraw& draw, bool measured, float near_depth, float far_depth,
+               const SceneRect& rect);
   // The frame is done. `separation`: Layer Separation, 0 (off) to 6.
   void EndFrame(float seconds, float separation);
 
@@ -98,8 +108,9 @@ private:
   struct Sample
   {
     float depth;
-    float weight;
+    SceneRect rect;
   };
+  static float FindAction(std::vector<Sample>* samples);
   struct Group
   {
     SceneProjection projection;
@@ -117,6 +128,9 @@ private:
 
   bool m_active = false;
   SceneProjection m_main;
+  // Where the action was last seen to be, and for how many looks it has been somewhere else.
+  float m_target = 0.0f;
+  u32 m_looks_moved = 0;
   // The depth of the action and the far end of the scene, and the camera's distance, all eased.
   float m_action = 0.0f;
   float m_far = 0.0f;

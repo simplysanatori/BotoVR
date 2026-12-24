@@ -26,11 +26,16 @@ SceneDraw Lens(float half_tangent)
       {{0.75f / half_tangent, 0.0f, 1.0f / half_tangent, 0.0f, -0.01f, -1.0f}, true}, true, false};
 }
 
-// One layer: `count` draws at one depth.
+// One layer: `count` draws at one depth, side by side from the left, `area` of the picture each.
 void Layer(SceneDepth* scene, const SceneDraw& draw, float depth, float area, int count = 8)
 {
+  const float width = std::max(area, 1.0f / count);
   for (int i = 0; i < count; ++i)
-    scene->AddDraw(draw, scene->WantsMeasure(), depth, depth, area);
+  {
+    const float left = std::min(static_cast<float>(i) / count, 1.0f - width);
+    const SceneRect rect{left, 1.0f - area / width, left + width, 1.0f};
+    scene->AddDraw(draw, scene->WantsMeasure(), depth, depth, rect);
+  }
 }
 
 float Shift(const SceneDepthParams& p, float z, float w)
@@ -60,7 +65,7 @@ void SideScroller(SceneDepth* scene)
   Layer(scene, Ortho(), 900.0f, 1.0f, 4);
   Layer(scene, Ortho(), 700.0f, 0.2f);
   Layer(scene, Ortho(), 500.0f, 0.05f, 40);
-  Layer(scene, Ortho(), 400.0f, 0.1f, 4);
+  Layer(scene, Ortho(), 400.0f, 0.02f, 4);
 }
 }  // namespace
 
@@ -136,9 +141,69 @@ TEST(VRSceneDepth, ManyPiecesBehindDoNotTakeTheScreen)
   Look(&scene, frame);
   const SceneDepthParams p = scene.Place(Ortho(), 1.0f, 0.0f, 0.0f);
   const auto at = [&](float depth) { return Shift(p, OrthoZ(Ortho(), depth, 1.0f, 0.0f), 1.0f); };
-  EXPECT_NEAR(at(500.0f), 0.0f, 0.12f);
+  EXPECT_NEAR(at(500.0f), 0.0f, 1.0e-3f);
   EXPECT_GT(at(350.0f), -0.35f);
   EXPECT_GT(at(830.0f), 0.25f);
+}
+
+TEST(VRSceneDepth, SmallThingsAndFlashesDoNotMoveTheScreen)
+{
+  SceneDepth scene;
+  // In turn: nothing, a sign and Mario, a speech bubble drawn many times over in one place.
+  int kind = 0;
+  const auto frame = [&] {
+    Layer(&scene, Ortho(), 920.0f, 1.0f, 4);
+    Layer(&scene, Ortho(), 500.0f, 0.1f, 4);
+    if (kind == 1)
+    {
+      Layer(&scene, Ortho(), 350.0f, 0.003f, 4);
+      Layer(&scene, Ortho(), 425.0f, 0.002f, 4);
+    }
+    for (int i = 0; kind == 2 && i < 80; ++i)
+    {
+      scene.AddDraw(Ortho(), scene.WantsMeasure(), 320.0f, 320.0f, {0.4f, 0.4f, 0.6f, 0.5f});
+    }
+    if (kind == 3)
+      Layer(&scene, Ortho(), 10.0f, 1.0f, 4);
+  };
+  const auto ground = [&] {
+    return Shift(scene.Place(Ortho(), 1.0f, 0.0f, 0.0f), OrthoZ(Ortho(), 500.0f, 1.0f, 0.0f), 1.0f);
+  };
+  Look(&scene, frame);
+  EXPECT_NEAR(ground(), 0.0f, 1.0e-3f);
+  for (kind = 0; kind < 3; ++kind)
+  {
+    for (int i = 0; i < 30; ++i)
+    {
+      Look(&scene, frame);
+      ASSERT_NEAR(ground(), 0.0f, 1.0e-3f) << kind;
+    }
+  }
+  // A flash over the whole picture for a quarter of a second.
+  kind = 3;
+  for (int i = 0; i < 4; ++i)
+    Look(&scene, frame);
+  EXPECT_NEAR(ground(), 0.0f, 1.0e-3f);
+}
+
+TEST(VRSceneDepth, ABigForegroundIsAtTheScreen)
+{
+  // Nothing that covers much of the picture comes out of it: its edges would be cut off.
+  SceneDepth scene;
+  Look(&scene, [&] {
+    SideScroller(&scene);
+    Layer(&scene, Ortho(), 300.0f, 0.1f, 4);
+  });
+  const SceneDepthParams p = scene.Place(Ortho(), 1.0f, 0.0f, 0.0f);
+  EXPECT_NEAR(Shift(p, OrthoZ(Ortho(), 300.0f, 1.0f, 0.0f), 1.0f), 0.0f, 1.0e-3f);
+}
+
+TEST(VRSceneDepth, AMapSeenFromAfarIsLeftAlone)
+{
+  // New Super Mario Bros. Wii's world map: 16 degrees.
+  SceneDepth scene;
+  Look(&scene, [&] { Layer(&scene, Lens(0.14054f), 2000.0f, 0.1f, 60); });
+  EXPECT_FALSE(scene.IsActive());
 }
 
 TEST(VRSceneDepth, LongLensAndItsBackdrop)
@@ -157,9 +222,9 @@ TEST(VRSceneDepth, LongLensAndItsBackdrop)
   Look(&scene, frame);
   ASSERT_TRUE(scene.IsActive());
   // The backdrop comes first, and lies behind everything in the level.
-  scene.AddDraw(backdrop, false, 0.0f, 0.0f, 0.0f);
+  scene.AddDraw(backdrop, false, 0.0f, 0.0f, {});
   const SceneDepthParams b = scene.Place(backdrop, 1.0f, 0.0f, 0.0f);
-  scene.AddDraw(level, false, 0.0f, 0.0f, 0.0f);
+  scene.AddDraw(level, false, 0.0f, 0.0f, {});
   const SceneDepthParams l = scene.Place(level, 1.0f, 0.0f, 0.0f);
   EXPECT_NEAR(Shift(l, 0.0f, 836.0f), 0.0f, 1.0e-3f);
   EXPECT_GT(Shift(l, 0.0f, 845.0f), 0.2f);

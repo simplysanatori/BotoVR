@@ -2796,7 +2796,7 @@ void VertexManagerBase::UpdateSceneDepth(GeometryShaderManager& geometry_shader_
   bool measured = false;
   float near_depth = 0.0f;
   float far_depth = 0.0f;
-  float area = 0.0f;
+  VR::Layers::SceneRect rect;
   const NativeVertexFormat* const format = VertexLoaderManager::GetCurrentVertexFormat();
   if (format && !draw.effect && draw.depth_test && m_scene_depth.WantsMeasure())
   {
@@ -2810,15 +2810,15 @@ void VertexManagerBase::UpdateSceneDepth(GeometryShaderManager& geometry_shader_
     if (extent && range.valid)
     {
       const auto [left, top, right, bottom] = extent->rect;
-      const float width = std::min(right, float(EFB_WIDTH)) - std::max(left, 0.0f);
-      const float height = std::min(bottom, float(EFB_HEIGHT)) - std::max(top, 0.0f);
+      rect = {std::max(left, 0.0f) / EFB_WIDTH, std::max(top, 0.0f) / EFB_HEIGHT,
+              std::min(right, float(EFB_WIDTH)) / EFB_WIDTH,
+              std::min(bottom, float(EFB_HEIGHT)) / EFB_HEIGHT};
       near_depth = range.min;
       far_depth = range.max;
-      area = std::max(width, 0.0f) * std::max(height, 0.0f) / float(EFB_WIDTH * EFB_HEIGHT);
-      measured = area > 0.0f;
+      measured = true;
     }
   }
-  m_scene_depth.AddDraw(draw, measured, near_depth, far_depth, area);
+  m_scene_depth.AddDraw(draw, measured, near_depth, far_depth, rect);
   if (!m_scene_depth.IsActive())
     return;
 

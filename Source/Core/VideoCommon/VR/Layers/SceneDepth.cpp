@@ -4,6 +4,7 @@
 #include "VideoCommon/VR/Layers/SceneDepth.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -15,17 +16,21 @@ namespace
 // else (a fade, a loading screen).
 constexpr u32 MIN_DRAWS = 6;
 constexpr u32 LOOKS_TO_LEAVE = 5;
-// The action is a quarter of the way into the layers from the front, each counted once: a level may
-// have many more pieces behind it than in it, and a speech bubble is drawn letter by letter.
-constexpr std::size_t LAYERS = 64;
-constexpr std::size_t ACTION_LAYER = 4;
-// And no deeper than this part of the pieces of a size a character or a platform has.
-constexpr float ACTION_PIECE = 0.35f;
-constexpr float PIECE_MIN_AREA = 0.002f;
-constexpr float PIECE_MAX_AREA = 0.45f;
+// The action is where the nearest pieces cover this much of the picture together: the ground does,
+// a character, a sign or a speech bubble doesn't, so they can come and go.
+constexpr float ACTION_COVER = 0.15f;
+constexpr std::size_t COVER_COLUMNS = 16;
+constexpr std::size_t COVER_ROWS = 12;
+// It is somewhere else once it has been for so many looks (half a second), and by more than this
+// part of the scene.
+constexpr u32 LOOKS_TO_MOVE = 8;
+constexpr float SAME_PLACE = 0.02f;
 constexpr float EASE_SECONDS = 0.7f;
 // Half the vertical field of view of a normal lens (40 degrees), as a tangent.
 constexpr float NORMAL_LENS = 0.36397f;
+// A 2D game's lens is under 5 degrees (Return to Dream Land's is 0.8). A map seen from afar (New
+// Super Mario Bros. Wii's: 16 degrees) or a scope has a perspective of its own.
+constexpr float LONG_LENS = 0.04366f;
 // The Layer Separation that stands where that lens does: twice as much is twice as near.
 constexpr float NORMAL_SEPARATION = 3.0f;
 // The shift the scene's far end may have at most.
@@ -71,7 +76,7 @@ bool SceneDepth::WantsMeasure() const
 }
 
 void SceneDepth::AddDraw(const SceneDraw& draw, bool measured, float near_depth, float far_depth,
-                         float area)
+                         const SceneRect& rect)
 {
   ++m_draw;
   if (draw.effect || !draw.depth_test || draw.projection.raw[2] == 0.0f)
@@ -99,10 +104,13 @@ void SceneDepth::AddDraw(const SceneDraw& draw, bool measured, float near_depth,
   }
   group->projection = draw.projection;
   ++group->draws;
-  if (!measured || !std::isfinite(near_depth) || !std::isfinite(far_depth) || !(area > 0.0f))
+  if (!measured || !std::isfinite(near_depth) || !std::isfinite(far_depth) ||
+      !(rect.right > rect.left) || !(rect.bottom > rect.top))
+  {
     return;
+  }
   group->nearest = group->samples.empty() ? near_depth : std::min(group->nearest, near_depth);
-  group->samples.push_back({0.5f * (near_depth + far_depth), area});
+  group->samples.push_back({0.5f * (near_depth + far_depth), rect});
 }
 
 void SceneDepth::EndFrame(float seconds, float separation)
@@ -120,23 +128,52 @@ void SceneDepth::EndFrame(float seconds, float separation)
     Look(std::exchange(m_seconds, 0.0f), separation);
 }
 
+float SceneDepth::FindAction(std::vector<Sample>* samples)
+{
+  std::ranges::sort(*samples, {}, &Sample::depth);
+  // How much of each cell of the picture is covered so far: what overlaps counts once.
+  std::array<float, COVER_COLUMNS * COVER_ROWS> cells{};
+  float covered = 0.0f;
+  for (const auto& [depth, rect] : *samples)
+  {
+    const float left = std::clamp(rect.left, 0.0f, 1.0f) * COVER_COLUMNS;
+    const float right = std::clamp(rect.right, 0.0f, 1.0f) * COVER_COLUMNS;
+    const float top = std::clamp(rect.top, 0.0f, 1.0f) * COVER_ROWS;
+    const float bottom = std::clamp(rect.bottom, 0.0f, 1.0f) * COVER_ROWS;
+    for (auto y = static_cast<std::size_t>(top); y < COVER_ROWS && y < bottom; ++y)
+    {
+      const float height = std::min(bottom, y + 1.0f) - std::max(top, y + 0.0f);
+      for (auto x = static_cast<std::size_t>(left); x < COVER_COLUMNS && x < right; ++x)
+      {
+        const float width = std::min(right, x + 1.0f) - std::max(left, x + 0.0f);
+        float& cell = cells[y * COVER_COLUMNS + x];
+        const float cover = std::max(cell, width * height);
+        covered += cover - cell;
+        cell = cover;
+      }
+    }
+    if (covered >= ACTION_COVER * cells.size())
+      return depth;
+  }
+  return samples->back().depth;
+}
+
 void SceneDepth::Look(float seconds, float separation)
 {
   const std::size_t count = std::exchange(m_group_count, 0);
 
-  const Group* main = nullptr;
+  Group* main = nullptr;
   for (std::size_t i = 0; i < count; ++i)
   {
     if (m_groups[i].draws >= MIN_DRAWS * TURNS && (!main || m_groups[i].draws > main->draws))
       main = &m_groups[i];
   }
-  // Half the normal lens: a game with a real camera keeps its own depth, however many pieces its
+  // A game with a real camera keeps its own depth, however many pieces its
   // HUD has. A few draws through such a camera are a 2D game's backdrop.
-  bool flat = main && main->projection.HalfTangent() < 0.5f * NORMAL_LENS;
+  bool flat = main && main->projection.HalfTangent() < LONG_LENS;
   for (std::size_t i = 0; flat && i < count; ++i)
   {
-    flat = m_groups[i].projection.HalfTangent() < 0.5f * NORMAL_LENS ||
-           m_groups[i].draws * 4 < main->draws;
+    flat = m_groups[i].projection.HalfTangent() < LONG_LENS || m_groups[i].draws * 4 < main->draws;
   }
   if (!flat || main->samples.empty())
   {
@@ -146,31 +183,26 @@ void SceneDepth::Look(float seconds, float separation)
   }
 
   std::vector<std::pair<float, float>> all;
-  std::vector<std::pair<float, float>> pieces;
-  float nearest_draw = main->samples.front().depth;
   for (const Sample& sample : main->samples)
   {
-    nearest_draw = std::min(nearest_draw, sample.depth);
-    all.emplace_back(sample.depth, std::sqrt(sample.weight));
-    if (sample.weight >= PIECE_MIN_AREA && sample.weight < PIECE_MAX_AREA)
-      pieces.push_back(all.back());
+    const SceneRect& rect = sample.rect;
+    all.emplace_back(sample.depth, std::sqrt((rect.right - rect.left) * (rect.bottom - rect.top)));
   }
   const float end = WeightedQuantile(&all, 0.98f);
+  float middle = std::min(FindAction(&main->samples), end);
 
-  std::vector<Sample> layers(LAYERS);
-  for (const Sample& sample : main->samples)
+  // A fade over the picture, or a look that missed the ground, doesn't move the screen.
+  if (m_active && main->projection.IsSameCamera(m_main) &&
+      std::fabs(middle - m_target) > SAME_PLACE * (end - main->samples.front().depth) &&
+      ++m_looks_moved < LOOKS_TO_MOVE)
   {
-    const float place =
-        end > nearest_draw ? (sample.depth - nearest_draw) / (end - nearest_draw) : 0.0f;
-    Sample& layer = layers[static_cast<std::size_t>(std::clamp(place, 0.0f, 1.0f) * (LAYERS - 1))];
-    layer.depth += sample.depth * sample.weight;
-    layer.weight += sample.weight;
+    middle = m_target;
   }
-  std::erase_if(layers, [](const Sample& layer) { return layer.weight <= 0.0f; });
-  const Sample& action = layers[layers.size() / ACTION_LAYER];
-  float middle = std::min(action.depth / action.weight, end);
-  if (!pieces.empty())
-    middle = std::min(middle, WeightedQuantile(&pieces, ACTION_PIECE));
+  else
+  {
+    m_target = middle;
+    m_looks_moved = 0;
+  }
 
   // Half the picture's height at the action, and how far away a normal lens shows that much.
   const float half_height = main->projection.perspective ?
