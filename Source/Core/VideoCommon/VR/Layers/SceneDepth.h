@@ -84,6 +84,8 @@ public:
   static constexpr u32 TURNS = 4;
 
   void Reset();
+  // Something else may be on the picture from here on (a state was loaded): no easing into it.
+  void Restart();
 
   // Whether the next draw is one to measure: all of them would cost too much, so they take turns.
   bool WantsMeasure() const;
@@ -131,6 +133,8 @@ private:
   // Where the action was last seen to be, and for how many looks it has been somewhere else.
   float m_target = 0.0f;
   u32 m_looks_moved = 0;
+  // Looks at this scene so far, up to LOOKS_TO_SETTLE.
+  u32 m_looks = 0;
   // The depth of the action and the far end of the scene, and the camera's distance, all eased.
   float m_action = 0.0f;
   float m_far = 0.0f;

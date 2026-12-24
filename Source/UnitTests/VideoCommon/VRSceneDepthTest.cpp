@@ -186,6 +186,37 @@ TEST(VRSceneDepth, SmallThingsAndFlashesDoNotMoveTheScreen)
   EXPECT_NEAR(ground(), 0.0f, 1.0e-3f);
 }
 
+TEST(VRSceneDepth, ANewSceneSettlesAtOnce)
+{
+  // The first look misses the ground.
+  SceneDepth scene;
+  const auto rest = [&] {
+    Layer(&scene, Ortho(), 920.0f, 1.0f, 4);
+    Layer(&scene, Ortho(), 830.0f, 0.1f, 24);
+  };
+  const auto shift = [&](float depth) {
+    return Shift(scene.Place(Ortho(), 1.0f, 0.0f, 0.0f), OrthoZ(Ortho(), depth, 1.0f, 0.0f), 1.0f);
+  };
+  Look(&scene, rest);
+  EXPECT_NEAR(shift(830.0f), 0.0f, 1.0e-3f);
+  const auto level = [&] {
+    rest();
+    Layer(&scene, Ortho(), 500.0f, 0.1f, 4);
+  };
+  Look(&scene, level);
+  EXPECT_NEAR(shift(500.0f), 0.0f, 1.0e-3f);
+
+  // A loaded state: the ground is elsewhere.
+  for (int i = 0; i < 10; ++i)
+    Look(&scene, level);
+  scene.Restart();
+  Look(&scene, [&] {
+    rest();
+    Layer(&scene, Ortho(), 600.0f, 0.1f, 4);
+  });
+  EXPECT_NEAR(shift(600.0f), 0.0f, 1.0e-3f);
+}
+
 TEST(VRSceneDepth, ABigForegroundIsAtTheScreen)
 {
   // Nothing that covers much of the picture comes out of it: its edges would be cut off.

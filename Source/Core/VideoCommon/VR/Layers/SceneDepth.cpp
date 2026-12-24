@@ -25,6 +25,8 @@ constexpr std::size_t COVER_ROWS = 12;
 // part of the scene.
 constexpr u32 LOOKS_TO_MOVE = 8;
 constexpr float SAME_PLACE = 0.02f;
+// A new scene is taken as it is for so many looks: the first may have seen a part of a frame.
+constexpr u32 LOOKS_TO_SETTLE = 3;
 constexpr float EASE_SECONDS = 0.7f;
 // Half the vertical field of view of a normal lens (40 degrees), as a tangent.
 constexpr float NORMAL_LENS = 0.36397f;
@@ -68,6 +70,13 @@ bool SceneProjection::IsSameCamera(const SceneProjection& other) const
 void SceneDepth::Reset()
 {
   *this = {};
+}
+
+void SceneDepth::Restart()
+{
+  m_group_count = 0;
+  m_draw = 0;
+  m_looks = 0;
 }
 
 bool SceneDepth::WantsMeasure() const
@@ -168,8 +177,8 @@ void SceneDepth::Look(float seconds, float separation)
     if (m_groups[i].draws >= MIN_DRAWS * TURNS && (!main || m_groups[i].draws > main->draws))
       main = &m_groups[i];
   }
-  // A game with a real camera keeps its own depth, however many pieces its
-  // HUD has. A few draws through such a camera are a 2D game's backdrop.
+  // A game with a real camera keeps its own depth, however many pieces its HUD has. A few draws
+  // through such a camera are a 2D game's backdrop.
   bool flat = main && main->projection.HalfTangent() < LONG_LENS;
   for (std::size_t i = 0; flat && i < count; ++i)
   {
@@ -178,7 +187,10 @@ void SceneDepth::Look(float seconds, float separation)
   if (!flat || main->samples.empty())
   {
     if (!flat && ++m_looks_other >= LOOKS_TO_LEAVE)
+    {
       m_active = false;
+      m_looks = 0;
+    }
     return;
   }
 
@@ -191,9 +203,12 @@ void SceneDepth::Look(float seconds, float separation)
   const float end = WeightedQuantile(&all, 0.98f);
   float middle = std::min(FindAction(&main->samples), end);
 
+  if (!main->projection.IsSameCamera(m_main))
+    m_looks = 0;
+  const bool settled = m_looks >= LOOKS_TO_SETTLE;
+  m_looks += settled ? 0 : 1;
   // A fade over the picture, or a look that missed the ground, doesn't move the screen.
-  if (m_active && main->projection.IsSameCamera(m_main) &&
-      std::fabs(middle - m_target) > SAME_PLACE * (end - main->samples.front().depth) &&
+  if (settled && std::fabs(middle - m_target) > SAME_PLACE * (end - main->samples.front().depth) &&
       ++m_looks_moved < LOOKS_TO_MOVE)
   {
     middle = m_target;
@@ -212,8 +227,7 @@ void SceneDepth::Look(float seconds, float separation)
       std::max({half_height / NORMAL_LENS, (end - middle) * (1.0f - MAX_FAR) / MAX_FAR, 1.0e-3f});
   const float distance = fitting * NORMAL_SEPARATION / separation;
 
-  const bool same = m_active && main->projection.IsSameCamera(m_main) &&
-                    std::fabs(middle - m_action) < 2.0f * distance;
+  const bool same = settled && std::fabs(middle - m_action) < 2.0f * distance;
   const float ease = same ? 1.0f - std::exp(-std::max(seconds, 0.0f) / EASE_SECONDS) : 1.0f;
   m_action += (middle - m_action) * ease;
   m_far += (end - m_far) * ease;

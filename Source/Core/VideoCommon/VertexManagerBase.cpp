@@ -2422,6 +2422,9 @@ void VertexManagerBase::DoState(PointerWrap& p)
   {
     // Flush old vertex data before loading state.
     Flush();
+#ifdef ENABLE_VR
+    m_scene_depth.Restart();
+#endif
   }
 
   p.Do(m_zslope);
