@@ -54,7 +54,7 @@ Build the normal Frame targets into a fresh staging directory, then package it w
 leaking into the release, while the normal CMake build and ccache remain incremental:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 STAGE_DIR="$(mktemp -d "$PWD/state/stage-release-$VERSION.XXXXXX")"
 BOTOVR_RELEASE_BUILD=ON INSTALL_PREFIX=/home/steamos/botovr STAGE_DIR="$STAGE_DIR" \
   ./scripts/compile-cross-sdk.sh

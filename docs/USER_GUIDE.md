@@ -4,7 +4,7 @@ The short version is in the [README](../README.md). This guide has the rest: ins
 
 ## Status and known issues
 
-0.1.0 is a beta. The changes are listed in [CHANGELOG.md](CHANGELOG.md).
+The changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Known issues:
 
@@ -14,7 +14,7 @@ Known issues:
 ## Requirements
 
 - A Steam Frame with about 250 MB free, plus your games
-- Your own GameCube and Wii games, dumped from your own discs
+- Your own GameCube, Wii and N64 games, dumped from your own discs and cartridges
 
 Developer Mode is not needed.
 
@@ -88,9 +88,18 @@ Remove the **Boto VR** entry from your Steam library by hand.
 2. In the settings, under **VR**: **Immersive Mode** off is Stereoscopic 3D, on is Immersive. **Flat** at the top plays in the window.
 3. Double-click a game.
 
+### N64 games
+
+They are in the same folders and the same list (`.z64`, `.n64`, `.v64`). The N64 part is mupen64plus with RT64, and needs the Vulkan backend. It isn't in the Windows version yet.
+
+- The controls are the GameCube controller's, and the right stick is the C buttons.
+- Cheats are GameShark codes. A mod is downloaded from its author's page and put into the game as it starts: your file stays as it is.
+- A mod has its own save file. A save state only loads in the version of the game it was made in, with or without the mod.
+- **Layer Separation** does nothing in N64 games.
+
 ### Covers
 
-The covers, and the banners of games without one, come from libretro-thumbnails on GitHub. Nothing is downloaded until you say so: when you add a directory under **Paths**, or a refresh finds a new game, and the games lack covers or banners, a question offers **Download Thumbnails?** (**Download** or **Not Now**). It is not asked during a game. **Download Thumbnails** in a game's menu on the Games tab does the same at any time. To fetch them for every game in the list by itself, turn on **Download Game Covers** under **Interface** in the settings. A cover you put beside a game (`Game.cover.png` or `cover.png`) and covers already downloaded are used either way.
+The covers, and the banners of games without one, come from libretro-thumbnails on GitHub. Nothing is downloaded until you say so: when you add a directory under **Paths**, or a refresh finds a new game, and the games lack covers or banners, a question offers **Download Thumbnails?** (**Download** or **Not Now**). It is not asked during a game. **Download Thumbnails** in a game's menu on the Games tab does the same at any time. To fetch them for every game in the list by itself, turn on **Download Game Covers** under **Interface** in the settings. With your own SteamGridDB key (**Online** tab of the VR menu's settings, or **VR** in the window's settings), games that libretro-thumbnails doesn't have are looked up on SteamGridDB: press **Download Thumbnails** under the key. A cover you put beside a game (`Game.cover.png` or `cover.png`) and covers already downloaded are used either way.
 
 ### Covers and Banners
 

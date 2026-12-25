@@ -6,7 +6,7 @@ Meta Quest (2, 3, 3S, Pro) first, then the VIVE XR Elite. One APK for both: the 
 ## Where it is
 
 - The APK builds on my desktop and in CI (`.github/workflows/android.yml`, unsigned).
-- Nothing has run on a headset yet. Everything below "needs a headset" is untested.
+- Everything below "needs a headset" is untested by me.
 - Package `io.github.simplysanatori.botovr` (`.debug` on a debug build), name Boto VR, the boto
   tile as its icon. Azahar VR uses `org.azaharvr.quest` for both headsets; I kept mine apart.
 

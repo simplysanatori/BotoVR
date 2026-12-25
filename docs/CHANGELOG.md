@@ -1,5 +1,34 @@
 # Release notes
 
+## Boto VR 0.2.0
+
+**New**
+
+- N64 games in Flat, in 3D on the virtual screen and in Immersive, with save states, Fast Forward, RetroAchievements, covers and GameShark codes. Not in the Windows version yet
+- Free camera mod for Super Mario 64, in the game's Mods list
+- **Layer Separation**: 3D for 2D games such as Kirby's Epic Yarn and New Super Mario Bros. Wii
+- **Online** tab: RetroAchievements, covers from SteamGridDB, and GameCube and Wii downloads from your own RomM server
+- Achievement pop-ups in the headset, with unlock sounds
+- Mario Kart Wii: first-person cockpit, hand steering and wide culling
+- First-person view in Super Monkey Ball 1 and 2 and Sonic Adventure DX
+- Gamepads in VR, with the same layout as the VR controllers
+- **Screen While Zoomed**: shows scopes and zooms on a screen in Immersive
+
+**Improved**
+
+- With VR chosen and no game running, Boto VR's window is on a panel in VR
+- Switch to VR and Switch to Flat work in any order, also with the menu open
+- When VR can't start, the game runs in Flat and says why
+- VR profiles for more games, five of them from DolphinVR Redux
+- Dolphin's changes up to December 21, 2026. Save states from 0.1.0 don't load, so save in the game first
+
+**Fixed**
+
+- Steam Frame: switching from Flat to VR no longer crashes
+- **Camera Anchor** and first-person patches move the camera
+- Videos and pictures missing in Immersive in some games
+- Frame Generation works with the new Lossless Scaling version
+
 ## Boto VR 0.1.0 (pre-release)
 
 A pre-release for testing: GC and Wii games in VR. Not checked in a headset yet: Foveated Rendering following your eyes, Split GPU Work, the Quest/XR Elite APK and PC VR. Please report what you find.

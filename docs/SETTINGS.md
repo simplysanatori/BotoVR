@@ -122,6 +122,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 |---|---|
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size. **Off** at 0: plain 2D, the same picture in both eyes, with **Convergence**, **HUD Depth** and **Window Parallax** greyed out |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings more of the world out of it |
+| **Layer Separation** | Stereoscopic 3D: how far apart the layers of a 2D game are, such as Kirby's Epic Yarn. 0 turns it off. Not for N64 games |
 | **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
 | **Window Parallax** | Stereoscopic 3D: moving your head sideways slides near things against far ones, like looking through a window. Off by default |
 | **Internal Resolution** | How sharp the game is drawn |
@@ -170,6 +171,7 @@ All are off by default. In the window they are under **Advanced**.
 | **3D Depth** | How deep the world looks. 100% is natural |
 | **Lean Back**, **Camera Forward**, **Camera Height** | Where the camera is |
 | **Head Tracking** | **Turn and Move** (6DoF), **Turn Only** (3DoF) or **Off** |
+| **Screen While Zoomed** | Shows the game on a screen while it zooms in, as through a scope |
 | **HUD Layer Separation** | Spreads the layers of the HUD apart in depth |
 | **Remove Cinematic Bars** | The black bars at the top and bottom |
 | **dolphinXR Rendering Fixes** | For games drawn upside down, with far depth, a moved scene or picture copies. On for Red Steel 2 |
@@ -177,6 +179,22 @@ All are off by default. In the window they are under **Advanced**.
 | **dolphinXR Wii Remote Motion** | MotionPlus, tilt and pointer from the VR controllers, as in dolphinXR. **Wii Remote Pitch** tilts it |
 | **Screen Copies Follow Each Eye** | Effects such as Metroid Prime's charged shots line up in each eye |
 | **Skip Background Fill** | Leaves out flat full-screen fills behind the scene |
+
+### Online
+
+| Setting | What it does |
+|---|---|
+| **Achievements** | Earns achievements in games with your RetroAchievements account |
+| **Account** | Signs in or out |
+| **Hardcore Mode** | No save states, cheats, VR patches or switching between VR and Flat. From the next game |
+| **Pop-Ups**, **Pop-Up Position** | The pop-up when you unlock an achievement, and where it shows |
+| **Unlock Sound** | One for GameCube, one for Wii |
+| **Progress** | A bar when you get closer to an achievement |
+| **Challenges** | A challenge's badge for a few seconds when it starts |
+| **Leaderboard Attempts** | Your time or score during an attempt |
+| **SteamGridDB Key** | Your own key, from SteamGridDB's API page, for covers |
+| **Download Thumbnails** | Covers and banners for all games that lack one |
+| **Server**, **Games** | Under **RomM**: your own RomM server, and its GameCube and Wii games to download |
 
 ## Only in the window
 

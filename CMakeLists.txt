@@ -89,7 +89,7 @@ dolphin_check_std_version("LLVM_libc++" _LIBCPP_VERSION ${libc++_min_version})
 set(DISTRIBUTOR "BotoVR" CACHE STRING "Name of the distributor.")
 
 # Of Boto VR itself, as in docs/CHANGELOG.md.
-set(BOTOVR_VERSION "0.1.0")
+set(BOTOVR_VERSION "0.2.0")
 option(BOTOVR_RELEASE_BUILD "A build to publish: its problem reports are \"production\"" OFF)
 
 set(DOLPHIN_DEFAULT_UPDATE_TRACK "" CACHE STRING "Name of the default update track. If empty, disables auto-update.")
