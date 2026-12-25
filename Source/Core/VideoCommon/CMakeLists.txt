@@ -426,7 +426,9 @@ if(ENABLE_VR)
     VR/Perf/VRPerf.h
   )
   # stb_truetype is vendored unchanged.
-  set_source_files_properties(VR/FrameUI/stb_truetype.cpp PROPERTIES COMPILE_OPTIONS "-w")
+  # MSVC keeps a warning that is raised by its number (the top CMakeLists.txt) also with /w.
+  set_source_files_properties(VR/FrameUI/stb_truetype.cpp PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w;/wd5262,-w>")
   # Expose the OpenXR headers to all targets that depend on videocommon.
   target_include_directories(videocommon PUBLIC "${CMAKE_SOURCE_DIR}/Externals/OpenXR/include")
 endif()

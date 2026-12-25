@@ -15,7 +15,20 @@
 #include <vector>
 
 #ifdef _WIN32
-#define EXPORT extern "C" __declspec(dllexport)
+// boto_n64.h declares them without dllexport, and MSVC takes no other linkage after that.
+#define EXPORT extern "C"
+#pragma comment(linker, "/EXPORT:fake_n64_control")
+#pragma comment(linker, "/EXPORT:boto_n64_api")
+#pragma comment(linker, "/EXPORT:boto_n64_open")
+#pragma comment(linker, "/EXPORT:boto_n64_run_frame")
+#pragma comment(linker, "/EXPORT:boto_n64_save_state")
+#pragma comment(linker, "/EXPORT:boto_n64_load_state")
+#pragma comment(linker, "/EXPORT:boto_n64_memory")
+#pragma comment(linker, "/EXPORT:boto_n64_reset")
+#pragma comment(linker, "/EXPORT:boto_n64_set_cheats")
+#pragma comment(linker, "/EXPORT:boto_n64_error")
+#pragma comment(linker, "/EXPORT:boto_n64_frame_rate")
+#pragma comment(linker, "/EXPORT:boto_n64_close")
 #else
 #define EXPORT extern "C" __attribute__((visibility("default")))
 #endif
