@@ -447,6 +447,32 @@ TEST(N64ObjectCulling, IsFoundWhereTheGameHasIt)
   EXPECT_TRUE(N64::FindObjectCulling("NSME", memory).empty());
 }
 
+// Arguably Better Edition and its widescreen version differ in one address.
+TEST(N64ObjectCulling, IsFoundInOptimizedMods)
+{
+  std::vector<u8> memory(0x400000);
+  std::array<u32, 9> words{0x848E0002, 0x3C188030, 0x31CF0010, 0x11E00003, 0x00000000,
+                           0x03E00008, 0x00001025, 0x8F182B88, 0x3C013F00};
+  for (const u32 load : {0x8F182B88u, 0x8F182C68u})
+  {
+    words[7] = load;
+    std::memcpy(memory.data() + 0x2715C4, words.data(), sizeof(words));
+    const std::vector<BotoN64Code> code = N64::FindObjectCulling("NSME", memory);
+    ASSERT_EQ(code.size(), 4u);
+    EXPECT_EQ(code[0].address, 0x812715E0u);
+    EXPECT_EQ(code[0].value, 0x03E0u);
+    EXPECT_EQ(code[1].value, 0x0008u);
+    EXPECT_EQ(code[2].address, 0x812715E4u);
+    EXPECT_EQ(code[2].value, 0x2402u);
+    EXPECT_EQ(code[3].value, 0x0001u);
+  }
+  constexpr std::array<u32, 2> yes{0x03E00008, 0x24020001};
+  std::memcpy(memory.data() + 0x2715E0, yes.data(), sizeof(yes));
+  EXPECT_EQ(N64::FindObjectCulling("NSME", memory).size(), 4u);
+  memory[0x2715E3] ^= 1;
+  EXPECT_TRUE(N64::FindObjectCulling("NSME", memory).empty());
+}
+
 TEST_F(N64Game, DrawsAllObjectsInImmersiveOnly)
 {
   Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
