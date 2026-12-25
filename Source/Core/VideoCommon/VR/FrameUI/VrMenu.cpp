@@ -599,7 +599,8 @@ void AddRomM(Builder* builder, const MenuState& state, float y)
   {
     w->value = romm.signed_in ? "Browse" : "Sign In";
     w->disabled = romm.server.empty();
-    w->tooltip = romm.server.empty() ? "Add a server first." : "Your server's GameCube and Wii games.";
+    w->tooltip = romm.server.empty() ? "Add a server first." : ROMM_CONSOLES.size() > 2 ? "Your server's GameCube, Wii and N64 games." :
+                                                            "Your server's GameCube and Wii games.";
   }
 }
 
@@ -1818,15 +1819,16 @@ void AddRomMPage(Builder* builder, const MenuState& state)
   }
 
   MenuWidget& console = builder->Add(Kind::Segmented, MenuItem::RomMConsole);
-  console.rect = {left, TOP, left + 240.0f, TOP + 48.0f};
+  console.rect = {left, TOP, left + 110.0f * static_cast<float>(ROMM_CONSOLES.size()), TOP + 48.0f};
   console.control = console.rect;
-  console.options = {"GameCube", "Wii"};
-  console.selected = romm.wii ? 1 : 0;
+  for (const RomMConsoleInfo& info : ROMM_CONSOLES)
+    console.options.emplace_back(info.name);
+  console.selected = romm.console;
   MenuWidget& out = builder->Add(Kind::Button, MenuItem::RomMSignOut);
   out.rect = {RIGHT - 120.0f, TOP, RIGHT, TOP + 48.0f};
   out.label = "Sign Out";
   MenuWidget& search = builder->Add(Kind::Button, MenuItem::RomMSearch);
-  search.rect = {left + 252.0f, TOP, out.rect.x0 - 12.0f, TOP + 48.0f};
+  search.rect = {console.rect.x1 + 12.0f, TOP, out.rect.x0 - 12.0f, TOP + 48.0f};
   search.label = romm.search.empty() ? "Search" : "Clear Search";
   if (!romm.search.empty())
     search.tooltip = fmt::format("Searched for \"{}\".", romm.search);
@@ -1869,7 +1871,7 @@ void AddRomMPage(Builder* builder, const MenuState& state)
     {
       w.icon = Icon::kInfo;
       w.disabled = true;
-      w.tooltip = "Not a disc image that Boto VR opens.";
+      w.tooltip = "Not a game file that Boto VR opens.";
     }
     else if (romm.is_downloading)
     {

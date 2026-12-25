@@ -1739,7 +1739,7 @@ void VrUi::RefreshMenuState()
   m_menu.online = GetOnlineView();
   // Allowed just now, on the page that shows the code.
   if (m_menu.page == MenuPage::RomM && !had_romm && m_menu.online.romm.signed_in)
-    BrowseRomM(false, 0, {});
+    BrowseRomM(0, 0, {});
   WatchUpdate();
   SetLiveSettings();
   QueueReadSettings(m_settings_serial);
@@ -1795,18 +1795,18 @@ void VrUi::FinishTextEntry()
     break;
   case TextPurpose::RomMSearch:
     m_menu.page = MenuPage::RomM;
-    BrowseRomM(m_menu.online.romm.wii, 0, std::move(text));
+    BrowseRomM(m_menu.online.romm.console, 0, std::move(text));
     break;
   case TextPurpose::None:
     break;
   }
 }
 
-void VrUi::BrowseRomM(bool wii, int page, std::string search)
+void VrUi::BrowseRomM(int console, int page, std::string search)
 {
-  QueueJob([wii, page, search = std::move(search)](Core::System&) {
+  QueueJob([console, page, search = std::move(search)](Core::System&) {
     if (const RomMHost* const romm = GetRomMHost())
-      romm->browse(wii, page, search);
+      romm->browse(console, page, search);
   });
   m_last_refresh_ns = 0;
 }
@@ -3133,7 +3133,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::RomMGames:
     m_menu.page = MenuPage::RomM;
     if (m_menu.online.romm.signed_in)
-      BrowseRomM(m_menu.online.romm.wii, 0, {});
+      BrowseRomM(m_menu.online.romm.console, 0, {});
     else if (!m_menu.online.romm.connecting)
       QueueJob([](Core::System&) { GetRomMHost()->sign_in(); });
     break;
@@ -3147,19 +3147,19 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     m_last_refresh_ns = 0;
     break;
   case MenuItem::RomMConsole:
-    if (option >= 0 && (option == 1) != m_menu.online.romm.wii)
-      BrowseRomM(option == 1, 0, m_menu.online.romm.search);
+    if (option >= 0 && option != m_menu.online.romm.console)
+      BrowseRomM(option, 0, m_menu.online.romm.search);
     break;
   case MenuItem::RomMSearch:
     // Pressed again, it is all of them.
     if (m_menu.online.romm.search.empty())
       StartTextEntry(TextPurpose::RomMSearch);
     else
-      BrowseRomM(m_menu.online.romm.wii, 0, {});
+      BrowseRomM(m_menu.online.romm.console, 0, {});
     break;
   case MenuItem::RomMPrevious:
   case MenuItem::RomMNext:
-    BrowseRomM(m_menu.online.romm.wii,
+    BrowseRomM(m_menu.online.romm.console,
                m_menu.online.romm.page + (widget.item == MenuItem::RomMNext ? 1 : -1),
                m_menu.online.romm.search);
     break;

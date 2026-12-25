@@ -194,7 +194,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Leaderboard Attempts** | Your time or score during an attempt |
 | **SteamGridDB Key** | Your own key, from SteamGridDB's API page, for covers |
 | **Download Thumbnails** | Covers and banners for all games that lack one |
-| **Server**, **Games** | Under **RomM**: your own RomM server, and its GameCube and Wii games to download |
+| **Server**, **Games** | Under **RomM**: your own RomM server, and its GameCube, Wii and N64 games to download |
 
 ## Only in the window
 

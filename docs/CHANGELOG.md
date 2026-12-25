@@ -7,7 +7,7 @@
 - N64 games in Flat, in 3D on the virtual screen and in Immersive, with save states, Fast Forward, RetroAchievements, covers and GameShark codes. Not in the Windows version yet
 - Free camera mod for Super Mario 64, in the game's Mods list
 - **Layer Separation**: 3D for 2D games such as Kirby's Epic Yarn and New Super Mario Bros. Wii
-- **Online** tab: RetroAchievements, covers from SteamGridDB, and GameCube and Wii downloads from your own RomM server
+- **Online** tab: RetroAchievements, covers from SteamGridDB, and GameCube, Wii and N64 downloads from your own RomM server
 - Achievement pop-ups in the headset, with unlock sounds
 - Mario Kart Wii: first-person cockpit, hand steering and wide culling
 - First-person view in Super Monkey Ball 1 and 2 and Sonic Adventure DX

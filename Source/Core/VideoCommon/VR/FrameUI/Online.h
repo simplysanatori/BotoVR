@@ -80,6 +80,19 @@ struct RomMGame
 
 constexpr int ROMM_PER_PAGE = 6;
 
+struct RomMConsoleInfo
+{
+  const char* name;
+  std::string_view slug;  // RomM's
+};
+constexpr auto ROMM_CONSOLES = std::to_array<RomMConsoleInfo>({
+    {"GameCube", "ngc"},
+    {"Wii", "wii"},
+#ifndef _WIN32  // which has no N64 library yet
+    {"N64", "n64"},
+#endif
+});
+
 struct RomMView
 {
   std::string server;  // its host's name; empty: none
@@ -90,7 +103,7 @@ struct RomMView
   std::string code_address;
 
   // The page of games.
-  bool wii = false;
+  int console = 0;  // in ROMM_CONSOLES
   std::string search;
   int page = 0;
   int total = 0;
@@ -111,7 +124,7 @@ struct RomMHost
   std::function<void(const std::string& address)> set_server;  // and signs in; empty: forgets it
   std::function<void()> sign_in;  // or stops waiting for it
   std::function<void()> sign_out;
-  std::function<void(bool wii, int page, const std::string& search)> browse;
+  std::function<void(int console, int page, const std::string& search)> browse;
   std::function<void(int index)> download;
   std::function<void()> cancel_download;
   std::function<RomMView()> get_view;  // any thread

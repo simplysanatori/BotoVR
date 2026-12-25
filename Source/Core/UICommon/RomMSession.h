@@ -1,7 +1,7 @@
 // Copyright 2026 Boto VR contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// The player's own RomM server in the headset's menu: signing in, its GameCube and Wii games, and
+// The player's own RomM server in the headset's menu: signing in, its GameCube, Wii and N64 games, and
 // downloading one of them into the games folder. The network is on two threads of its own.
 
 #pragma once

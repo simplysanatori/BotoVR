@@ -126,7 +126,7 @@ enum class MenuItem
   RomMGames,    // opens the page
   RomMSignIn,   // on it: or stops waiting
   RomMSignOut,
-  RomMConsole,  // GameCube, Wii
+  RomMConsole,  // GameCube, Wii, N64
   RomMSearch,
   RomMRow,      // the index is in the page's games
   RomMPrevious,

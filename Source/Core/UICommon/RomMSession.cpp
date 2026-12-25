@@ -61,7 +61,7 @@ struct BrowseJob
   };
   Kind kind = Kind::List;
   u32 serial = 0;  // an older one than the newest is skipped
-  bool wii = false;
+  int console = 0;  // in ROMM_CONSOLES
   int page = 0;
   std::string search;
 };
@@ -77,7 +77,7 @@ std::mutex s_mutex;
 Account s_account;
 RomMView s_view;
 std::vector<Api::Rom> s_roms;  // of the view's games
-std::array<std::optional<s64>, 2> s_platforms;  // GameCube, Wii
+std::array<std::optional<s64>, VR::UI::ROMM_CONSOLES.size()> s_platforms;
 bool s_platforms_read = false;
 s64 s_download_id = 0;
 
@@ -278,22 +278,22 @@ void List(const BrowseJob& job)
   {
     std::lock_guard lock(s_mutex);
     read = s_platforms_read;
-    platform = s_platforms[job.wii ? 1 : 0];
+    platform = s_platforms[job.console];
   }
   if (!read)
   {
     const auto platforms = client.value().ListPlatforms();
     if (!platforms)
       return fail(platforms.error().code);
-    std::array<std::optional<s64>, 2> found;
+    decltype(s_platforms) found;
     for (const Api::Platform& p : platforms.value())
     {
-      if (p.slug == "ngc")
-        found[0] = p.id;
-      else if (p.slug == "wii")
-        found[1] = p.id;
+      const auto console =
+          std::ranges::find(VR::UI::ROMM_CONSOLES, p.slug, &VR::UI::RomMConsoleInfo::slug);
+      if (console != VR::UI::ROMM_CONSOLES.end())
+        found[console - VR::UI::ROMM_CONSOLES.begin()] = p.id;
     }
-    platform = found[job.wii ? 1 : 0];
+    platform = found[job.console];
     std::lock_guard lock(s_mutex);
     if (job.serial != s_serial)
       return;
@@ -468,15 +468,16 @@ void SignOut()
   ForgetToken();
 }
 
-void Browse(bool wii, int page, const std::string& search)
+void Browse(int console, int page, const std::string& search)
 {
-  BrowseJob job{.wii = wii, .page = std::max(page, 0), .search = search};
+  console = std::clamp(console, 0, static_cast<int>(VR::UI::ROMM_CONSOLES.size()) - 1);
+  BrowseJob job{.console = console, .page = std::max(page, 0), .search = search};
   {
     std::lock_guard lock(s_mutex);
     if (!s_view.signed_in)
       return;
     job.serial = ++s_serial;
-    s_view.wii = wii;
+    s_view.console = console;
     s_view.page = job.page;
     s_view.search = search;
     s_view.loading = true;
@@ -528,7 +529,8 @@ RomMView GetView()
 bool IsPlayableFile(std::string_view file_name)
 {
   static constexpr auto EXTENSIONS = std::to_array<std::string_view>(
-      {".gcm", ".tgc", ".iso", ".ciso", ".gcz", ".wbfs", ".wia", ".rvz", ".wad", ".dol", ".elf"});
+      {".gcm", ".tgc", ".iso", ".ciso", ".gcz", ".wbfs", ".wia", ".rvz", ".wad", ".dol", ".elf",
+       ".z64", ".n64", ".v64"});
   const std::size_t dot = file_name.rfind('.');
   if (dot == std::string_view::npos)
     return false;

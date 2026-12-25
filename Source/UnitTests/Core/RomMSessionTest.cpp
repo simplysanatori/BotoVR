@@ -24,7 +24,7 @@ using VR::UI::RomMView;
 
 TEST(RomMSession, WhatCanBePlayed)
 {
-  for (const char* const name : {"a.rvz", "A (USA).ISO", "b.wbfs", "c.gcz", "d.wad"})
+  for (const char* const name : {"a.rvz", "A (USA).ISO", "b.wbfs", "c.gcz", "d.wad", "e.z64", "f.N64", "g.v64"})
     EXPECT_TRUE(RomM::IsPlayableFile(name)) << name;
   for (const char* const name : {"a.zip", "a.7z", "rvz", "", "folder", "a.rvz.part"})
     EXPECT_FALSE(RomM::IsPlayableFile(name)) << name;
@@ -83,7 +83,7 @@ TEST(RomMSession, EndToEnd)
   ASSERT_TRUE(wait([](const RomMView& v) { return v.signed_in; }));
   EXPECT_TRUE(host.get_view().code.empty());
 
-  host.browse(false, 0, "");
+  host.browse(0, 0, "");
   ASSERT_TRUE(wait(idle));
   RomMView view = host.get_view();
   EXPECT_EQ(view.failure, "");
@@ -91,7 +91,7 @@ TEST(RomMSession, EndToEnd)
   ASSERT_EQ(view.games.size(), 6u);
   EXPECT_EQ(view.games[0].name, "GC Game 00");
 
-  host.browse(false, 1, "");
+  host.browse(0, 1, "");
   ASSERT_TRUE(wait(idle));
   view = host.get_view();
   ASSERT_EQ(view.games.size(), 3u);
@@ -99,7 +99,7 @@ TEST(RomMSession, EndToEnd)
   host.download(2);
   EXPECT_FALSE(host.get_view().is_downloading);
 
-  host.browse(false, 0, "game 03");
+  host.browse(0, 0, "game 03");
   ASSERT_TRUE(wait(idle));
   ASSERT_EQ(host.get_view().games.size(), 1u);
 
@@ -118,7 +118,7 @@ TEST(RomMSession, EndToEnd)
   EXPECT_EQ(host.get_view().games[0].state, RomMGame::State::Present);
 
   // Stopped by the player.
-  host.browse(true, 0, "");
+  host.browse(1, 0, "");
   ASSERT_TRUE(wait(idle));
   ASSERT_EQ(host.get_view().games.size(), 1u);
   host.download(0);
@@ -126,6 +126,19 @@ TEST(RomMSession, EndToEnd)
   host.cancel_download();
   ASSERT_TRUE(wait(done));
   EXPECT_FALSE(File::Exists(games + "/Wii Game.wbfs"));
+
+  if (VR::UI::ROMM_CONSOLES.size() > 2)
+  {
+    host.browse(2, 0, "");
+    ASSERT_TRUE(wait(idle));
+    ASSERT_EQ(host.get_view().games.size(), 1u);
+    EXPECT_EQ(host.get_view().games[0].name, "N64 Game");
+    host.download(0);  // cut off half way
+    ASSERT_TRUE(wait(done));
+    host.download(0);
+    ASSERT_TRUE(wait(done));
+    EXPECT_TRUE(File::Exists(games + "/N64 Game.z64"));
+  }
 
   // Signed in after a restart; the file is the player's alone.
   RomM::Shutdown();
@@ -136,7 +149,7 @@ TEST(RomMSession, EndToEnd)
 
   // Taken back on the server.
   Common::HttpRequest().Get(std::string(server) + "/test/revoke");
-  host.browse(false, 0, "");
+  host.browse(0, 0, "");
   ASSERT_TRUE(wait(idle));
   EXPECT_FALSE(host.get_view().signed_in);
   EXPECT_EQ(host.get_view().failure, "Sign In Again");

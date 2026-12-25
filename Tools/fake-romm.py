@@ -16,7 +16,8 @@ TOKEN = "rmm_" + "ab" * 32
 BIG = bytes(range(256)) * 4096 * 4  # 4 MB
 GAMES = {1: [(10 + i, f"GC Game {i:02}", f"GC Game {i:02} (USA).rvz") for i in range(8)]
             + [(90, "Zipped Game", "Zipped Game.zip")],
-         2: [(50, "Wii Game", "Wii Game.wbfs")]}
+         2: [(50, "Wii Game", "Wii Game.wbfs")],
+         4: [(60, "N64 Game", "N64 Game.z64")]}
 state = {"polls": 0, "revoked": False, "cut": set(), "log": []}
 
 
@@ -78,7 +79,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, [
                 {"id": 1, "slug": "ngc", "fs_slug": "gc", "name": "Nintendo GameCube", "rom_count": 9},
                 {"id": 2, "slug": "wii", "fs_slug": "wii", "name": "Wii", "rom_count": 1},
-                {"id": 3, "slug": "snes", "fs_slug": "snes", "name": "SNES", "rom_count": 4}])
+                {"id": 3, "slug": "snes", "fs_slug": "snes", "name": "SNES", "rom_count": 4},
+                {"id": 4, "slug": "n64", "fs_slug": "n64", "name": "Nintendo 64", "rom_count": 1}])
         if url.path == "/api/roms":
             games = GAMES.get(int(query["platform_ids"][0]), [])
             word = query.get("search_term", [""])[0].lower()

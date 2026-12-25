@@ -176,7 +176,7 @@ private:
   // The page a name, a password or a key is typed on.
   void StartTextEntry(TextPurpose purpose);
   void FinishTextEntry();
-  void BrowseRomM(bool wii, int page, std::string search);
+  void BrowseRomM(int console, int page, std::string search);
   void LeaveTextEntry();
   // What the game shows now, whatever the config has.
   void SetLiveSettings();
