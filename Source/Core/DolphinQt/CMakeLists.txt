@@ -539,6 +539,7 @@ target_include_directories(dolphin-emu
 PRIVATE
   ${CMAKE_CURRENT_BINARY_DIR}
   ${Qt6Gui_PRIVATE_INCLUDE_DIRS}
+  ${CMAKE_SOURCE_DIR}/Externals/Vulkan-Headers/include  # MainWindow: N64Library.h
 )
 
 target_link_libraries(dolphin-emu
