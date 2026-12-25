@@ -231,8 +231,8 @@ void Run() {
         if (plays > 0 && device.IsOpen()) {
             std::lock_guard play_lock(s.play_mutex);
             for (int k = 0; k < plays; ++k) {
-                Voice* slot = std::find_if(s.voices.begin(), s.voices.end(),
-                                           [](const Voice& v) { return v.data == nullptr; });
+                auto slot = std::find_if(s.voices.begin(), s.voices.end(),
+                                         [](const Voice& v) { return v.data == nullptr; });
                 if (slot == s.voices.end()) {
                     slot = s.voices.begin(); // all busy: the oldest-looking one gives way
                 }

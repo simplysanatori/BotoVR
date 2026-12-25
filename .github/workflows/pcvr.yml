@@ -149,7 +149,7 @@ jobs:
             -DENABLE_ANALYTICS=OFF \
             -DUSE_DISCORD_PRESENCE=OFF \
             -DDISTRIBUTOR=BotoVR ${RELEASE_CMAKE:-}
-          cmake --build build --target dolphin-emu dolphin-tool tests
+          cmake --build build --target dolphin-emu dolphin-tool tests -- -k 0  # every error at once
       - name: Unit tests
         run: |
           build/Binaries/Tests/tests.exe \
