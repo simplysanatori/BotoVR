@@ -30,7 +30,7 @@ jobs:
       # RT64's shader compiler, for the N64 library: Microsoft's own release, the 1.8 line that the
       # desktop and Frame builds use.
       DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/linux_dxc_2024_07_31.x86_64.tar.gz
-      DXC_SHA256: 'TODO'   # TODO: the archive's sha256. The job fails until it is here.
+      DXC_SHA256: b58725ac191df0686994fb9d54d27ee8dd3f180b023d562733112a499ea1195c
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +62,6 @@ jobs:
       # Before the long build: every package has N64.
       - name: N64 library
         run: |
-          [ "$DXC_SHA256" != TODO ] || { echo "::error ::DXC_SHA256 is not set in pcvr.yml"; exit 1; }
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/dxc.tar.gz" "$DXC_URL"
           echo "$DXC_SHA256  $RUNNER_TEMP/dxc.tar.gz" | sha256sum -c
           D="$RUNNER_TEMP/dxc"
@@ -113,7 +112,7 @@ jobs:
     timeout-minutes: 180
     env:
       DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/dxc_2024_07_31.zip
-      DXC_SHA256: 'TODO'   # TODO: the archive's sha256. Without it the zip has no N64.
+      DXC_SHA256: e2627f004f0f9424d8c71ea1314d04f38c5a5096884ae9217f1f18bd320267b5
     defaults:
       run:
         shell: bash
@@ -161,7 +160,6 @@ jobs:
       - name: N64 library
         continue-on-error: true
         run: |
-          [ "$DXC_SHA256" != TODO ] || { echo "::warning ::DXC_SHA256 is not set in pcvr.yml"; exit 1; }
           curl -fsSL --retry 3 -o dxc.zip "$DXC_URL"
           echo "$DXC_SHA256  dxc.zip" | sha256sum -c
           7z x -odxc dxc.zip > /dev/null
