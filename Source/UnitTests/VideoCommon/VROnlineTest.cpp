@@ -37,7 +37,9 @@ TEST(VROnline, AllOfAsciiCanBeTyped)
     for (int row = 0; row < TEXT_KEY_ROWS; ++row)
     {
       EXPECT_LE(GetTextKeys(entry, row).size(), 10u);
-      keys.insert_range(GetTextKeys(entry, row));
+      // Not insert_range: GCC 14, which builds the Linux packages, has none.
+      const auto row_keys = GetTextKeys(entry, row);
+      keys.insert(row_keys.begin(), row_keys.end());
     }
   }
   for (char c = ' '; c <= '~'; ++c)
