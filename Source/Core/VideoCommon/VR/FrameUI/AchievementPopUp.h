@@ -17,6 +17,7 @@
 
 #include "VideoCommon/VR/FrameUI/achievement_draw.h"
 #include "VideoCommon/VR/FrameUI/achievement_place.h"
+#include "VideoCommon/ChallengeBadges.h"
 #include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 #include "VideoCommon/VR/FrameUI/achievement_toast.h"
 
@@ -58,7 +59,7 @@ private:
   struct Indicators
   {
     std::vector<FrameXr::Achievements::Badge> badges;
-    std::vector<u32> challenges;
+    std::vector<ChallengeBadges::Badge> challenges;
     std::vector<std::string> attempts;
   };
 
@@ -66,12 +67,12 @@ private:
   void UpdateSounds();
   void PlaySound(UnlockSound sound);
 
-  bool ReadIndicators();
+  bool ReadIndicators(s64 now_ns);
   void DrawIndicators(frame_xr::ui::Canvas* canvas, FrameXr::Achievements::Spot spot) const;
 
   FrameXr::Achievements::NoticeQueue m_queue;
   std::atomic<s64> m_now_ns = 0;
-  std::atomic<bool> m_moving = false;  // a notice shows or waits
+  std::atomic<bool> m_moving = false;  // a notice shows or waits, or a badge fades
   s64 m_asked_ns = 0;
 
   std::atomic<int> m_preview = -1;      // pressed in the menu
@@ -83,6 +84,7 @@ private:
   std::optional<std::string> m_loaded;
 
   // The drawing thread's.
+  ChallengeBadges m_challenge_badges;
   Indicators m_indicators;
   bool m_was_shown = false;
   bool m_was_notice = false;

@@ -167,7 +167,7 @@ bool AchievementPopUp::WantsDraw(s64 now_ns)
   return true;
 }
 
-bool AchievementPopUp::ReadIndicators()
+bool AchievementPopUp::ReadIndicators(s64 now_ns)
 {
 #ifdef USE_RETRO_ACHIEVEMENTS
   Indicators now;
@@ -176,25 +176,26 @@ bool AchievementPopUp::ReadIndicators()
   if (manager.IsGameLoaded())
   {
     if (Config::Get(Config::RA_CHALLENGE_INDICATORS_ENABLED))
-      now.challenges.assign(manager.GetActiveChallenges().begin(),
-                            manager.GetActiveChallenges().end());
-    std::ranges::sort(now.challenges);
-    if (now.challenges.size() > MAX_BADGES)
-      now.challenges.resize(MAX_BADGES);
+      now.challenges = m_challenge_badges.Update(manager.GetActiveChallenges(), now_ns, MAX_BADGES);
     now.attempts = manager.GetActiveLeaderboards();
     if (now.attempts.size() > MAX_ATTEMPTS)
       now.attempts.resize(MAX_ATTEMPTS);
   }
+  else
+  {
+    m_challenge_badges.Reset();
+  }
   if (now.challenges == m_indicators.challenges && now.attempts == m_indicators.attempts)
     return false;
-  if (now.challenges == m_indicators.challenges)
+  if (std::ranges::equal(now.challenges, m_indicators.challenges, {}, &ChallengeBadges::Badge::id,
+                         &ChallengeBadges::Badge::id))
   {
     now.badges = std::move(m_indicators.badges);
   }
   else
   {
-    for (const u32 id : now.challenges)
-      now.badges.push_back(ToBadge(&manager.GetAchievementBadge(id, false)));
+    for (const ChallengeBadges::Badge& badge : now.challenges)
+      now.badges.push_back(ToBadge(&manager.GetAchievementBadge(badge.id, false)));
   }
   m_indicators = std::move(now);
   return true;
@@ -241,7 +242,10 @@ void AchievementPopUp::DrawIndicators(frame_xr::ui::Canvas* canvas, Ach::Spot sp
   for (std::size_t i = 0; i < count; ++i)
   {
     const Rect box{x, y, x + widths[i], y + HEIGHT};
-    kit.Fill(box, 14.0f, Tok::kSurfaceContainerHigh, 0.85f);
+    const float alpha = i < m_indicators.attempts.size() ?
+                            1.0f :
+                            m_indicators.challenges[i - m_indicators.attempts.size()].alpha;
+    kit.Fill(box, 14.0f, Tok::kSurfaceContainerHigh, 0.85f * alpha);
     if (i < m_indicators.attempts.size())
     {
       kit.TextSized(box.Cx(), box.Cy() + TEXT * 0.35f, TEXT, true, Tok::kOnSurface,
@@ -251,11 +255,11 @@ void AchievementPopUp::DrawIndicators(frame_xr::ui::Canvas* canvas, Ach::Spot sp
              !badge.Empty())
     {
       kit.ImageFit(badge.rgba.data(), badge.w, badge.h,
-                   {box.x0 + 4.0f, box.y0 + 4.0f, box.x1 - 4.0f, box.y1 - 4.0f}, 10.0f, 1.0f);
+                   {box.x0 + 4.0f, box.y0 + 4.0f, box.x1 - 4.0f, box.y1 - 4.0f}, 10.0f, alpha);
     }
     else
     {
-      kit.Icon(box.Cx(), box.Cy(), 24.0f, Icon::kStar, true, Tok::kPrimary, 1.0f);
+      kit.Icon(box.Cx(), box.Cy(), 24.0f, Icon::kStar, true, Tok::kPrimary, alpha);
     }
     x = box.x1 + GAP;
   }
@@ -293,7 +297,9 @@ bool AchievementPopUp::Draw(s64 now_ns, bool hold, frame_xr::ui::Canvas* canvas,
   }
   m_current.reset();
 
-  const bool changed = ReadIndicators() || std::exchange(m_last_spot, spot) != spot;
+  const bool changed = ReadIndicators(now_ns) || std::exchange(m_last_spot, spot) != spot;
+  if (std::ranges::any_of(m_indicators.challenges, [](const auto& b) { return b.alpha < 1.0f; }))
+    m_moving = true;
   const bool shown = !m_indicators.challenges.empty() || !m_indicators.attempts.empty();
   if (!changed && !m_was_notice && shown == m_was_shown)
     return false;

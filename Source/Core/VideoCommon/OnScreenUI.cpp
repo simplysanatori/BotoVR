@@ -34,6 +34,7 @@
 
 #include <inttypes.h>
 #include <algorithm>
+#include <chrono>
 #include <mutex>
 #include <string>
 
@@ -474,7 +475,21 @@ void OnScreenUI::DrawChallengesAndLeaderboards()
   std::lock_guard lg{instance.GetLock()};
   const bool challenge_indicators_enabled = Config::Get(Config::RA_CHALLENGE_INDICATORS_ENABLED);
   const bool challenges_updated = instance.AreChallengesUpdated();
-  const auto& challenges = instance.GetActiveChallenges();
+  // Each for a few seconds when it starts, as in VR.
+  std::vector<u32> challenges;
+  if (!instance.IsGameLoaded())
+    m_challenge_badges.Reset();
+  const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+      std::chrono::steady_clock::now().time_since_epoch());
+  constexpr std::size_t MAX_BADGES = 16;
+  for (const auto& badge :
+       m_challenge_badges.Update(instance.GetActiveChallenges(), now.count(), MAX_BADGES))
+  {
+    challenges.push_back(badge.id);
+  }
+  const bool same_challenges =
+      challenges.size() == m_challenge_texture_map.size() &&
+      std::ranges::all_of(challenges, [this](u32 id) { return m_challenge_texture_map.contains(static_cast<int>(id)); });
 
   if (!challenge_indicators_enabled)
   {
@@ -483,7 +498,7 @@ void OnScreenUI::DrawChallengesAndLeaderboards()
     if (!m_challenge_texture_map.empty())
       m_challenge_texture_map.clear();
   }
-  else if (challenges_updated || m_challenge_texture_map.size() != challenges.size())
+  else if (challenges_updated || !same_challenges)
   {
     if (challenges_updated)
       instance.ResetChallengesUpdated();

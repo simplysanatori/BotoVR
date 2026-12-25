@@ -241,7 +241,7 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::RA_PROGRESS_ENABLED.GetLocation(),
        {tr("Progress"), tr("Shows a bar when you get closer to an achievement.")}},
       {Config::RA_CHALLENGE_INDICATORS_ENABLED.GetLocation(),
-       {tr("Challenges"), tr("Shows the badge of a challenge while you are in it.")}},
+       {tr("Challenges"), tr("Shows a challenge's badge for a few seconds when it starts.")}},
       {Config::RA_LEADERBOARD_TRACKER_ENABLED.GetLocation(),
        {tr("Leaderboard Attempts"), tr("Shows your time or score during a leaderboard attempt.")}},
 #endif

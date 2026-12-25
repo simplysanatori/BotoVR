@@ -697,7 +697,7 @@ std::vector<SettingRow> MakeOnlineRows()
       MakeRow(AchievementProgress, SECTION, RowKind::Switch, "Progress",
               "Shows a bar when you get closer to an achievement."),
       MakeRow(AchievementChallenges, SECTION, RowKind::Switch, "Challenges",
-              "Shows the badge of a challenge while you are in it."),
+              "Shows a challenge's badge for a few seconds when it starts."),
       MakeRow(LeaderboardTimer, SECTION, RowKind::Switch, "Leaderboard Attempts",
               "Shows your time or score during a leaderboard attempt."),
   };

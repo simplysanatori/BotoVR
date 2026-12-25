@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Common/CommonTypes.h"
+#include "VideoCommon/ChallengeBadges.h"
 #include "VideoCommon/OnScreenUIKeyMap.h"
 
 class NativeVertexFormat;
@@ -80,6 +81,7 @@ private:
   float m_backbuffer_scale = 1.0;
 
 #ifdef USE_RETRO_ACHIEVEMENTS
+  ChallengeBadges m_challenge_badges;
   std::map<int, std::unique_ptr<AbstractTexture>, std::less<>> m_challenge_texture_map;
 #endif  // USE_RETRO_ACHIEVEMENTS
 

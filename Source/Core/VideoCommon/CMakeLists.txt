@@ -46,6 +46,7 @@ add_library(videocommon
   BPMemory.h
   BPStructs.cpp
   BPStructs.h
+  ChallengeBadges.h
   CommandProcessor.cpp
   CommandProcessor.h
   ConstantManager.h
