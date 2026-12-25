@@ -25,6 +25,9 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
+      # RT64's shader compiler, for the N64 library: the same archive as pcvr.yml's Linux job.
+      DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/linux_dxc_2024_07_31.x86_64.tar.gz
+      DXC_SHA256: b58725ac191df0686994fb9d54d27ee8dd3f180b023d562733112a499ea1195c
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +60,22 @@ jobs:
           sudo apt-get install -y --no-install-recommends ccache ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;$NDK_VERSION" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+      # Before the long build: the APK has N64.
+      - name: N64 library
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dxc.tar.gz" "$DXC_URL"
+          echo "$DXC_SHA256  $RUNNER_TEMP/dxc.tar.gz" | sha256sum -c
+          D="$RUNNER_TEMP/dxc"
+          mkdir -p "$D/raw" "$D/bin/x64" "$D/lib/x64"
+          tar -xzf "$RUNNER_TEMP/dxc.tar.gz" -C "$D/raw"
+          # RT64's names for them.
+          cp "$D/raw/bin/dxc" "$D/bin/x64/dxc-linux"
+          cp "$D/raw/lib/libdxcompiler.so" "$D/raw/lib/libdxil.so" "$D/lib/x64/"
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          BOTO_N64_DXC="$D" BOTO_N64_NDK="$NDK" JOBS="$(nproc)" scripts/build-n64.sh android "$RUNNER_TEMP/n64"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            -o "$RUNNER_TEMP/libboto-n64.so" "$RUNNER_TEMP/n64/libboto-n64.so"
+          echo "N64_LIB=$RUNNER_TEMP/libboto-n64.so" >> "$GITHUB_ENV"
       - name: Build
         env:
           NATIVE_JOBS: '4'
@@ -70,6 +89,7 @@ jobs:
             echo "::error ::a file that does not belong in the APK"; exit 1
           fi
           grep -q 'lib/arm64-v8a/libmain.so' list.txt || { echo "::error ::no libmain.so"; exit 1; }
+          grep -q 'lib/arm64-v8a/libboto-n64.so' list.txt || { echo "::error ::no libboto-n64.so"; exit 1; }
           rm list.txt
           mkdir -p artifacts
           # Signed and renamed to botovr-<version>-quest.apk for the release (make-sums.sh).

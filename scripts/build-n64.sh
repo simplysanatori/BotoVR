@@ -2,6 +2,7 @@
 # Builds Boto VR's N64 library (Externals/N64) on its own:
 #   BOTO_N64_DXC=FOLDER scripts/build-n64.sh TARGET OUT
 # TARGET  x86_64   Linux, for the machine that builds
+#         android  arm64-v8a for the standalone headsets; BOTO_N64_NDK names the Android NDK (r28c)
 #         aarch64  the Steam Frame; BOTO_N64_SYSROOT names an arm64 Linux (usr/include, usr/lib)
 #         windows  Windows x64 with clang-cl, from an MSVC prompt
 # OUT     gets libboto-n64.so (boto-n64.dll), unstripped; the CMake tree is in OUT/build.
@@ -43,6 +44,14 @@ case "$TARGET" in
     ARGS+=("-DCMAKE_TOOLCHAIN_FILE=$SOURCE/toolchain-aarch64.cmake"
       "-DBOTO_N64_SYSROOT=$(cd "$SYSROOT" && pwd)")
     ;;
+  android)
+    NDK="${BOTO_N64_NDK:-}"
+    [[ -n "$NDK" && -f "$NDK/build/cmake/android.toolchain.cmake" ]] ||
+      fail "BOTO_N64_NDK must name an Android NDK with build/cmake/android.toolchain.cmake"
+    ARGS+=("-DCMAKE_TOOLCHAIN_FILE=$(cd "$NDK" && pwd)/build/cmake/android.toolchain.cmake"
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_static
+      -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON)
+    ;;
   windows)
     LIBRARY=boto-n64.dll
     NEEDED=(bin/x64/dxc.exe bin/x64/dxcompiler.dll bin/x64/dxil.dll lib/x64/dxcompiler.lib inc/dxcapi.h)
@@ -59,6 +68,8 @@ ARGS+=("-DBOTO_N64_DXC=$DXC")
 if [[ "$TARGET" != windows ]]; then
   export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$ROOT=."
   export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$ROOT=."
+  # The NDK's toolchain file doesn't read them.
+  [[ "$TARGET" != android ]] || ARGS+=("-DCMAKE_C_FLAGS=$CFLAGS" "-DCMAKE_CXX_FLAGS=$CXXFLAGS")
 else
   # Windows has no zlib of its own: Dolphin's zlib-ng, static.
   ZLIB="$OUT/zlib"
