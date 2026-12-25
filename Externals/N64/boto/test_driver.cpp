@@ -7,7 +7,8 @@
  *   boto-n64-test [options] ROM[:FRAMES] ...
  *   --saves DIR     one folder per game is made in there (needed)
  *   --wav FILE      the sound of the last game
- *   --pad F:B:X:Y   from frame F on, pad 1 holds buttons B (hex) and the stick at X, Y
+ *   --pad F:B:X:Y   from frame F on, pad 1 holds buttons B (hex) and the stick at X, Y (--pad2: pad 2,
+ *                   which is only plugged in then)
  *   --video         with a picture, on a Vulkan device of its own (--stereo: one for each eye,
  *                   --screen: for a screen with depth)
  *   --head X:Y:Z:A  --stereo with the head that many centimetres right, up and back, turned A
@@ -73,7 +74,7 @@ struct Press
 
 struct Run
 {
-  std::vector<Press> presses;
+  std::vector<Press> presses, presses2;
   int frame = 0;
   std::thread::id thread;
   bool wrong_thread = false;
@@ -224,7 +225,7 @@ void WriteWav(const std::string& path, const Run& run)
 int main(int argc, char** argv)
 {
   std::vector<std::string> games;
-  std::vector<Press> presses;
+  std::vector<Press> presses, presses2;
   std::string saves, wav;
   bool expect_end = false, video = false, old_gpu = false, paced = false;
   int stereo = BOTO_N64_FLAT;
@@ -292,7 +293,7 @@ int main(int argc, char** argv)
         return 2;
       keep.emplace_back(std::atoi(value.c_str()), value.substr(colon + 1));
     }
-    else if (arg == "--pad" && more)
+    else if ((arg == "--pad" || arg == "--pad2") && more)
     {
       int frame = 0, x = 0, y = 0;
       unsigned buttons = 0;
@@ -303,7 +304,7 @@ int main(int argc, char** argv)
       press.pad.buttons = decltype(press.pad.buttons)(buttons);
       press.pad.stick_x = decltype(press.pad.stick_x)(x);
       press.pad.stick_y = decltype(press.pad.stick_y)(y);
-      presses.push_back(press);
+      (arg == "--pad" ? presses : presses2).push_back(press);
     }
     else if (arg.rfind("--", 0) == 0)
       return 2;
@@ -339,6 +340,7 @@ int main(int argc, char** argv)
 
     Run run;
     run.presses = presses;
+    run.presses2 = presses2;
     run.thread = std::this_thread::get_id();
     BotoN64Host host{};
     host.user = &run;
@@ -354,10 +356,12 @@ int main(int argc, char** argv)
     host.read_pad = [](void* user, int port, BotoN64Pad* pad) {
       Run& r = *static_cast<Run*>(user);
       r.wrong_thread |= r.thread != std::this_thread::get_id();
-      for (const Press& press : r.presses)
+      if (port > 1 || (port == 1 && r.presses2.empty()))
+        return 0;
+      for (const Press& press : port == 0 ? r.presses : r.presses2)
         if (press.frame <= r.frame)
           *pad = press.pad;
-      return port == 0 ? 1 : 0;
+      return 1;
     };
     host.rumble = [](void* user, int, int on) {
       Run& r = *static_cast<Run*>(user);
