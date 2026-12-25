@@ -82,9 +82,9 @@ struct Instruction
 };
 using InstructionPair = std::array<Instruction, 2>;
 
-constexpr int NEAR = 4;
+constexpr int NEAR_COUNT = 4;
 constexpr int SAME = 3;
-constexpr int MODES = 2 + NEAR + SAME;
+constexpr int MODES = 2 + NEAR_COUNT + SAME;
 
 // RFC 3284, section 5.6.
 constexpr std::array<InstructionPair, 256> MakeInstructions()
@@ -167,7 +167,7 @@ bool ApplyWindow(Reader* patch, std::span<const u8> source, std::vector<u8>* out
   const size_t end = start + size;
   out->reserve(end);
 
-  std::array<u64, NEAR> near_addresses{};
+  std::array<u64, NEAR_COUNT> near_addresses{};
   std::array<u64, SAME * 256> same_addresses{};
   size_t next_near = 0;
   while (!instructions.AtEnd())
@@ -200,14 +200,14 @@ bool ApplyWindow(Reader* patch, std::span<const u8> source, std::vector<u8>* out
         address = addresses.Number();
       else if (instruction.mode == 1)
         address = here - addresses.Number();
-      else if (instruction.mode < 2 + NEAR)
+      else if (instruction.mode < 2 + NEAR_COUNT)
         address = near_addresses[instruction.mode - 2] + addresses.Number();
       else
-        address = same_addresses[(instruction.mode - 2 - NEAR) * 256 + addresses.Byte()];
+        address = same_addresses[(instruction.mode - 2 - NEAR_COUNT) * 256 + addresses.Byte()];
       if (!addresses.Good() || address >= here)
         return false;
       near_addresses[next_near] = address;
-      next_near = (next_near + 1) % NEAR;
+      next_near = (next_near + 1) % NEAR_COUNT;
       same_addresses[address % same_addresses.size()] = address;
       // One by one: a copy may read what it has just written.
       for (u64 i = 0; i < count; ++i, ++address)

@@ -18,6 +18,10 @@
 #include <qpa/qwindowsysteminterface.h>
 
 #if __has_include(<QtGui/private/qguiapplication_p.h>)
+#ifdef _WIN32
+// Externals/Qt lacks a file that this one includes. It only names file functions, not used here.
+#define QPLATFORMDEFS_H
+#endif
 #include <QtGui/private/qguiapplication_p.h>
 #define BOTO_VR_OFFSCREEN_QT_PRIVATE 1
 #endif

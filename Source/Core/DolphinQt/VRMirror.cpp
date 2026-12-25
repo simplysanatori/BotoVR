@@ -276,11 +276,11 @@ QRect VRMirror::Canvas() const
     return {};
   // The main window, grown to hold a dialog that does not fit on it (with its title strip).
   Layout::Rect r = ToRect(m_main->geometry());
-  const QRect near = Near();
+  const QRect area = Near();
   for (QWidget* w : QApplication::topLevelWidgets())
   {
     if (w != m_main && w->isVisible() && IsDialogLike(w) && !IsRenderWindow(w) &&
-        w->geometry().intersects(near))
+        w->geometry().intersects(area))
     {
       r = Layout::Unite(r, Layout::WithTitle(ToRect(w->geometry())));
     }
@@ -293,10 +293,10 @@ std::vector<QWidget*> VRMirror::Stack() const
   std::vector<QWidget*> windows, popups, tips;
   QWidget* const modal = QApplication::activeModalWidget();
   QWidget* const popup = QApplication::activePopupWidget();
-  const QRect near = Near();
+  const QRect area = Near();
   for (QWidget* w : QApplication::topLevelWidgets())
   {
-    if (w == m_main || !w->isVisible() || IsRenderWindow(w) || !w->geometry().intersects(near))
+    if (w == m_main || !w->isVisible() || IsRenderWindow(w) || !w->geometry().intersects(area))
     {
       continue;
     }
