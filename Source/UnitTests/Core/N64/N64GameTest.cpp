@@ -1,7 +1,9 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -36,6 +38,7 @@
 #include "Core/N64/GameShark.h"
 #include "Core/N64/N64Game.h"
 #include "Core/N64/N64Library.h"
+#include "Core/N64/ObjectCulling.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/System.h"
 #include "DiscIO/N64Rom.h"
@@ -126,7 +129,8 @@ protected:
                 [this](const s16*, size_t count, u32 rate) {
                   m_samples += count;
                   m_rate = rate;
-                }};
+                },
+            .is_immersive = [this] { return m_immersive.load(); }};
   }
 
   // Opens the game on the thread and runs it until the CPU stops.
@@ -134,7 +138,12 @@ protected:
   {
     m_thread = std::thread([this] {
       Core::DeclareAsCPUThread();
-      const std::vector<u8> rom{0x80, 0x37, 0x12, 0x40, 0, 0, 0, 0};
+      std::vector<u8> rom{0x80, 0x37, 0x12, 0x40, 0, 0, 0, 0};
+      if (!m_game_code.empty())
+      {
+        rom.resize(0x1000);
+        std::ranges::copy(m_game_code, rom.begin() + 0x3B);
+      }
       const std::unique_ptr<N64::Game> game =
           N64::Game::Open(m_system, m_library, MakeDevices(), nullptr, nullptr, rom,
                           m_profile + "/saves/", &m_error);
@@ -156,6 +165,8 @@ protected:
 
   Core::System& m_system = Core::System::GetInstance();
   std::string m_profile;
+  std::string m_game_code;
+  std::atomic<bool> m_immersive = false;
   Common::DynamicLibrary m_handle;
   N64::Library m_library;
   FakeN64Control* m_fake = nullptr;
@@ -333,8 +344,8 @@ TEST_F(N64Game, StatesAndReset)
     std::array<u8, 4> bytes{};
     EXPECT_EQ(game->ReadMemory(2, bytes.data(), 4), 4u);
     EXPECT_EQ(bytes, (std::array<u8, 4>{3, 4, 5, 6}));
-    EXPECT_EQ(game->ReadMemory(6, bytes.data(), 4), 2u);
-    EXPECT_EQ(game->ReadMemory(8, bytes.data(), 4), 0u);
+    EXPECT_EQ(game->ReadMemory(62, bytes.data(), 4), 2u);
+    EXPECT_EQ(game->ReadMemory(64, bytes.data(), 4), 0u);
     game->Reset();
   });
   EXPECT_EQ(m_fake->resets, 1);
@@ -399,6 +410,62 @@ TEST_F(N64Game, CheatsChangeWhileItRuns)
   EXPECT_FALSE(m_fake->wrong_thread);
 }
 
+namespace
+{
+// The start of Super Mario 64's check, as the console has it at `at`.
+void PutMarioCheck(u8* memory, size_t at)
+{
+  constexpr std::array<u32, 8> words{0x848E0002, 0x31CF0010, 0x11E00003, 0x00000000,
+                                     0x10000071, 0x00001025, 0x8C980014, 0xAFB80008};
+  std::memcpy(memory + at, words.data(), sizeof(words));
+}
+}  // namespace
+
+TEST(N64ObjectCulling, IsFoundWhereTheGameHasIt)
+{
+  std::vector<u8> memory(0x400000);
+  EXPECT_TRUE(N64::FindObjectCulling("NSME", memory).empty());
+  PutMarioCheck(memory.data(), 0x27D51C);
+  EXPECT_TRUE(N64::FindObjectCulling("NZLE", memory).empty());
+  const std::vector<BotoN64Code> code = N64::FindObjectCulling("NSME", memory);
+  ASSERT_EQ(code.size(), 4u);
+  EXPECT_EQ(code[0].address, 0x8127D534u);
+  EXPECT_EQ(code[0].value, 0x1000u);
+  EXPECT_EQ(code[1].address, 0x8127D536u);
+  EXPECT_EQ(code[1].value, 0x006Fu);
+  EXPECT_EQ(code[2].address, 0x8127D538u);
+  EXPECT_EQ(code[2].value, 0x2402u);
+  EXPECT_EQ(code[3].address, 0x8127D53Au);
+  EXPECT_EQ(code[3].value, 0x0001u);
+
+  // From a state that was saved with it.
+  constexpr std::array<u32, 2> yes{0x1000006F, 0x24020001};
+  std::memcpy(memory.data() + 0x27D534, yes.data(), sizeof(yes));
+  EXPECT_EQ(N64::FindObjectCulling("NSMJ", memory).size(), 4u);
+  // Another check there.
+  memory[0x27D534] ^= 1;
+  EXPECT_TRUE(N64::FindObjectCulling("NSME", memory).empty());
+}
+
+TEST_F(N64Game, DrawsAllObjectsInImmersiveOnly)
+{
+  Config::SetCurrent(Config::MAIN_EMULATION_SPEED, 0.0f);
+  Config::SetCurrent(Config::MAIN_ENABLE_CHEATS, false);
+  m_game_code = "NSME";
+  PutMarioCheck(m_fake->memory, 0x10);
+  Start();
+  m_system.GetCPU().SetStepping(false);
+  ASSERT_TRUE(WaitFor([this] { return m_fake->frames >= 20; }));
+  EXPECT_EQ(m_fake->cheat_calls, 0);
+  m_immersive = true;
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 1; }));
+  EXPECT_EQ(m_fake->cheat_lines, 4);
+  EXPECT_EQ(m_fake->cheat_calls, 1);
+  m_immersive = false;
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 0; }));
+  Stop();
+}
+
 #ifdef USE_RETRO_ACHIEVEMENTS
 TEST_F(N64Game, HardcoreRefusesCheats)
 {
@@ -421,6 +488,10 @@ TEST_F(N64Game, HardcoreRefusesCheats)
   ASSERT_FALSE(GameShark::ParseLines(lines, &codes[0]));
   File::CreateFullPath(File::GetUserPath(D_GAMESETTINGS_IDX));
   ASSERT_TRUE(GameShark::SaveGameCodes(id, codes));
+  // Immersive's own code is refused with the player's.
+  m_game_code = "NSME";
+  PutMarioCheck(m_fake->memory, 0x10);
+  m_immersive = true;
 
   Start();
   m_system.GetCPU().SetStepping(false);
@@ -433,7 +504,7 @@ TEST_F(N64Game, HardcoreRefusesCheats)
 
   // Switched off and on while the game runs.
   Config::SetCurrent(Config::RA_HARDCORE_ENABLED, false);
-  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 1; }));
+  EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 2; }));
   Config::SetCurrent(Config::RA_HARDCORE_ENABLED, true);
   EXPECT_TRUE(WaitFor([this] { return m_fake->cheats == 0; }));
   Stop();

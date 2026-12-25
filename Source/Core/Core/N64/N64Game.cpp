@@ -36,6 +36,7 @@
 #include "Core/HW/SI/SI_DeviceGCController.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/N64/GameShark.h"
+#include "Core/N64/ObjectCulling.h"
 #include "Core/System.h"
 
 #include "DiscIO/N64Rom.h"
@@ -44,6 +45,7 @@
 #include "InputCommon/GCAdapter.h"
 #include "InputCommon/GCPadStatus.h"
 
+#include "VideoCommon/N64Picture.h"
 #include "VideoCommon/OnScreenDisplay.h"
 #include "VideoCommon/PerformanceMetrics.h"
 
@@ -155,6 +157,8 @@ Devices GetDevices(Core::System& system)
     if (SoundStream* const stream = system.GetSoundStream())
       stream->GetMixer()->PushN64Samples(samples, count, rate);
   };
+  // Only Immersive is drawn for every refresh.
+  devices.is_immersive = N64Video::WantsEveryRefresh;
   return devices;
 }
 
@@ -201,6 +205,11 @@ std::unique_ptr<Game> Game::Open(Core::System& system, const Library& library, D
     *error = reason[0] ? std::string(reason.data()) :
                          Common::GetStringT("The N64 game could not start.");
     return nullptr;
+  }
+  if (rom.size() >= DiscIO::N64_HEADER_SIZE)
+  {
+    if (const auto header = DiscIO::ParseN64Header(rom.first(DiscIO::N64_HEADER_SIZE), rom.size()))
+      game->m_game_code = header->game_code;
   }
   s_current = game.get();
   return game;
@@ -340,6 +349,25 @@ void Game::ReadPads()
   }
 }
 
+// Not in hardcore, which allows no change to the game.
+bool Game::WantsAllObjects()
+{
+  if (!HasObjectCulling(m_game_code) || !m_devices.is_immersive || !m_devices.is_immersive() ||
+      AchievementManager::GetInstance().IsHardcoreModeActive())
+  {
+    return false;
+  }
+  // The game loads its code as it starts.
+  if (m_all_objects.empty() && --m_next_search < 0)
+  {
+    m_next_search = 60;
+    size_t size = 0;
+    if (const u8* const memory = static_cast<const u8*>(m_library.memory(m_game, &size)))
+      m_all_objects = FindObjectCulling(m_game_code, {memory, size});
+  }
+  return !m_all_objects.empty();
+}
+
 // The pages change the list on their own threads, with ActionReplay::ApplyCodes, which also leaves
 // out what hardcore doesn't allow. The library gets it here, between two frames.
 void Game::UpdateCheats()
@@ -357,7 +385,8 @@ void Game::UpdateCheats()
   m_hardcore = hardcore;
 
   const u32 serial = ActionReplay::GetActiveSerial();
-  if (was_on == on && (!on || serial == m_cheats_serial))
+  const bool all_objects = WantsAllObjects();
+  if (was_on == on && (!on || serial == m_cheats_serial) && all_objects == m_all_objects_on)
     return;
   const std::vector<ActionReplay::ARCode> active =
       on ? ActionReplay::GetActiveCodes() : std::vector<ActionReplay::ARCode>{};
@@ -371,15 +400,20 @@ void Game::UpdateCheats()
   std::vector<BotoN64Cheat> cheats;
   for (const auto& code : lines)
     cheats.push_back({code.data(), code.size()});
+  const size_t players = cheats.size();
+  if (all_objects)
+    cheats.push_back({m_all_objects.data(), m_all_objects.size()});
+  m_all_objects_on = all_objects;
   m_cheats_serial = serial;
   if (cheats.empty() && !m_has_cheats)
     return;
   if (!m_library.set_cheats(m_game, cheats.data(), cheats.size()))
     WARN_LOG_FMT(CORE, "N64: the cheats could not all be switched on");
   m_has_cheats = !cheats.empty();
-  INFO_LOG_FMT(CORE, "N64: {} cheats are on", cheats.size());
-  if (m_has_cheats && !was_on)
-    OSD::AddMessage(fmt::format("{} cheat(s) enabled", cheats.size()), OSD::Duration::NORMAL);
+  INFO_LOG_FMT(CORE, "N64: {} cheats are on, objects outside the game's view {}", players,
+               all_objects ? "drawn" : "left to the game");
+  if (players != 0 && !was_on)
+    OSD::AddMessage(fmt::format("{} cheat(s) enabled", players), OSD::Duration::NORMAL);
 }
 
 void Game::RunFrame()

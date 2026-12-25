@@ -520,6 +520,8 @@ add_library(core
   N64/GameShark.h
   N64/N64Game.cpp
   N64/N64Game.h
+  N64/ObjectCulling.cpp
+  N64/ObjectCulling.h
   N64/N64Library.cpp
   N64/N64Library.h
   NetPlayClient.cpp

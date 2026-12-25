@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <vector>
 
 #include <boto/boto_n64.h>
 
@@ -42,6 +43,7 @@ struct Devices
   std::function<bool(int, GCPadStatus*)> read_pad;  // false: nothing plugged in
   std::function<void(int, bool)> rumble;
   std::function<void(const s16*, size_t, u32)> audio;  // stereo, how many of each, the rate
+  std::function<bool()> is_immersive;                  // may be empty: no
 };
 // The GameCube pads as they are set up, and Boto's mixer.
 Devices GetDevices(Core::System& system);
@@ -93,6 +95,7 @@ private:
   Game(Core::System& system, const Library& library, Devices devices);
 
   void ReadPads();
+  bool WantsAllObjects();
   void UpdateCheats();
   void RunFrame();
 
@@ -120,6 +123,12 @@ private:
   bool m_hardcore = false;
   u32 m_cheats_serial = 0;
   bool m_has_cheats = false;  // in the library
+
+  // Objects outside the game's own view, for Immersive (ObjectCulling.h).
+  std::string m_game_code;
+  std::vector<BotoN64Code> m_all_objects;
+  bool m_all_objects_on = false;  // in the library
+  int m_next_search = 0;          // frames until then
 
   // What is left of a frame's time in the GameCube's cycles, which Boto counts time in.
   double m_cycle_rest = 0;
