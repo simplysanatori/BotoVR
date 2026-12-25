@@ -28,6 +28,11 @@ QVariant GridProxyModel::data(const QModelIndex& i, int role) const
         sourceModel()->index(source_index.row(), static_cast<int>(GameListModel::Column::Title)),
         Qt::DisplayRole);
   }
+  else if (role == IS_COVER_ROLE)
+  {
+    const auto* model = static_cast<GameListModel*>(sourceModel());
+    return !model->GetCover(model->GetGameFile(source_index.row())->GetFilePath()).isNull();
+  }
   else if (role == Qt::DecorationRole)
   {
     auto* model = static_cast<GameListModel*>(sourceModel());

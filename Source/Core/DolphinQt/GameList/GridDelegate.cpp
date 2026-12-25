@@ -82,7 +82,7 @@ void GridDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option,
     const QRect area(tile.topLeft(), picture);
     QRect target(QPoint(), pixmap.size().scaled(picture, Qt::KeepAspectRatio));
     target.moveCenter(area.center());
-    if (m_model.HasCovers() && target.height() < area.height() / 2)
+    if (m_model.HasCovers() && !index.data(GridProxyModel::IS_COVER_ROLE).toBool())
     {
       // A banner among covers.
       painter->setPen(Qt::NoPen);

@@ -17,6 +17,9 @@ class GridProxyModel final : public QSortFilterProxyModel
   Q_OBJECT
 
 public:
+  // Whether the picture is the game's cover, and not a banner in its place.
+  static constexpr int IS_COVER_ROLE = Qt::UserRole + 1;
+
   explicit GridProxyModel(QObject* parent = nullptr);
   QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
