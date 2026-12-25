@@ -55,6 +55,17 @@ void SetReportSaver(std::function<std::string()> save);
 // Empty: there is no saver.
 std::string SaveReport();
 
+// Any thread. The download of thumbnails for all games.
+struct ThumbnailsDownload
+{
+  int percent = -1;    // -1: none is on its way
+  std::string result;  // what came of the last one, one short line
+
+  bool operator==(const ThumbnailsDownload&) const = default;
+};
+void SetThumbnailsDownload(ThumbnailsDownload download);
+ThumbnailsDownload GetThumbnailsDownload();
+
 // Host thread, at start: the version About shows ("0.1.0"), and all of it for its toast.
 void SetAppVersion(std::string version, std::string full);
 // Any thread.

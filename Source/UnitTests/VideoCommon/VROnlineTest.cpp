@@ -123,6 +123,16 @@ TEST(VROnline, TheSectionHasItsAccounts)
   EXPECT_EQ(find(MenuItem::AchievementsAccount).first, "Sign Out");
   EXPECT_TRUE(find(MenuItem::AchievementsAccount).second.contains("Player"));
   EXPECT_EQ(find(MenuItem::SteamGridDbKey).first, "Remove");
+  EXPECT_EQ(find(MenuItem::DownloadThumbnails).first, "Download");
+  state.online.thumbnails_percent = 42;
+  state.scroll[static_cast<std::size_t>(MenuSection::Online)] =
+      VrMenu::GetList(state)->bar.max_scroll;
+  const auto widgets = VrMenu::Layout(state);
+  const auto download =
+      std::ranges::find(widgets, MenuItem::DownloadThumbnails, &MenuWidget::item);
+  ASSERT_NE(download, widgets.end());
+  EXPECT_EQ(download->value, "Downloading \u00b7 42%");
+  EXPECT_TRUE(download->disabled);
 }
 
 TEST(VROnline, TheKeyIsInItsOwnFile)

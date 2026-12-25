@@ -107,6 +107,8 @@ private:
     u64 title_id = 0;
     DiscIO::Region region = DiscIO::Region::Unknown;
     std::string game_id;  // as it ran after the boot
+    // The mod that an N64 game ran with when it was switched: its state is of no other.
+    std::optional<std::string> rom_patch;
   };
 
   static Recipe MakeRecipe(const BootParameters& boot);

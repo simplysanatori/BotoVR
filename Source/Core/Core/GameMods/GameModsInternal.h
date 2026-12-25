@@ -132,10 +132,12 @@ std::vector<DiscIO::Riivolution::Patch> GetRiivolutionPatches(const std::string&
 
 struct EnabledRomPatch
 {
-  std::string name, path;
+  std::string id, name, path;
   std::vector<std::string> rom_ids;
 };
-std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id);
+// `id`: that one, on or off, or none when it is empty.
+std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id,
+                                                  const std::optional<std::string>& id = {});
 
 // Where the file of a source is and how big (a network call).
 std::string ResolveSource(const Source& source, std::string* url, u64* size);

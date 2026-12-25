@@ -527,7 +527,7 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
   // A mod's own version of the game: its saves and achievements are not the original's.
   DiscIO::N64Rom header = boot.rom;
   const GameMods::RomPatchResult patch =
-      GameMods::ApplyRomPatch(SConfig::GetInstance().GetGameID(), &rom);
+      GameMods::ApplyRomPatch(SConfig::GetInstance().GetGameID(), &rom, boot.rom_patch);
   if (!patch.error.empty())
     OSD::AddMessage(patch.error, OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
   if (!patch.name.empty())

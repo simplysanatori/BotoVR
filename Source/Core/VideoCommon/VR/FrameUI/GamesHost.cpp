@@ -16,6 +16,9 @@ std::function<std::string()> s_save_report;
 std::mutex s_version_mutex;
 std::pair<std::string, std::string> s_version;
 
+std::mutex s_thumbnails_mutex;
+ThumbnailsDownload s_thumbnails;
+
 std::mutex s_mutex;
 PublishedGames s_published;
 std::atomic<u32> s_serial{0};
@@ -29,6 +32,18 @@ void SetGamesHost(GamesHost host)
 const GamesHost* GetGamesHost()
 {
   return s_host.play ? &s_host : nullptr;
+}
+
+void SetThumbnailsDownload(ThumbnailsDownload download)
+{
+  std::lock_guard lock(s_thumbnails_mutex);
+  s_thumbnails = std::move(download);
+}
+
+ThumbnailsDownload GetThumbnailsDownload()
+{
+  std::lock_guard lock(s_thumbnails_mutex);
+  return s_thumbnails;
 }
 
 void SetReportSaver(std::function<std::string()> save)

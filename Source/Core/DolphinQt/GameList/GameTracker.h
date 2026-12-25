@@ -54,6 +54,7 @@ public:
 
 signals:
   // `asked` games, `found` of them have one now, `unanswered` could not be asked for.
+  void CoversProgress(int done, int asked);
   void CoversDownloaded(int asked, int found, int unanswered);
   void CoverDownloaded(const std::string& path, UICommon::CoverKind kind, bool found,
                        bool unanswered);

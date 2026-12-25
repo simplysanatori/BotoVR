@@ -132,6 +132,7 @@ struct OnlineView
   std::string achievements_user;  // empty: signed out
   std::array<int, 2> unlock_sounds{};  // GameCube, Wii: UnlockSound
   bool has_steamgriddb_key = false;
+  int thumbnails_percent = -1;  // -1: no download is on its way
   bool has_romm = false;  // in this build
   RomMView romm;
 

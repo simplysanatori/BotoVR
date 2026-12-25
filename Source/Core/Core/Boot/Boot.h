@@ -144,6 +144,8 @@ struct BootParameters
   {
     std::string path;
     DiscIO::N64Rom rom;
+    // The mod to run it with (GameMods), empty for none. Not set: the one that is on.
+    std::optional<std::string> rom_patch = {};
   };
 
   static std::unique_ptr<BootParameters>

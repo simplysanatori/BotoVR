@@ -33,6 +33,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
+#include "Core/GameMods/RomPatch.h"
 #include "Core/HW/Memmap.h"
 #include "Core/Movie.h"
 #include "Core/NetPlayProto.h"
@@ -341,8 +342,16 @@ std::unique_ptr<BootParameters> VRModeSwitch::MakeBoot(const Recipe& recipe)
     return boot;
   }
   case Recipe::Kind::File:
-  case Recipe::Kind::N64:
     return File::Exists(recipe.path) ? BootParameters::GenerateFromFile(recipe.path) : nullptr;
+  case Recipe::Kind::N64:
+  {
+    if (!File::Exists(recipe.path))
+      return nullptr;
+    std::unique_ptr<BootParameters> boot = BootParameters::GenerateFromFile(recipe.path);
+    if (auto* const n64 = boot ? std::get_if<BootParameters::N64>(&boot->parameters) : nullptr)
+      n64->rom_patch = recipe.rom_patch;
+    return boot;
+  }
   case Recipe::Kind::Title:
     return std::make_unique<BootParameters>(BootParameters::NANDTitle{recipe.title_id});
   case Recipe::Kind::IPL:
@@ -526,6 +535,9 @@ void VRModeSwitch::Request(Mode mode)
     OSD::AddMessage(fmt::format("Switch to {}: {}", GetName(mode), refusal), MESSAGE_MS);
     return;
   }
+
+  if (recipe.kind == Recipe::Kind::N64)
+    recipe.rom_patch = GameMods::GetRomPatchInUse();
 
   INFO_LOG_FMT(CORE, "Switching to {}", GetName(mode));
   OSD::AddMessage(fmt::format("Switching to {}", GetName(mode)), MESSAGE_MS);

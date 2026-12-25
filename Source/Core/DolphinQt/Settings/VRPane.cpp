@@ -21,6 +21,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -40,6 +41,8 @@
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Settings.h"
+#include "UICommon/GameCovers.h"
+#include "VideoCommon/VR/FrameUI/GamesHost.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 #include "VideoCommon/HideObjectEngine.h"
@@ -1254,6 +1257,36 @@ void VRPane::AddOnline()
   connect(key, &QLineEdit::editingFinished, this,
           [key] { VR::UI::SetSteamGridDbKey(key->text().toStdString()); });
   m_page->AddRow(layout, VRSettingsPage::ALL, key_label, key);
+
+  if (!UICommon::COVERS_ARE_SHOWN)
+    return;
+  auto* const download = new QPushButton(tr("Download Thumbnails"));
+  download->setToolTip(tr("Downloads covers for the games that have none."));
+  auto* const result = new QLabel;
+  auto* const timer = new QTimer(download);
+  const auto show = [download, result, timer] {
+    const VR::UI::ThumbnailsDownload state = VR::UI::GetThumbnailsDownload();
+    download->setEnabled(state.percent < 0);
+    download->setText(state.percent < 0 ? tr("Download Thumbnails") :
+                                          tr("Downloading \u00b7 %1%").arg(state.percent));
+    result->setText(QString::fromStdString(state.result));
+    result->setVisible(!state.result.empty());
+    if (state.percent < 0)
+      timer->stop();
+  };
+  connect(timer, &QTimer::timeout, download, show);
+  connect(download, &QPushButton::clicked, download, [key, show, timer] {
+    // The key may still be in the box.
+    VR::UI::SetSteamGridDbKey(key->text().toStdString());
+    if (const VR::UI::GamesHost* const host = VR::UI::GetGamesHost())
+      host->download_thumbnails();
+    timer->start(200);
+    show();
+  });
+  m_page->AddRow(layout, VRSettingsPage::ALL, nullptr, download);
+  m_page->AddRow(layout, VRSettingsPage::ALL, nullptr, result);
+  timer->start(200);
+  show();
 }
 
 void VRPane::AddAutosave()

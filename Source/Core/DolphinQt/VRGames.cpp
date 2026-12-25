@@ -69,12 +69,18 @@ VRGames::VRGames(GameListModel& model, Play play, QObject* parent)
        .add_folder = [this](const std::string& path) { AddFolder(path); },
        .download_thumbnails =
            [this] {
+             if (VR::UI::GetThumbnailsDownload().percent >= 0)
+               return;
+             VR::UI::SetThumbnailsDownload({.percent = 0});
              OSD::AddMessage("Downloading Thumbnails", MESSAGE_MS);
              m_model.GetTracker().DownloadCovers();
            },
        .publish = [this] { Publish(); },
        .rescan = [] { Settings::Instance().RefreshGameList(); },
        .clipboard = [] { return QGuiApplication::clipboard()->text().toStdString(); }});
+  connect(&m_model.GetTracker(), &GameTracker::CoversProgress, this, [](int done, int asked) {
+    VR::UI::SetThumbnailsDownload({.percent = done * 100 / std::max(asked, 1)});
+  });
   connect(&m_model.GetTracker(), &GameTracker::CoversDownloaded, this,
           &VRGames::OnCoversDownloaded);
   connect(&m_model.GetTracker(), &GameTracker::CoverDownloaded, this, &VRGames::OnCoverDownloaded);
@@ -234,14 +240,13 @@ void VRGames::ChooseCover(const std::string& path, VR::UI::CoverChoice choice,
 
 void VRGames::OnCoversDownloaded(int asked, int found, int unanswered)
 {
-  if (asked == 0)
-    OSD::AddMessage("No Thumbnails to Download", MESSAGE_MS);
-  else if (found == 0)
-    OSD::AddMessage(unanswered > 0 ? "Could Not Reach GitHub" : "No Thumbnails Found", MESSAGE_MS);
-  else if (found == 1)
-    OSD::AddMessage("Thumbnails for 1 Game Downloaded", MESSAGE_MS);
-  else
-    OSD::AddMessage(fmt::format("Thumbnails for {} Games Downloaded", found), MESSAGE_MS);
+  const std::string result = asked == 0     ? "No Thumbnails to Download" :
+                             found == 0     ? (unanswered > 0 ? "Could Not Reach GitHub" :
+                                                                "No Thumbnails Found") :
+                             found == 1     ? "Thumbnails for 1 Game Downloaded" :
+                                              fmt::format("Thumbnails for {} Games Downloaded", found);
+  VR::UI::SetThumbnailsDownload({.result = result});
+  OSD::AddMessage(result, MESSAGE_MS);
 }
 
 void VRGames::OnCoverDownloaded(const std::string& path, UICommon::CoverKind kind, bool found,

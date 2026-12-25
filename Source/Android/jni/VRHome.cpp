@@ -172,13 +172,23 @@ void DownloadCovers(GameList games, UICommon::CoverKind kind, bool one)
 {
   RunWorker([games = std::move(games), kind, one] {
     int found = 0;
+    int done = 0;
     for (const auto& game : games)
     {
       if (s_worker_stop)
-        return;
+        break;
+      if (!one)
+      {
+        VR::UI::SetThumbnailsDownload(
+            {.percent = done++ * 100 / static_cast<int>(games.size())});
+      }
       if (game->DownloadCover(kind))
         ++found;
     }
+    if (!one)
+      VR::UI::SetThumbnailsDownload({});
+    if (s_worker_stop)
+      return;
     Core::QueueHostJob(
         [games, kind, one, found](Core::System&) {
           if (!s_games)
@@ -304,11 +314,13 @@ void SetHost()
        .add_folder = [](const std::string& path) { AddFolder(path); },
        .download_thumbnails =
            [] {
+             if (VR::UI::GetThumbnailsDownload().percent >= 0)
+               return;
              // Only the games that lack one, as the PC's list does.
              GameList lacking;
              for (const auto& game : s_games->GetGames())
              {
-               const std::string& id = game->GetGameTDBID();
+               const std::string id = game->GetCoverID();
                if (!id.empty() && !File::Exists(UICommon::GetCoverPath(id)))
                  lacking.push_back(game);
              }
@@ -317,6 +329,7 @@ void SetHost()
                VR::UI::VrUi::PostToast("No Thumbnails to Download", MESSAGE_MS);
                return;
              }
+             VR::UI::SetThumbnailsDownload({.percent = 0});
              VR::UI::VrUi::PostToast("Downloading Thumbnails", MESSAGE_MS);
              DownloadCovers(std::move(lacking), UICommon::CoverKind::Box, false);
            },

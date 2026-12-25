@@ -422,6 +422,14 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
   }
 }
 
+void SetDownloadThumbnails(MenuWidget* w, const MenuState& state)
+{
+  const int percent = state.online.thumbnails_percent;
+  w->value = percent < 0 ? "Download" : fmt::format("Downloading \u00b7 {}%", percent);
+  w->disabled = percent >= 0;
+  w->tooltip = "Downloads covers for the games that have none.";
+}
+
 // What is after General's settings: a heading, and rows that do something.
 // Download Thumbnails, under the Games header of the settings, then Help.
 constexpr int GAMES_ROWS = UICommon::COVERS_ARE_SHOWN ? 1 : 0;
@@ -444,8 +452,7 @@ void AddHelp(Builder* builder, const MenuState& state, float y)
     if (MenuWidget* const w = add(Kind::Action, MenuItem::DownloadThumbnails, 0,
                                   "Download Thumbnails"))
     {
-      w->value = "Download";
-      w->tooltip = "Downloads covers for the games that have none.";
+      SetDownloadThumbnails(w, state);
     }
   }
   add(Kind::Header, MenuItem::None, GAMES_ROWS, "Help");
@@ -508,7 +515,7 @@ void AddImportLossless(Builder* builder, float y)
 // Under Achievements, and at the end of Online: the accounts (Online.h).
 constexpr int ACCOUNT_ROWS = 1;
 constexpr int UNLOCK_SOUND_ROWS = 1;
-constexpr int COVER_KEY_ROWS = 2;
+constexpr int COVER_KEY_ROWS = 2 + GAMES_ROWS;
 constexpr int ROMM_ROWS = 3;
 
 MenuWidget* AddAction(Builder* builder, MenuItem item, float y, const char* label)
@@ -562,6 +569,14 @@ void AddCoverKey(Builder* builder, const MenuState& state, float y)
   {
     w->value = state.online.has_steamgriddb_key ? "Remove" : "Add";
     w->tooltip = "Finds covers on SteamGridDB with your own key, from its API page.";
+  }
+  if (GAMES_ROWS != 0)
+  {
+    if (MenuWidget* const w = AddAction(builder, MenuItem::DownloadThumbnails, y + ROW_H * 2.0f,
+                                        "Download Thumbnails"))
+    {
+      SetDownloadThumbnails(w, state);
+    }
   }
 }
 

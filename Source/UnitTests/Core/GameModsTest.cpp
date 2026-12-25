@@ -857,6 +857,7 @@ TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
     EXPECT_EQ(result.name, entry.name);
     EXPECT_EQ(result.error, "");
     EXPECT_EQ(rom, *patched);
+    EXPECT_EQ(GameMods::GetRomPatchInUse(), id);
   }
   // Another ROM of the game stays as it is.
   const GameMods::RomPatchResult again = GameMods::ApplyRomPatch("NSME", &rom);
@@ -868,6 +869,14 @@ TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
   rom = original;
   const GameMods::RomPatchResult off = GameMods::ApplyRomPatch("NSME", &rom);
   EXPECT_EQ(off.name + off.error, "");
+  EXPECT_EQ(rom, original);
+  EXPECT_EQ(GameMods::GetRomPatchInUse(), "");
+  // A game that is switched to Flat or VR goes on with what it ran with.
+  EXPECT_EQ(GameMods::ApplyRomPatch("NSME", &rom, id).name, entry.name);
+  EXPECT_EQ(rom, *patched);
+  ASSERT_TRUE(on(true));
+  rom = original;
+  EXPECT_EQ(GameMods::ApplyRomPatch("NSME", &rom, "").name, "");
   EXPECT_EQ(rom, original);
   EXPECT_TRUE(GameMods::Remove(GameMods::List::Mods, "NSME", id).ok);
   EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME", 0)[0].state,

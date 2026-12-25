@@ -3,6 +3,7 @@
 
 #include "DolphinQt/GameList/GameTracker.h"
 
+#include <span>
 #include <algorithm>
 
 #include <QApplication>
@@ -559,11 +560,16 @@ void GameTracker::DownloadAllCoversInternal()
     games.push_back(game->GetFilePath());
     before.push_back(state);
   }
-  if (m_cache.DownloadCovers(games, [this](const auto& game) { emit GameUpdated(game); },
-                             m_processing_halted))
+  bool changed = false;
+  for (size_t i = 0; i < games.size() && !m_processing_halted; ++i)
   {
-    m_cache.Save();
+    emit CoversProgress(static_cast<int>(i), static_cast<int>(games.size()));
+    changed |= m_cache.DownloadCovers(std::span(&games[i], 1),
+                                      [this](const auto& game) { emit GameUpdated(game); },
+                                      m_processing_halted);
   }
+  if (changed)
+    m_cache.Save();
   int found = 0;
   int unanswered = 0;
   for (size_t i = 0; i < games.size(); ++i)

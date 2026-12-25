@@ -24,5 +24,10 @@ struct RomPatchResult
   std::string error;  // why it could not be used, one sentence for the player. The ROM is as it was
 };
 // Puts the mod that is switched on for the game into `rom`, in any of the three byte orders.
-RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom);
+// `id`: the mod to put in whether it is on or not, or none when it is empty.
+RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom,
+                             const std::optional<std::string>& id = {});
+// The mod in the game that ApplyRomPatch was last used for, or empty. The player may have switched
+// others on since: they are for the next start.
+std::string GetRomPatchInUse();
 }  // namespace GameMods

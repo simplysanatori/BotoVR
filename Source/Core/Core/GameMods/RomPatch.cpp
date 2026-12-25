@@ -257,10 +257,30 @@ std::optional<std::vector<u8>> ApplyXdelta(std::span<const u8> source, std::span
   return out;
 }
 
-RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom)
+namespace
+{
+std::mutex s_in_use_mutex;
+std::string s_in_use;
+
+void SetRomPatchInUse(std::string id)
+{
+  std::lock_guard lock(s_in_use_mutex);
+  s_in_use = std::move(id);
+}
+}  // namespace
+
+std::string GetRomPatchInUse()
+{
+  std::lock_guard lock(s_in_use_mutex);
+  return s_in_use;
+}
+
+RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom,
+                             const std::optional<std::string>& id)
 {
   using namespace Internal;
-  const std::optional<EnabledRomPatch> patch = GetEnabledRomPatch(game_id);
+  SetRomPatchInUse({});
+  const std::optional<EnabledRomPatch> patch = GetEnabledRomPatch(game_id, id);
   if (!patch)
     return {};
   const auto fail = [&](const char* why) {
@@ -272,9 +292,9 @@ RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom)
       rom->size() < DiscIO::N64_HEADER_SIZE ?
           std::nullopt :
           DiscIO::ParseN64Header(std::span(*rom).first(DiscIO::N64_HEADER_SIZE), rom->size());
-  const std::string id =
+  const std::string rom_id =
       header ? fmt::format("{}-{:08X}{:08X}", header->game_code, header->crc1, header->crc2) : "";
-  if (!Common::Contains(patch->rom_ids, id))
+  if (!Common::Contains(patch->rom_ids, rom_id))
     return fail("it is for another version of the game.");
 
   File::IOFile file(patch->path, "rb");
@@ -291,6 +311,7 @@ RomPatchResult ApplyRomPatch(const std::string& game_id, std::vector<u8>* rom)
     return fail("its patch does not fit this file.");
   }
   *rom = std::move(*patched);
+  SetRomPatchInUse(patch->id);
   NOTICE_LOG_FMT(BOOT, "N64: {} is on", patch->name);
   return {patch->name, {}};
 }

@@ -1330,7 +1330,8 @@ Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, b
   return {true, {}};
 }
 
-std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id)
+std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id,
+                                                  const std::optional<std::string>& id)
 {
   if (!GameIdOk(game_id))
     return std::nullopt;
@@ -1340,9 +1341,9 @@ std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id)
   for (const Entry& e : entries)
   {
     if (e.kind == "rom_patch" && Common::Contains(e.game_ids, game_id) &&
-        state.entries.contains(e.id))
+        (id ? e.id == *id : state.entries.contains(e.id)))
     {
-      return EnabledRomPatch{e.name, ModDir(e) + "/" + e.file, e.rom_ids};
+      return EnabledRomPatch{e.id, e.name, ModDir(e) + "/" + e.file, e.rom_ids};
     }
   }
   return std::nullopt;

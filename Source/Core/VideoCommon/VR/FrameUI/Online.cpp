@@ -1,6 +1,7 @@
 // Copyright 2026 Boto VR contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "VideoCommon/VR/FrameUI/GamesHost.h"
 #include "VideoCommon/VR/FrameUI/Online.h"
 #include "VideoCommon/VR/FrameUI/UnlockSounds.h"
 
@@ -179,6 +180,7 @@ OnlineView GetOnlineView()
     view.achievements_user = Config::Get(Config::RA_USERNAME);
 #endif
   view.has_steamgriddb_key = !GetSteamGridDbKey().empty();
+  view.thumbnails_percent = GetThumbnailsDownload().percent;
   if (const RomMHost* const romm = GetRomMHost())
   {
     view.has_romm = true;
