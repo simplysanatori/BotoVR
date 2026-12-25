@@ -2395,7 +2395,8 @@ void VrUi::ChangeMod(const MenuWidget& widget)
     return;
   GameMods::Item& item = m_menu.mods[index];
   const std::string& game = SConfig::GetInstance().GetGameID();
-  if (m_menu.settings.n64)
+  // The mods of an N64 game's list are downloads, the cheats are not.
+  if (m_menu.settings.n64 && !item.downloads)
   {
     const bool on = item.state != GameMods::State::On;
     item.state = on ? GameMods::State::On : GameMods::State::Off;
@@ -2995,6 +2996,10 @@ void VrUi::Activate(const MenuWidget& widget, int option)
         GameMods::RefreshCatalogAsync();
         GameMods::CheckUpdatesAsync();
       });
+    }
+    else
+    {
+      m_menu.mods_list = 0;
     }
     RequestMods();
     break;
@@ -3944,7 +3949,11 @@ void VrUi::DrawThread()
       std::vector<GameMods::Item> items;
       if (Core::System::GetInstance().IsN64())
       {
-        items = GetN64Cheats(config.GetGameID(), config.GetRevision());
+        items = GameMods::GetItems(GameMods::List::Mods, config.GetGameID(), config.GetRevision());
+        std::vector<GameMods::Item> cheats =
+            GetN64Cheats(config.GetGameID(), config.GetRevision());
+        items.insert(items.end(), std::make_move_iterator(cheats.begin()),
+                     std::make_move_iterator(cheats.end()));
       }
       else if (list == 2)
       {

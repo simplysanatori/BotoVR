@@ -372,7 +372,7 @@ bool Game::WantsAllObjects()
 // out what hardcore doesn't allow. The library gets it here, between two frames.
 void Game::UpdateCheats()
 {
-  const bool on = Config::AreCheatsEnabled();
+  const bool on = !m_no_players_cheats && Config::AreCheatsEnabled();
   const bool hardcore = on && AchievementManager::GetInstance().IsHardcoreModeActive();
   if (on && (!m_cheats_on || hardcore != m_hardcore))
   {

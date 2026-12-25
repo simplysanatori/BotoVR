@@ -715,6 +715,7 @@ std::string Install(const Entry& entry, const std::string&)
   if (const std::string error = MergeParts(dirs, merged, entry.list == List::Textures); !error.empty())
     return error;
   return entry.list == List::Textures ? FinishTexturePack(merged, entry) :
+         entry.kind == "rom_patch"    ? FinishRomPatch(merged, entry) :
                                         FinishRiivolution(merged, entry);
 }
 
@@ -1247,6 +1248,14 @@ std::string FinishRiivolution(const std::string& unpacked, const Entry& entry)
   if (FindXml(unpacked, entry.xml).empty())
     return "The download has no Riivolution file that the list expects.";
   return MoveInto(unpacked, RiivolutionDir(entry.id));
+}
+
+std::string FinishRomPatch(const std::string& unpacked, const Entry& entry)
+{
+  std::error_code ec;
+  if (!fs::is_regular_file(unpacked + "/" + entry.file, ec))
+    return "The download has no patch that the list expects.";
+  return MoveInto(unpacked, ModDir(entry));
 }
 
 bool StartWorker(const Entry& entry, const std::string& game_id)

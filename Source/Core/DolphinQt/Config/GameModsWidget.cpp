@@ -64,7 +64,7 @@ QString MegabytesText(u64 bytes)
 }
 }  // namespace
 
-GameModsWidget::GameModsWidget(const std::string& game_id, u16 revision)
+GameModsWidget::GameModsWidget(const std::string& game_id, u16 revision, bool n64)
     : m_game_id(game_id), m_revision(revision),
       m_last_phase(GameMods::GetProgress().phase)
 {
@@ -112,6 +112,8 @@ GameModsWidget::GameModsWidget(const std::string& game_id, u16 revision)
 
   auto* const layout = new QVBoxLayout{this};
   layout->addLayout(top);
+  for (QPushButton* const button : {m_mods_button, m_textures_button, refresh})
+    button->setHidden(n64);
   layout->addWidget(m_scroll, 1);
   layout->addWidget(m_progress_box);
   layout->addWidget(m_error_label);

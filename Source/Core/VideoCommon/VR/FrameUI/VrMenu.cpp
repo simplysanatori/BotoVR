@@ -1001,7 +1001,7 @@ std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
 
 void AddMods(Builder* builder, const MenuState& state)
 {
-  // An N64 game has only the player's own cheats.
+  // An N64 game has one list: its mods, then the player's own cheats.
   const bool n64 = state.settings.n64;
   if (!n64)
   {
@@ -1179,7 +1179,7 @@ void AddMods(Builder* builder, const MenuState& state)
     }
     AddMenu(builder, *edition_menu, 300.0f, std::move(names), item.edition, tooltips);
   }
-  if (state.mods_changed && !n64)
+  if (state.mods_changed)
   {
     MenuWidget& text = builder->Add(Kind::Text, MenuItem::None);
     text.rect = {LEFT, footer, RIGHT - 200.0f, footer + 48.0f};

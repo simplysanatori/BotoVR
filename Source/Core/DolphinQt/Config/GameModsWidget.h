@@ -21,7 +21,8 @@ class QVBoxLayout;
 class GameModsWidget final : public QWidget
 {
 public:
-  GameModsWidget(const std::string& game_id, u16 revision);
+  // `n64`: only mods, no textures and nothing to refresh.
+  GameModsWidget(const std::string& game_id, u16 revision, bool n64 = false);
 
 protected:
   void showEvent(QShowEvent* event) override;

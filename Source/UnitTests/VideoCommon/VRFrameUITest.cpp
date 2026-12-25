@@ -1659,6 +1659,15 @@ TEST(VRFrameUI, N64CheatRows)
   ASSERT_EQ(count(MenuItem::ModEdition), 1);
   EXPECT_EQ(std::ranges::find(widgets, MenuItem::ModEdition, &MenuWidget::item)->value, "Two");
   EXPECT_EQ(std::ranges::count(widgets, "Value", &MenuWidget::label), 1);
+
+  // A mod before them can be removed, and one that is not here has a button to get it.
+  s.mods.insert(s.mods.begin(), 2, {});
+  s.mods[0].downloads = s.mods[1].downloads = true;
+  s.mods[0].state = GameMods::State::On;
+  const auto with_mods = VrMenu::Layout(s);
+  EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModSwitch, &MenuWidget::item), 3);
+  EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModRemove, &MenuWidget::item), 1);
+  EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModGet, &MenuWidget::item), 1);
 }
 
 TEST(VRFrameUI, PackRows)

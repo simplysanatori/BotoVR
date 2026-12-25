@@ -57,7 +57,8 @@ bool EntryIdOk(std::string_view id)
 
 bool GameIdOk(std::string_view id)
 {
-  return id.size() == 6 && std::ranges::all_of(id, [](char c) {
+  // Of a disc, or of an N64 cartridge.
+  return (id.size() == 6 || id.size() == 4) && std::ranges::all_of(id, [](char c) {
            return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
          });
 }
@@ -435,6 +436,58 @@ std::optional<Entry> ParseEntry(List list, const picojson::value& value, std::st
   return why->empty() ? std::optional<Entry>(std::move(e)) : std::nullopt;
 }
 
+std::optional<Entry> ParseN64RomPatch(const picojson::object& o, std::string* why)
+{
+  Entry e;
+  e.kind = "rom_patch";
+  e.id = Str(o, "id");
+  e.name = Str(o, "name");
+  e.title = Str(o, "title");
+  e.author = Str(o, "author");
+  e.homepage = Str(o, "homepage");
+  e.notes = Str(o, "notes");
+  e.updated = Str(o, "updated");
+  e.category = Str(o, "category");
+  e.sha256 = Str(o, "sha256");
+  e.file = Str(o, "file");
+  e.size = ReadNumericFromJson<u64>(o, "size").value_or(0);
+  e.verified = ReadBoolFromJson(o, "verified").value_or(false);
+  e.recommended = ReadBoolFromJson(o, "recommended").value_or(false);
+  if (!EntryIdOk(e.id) || e.name.empty() || e.author.empty() || !Https(e.homepage))
+    *why = "id, name, author or homepage";
+  if (e.notes.size() > 300 || e.name.size() > 48)
+    *why = "notes or name too long";
+  if (e.sha256.size() != 64 || !IdChars(e.sha256))
+    *why = "sha256";
+  if (!SafeRelativePath(e.file))
+    *why = "file";
+  if (const auto ids = o.find("ids"); ids != o.end() && ids->second.is<picojson::array>())
+  {
+    for (const auto& id : ids->second.get<picojson::array>())
+    {
+      const std::string rom = id.is<std::string>() ? id.get<std::string>() : "";
+      if (rom.size() != 21 || rom[4] != '-' || !GameIdOk(rom.substr(0, 4)) ||
+          !IsHex8(rom.substr(5, 8)) || !IsHex8(rom.substr(13)))
+      {
+        *why = "ids";
+        break;
+      }
+      e.rom_ids.push_back(rom);
+      if (const std::string game = rom.substr(0, 4); !Common::Contains(e.game_ids, game))
+        e.game_ids.push_back(game);
+    }
+  }
+  if (e.rom_ids.empty())
+    *why = "ids";
+  if (const auto source = o.find("source"); source == o.end())
+    *why = "no source";
+  else if (auto s = ParseSource(source->second, why))
+    e.parts.push_back(std::move(*s));
+  if (why->empty() && e.LinkOnly())
+    *why = "nothing to download";
+  return why->empty() ? std::optional<Entry>(std::move(e)) : std::nullopt;
+}
+
 struct CachedCatalog
 {
   std::string path;
@@ -446,7 +499,8 @@ struct CachedCatalog
 };
 
 std::mutex s_catalog_mutex;
-CachedCatalog s_catalog[2][2];  // [list][sys, cache]
+CachedCatalog s_catalog[2][3];  // [list][sys, cache, sys for N64]
+constexpr int N64_CATALOG = 2;
 
 std::string SysCatalogPath(List list)
 {
@@ -471,11 +525,11 @@ const CachedCatalog& ReadFile(List list, int which, const std::string& path)
     std::string text;
     if (File::ReadFileToString(path, text))
     {
-      if (auto entries = ParseCatalog(list, text))
+      if (auto entries = which == N64_CATALOG ? ParseN64Catalog(text) : ParseCatalog(list, text))
       {
         c.entries = std::move(*entries);
         c.parsed = true;
-        if (list == List::Mods)
+        if (list == List::Mods && which != N64_CATALOG)
           c.packs = ParsePacks(text);
       }
     }
@@ -988,7 +1042,7 @@ bool Source::Downloadable() const
 
 bool Entry::Downloads() const
 {
-  return list == List::Textures || kind == "riivolution";
+  return list == List::Textures || kind == "riivolution" || kind == "rom_patch";
 }
 
 bool Entry::LinkOnly() const
@@ -1005,6 +1059,12 @@ std::string TextureDir(const std::string& id)
 std::string RiivolutionDir(const std::string& id)
 {
   return File::GetUserPath(D_LOAD_IDX) + "Riivolution/" + id;
+}
+
+std::string ModDir(const Entry& entry)
+{
+  return entry.kind == "rom_patch" ? File::GetUserPath(D_LOAD_IDX) + "N64Patches/" + entry.id :
+                                     RiivolutionDir(entry.id);
 }
 
 std::string WorkDir(List, const std::string& id)
@@ -1100,6 +1160,40 @@ std::optional<std::vector<Entry>> ParseCatalog(List list, std::string_view json)
   return entries;
 }
 
+std::optional<std::vector<Entry>> ParseN64Catalog(std::string_view json)
+{
+  picojson::value root;
+  const char* begin = json.data();
+  const std::string err = picojson::parse(root, begin, begin + json.size());
+  if (!err.empty() || !root.is<picojson::object>())
+    return std::nullopt;
+  const auto& o = root.get<picojson::object>();
+  const auto list = o.find("mods");
+  if (ReadNumericFromJson<int>(o, "schema") != 1 || list == o.end() ||
+      !list->second.is<picojson::array>())
+  {
+    return std::nullopt;
+  }
+  std::vector<Entry> entries;
+  for (const auto& v : list->second.get<picojson::array>())
+  {
+    if (!v.is<picojson::object>())
+      continue;
+    const auto& mod = v.get<picojson::object>();
+    if (Str(mod, "kind") != "rom_patch" || Str(mod, "format") != "xdelta" || Str(mod, "file").empty())
+      continue;
+    std::string why;
+    auto entry = ParseN64RomPatch(mod, &why);
+    if (entry && std::ranges::any_of(entries, [&](const Entry& e) { return e.id == entry->id; }))
+      why = "id used twice";
+    if (why.empty())
+      entries.push_back(std::move(*entry));
+    else
+      WARN_LOG_FMT(COMMON, "GameMods: N64 entry '{}' dropped: {}", Str(mod, "id"), why);
+  }
+  return entries;
+}
+
 std::string CatalogCachePath(List list)
 {
   return File::GetUserPath(D_CACHE_IDX) + "GameMods/" + ListName(list) + ".json";
@@ -1120,9 +1214,16 @@ std::vector<Entry> LoadEntries(List list)
   std::lock_guard lock{s_catalog_mutex};
   const CachedCatalog& sys = ReadFile(list, 0, SysCatalogPath(list));
   const CachedCatalog& cache = ReadFile(list, 1, CatalogCachePath(list));
-  if (cache.parsed && (!sys.parsed || cache.stamp >= sys.stamp))
-    return cache.entries;
-  return sys.parsed ? sys.entries : std::vector<Entry>{};
+  std::vector<Entry> entries = cache.parsed && (!sys.parsed || cache.stamp >= sys.stamp) ?
+                                   cache.entries :
+                                   sys.entries;
+  if (list == List::Mods)
+  {
+    const CachedCatalog& n64 =
+        ReadFile(list, N64_CATALOG, File::GetSysDirectory() + "GameMods/n64-mods.json");
+    entries.insert(entries.end(), n64.entries.begin(), n64.entries.end());
+  }
+  return entries;
 }
 
 std::vector<Pack> LoadPacks()
@@ -1170,6 +1271,26 @@ Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, b
       state.entries.erase(e.id);
     }
   }
+  else if (e.kind == "rom_patch")
+  {
+    if (enabled)
+    {
+      std::error_code ec;
+      if (!fs::is_regular_file(ModDir(e) + "/" + e.file, ec))
+        return {false, "The mod is not downloaded yet."};
+      // Each is made for the game as it was, so only one at a time.
+      for (const Entry& other : LoadEntries(List::Mods))
+      {
+        if (other.kind == "rom_patch")
+          state.entries.erase(other.id);
+      }
+      state.entries[e.id];
+    }
+    else
+    {
+      state.entries.erase(e.id);
+    }
+  }
   else
   {
     if (e.kind == "codes" || e.kind == "builtin")
@@ -1207,6 +1328,24 @@ Result SetEnabledLocked(List list, const std::string& game_id, const Entry& e, b
   if (!ini.Save(IniPath(game_id)) || !SaveState(game_id, state))
     return {false, "The game's settings could not be saved."};
   return {true, {}};
+}
+
+std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id)
+{
+  if (!GameIdOk(game_id))
+    return std::nullopt;
+  const std::vector<Entry> entries = LoadEntries(List::Mods);
+  std::lock_guard lock{StateMutex()};
+  const GameState state = LoadState(game_id);
+  for (const Entry& e : entries)
+  {
+    if (e.kind == "rom_patch" && Common::Contains(e.game_ids, game_id) &&
+        state.entries.contains(e.id))
+    {
+      return EnabledRomPatch{e.name, ModDir(e) + "/" + e.file, e.rom_ids};
+    }
+  }
+  return std::nullopt;
 }
 
 std::vector<EnabledRiivolution> GetEnabledRiivolution(const std::string& game_id)
@@ -1355,9 +1494,9 @@ std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
       else
         item.state = fs::exists(GameIdsFile(e.id, game_id, ".txt"), ec) ? State::On : State::Off;
     }
-    else if (e.kind == "riivolution")
+    else if (e.kind == "riivolution" || e.kind == "rom_patch")
     {
-      if (!fs::is_directory(RiivolutionDir(e.id), ec))
+      if (!fs::is_directory(ModDir(e), ec))
         item.state = e.LinkOnly() ? State::LinkOnly : State::Available;
       else
         item.state = state.entries.contains(e.id) ? State::On : State::Off;
@@ -1458,7 +1597,7 @@ Result Remove(List list, const std::string& game_id, const std::string& id)
     return result;
   // A missing download is already "removed".
   std::error_code ec;
-  fs::remove_all(list == List::Textures ? TextureDir(id) : RiivolutionDir(id), ec);
+  fs::remove_all(list == List::Textures ? TextureDir(id) : ModDir(*entry), ec);
   if (ec)
     return {false, "The files could not be removed."};
   return {true, {}};

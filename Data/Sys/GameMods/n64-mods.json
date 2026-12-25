@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "mods": [
+  {
+   "id": "n64-nsme-635a2bff8b022326-free-camera-mors",
+   "name": "Free Camera (Arguably Better Edition)",
+   "title": "Super Mario 64",
+   "ids": [
+    "NSME-635A2BFF8B022326"
+   ],
+   "region_rev": "USA",
+   "author": "Mors",
+   "author_url": "https://www.mfgg.net/?act=resdb&param=02&c=7&id=36500",
+   "licence": "Not stated",
+   "homepage": "https://www.mfgg.net/?act=resdb&param=02&c=7&id=36500",
+   "updated": "2020-03-02",
+   "notes": "The camera turns all the way around Mario with the right stick (C buttons). Also changes Mario's moves, the HUD and the title screen. Has its own save file.",
+   "verified": false,
+   "recommended": false,
+   "kind": "rom_patch",
+   "category": "controls",
+   "format": "xdelta",
+   "file": "SM64 ABE/sm64abe.xdelta",
+   "size": 1750163,
+   "sha256": "f0f2f712ad9f2333c352762eade9c3bba652743ac91a138354b3c0843e60fc1a",
+   "source": {
+    "type": "https",
+    "url": "https://www.mfgg.net/index.php?act=resdb&param=03&c=7&id=36500"
+   }
+  }
+ ]
+}

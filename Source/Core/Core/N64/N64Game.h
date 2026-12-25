@@ -78,6 +78,9 @@ public:
   // The console's reset button.
   void Reset();
 
+  // For a mod that is a patch of the game: the player's codes are for the original's addresses.
+  void LeaveOutPlayersCheats() { m_no_players_cheats = true; }
+
   // Set once the game stopped by itself.
   bool HasStopped() const { return m_stopped; }
   // Why, or empty.
@@ -119,6 +122,7 @@ private:
 
   // The player's codes are read from the files when the first of these goes on or the second
   // changes.
+  bool m_no_players_cheats = false;
   bool m_cheats_on = false;
   bool m_hardcore = false;
   u32 m_cheats_serial = 0;

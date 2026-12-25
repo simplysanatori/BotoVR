@@ -62,6 +62,9 @@ struct Entry
   std::vector<Source> parts;  // one for riivolution
   u64 size = 0;
   std::string sha256, layout;
+  // rom_patch: the patch among the unpacked files, and the ROMs it is for ("NSME-635A2BFF8B022326")
+  std::string file;
+  std::vector<std::string> rom_ids;
 
   bool Downloads() const;
   bool LinkOnly() const;
@@ -69,7 +72,11 @@ struct Entry
 
 // Bad entries are dropped with a warning. nullopt: not a catalogue of schema 1.
 std::optional<std::vector<Entry>> ParseCatalog(List list, std::string_view json);
-// The shipped catalogue, or the cached one when it parses and is not older.
+// N64 games have a list of their own, github.com/simplysanatori/n64-game-fixes (its AGENTS.md has the
+// format). Only the ROM patches that can be downloaded are taken from it.
+std::optional<std::vector<Entry>> ParseN64Catalog(std::string_view json);
+// The shipped catalogue, or the cached one when it parses and is not older. The N64 mods are with
+// the others: no ID of an N64 game is one of a disc.
 std::vector<Entry> LoadEntries(List list);
 void ResetCatalogCache();
 std::string CatalogCachePath(List list);
@@ -93,9 +100,12 @@ std::string ExtractArchive(const std::string& archive, const std::string& dir,
 std::string MergeParts(const std::vector<std::string>& dirs, const std::string& out, bool drop_wrappers);
 std::string FinishTexturePack(const std::string& unpacked, const Entry& entry);
 std::string FinishRiivolution(const std::string& unpacked, const Entry& entry);
+std::string FinishRomPatch(const std::string& unpacked, const Entry& entry);
 
 std::string TextureDir(const std::string& id);
 std::string RiivolutionDir(const std::string& id);
+// Where the files of a Riivolution mod or a ROM patch are.
+std::string ModDir(const Entry& entry);
 // Where an install on this disk may be unpacked, next to its target.
 std::string WorkDir(List list, const std::string& id);
 
@@ -119,6 +129,13 @@ std::vector<EnabledRiivolution> GetEnabledRiivolution(const std::string& game_id
 std::vector<DiscIO::Riivolution::Patch> GetRiivolutionPatches(const std::string& game_id,
                                                               std::optional<u16> revision,
                                                               std::optional<u8> disc_number);
+
+struct EnabledRomPatch
+{
+  std::string name, path;
+  std::vector<std::string> rom_ids;
+};
+std::optional<EnabledRomPatch> GetEnabledRomPatch(const std::string& game_id);
 
 // Where the file of a source is and how big (a network call).
 std::string ResolveSource(const Source& source, std::string* url, u64* size);

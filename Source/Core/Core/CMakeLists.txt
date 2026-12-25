@@ -131,6 +131,8 @@ add_library(core
   GameMods/Install.cpp
   GameMods/Packs.cpp
   GameMods/Packs.h
+  GameMods/RomPatch.cpp
+  GameMods/RomPatch.h
   SelfUpdate/Release.cpp
   SelfUpdate/Release.h
   SelfUpdate/SelfUpdate.cpp

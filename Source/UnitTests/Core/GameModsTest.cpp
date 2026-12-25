@@ -1,10 +1,13 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdlib>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -14,10 +17,12 @@
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
 #include "Common/IniFile.h"
+#include "Common/StringUtil.h"
 #include "Core/ActionReplay.h"
 #include "Core/ConfigManager.h"
 #include "Core/GameMods/GameMods.h"
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/GameMods/RomPatch.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/PatchEngine.h"
 #include "DiscIO/GameModDescriptor.h"
@@ -714,4 +719,157 @@ TEST_F(GameModsTest, BuiltinCodesOfTheShippedCatalogue)
     }
   }
   EXPECT_GT(checked, 0u);
+}
+
+namespace
+{
+// A ROM of 0x1000 bytes with Super Mario 64's header, and a patch that changes its CRC and the rest.
+std::vector<u8> MakeN64Rom()
+{
+  std::vector<u8> rom(0x1000);
+  for (size_t i = 0x40; i < rom.size(); ++i)
+    rom[i] = static_cast<u8>(i * 7);
+  const std::array<u8, 24> start{0x80, 0x37, 0x12, 0x40, 0, 0, 0, 0,    0,    0,    0,    0,
+                                 0,    0,    0,    0,    0x63, 0x5A, 0x2B, 0xFF, 0x8B, 0x02, 0x23, 0x26};
+  std::ranges::copy(start, rom.begin());
+  const std::array<u8, 5> code{'N', 'S', 'M', 'E', 0};
+  std::ranges::copy(code, rom.begin() + 0x3B);
+  return rom;
+}
+
+std::vector<u8> MakeN64Patch()
+{
+  return {0xD6, 0xC3, 0xC4, 0,     // VCDIFF
+          4,    2,    'h',  'i',   // an application header
+          1,                       // a window from the source
+          0xA0, 0,    0,           // 0x1000 bytes of it, from 0
+          25,   0xA0, 0,    0,     // the size of the rest, 0x1000 bytes to make, not compressed
+          6,    11,   3,           // the sizes of the three parts
+          1,    2,    3,    4,     // to add: the new CRC's start
+          0xEE, 9,                 // to run, to add
+          19,   16,                // copy 16 from 0
+          5,                       // add 4
+          19,   0x9F, 0x5C,        // copy 0xFDC from 0x14
+          0,    14,                // run 14
+          2,                       // add 1
+          19 + 16, 1,              // copy 1, as far back as the address says
+          0,    20,   1};
+}
+}  // namespace
+
+TEST(GameModsRomPatch, Xdelta)
+{
+  const std::vector<u8> rom = MakeN64Rom();
+  const std::vector<u8> patch = MakeN64Patch();
+  std::vector<u8> expected = rom;
+  std::ranges::copy(std::array<u8, 4>{1, 2, 3, 4}, expected.begin() + 0x10);
+  std::fill(expected.begin() + 0xFF0, expected.end() - 2, u8{0xEE});
+  expected[0xFFE] = expected[0xFFF] = 9;
+  const auto patched = GameMods::ApplyXdelta(rom, patch);
+  ASSERT_TRUE(patched);
+  EXPECT_EQ(*patched, expected);
+
+  // Cut off anywhere, or for a file that is shorter.
+  for (size_t size = 0; size < patch.size(); ++size)
+    EXPECT_FALSE(GameMods::ApplyXdelta(rom, std::span(patch).first(size))) << size;
+  EXPECT_FALSE(GameMods::ApplyXdelta(std::span(rom).first(0x800), patch));
+  // Any byte wrong: refused or another file, never more than that.
+  for (size_t at = 0; at < patch.size(); ++at)
+  {
+    for (const u8 value : {0x00, 0x7F, 0x80, 0xFF})
+    {
+      std::vector<u8> damaged = patch;
+      damaged[at] = value;
+      GameMods::ApplyXdelta(rom, damaged);
+    }
+  }
+}
+
+// BOTOVR_XDELTA_TEST: the source, the patch and what comes out, with ':' between them.
+TEST(GameModsRomPatch, RealPatch)
+{
+  const char* const files = std::getenv("BOTOVR_XDELTA_TEST");
+  if (!files)
+    GTEST_SKIP() << "BOTOVR_XDELTA_TEST is not set";
+  std::vector<std::vector<u8>> data;
+  for (const std::string& path : SplitString(files, ':'))
+  {
+    std::string text;
+    ASSERT_TRUE(File::ReadFileToString(path, text)) << path;
+    data.emplace_back(text.begin(), text.end());
+  }
+  ASSERT_EQ(data.size(), 3u);
+  const auto patched = GameMods::ApplyXdelta(data[0], data[1]);
+  ASSERT_TRUE(patched);
+  EXPECT_TRUE(*patched == data[2]);
+  std::ranges::reverse(data[0]);
+  EXPECT_FALSE(GameMods::ApplyXdelta(data[0], data[1]));
+}
+
+TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
+{
+  if (!File::Exists(File::GetSysDirectory() + "GameMods/n64-mods.json"))
+    GTEST_SKIP() << "the Sys folder is not where this binary looks";
+  std::string text;
+  ASSERT_TRUE(File::ReadFileToString(File::GetSysDirectory() + "GameMods/n64-mods.json", text));
+  picojson::value root;
+  ASSERT_TRUE(picojson::parse(root, text).empty());
+  const auto parsed = Internal::ParseN64Catalog(text);
+  ASSERT_TRUE(parsed);
+  EXPECT_EQ(parsed->size(),
+            root.get<picojson::object>().at("mods").get<picojson::array>().size());
+
+  const auto items = GameMods::GetItems(GameMods::List::Mods, "NSME", 0);
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0].state, GameMods::State::Available);
+  EXPECT_TRUE(items[0].downloads);
+  EXPECT_TRUE(GameMods::GetItems(GameMods::List::Mods, "NZLE", 0).empty());
+  const std::string id = items[0].id;
+  const auto on = [&](bool enabled) {
+    return GameMods::SetEnabled(GameMods::List::Mods, "NSME", id, enabled).ok;
+  };
+  const std::vector<u8> original = MakeN64Rom();
+  std::vector<u8> rom = original;
+  EXPECT_FALSE(on(true));  // not downloaded
+  EXPECT_TRUE(GameMods::ApplyRomPatch("NSME", &rom).name.empty());
+
+  const Internal::Entry& entry = (*parsed)[0];
+  const std::string unpacked = m_dir + "/unpacked";
+  const std::string file = unpacked + "/" + entry.file;
+  File::CreateFullPath(file);
+  const std::vector<u8> patch = MakeN64Patch();
+  ASSERT_TRUE(File::WriteStringToFile(file, std::string(patch.begin(), patch.end())));
+  File::CreateFullPath(Internal::ModDir(entry));
+  ASSERT_EQ(Internal::FinishRomPatch(unpacked, entry), "");
+  EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME", 0)[0].state, GameMods::State::Off);
+  ASSERT_TRUE(on(true));
+  EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME", 0)[0].state, GameMods::State::On);
+
+  // The same from a dump in each byte order.
+  const auto patched = GameMods::ApplyXdelta(original, patch);
+  ASSERT_TRUE(patched);
+  for (const size_t unit : {1, 2, 4})
+  {
+    rom = original;
+    for (size_t at = 0; at < rom.size(); at += unit)
+      std::reverse(rom.begin() + at, rom.begin() + at + unit);
+    const GameMods::RomPatchResult result = GameMods::ApplyRomPatch("NSME", &rom);
+    EXPECT_EQ(result.name, entry.name);
+    EXPECT_EQ(result.error, "");
+    EXPECT_EQ(rom, *patched);
+  }
+  // Another ROM of the game stays as it is.
+  const GameMods::RomPatchResult again = GameMods::ApplyRomPatch("NSME", &rom);
+  EXPECT_EQ(again.name, "");
+  EXPECT_NE(again.error, "");
+  EXPECT_EQ(rom, *patched);
+
+  ASSERT_TRUE(on(false));
+  rom = original;
+  const GameMods::RomPatchResult off = GameMods::ApplyRomPatch("NSME", &rom);
+  EXPECT_EQ(off.name + off.error, "");
+  EXPECT_EQ(rom, original);
+  EXPECT_TRUE(GameMods::Remove(GameMods::List::Mods, "NSME", id).ok);
+  EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME", 0)[0].state,
+            GameMods::State::Available);
 }

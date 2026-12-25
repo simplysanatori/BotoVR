@@ -59,6 +59,7 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
             &PropertiesDialog::OpenAchievementSettings);
 #endif  // USE_RETRO_ACHIEVEMENTS
     AddPane(cheats, tr("GameShark Codes"));
+    AddPane(new GameModsWidget(game.GetGameID(), n64_revision, true), tr("Mods"));
     OnDoneCreatingPanes();
     return;
   }

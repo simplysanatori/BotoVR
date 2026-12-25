@@ -67,6 +67,7 @@
 #include "Core/IOS/IOS.h"
 #include "Core/MemTools.h"
 #include "Core/Movie.h"
+#include "Core/GameMods/RomPatch.h"
 #include "Core/N64/N64Game.h"
 #include "Core/N64/N64Library.h"
 #include "Core/NetPlayClient.h"
@@ -523,6 +524,15 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
   if (!ReadN64File(boot.path, &rom))
     return Common::FmtFormatT("\"{0}\" could not be read.", boot.path);
 
+  // A mod's own version of the game: its saves and achievements are not the original's.
+  DiscIO::N64Rom header = boot.rom;
+  const GameMods::RomPatchResult patch =
+      GameMods::ApplyRomPatch(SConfig::GetInstance().GetGameID(), &rom);
+  if (!patch.error.empty())
+    OSD::AddMessage(patch.error, OSD::Duration::VERY_LONG, OSD::Color::YELLOW);
+  if (!patch.name.empty())
+    header = *DiscIO::ParseN64Header(std::span(rom).first(DiscIO::N64_HEADER_SIZE), rom.size());
+
   // Stopped while it was read.
   if (GetState(system) == State::Stopping)
     return {};
@@ -534,9 +544,11 @@ static std::string RunN64Game(Core::System& system, const BootParameters::N64& b
     return video.error;
   const std::unique_ptr<N64::Game> game =
       N64::Game::Open(system, *library, N64::GetDevices(system), video.vulkan, video.video, rom,
-                      N64::GetSaveDirectory(boot.rom), &error);
+                      N64::GetSaveDirectory(header), &error);
   if (!game)
     return error;
+  if (!patch.name.empty())
+    game->LeaveOutPlayersCheats();
   AchievementManager::GetInstance().LoadN64Game(rom);
   // The library has its own copy.
   std::vector<u8>().swap(rom);
