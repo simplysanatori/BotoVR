@@ -108,3 +108,16 @@ copyright notices and licence texts are in LICENSES/N64-libraries.txt:
 - CIC-NUS-6105 by X-Scale (in mupen64plus-core): BSD 2-Clause
 - Gaussian filter shader from Microsoft's DirectX-Graphics-Samples (in RT64): MIT
 
+Boto VR's Wii U part, libboto-wiiu (Externals/WiiU), is a library of its own with these inside. Their
+copyright notices and licence texts are in LICENSES/WiiU-libraries.txt:
+
+- [Cemu](https://github.com/cemu-project/Cemu), from [WatermelonU](https://github.com/SapphireRhodonite/Cemu): MPL-2.0
+- ih264d, xbyak_aarch64, OpenSSL: Apache-2.0
+- ZArchive: MIT-0
+- Dear ImGui, {fmt}, GLM, pugixml, RapidJSON: MIT
+- Boost: BSL-1.0
+- curl: curl license
+- glslang: BSD 3-Clause, BSD 2-Clause, MIT and Apache-2.0
+- libpng, zlib: their own
+- libzip, Zstandard: BSD 3-Clause
+- The fonts in Data/Sys/WiiU/resources/sharedFonts: OFL-1.1
