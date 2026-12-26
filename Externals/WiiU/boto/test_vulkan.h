@@ -23,5 +23,8 @@ public:
   virtual void Start() = 0;
   /* The next picture of each screen is written to PATH_tv.png and PATH_gamepad.png. */
   virtual void Keep(const std::string& path) = 0;
+  /* From now on every picture of the TV is put into one sheet, small, which is written when this is
+   * called again: with another path, or an empty one. */
+  virtual void Film(const std::string& path) = 0;
   virtual int Pictures(int screen) const = 0;
 };

@@ -6,10 +6,14 @@
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <optional>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -18,13 +22,14 @@
 
 namespace
 {
-/* What Boto VR switches on for Wii U games, as far as the GPU has it (VulkanContext.cpp). */
+/* What Boto VR switches on, as far as the GPU has it (VulkanContext.cpp). Its device outlives a game, so
+ * this is for the GameCube's and the Wii's too: nothing that changes how they are drawn, or costs them
+ * something. */
 constexpr const char* EXTENSIONS[] = {
     VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME,
     VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME,
     VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
     VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME,
-    VK_EXT_DEPTH_RANGE_UNRESTRICTED_EXTENSION_NAME,
     VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME,
     VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME,
     VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME,
@@ -37,6 +42,15 @@ class Impl final : public TestVulkan
 public:
   ~Impl() override
   {
+    if (m_copier.joinable())
+    {
+      {
+        std::lock_guard guard(m_lock);
+        m_quit = true;
+      }
+      m_changed.notify_all();
+      m_copier.join();
+    }
     if (m_device)
     {
       Get<PFN_vkDeviceWaitIdle>("vkDeviceWaitIdle")(m_device);
@@ -102,6 +116,19 @@ public:
         std::fprintf(stderr, "  without %s\n", name);
     }
 
+    /* Only together, as in Boto VR. */
+    const auto has = [&](const char* name) {
+      return std::any_of(extension.begin(), extension.end(), [&](const VkExtensionProperties& e) {
+        return std::strcmp(e.extensionName, name) == 0;
+      });
+    };
+    if (has(VK_EXT_DEPTH_CLAMP_CONTROL_EXTENSION_NAME) &&
+        has(VK_EXT_DEPTH_RANGE_UNRESTRICTED_EXTENSION_NAME))
+    {
+      m_extensions.push_back(VK_EXT_DEPTH_CLAMP_CONTROL_EXTENSION_NAME);
+      m_extensions.push_back(VK_EXT_DEPTH_RANGE_UNRESTRICTED_EXTENSION_NAME);
+    }
+
     ChooseFeatures();
 
     const float priority = 1.0f;
@@ -142,6 +169,7 @@ public:
     m_video.picture = [](void* user, const BotoWiiUPicture* picture) {
       static_cast<Impl*>(user)->Picture(*picture);
     };
+    m_copier = std::thread([this] { Copy(); });
     return true;
   }
 
@@ -153,20 +181,30 @@ public:
     std::lock_guard guard(m_lock);
     for (int screen = 0; screen < 2; ++screen)
     {
-      m_keep[screen].clear();
-      m_pictures[screen] = 0;
+      m_screens[screen].keep.clear();
+      m_screens[screen].pictures = 0;
     }
+  }
+  void Film(const std::string& path) override
+  {
+    std::unique_lock guard(m_lock);
+    const std::string was = std::exchange(m_film, path);
+    m_changed.wait(guard, [this] { return !m_screens[0].copying && !m_screens[1].copying; });
+    const std::vector<uint8_t> frames = std::exchange(m_frames, {});
+    guard.unlock();
+    if (!was.empty())
+      WriteFilm(frames, was);
   }
   void Keep(const std::string& path) override
   {
     std::lock_guard guard(m_lock);
-    m_keep[BOTO_WIIU_TV] = path + "_tv.png";
-    m_keep[BOTO_WIIU_GAMEPAD] = path + "_gamepad.png";
+    m_screens[BOTO_WIIU_TV].keep = path + "_tv.png";
+    m_screens[BOTO_WIIU_GAMEPAD].keep = path + "_gamepad.png";
   }
   int Pictures(int screen) const override
   {
     std::lock_guard guard(m_lock);
-    return m_pictures[screen];
+    return m_screens[screen].pictures;
   }
 
 private:
@@ -230,23 +268,98 @@ private:
     on.logicOp = has.logicOp;
     on.occlusionQueryPrecise = has.occlusionQueryPrecise;
     on.vertexPipelineStoresAndAtomics = has.vertexPipelineStoresAndAtomics;
-    on.robustBufferAccess = has.robustBufferAccess && !m_robustness.pipelineRobustness;
   }
 
+  /* As Boto VR: the newest picture is copied later, on another thread. */
   void Picture(const BotoWiiUPicture& picture)
   {
+    std::unique_lock guard(m_lock);
+    Screen& screen = m_screens[picture.screen];
     if (!picture.image)
-      return; /* the images go; nothing here is using them */
-    std::lock_guard guard(m_lock);
-    ++m_pictures[picture.screen];
-    std::string& keep = m_keep[picture.screen];
-    if (keep.empty())
+    {
+      screen.newest.reset();
+      m_changed.wait(guard, [&] { return !screen.copying; });
       return;
-    Write(picture.image, picture.width, picture.height, picture.format, keep);
-    keep.clear();
+    }
+    screen.newest = picture;
+    ++screen.pictures;
+    ++screen.serial;
+    m_changed.notify_all();
+    m_changed.wait(guard, [&] { return !screen.copying || screen.serial < *screen.copying + 2; });
   }
 
-  void Write(VkImage image, uint32_t width, uint32_t height, VkFormat format, const std::string& path)
+  void Copy()
+  {
+    std::unique_lock guard(m_lock);
+    while (true)
+    {
+      m_changed.wait(guard, [this] { return m_quit || m_screens[0].newest || m_screens[1].newest; });
+      if (m_quit)
+        return;
+      for (Screen& screen : m_screens)
+      {
+        if (!screen.newest)
+          continue;
+        const BotoWiiUPicture picture = *std::exchange(screen.newest, std::nullopt);
+        const std::string keep = std::exchange(screen.keep, {});
+        const bool film = !m_film.empty() && picture.screen == BOTO_WIIU_TV;
+        if (keep.empty() && !film)
+          continue;
+        screen.copying = screen.serial;
+        guard.unlock();
+        std::vector<uint8_t> pixels;
+        const bool copied = Read(picture.image, picture.width, picture.height, &pixels);
+        guard.lock();
+        screen.copying.reset();
+        m_changed.notify_all();
+        if (film)
+          AddFrame(pixels, picture.width, picture.height);
+        guard.unlock();
+        if (!keep.empty())
+        {
+          const bool written = stbi_write_png(keep.c_str(), int(picture.width), int(picture.height), 4,
+                                              pixels.data(), int(picture.width) * 4) != 0;
+          std::printf("  %s: %ux%u%s%s\n", keep.c_str(), picture.width, picture.height,
+                      copied ? "" : ", GPU LOST", written ? "" : ", NOT WRITTEN");
+        }
+        guard.lock();
+      }
+    }
+  }
+
+  void AddFrame(const std::vector<uint8_t>& pixels, uint32_t width, uint32_t height)
+  {
+    for (uint32_t y = 0; y < FILM_HEIGHT; ++y)
+    {
+      for (uint32_t x = 0; x < FILM_WIDTH; ++x)
+      {
+        const uint8_t* const from = &pixels[(size_t(y * height / FILM_HEIGHT) * width +
+                                             x * width / FILM_WIDTH) * 4];
+        m_frames.insert(m_frames.end(), from, from + 3);
+      }
+    }
+  }
+
+  static void WriteFilm(const std::vector<uint8_t>& frames, const std::string& path)
+  {
+    constexpr size_t row = FILM_WIDTH * 3, frame = row * FILM_HEIGHT;
+    const size_t count = frames.size() / frame, lines = (count + FILM_COLUMNS - 1) / FILM_COLUMNS;
+    std::vector<uint8_t> sheet(lines * FILM_COLUMNS * frame);
+    for (size_t i = 0; i < count; ++i)
+    {
+      for (size_t y = 0; y < FILM_HEIGHT; ++y)
+      {
+        std::memcpy(&sheet[(i / FILM_COLUMNS * FILM_HEIGHT + y) * row * FILM_COLUMNS +
+                           i % FILM_COLUMNS * row],
+                    &frames[i * frame + y * row], row);
+      }
+    }
+    const bool written = count && stbi_write_png(path.c_str(), FILM_WIDTH * FILM_COLUMNS,
+                                                 int(lines * FILM_HEIGHT), 3, sheet.data(), 0);
+    std::printf("  %s: %zu pictures%s\n", path.c_str(), count, written ? "" : ", NOT WRITTEN");
+  }
+
+  bool Read(VkImage image, uint32_t width, uint32_t height, std::vector<uint8_t>* pixels)
   {
     const VkDeviceSize size = VkDeviceSize(width) * height * 4;
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -312,21 +425,15 @@ private:
     }
     void* data = nullptr;
     Get<PFN_vkMapMemory>("vkMapMemory")(m_device, memory, 0, size, 0, &data);
-    std::vector<uint8_t> pixels(size);
-    std::memcpy(pixels.data(), data, size);
-    const bool bgra = format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB;
-    for (size_t i = 0; bgra && i < size; i += 4)
-      std::swap(pixels[i], pixels[i + 2]);
+    pixels->resize(size);
+    std::memcpy(pixels->data(), data, size);
     for (size_t i = 3; i < size; i += 4)
-      pixels[i] = 255;
-    const bool written = stbi_write_png(path.c_str(), int(width), int(height), 4, pixels.data(),
-                                        int(width) * 4) != 0;
-    std::printf("  %s: %ux%u%s%s\n", path.c_str(), width, height, result == VK_SUCCESS ? "" : ", GPU LOST",
-                written ? "" : ", NOT WRITTEN");
+      (*pixels)[i] = 255;
 
     Get<PFN_vkFreeCommandBuffers>("vkFreeCommandBuffers")(m_device, m_pool, 1, &commands);
     Get<PFN_vkDestroyBuffer>("vkDestroyBuffer")(m_device, buffer, nullptr);
     Get<PFN_vkFreeMemory>("vkFreeMemory")(m_device, memory, nullptr);
+    return result == VK_SUCCESS;
   }
 
   BotoWiiUVulkan m_vulkan{};
@@ -348,9 +455,21 @@ private:
   VkPhysicalDeviceDepthClipEnableFeaturesEXT m_clip{};
   std::mutex m_queue_lock;
 
+  static constexpr uint32_t FILM_WIDTH = 160, FILM_HEIGHT = 90, FILM_COLUMNS = 12;
+  struct Screen
+  {
+    std::optional<BotoWiiUPicture> newest;
+    std::optional<int> copying; /* its number */
+    int serial = 0, pictures = 0;
+    std::string keep;
+  };
   mutable std::mutex m_lock;
-  std::string m_keep[2];
-  int m_pictures[2]{};
+  std::condition_variable m_changed;
+  Screen m_screens[2];
+  std::string m_film;
+  std::vector<uint8_t> m_frames;
+  bool m_quit = false;
+  std::thread m_copier;
 };
 }  // namespace
 

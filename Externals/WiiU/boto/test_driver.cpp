@@ -6,6 +6,7 @@
  *
  *   boto-wiiu-test --data DIR --user DIR --cache DIR [options] GAME[:SECONDS] ...
  *   --keep S:PATH       after S seconds the pictures of game N go to PATHN-S_tv.png and PATHN-S_gamepad.png
+ *   --film S:T:PATH     every picture of the TV from second S to T, small, in one sheet, PATHN.png
  *   --press S:B:X:Y     from S seconds on, for half a second, the GamePad holds the buttons B (hex) and the
  *                       left stick at X, Y
  *   --touch S:X:Y       from S seconds on, for a quarter of one, the GamePad is touched there (0 to 1)
@@ -57,6 +58,8 @@ struct Turn
 };
 std::vector<Turn> s_turns;
 std::vector<Picture> s_pictures;
+double s_film_from = -1.0, s_film_until = 0.0;
+std::string s_film;
 bool s_log = false;
 
 struct Run
@@ -167,7 +170,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   const double opened = run.Seconds();
   double first = 0.0;
   bool paused = false, pause_worked = true;
-  int at_pause = 0, before = 0;
+  int at_pause = 0, before = 0, filmed = 0;
   double last_second = 0.0;
   std::vector<int> each_second;
   std::vector<Picture> pictures = s_pictures;
@@ -190,6 +193,16 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
                   Seconds(pictures.front().at));
       pictures.erase(pictures.begin());
     }
+    if (s_film_from >= 0.0 && filmed == 0 && now >= s_film_from)
+    {
+      vulkan.Film(s_film + std::to_string(number) + ".png");
+      filmed = 1;
+    }
+    if (filmed == 1 && now >= s_film_until)
+    {
+      vulkan.Film({});
+      filmed = 2;
+    }
     if (pause_at > 0.0 && !paused && now >= pause_at)
     {
       paused = true;
@@ -201,6 +214,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
       boto_wiiu_pause(wiiu, 0);
     }
   }
+  vulkan.Film({});
   const double ran = run.Seconds();
   const double cores = (CpuTime() - cpu) / ran;
   const bool running = boto_wiiu_running(wiiu);
@@ -255,6 +269,14 @@ int main(int argc, char** argv)
       const std::string value = next();
       const size_t colon = value.find(':');
       s_pictures.push_back({std::atof(value.c_str()), value.substr(colon + 1)});
+    }
+    else if (option == "--film")
+    {
+      const std::string value = next();
+      int length = 0;
+      if (std::sscanf(value.c_str(), "%lf:%lf:%n", &s_film_from, &s_film_until, &length) != 2 || !length)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value.c_str()), 2;
+      s_film = value.substr(size_t(length));
     }
     else if (option == "--turn")
     {
