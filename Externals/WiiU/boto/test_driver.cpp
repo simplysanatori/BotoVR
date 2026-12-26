@@ -9,6 +9,8 @@
  *   --press S:B:X:Y     from S seconds on, for half a second, the GamePad holds the buttons B (hex) and the
  *                       left stick at X, Y
  *   --touch S:X:Y       from S seconds on, for a quarter of one, the GamePad is touched there (0 to 1)
+ *   --turn S:DEG        the GamePad is held upright, facing the TV; from S seconds on it turns DEG degrees to
+ *                       the right in a second
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
  *   --log               all of Cemu's log
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
@@ -46,6 +48,12 @@ struct Picture
   std::string path;
 };
 std::vector<Event> s_events;
+struct Turn
+{
+  double at;
+  float degrees;
+};
+std::vector<Turn> s_turns;
 std::vector<Picture> s_pictures;
 bool s_log = false;
 
@@ -104,6 +112,16 @@ int ReadPad(void* user, int player, BotoWiiUPad* pad)
       pad->buttons |= event.buttons;
       pad->left_x = event.x;
       pad->left_y = event.y;
+    }
+  }
+  if (!s_turns.empty())
+  {
+    pad->has_motion = 1;
+    pad->accel[2] = -1.0f; /* its upper edge is up */
+    for (const Turn& turn : s_turns)
+    {
+      if (now >= turn.at && now < turn.at + 1.0)
+        pad->gyro[2] = turn.degrees * 3.14159265f / 180.0f;
     }
   }
   return 1;
@@ -217,6 +235,14 @@ int main(int argc, char** argv)
       const std::string value = next();
       const size_t colon = value.find(':');
       s_pictures.push_back({std::atof(value.c_str()), value.substr(colon + 1)});
+    }
+    else if (option == "--turn")
+    {
+      Turn turn{};
+      const char* const value = next();
+      if (std::sscanf(value, "%lf:%f", &turn.at, &turn.degrees) != 2)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
+      s_turns.push_back(turn);
     }
     else if (option == "--press" || option == "--touch")
     {

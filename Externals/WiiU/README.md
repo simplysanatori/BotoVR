@@ -25,6 +25,9 @@ cmake -S Externals/WiiU -B build-wiiu -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_
 ninja -C build-wiiu
 ```
 
+For the Steam Frame, add `-DCMAKE_TOOLCHAIN_FILE=Externals/WiiU/toolchain-aarch64.cmake` and
+`-DBOTO_WIIU_SYSROOT=` with an arm64 Linux in it. The libraries have to be arm64 too.
+
 It needs `cemu/bin/gameProfiles` and `cemu/bin/resources` as its data folder.
 
 - It has no picture speed of its own to set: the game runs by itself at its own speed.
@@ -42,4 +45,5 @@ All of it is under `BOTO_HOST`:
 - Places that called `exit()` end the game instead, or go on (the microphone).
 - The thread that starts a game is waited for before the game is stopped.
 - A game that starts another one, or ends, goes through `boto/boto_wiiu.cpp`, which may be stopping it.
+- A game's memory is given back when it ends.
 - The workaround for Breath of the Wild that starts the program a second time is off.

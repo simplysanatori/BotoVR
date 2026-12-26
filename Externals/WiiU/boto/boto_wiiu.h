@@ -40,6 +40,8 @@ typedef struct
   /* The rest is the GamePad's only. */
   int touching;
   float touch_x, touch_y; /* 0 to 1 over its picture, from the upper left */
+  /* As SDL's: seen by the player with the GamePad flat, x is right, y up out of its screen, and z towards
+   * them. A turn is positive counter-clockwise round its axis. At rest, accel is 1 upwards. */
   int has_motion;
   float gyro[3];  /* radians a second */
   float accel[3]; /* in g */

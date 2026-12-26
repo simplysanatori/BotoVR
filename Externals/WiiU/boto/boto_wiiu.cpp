@@ -157,8 +157,9 @@ public:
       const float seconds = std::chrono::duration<float>(now - m_motion_time).count();
       if (m_pad.has_motion && seconds > 0.0f)
       {
-        m_motion.processMotionSample(std::min(seconds, 1.0f), pad.gyro[0], pad.gyro[1], pad.gyro[2],
-                                     pad.accel[0], pad.accel[1], pad.accel[2]);
+        /* The signs are those of Cemu's SDL controllers. */
+        m_motion.processMotionSample(std::min(seconds, 1.0f), pad.gyro[0], -pad.gyro[1], -pad.gyro[2],
+                                     -pad.accel[0], pad.accel[1], pad.accel[2]);
       }
       m_motion_time = now;
     }

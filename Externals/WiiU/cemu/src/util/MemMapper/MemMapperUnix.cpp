@@ -62,7 +62,12 @@ namespace MemMapper
 	void FreeMemory(void* baseAddr, size_t size, bool fromReservation)
 	{
 		if (fromReservation)
+		{
+#ifdef BOTO_HOST // give it back, and nothing of it is left for the next title
+			madvise(baseAddr, size, MADV_DONTNEED);
+#endif
 			mprotect(baseAddr, size, PROT_NONE);
+		}
 		else
 			munmap(baseAddr, size);
 	}
