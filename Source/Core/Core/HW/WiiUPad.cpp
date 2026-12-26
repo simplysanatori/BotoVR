@@ -3,14 +3,15 @@
 
 #include "Core/HW/WiiUPad.h"
 
-#include <mutex>
 #include <algorithm>
 #include <memory>
+#include <mutex>
 
 #include <boto/boto_wiiu.h>
 
 #include "Common/Common.h"
 #include "Common/MathUtil.h"
+#include "Common/Matrix.h"
 
 #include "InputCommon/ControllerEmu/ControlGroup/AnalogStick.h"
 #include "InputCommon/ControllerEmu/ControlGroup/Buttons.h"
@@ -136,9 +137,61 @@ WiiUPadStatus WiiUPad::GetInput() const
     status.has_motion = true;
     status.accel = {-accel->x / g, accel->z / g, accel->y / g};
     status.gyro = {-gyro->x, gyro->z, gyro->y};
+    return status;
   }
+#ifdef ENABLE_VR
+  // No motion of its own in the mapping: the right controller's, as Azahar VR has it.
+  const auto snapshot = Common::VR::OpenXRInputState::GetSnapshot();
+  if (!snapshot.runtime_active)
+    return status;
+  if (const auto motion = m_hand_motion.Update(snapshot.controllers[1], snapshot.sample_time_ns))
+  {
+    status.has_motion = true;
+    status.gyro = motion->gyro;
+    status.accel = motion->accel;
+  }
+#endif
   return status;
 }
+
+#ifdef ENABLE_VR
+std::optional<WiiUPadHandMotion::Motion>
+WiiUPadHandMotion::Update(const Common::VR::OpenXRControllerState& controller, s64 time_ns)
+{
+  if (!controller.aim_pose.valid)
+  {
+    *this = {};
+    return std::nullopt;
+  }
+  if (m_motion && time_ns != 0 && time_ns == m_time_ns)
+    return m_motion;
+
+  const auto& q = controller.aim_pose.orientation;
+  const Common::Matrix33 to_pad =
+      Common::Matrix33::FromQuaternion(Common::Quaternion(q[3], q[0], q[1], q[2]).Normalized())
+          .Transposed();
+  const auto vec = [](const std::array<float, 3>& v) { return Common::Vec3(v[0], v[1], v[2]); };
+
+  // At rest what holds it up: 1 g upwards.
+  Common::Vec3 accel{0.0f, 1.0f, 0.0f};
+  const auto& velocity = controller.grip_velocity;
+  const float seconds = static_cast<float>(time_ns - m_time_ns) * 1e-9f;
+  if (velocity.linear_valid && m_has_velocity && seconds > 0.001f && seconds < 0.1f)
+  {
+    accel += (vec(velocity.linear) - vec(m_velocity)) /
+             (seconds * static_cast<float>(MathUtil::GRAVITY_ACCELERATION));
+  }
+  m_has_velocity = velocity.linear_valid;
+  m_velocity = velocity.linear;
+  m_time_ns = time_ns;
+
+  const Common::Vec3 turn = velocity.angular_valid ? vec(velocity.angular) : Common::Vec3{};
+  const Common::Vec3 gyro = to_pad * turn;
+  accel = to_pad * accel;
+  m_motion = Motion{.gyro = {gyro.x, gyro.y, gyro.z}, .accel = {accel.x, accel.y, accel.z}};
+  return m_motion;
+}
+#endif
 
 void WiiUPad::SetRumble(bool on)
 {

@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "Common/VR/PadFilter.h"
+#include "Core/HW/WiiUPad.h"
 #include "VideoCommon/VR/FrameUI/SecondScreen.h"
 #include "VideoCommon/WiiUPicture.h"
 
@@ -125,6 +126,40 @@ TEST(VRSecondScreen, NeverCoversTheMainScreen)
       });
     }
   }
+}
+
+TEST(WiiUPad, TheHandsMotionIsTheGamePads)
+{
+  Common::VR::OpenXRControllerState hand;
+  WiiUPadHandMotion motion;
+  EXPECT_FALSE(motion.Update(hand, 1));
+
+  // Flat and still.
+  hand.aim_pose.valid = true;
+  hand.grip_velocity = {.linear_valid = true, .angular_valid = true};
+  auto now = motion.Update(hand, 10'000'000);
+  ASSERT_TRUE(now);
+  EXPECT_NEAR(now->accel[1], 1.0f, 1e-5f);
+  EXPECT_NEAR(now->accel[2], 0.0f, 1e-5f);
+
+  // Its upper edge straight up: the weight is on that edge, away from the player's side.
+  const float s = std::sqrt(0.5f);
+  hand.aim_pose.orientation = {s, 0.0f, 0.0f, s};
+  // Turned about the vertical, to the left: about its own long way there.
+  hand.grip_velocity.angular = {0.0f, 2.0f, 0.0f};
+  now = motion.Update(hand, 20'000'000);
+  EXPECT_NEAR(now->accel[1], 0.0f, 1e-5f);
+  EXPECT_NEAR(now->accel[2], -1.0f, 1e-5f);
+  EXPECT_NEAR(now->gyro[1], 0.0f, 1e-5f);
+  EXPECT_NEAR(now->gyro[2], -2.0f, 1e-5f);
+
+  // Lifted faster in 10 ms: more than its weight.
+  hand.aim_pose.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+  hand.grip_velocity.linear = {0.0f, 0.0980665f, 0.0f};
+  now = motion.Update(hand, 30'000'000);
+  EXPECT_NEAR(now->accel[1], 2.0f, 1e-3f);
+  // The same sample again.
+  EXPECT_NEAR(motion.Update(hand, 30'000'000)->accel[1], 2.0f, 1e-3f);
 }
 
 TEST(VRSecondScreen, GapZeroJoinsThem)

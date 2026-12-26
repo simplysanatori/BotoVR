@@ -8,6 +8,7 @@
 #include <string>
 
 #include "Common/CommonTypes.h"
+#include "Common/VR/OpenXRInputState.h"
 
 #include "InputCommon/ControllerEmu/ControllerEmu.h"
 
@@ -45,6 +46,28 @@ struct WiiUPadStatus
   std::optional<std::array<float, 2>> touch;
 };
 
+#ifdef ENABLE_VR
+// The GamePad's motion from a VR controller that is held as it points: flat and ahead is the
+// GamePad flat, its upper edge ahead.
+class WiiUPadHandMotion
+{
+public:
+  struct Motion
+  {
+    std::array<float, 3> gyro{};
+    std::array<float, 3> accel{};
+  };
+  // Each sample once; the same time again is the same motion.
+  std::optional<Motion> Update(const Common::VR::OpenXRControllerState& controller, s64 time_ns);
+
+private:
+  std::optional<Motion> m_motion;
+  std::array<float, 3> m_velocity{};
+  s64 m_time_ns = 0;
+  bool m_has_velocity = false;
+};
+#endif
+
 // The Wii U GamePad (index 0), and the Pro Controllers of the players after it, which have the same
 // buttons.
 class WiiUPad final : public ControllerEmu::EmulatedController
@@ -69,6 +92,10 @@ private:
   ControllerEmu::IMUAccelerometer* m_accelerometer = nullptr;
   ControllerEmu::IMUGyroscope* m_gyroscope = nullptr;
   ControllerEmu::ControlGroup* m_rumble;
+
+#ifdef ENABLE_VR
+  mutable WiiUPadHandMotion m_hand_motion;
+#endif
 
   const unsigned int m_index;
 };
