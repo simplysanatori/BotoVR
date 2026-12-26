@@ -78,6 +78,13 @@ long Status(const char* name)
   return 0;
 }
 
+std::string Seconds(double seconds)
+{
+  char text[32];
+  std::snprintf(text, sizeof(text), "%g", seconds);
+  return text;
+}
+
 /* Seconds of all cores so far. */
 double CpuTime()
 {
@@ -180,7 +187,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
     if (!pictures.empty() && now >= pictures.front().at)
     {
       vulkan.Keep(pictures.front().path + std::to_string(number) + "-" +
-                  std::to_string(int(pictures.front().at)));
+                  Seconds(pictures.front().at));
       pictures.erase(pictures.begin());
     }
     if (pause_at > 0.0 && !paused && now >= pause_at)
