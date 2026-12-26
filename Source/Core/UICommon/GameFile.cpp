@@ -195,7 +195,7 @@ GameFile::GameFile(std::string path) : m_file_path(std::move(path))
       m_platform = DiscIO::Platform::WiiU;
       m_blob_type = DiscIO::BlobType::PLAIN;
       m_region = info->region;
-      m_country = DiscIO::Country::Unknown;
+      m_country = DiscIO::TypicalCountryForRegion(info->region);
       m_revision = static_cast<u16>(info->version);
       m_internal_name = info->name;
       m_long_names.emplace(DiscIO::Language::English, info->name);

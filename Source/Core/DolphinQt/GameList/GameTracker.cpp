@@ -41,7 +41,7 @@ static const QStringList game_filters{
     QStringLiteral("*.[wW][aA][dD]"),     QStringLiteral("*.[eE][lL][fF]"),
     QStringLiteral("*.[dD][oO][lL]"),     QStringLiteral("*.[jJ][sS][oO][nN]"),
     QStringLiteral("*.[zZ]64"),           QStringLiteral("*.[nN]64"),
-    QStringLiteral("*.[vV]64")};
+    QStringLiteral("*.[vV]64"),           QStringLiteral("*.[wW][uU][aA]")};
 
 GameTracker::GameTracker(QObject* parent) : QFileSystemWatcher(parent)
 {
