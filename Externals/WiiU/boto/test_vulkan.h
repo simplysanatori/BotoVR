@@ -28,3 +28,6 @@ public:
   virtual void Film(const std::string& path) = 0;
   virtual int Pictures(int screen) const = 0;
 };
+
+/* A square RGBA one, as PNG. */
+bool WritePicture(const std::string& path, int side, const uint8_t* rgba);

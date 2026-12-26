@@ -85,12 +85,12 @@ foreach(part Common gui Cafe Cemu config input audio util imgui resource)
 endforeach()
 set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 
-add_library(boto-wiiu SHARED boto/boto_wiiu.cpp boto/vulkan_host.cpp)
+add_library(boto-wiiu SHARED boto/boto_wiiu.cpp boto/game_info.cpp boto/vulkan_host.cpp)
 target_include_directories(boto-wiiu PUBLIC boto ${VULKAN_HEADERS})
 cemu_use_precompiled_header(boto-wiiu)
 target_link_libraries(boto-wiiu PRIVATE
   "$<LINK_GROUP:RESCAN,CemuAudio,CemuCafe,CemuCommon,CemuComponents,CemuConfig,CemuInput,CemuUtil,CemuResource,imguiImpl>"
-  CemuGui glm::glm pugixml::pugixml ${CMAKE_DL_LIBS})
+  CemuGui ZArchive::zarchive glm::glm pugixml::pugixml ${CMAKE_DL_LIBS})
 target_link_options(boto-wiiu PRIVATE
   "-Wl,--version-script=${PROJECT_SOURCE_DIR}/boto/exports.map" -Wl,--no-undefined -Wl,-Bsymbolic
   -Wl,--gc-sections -Wl,-z,noexecstack)

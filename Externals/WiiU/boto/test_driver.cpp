@@ -14,6 +14,7 @@
  *                       the right in a second
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
  *   --log               all of Cemu's log
+ *   boto-wiiu-test --info GAME ...   says what they are; ICONS=DIR in the environment: with their icons
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
 
 #include <sys/resource.h>
@@ -239,10 +240,35 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   std::fflush(stdout);
   return running && pause_worked;
 }
+/* --info GAME...: a line for each. 1: one is no game. */
+int Info(int count, char** paths)
+{
+  int bad = 0;
+  for (int i = 0; i < count; ++i)
+  {
+    static BotoWiiUInfo info;
+    if (!boto_wiiu_info(paths[i], &info))
+    {
+      std::printf("NOT A GAME: %s\n", paths[i]);
+      bad = 1;
+      continue;
+    }
+    std::printf("%016llx v%u %s %s region %x%s%s: %s (%s)\n", (unsigned long long)info.title_id,
+                info.version, info.product_code, info.company_code, info.region,
+                info.has_extra_content ? " +extra" : "", info.has_icon ? "" : " NO ICON", info.name,
+                info.publisher);
+    if (const char* const folder = std::getenv("ICONS"); folder && info.has_icon)
+      WritePicture(std::string(folder) + "/" + info.product_code + ".png", BOTO_WIIU_ICON, info.icon);
+  }
+  return bad;
+}
 }  // namespace
 
 int main(int argc, char** argv)
 {
+  if (argc > 2 && std::strcmp(argv[1], "--info") == 0)
+    return Info(argc - 2, argv + 2);
+
   BotoWiiUFolders folders{};
   std::vector<std::pair<std::string, double>> games;
   double pause_at = 0.0;

@@ -483,3 +483,8 @@ std::unique_ptr<TestVulkan> TestVulkan::Create()
   }
   return vulkan;
 }
+
+bool WritePicture(const std::string& path, int side, const uint8_t* rgba)
+{
+  return stbi_write_png(path.c_str(), side, side, 4, rgba, 0) != 0;
+}

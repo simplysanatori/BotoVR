@@ -1,5 +1,6 @@
 {
   global:
+    boto_wiiu_info;
     boto_wiiu_open;
     boto_wiiu_pause;
     boto_wiiu_running;

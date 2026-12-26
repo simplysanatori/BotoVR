@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BOTO_WIIU_API 1
+#define BOTO_WIIU_API 2
 
 /* The two screens. */
 enum
@@ -105,9 +105,27 @@ typedef struct
   const char* cache; /* shaders */
 } BotoWiiUFolders;
 
+/* What a game's file says about it. */
+#define BOTO_WIIU_ICON 128 /* pixels each way */
+typedef struct
+{
+  uint64_t title_id;
+  uint32_t version;       /* with the update that is in the file */
+  uint32_t region;        /* 1 Japan, 2 America, 4 Europe, 0x10 China, 0x20 Korea, 0x40 Taiwan; or several */
+  int has_extra_content;
+  char product_code[32];  /* WUP-P-ARDE */
+  char company_code[8];
+  char name[256], publisher[256]; /* UTF-8, in English where there is one */
+  int has_icon;
+  uint8_t icon[BOTO_WIIU_ICON * BOTO_WIIU_ICON * 4]; /* RGBA, from the upper left */
+} BotoWiiUInfo;
+
 typedef struct BotoWiiU BotoWiiU;
 
 #pragma GCC visibility push(default)
+
+/* Of a .wua. Any thread, also while a game runs. 0: it is none, or no game is in it. */
+int boto_wiiu_info(const char* path, BotoWiiUInfo* info);
 
 /* One game at a time. path: a .wua, .wud, .wux, .rpx or a game's folder. The game then runs by itself, at
  * its own speed. Null: `error` says why. */
