@@ -488,9 +488,9 @@ std::string GetPadEditLock(PadKind kind)
   auto& system = Core::System::GetInstance();
   const bool known =
       kind == PadKind::WiiUGamePad ||
-      system.IsWii() ? VRWiiController::GetCurrent(system) != VRWiiController::Choice::None :
-                       Config::Get(Config::GetInfoForSIDevice(0)) ==
-                           SerialInterface::SIDEVICE_GC_CONTROLLER;
+      (system.IsWii() ? VRWiiController::GetCurrent(system) != VRWiiController::Choice::None :
+                        Config::Get(Config::GetInfoForSIDevice(0)) ==
+                            SerialInterface::SIDEVICE_GC_CONTROLLER);
   if (!known)
     return "The game has another controller.";
   if (GetConfig(kind)->GetController(0)->GetDefaultDevice().ToString() != FRAME_DEVICE)
