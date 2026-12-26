@@ -7,6 +7,11 @@
 
 #include <vulkan/vulkan.h>
 
+#ifdef BOTO_HOST
+// the pictures are not shown by a swapchain but read by Boto VR
+#define VK_IMAGE_LAYOUT_PRESENT_SRC_KHR VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+#endif
+
 bool InitializeGlobalVulkan();
 bool InitializeInstanceVulkan(VkInstance instance);
 bool InitializeDeviceVulkan(VkDevice device);
@@ -136,7 +141,8 @@ VKFUNC_DEVICE(vkDestroyPipeline);
 VKFUNC_DEVICE(vkCmdBindPipeline);
 
 // swapchain
-#if BOOST_PLAT_ANDROID
+#if defined(BOTO_HOST)
+#elif BOOST_PLAT_ANDROID
 VKFUNC_INSTANCE(vkCreateAndroidSurfaceKHR);
 #elif BOOST_OS_LINUX || BOOST_OS_BSD
 VKFUNC_INSTANCE(vkCreateXlibSurfaceKHR);

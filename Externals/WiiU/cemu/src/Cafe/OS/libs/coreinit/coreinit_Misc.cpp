@@ -1,3 +1,6 @@
+#ifdef BOTO_HOST
+#include "host.h"
+#endif
 #include "Cafe/OS/common/OSCommon.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Misc.h"
 #include "Cafe/OS/libs/coreinit/coreinit_MessageQueue.h"
@@ -696,16 +699,24 @@ namespace coreinit
 
 	void OSLauncherThread(uint64 titleId)
 	{
+#ifdef BOTO_HOST // Boto VR may be stopping it at the same time
+		BotoHost::RelaunchTitle(titleId);
+#else
 		CafeSystem::ShutdownTitle();
 		CafeSystem::PrepareForegroundTitle(titleId);
 		CafeSystem::RequestRecreateCanvas();
 		CafeSystem::LaunchForegroundTitle();
+#endif
 	}
 
 	void OSShutdownThread(sint32 status)
 	{
+#ifdef BOTO_HOST
+		BotoHost::TitleExited(status);
+#else
 		CafeSystem::ShutdownTitle();
 		CafeSystem::NotifyPPCProcessExit(status);
+#endif
 	}
 
 	uint32 __LaunchByTitleId(uint64 titleId, uint32 argc, MEMPTR<char>* argv)

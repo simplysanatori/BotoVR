@@ -84,7 +84,9 @@ void VulkanBenchmarkPrintResults()
 #endif
 }
 
-#if BOOST_OS_WINDOWS
+#if defined(BOTO_HOST)
+// Externals/WiiU/boto/vulkan_host.cpp
+#elif BOOST_OS_WINDOWS
 
 bool InitializeGlobalVulkan()
 {

@@ -1,0 +1,129 @@
+/* Copyright 2026 Boto VR
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * The one interface between Boto VR and its Wii U part (libboto-wiiu: Cemu, from WatermelonU). It is a
+ * library of its own with only these names visible. Plain C, no types of either side. */
+
+#ifndef BOTO_WIIU_H
+#define BOTO_WIIU_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <vulkan/vulkan_core.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BOTO_WIIU_API 1
+
+/* The two screens. */
+enum
+{
+  BOTO_WIIU_TV = 0,
+  BOTO_WIIU_GAMEPAD = 1
+};
+
+enum
+{
+  BOTO_WIIU_A = 1 << 0, BOTO_WIIU_B = 1 << 1, BOTO_WIIU_X = 1 << 2, BOTO_WIIU_Y = 1 << 3,
+  BOTO_WIIU_L = 1 << 4, BOTO_WIIU_R = 1 << 5, BOTO_WIIU_ZL = 1 << 6, BOTO_WIIU_ZR = 1 << 7,
+  BOTO_WIIU_PLUS = 1 << 8, BOTO_WIIU_MINUS = 1 << 9, BOTO_WIIU_HOME = 1 << 10,
+  BOTO_WIIU_UP = 1 << 11, BOTO_WIIU_DOWN = 1 << 12, BOTO_WIIU_LEFT = 1 << 13, BOTO_WIIU_RIGHT = 1 << 14,
+  BOTO_WIIU_STICK_L = 1 << 15, BOTO_WIIU_STICK_R = 1 << 16
+};
+
+typedef struct
+{
+  uint32_t buttons;
+  float left_x, left_y, right_x, right_y; /* -1 to 1, right and up positive */
+  /* The rest is the GamePad's only. */
+  int touching;
+  float touch_x, touch_y; /* 0 to 1 over its picture, from the upper left */
+  int has_motion;
+  float gyro[3];  /* radians a second */
+  float accel[3]; /* in g */
+} BotoWiiUPad;
+
+#define BOTO_WIIU_PLAYERS 5 /* 0 is the GamePad, the others Pro Controllers */
+
+/* All of these come from the library's own threads, at any time between boto_wiiu_open and the return
+ * of boto_wiiu_close. None may wait for the thread that calls those two. */
+typedef struct
+{
+  void* user;
+  void (*log)(void* user, int level, const char* text); /* 1 error, 3 info */
+  /* 48000 Hz, a little at a time. The GamePad has a sound of its own. */
+  void (*audio)(void* user, int screen, const int16_t* stereo, size_t frames);
+  /* About once a millisecond and player. 0: nothing plugged in. */
+  int (*read_pad)(void* user, int player, BotoWiiUPad* pad);
+  void (*rumble)(void* user, int player, int on);
+} BotoWiiUHost;
+
+/* Boto's own device. The library never makes, or destroys, an instance or device. */
+typedef struct
+{
+  PFN_vkGetInstanceProcAddr get_instance_proc_addr;
+  VkInstance instance;
+  VkPhysicalDevice physical_device;
+  VkDevice device;
+  uint32_t queue_family;
+  VkQueue queue;
+  /* Held around every use of the queue: Boto and the headset's runtime use it too. */
+  void* user;
+  void (*lock_queue)(void* user);
+  void (*unlock_queue)(void* user);
+  const char* const* device_extensions; /* those that are on */
+  uint32_t device_extension_count;
+  const VkPhysicalDeviceFeatures2* features; /* those that are on */
+} BotoWiiUVulkan;
+
+typedef struct
+{
+  int screen;
+  VkImage image; /* submitted, in SHADER_READ_ONLY_OPTIMAL; it goes back that way */
+  uint32_t width, height;
+  VkFormat format; /* VK_FORMAT_R8G8B8A8_UNORM */
+} BotoWiiUPicture;
+
+typedef struct
+{
+  void* user;
+  uint32_t width[2], height[2]; /* of the pictures, for each screen */
+  /* The image stays as it is until the second picture of that screen after this one. A null image: that
+   * screen's images are about to go, so return once none is in use. */
+  void (*picture)(void* user, const BotoWiiUPicture* picture);
+} BotoWiiUVideo;
+
+/* Folders. They count from the first boto_wiiu_open on, for as long as the program runs. */
+typedef struct
+{
+  const char* data;  /* what comes with the library: gameProfiles and resources */
+  const char* user;  /* the saves, in mlc01, and the settings */
+  const char* cache; /* shaders */
+} BotoWiiUFolders;
+
+typedef struct BotoWiiU BotoWiiU;
+
+#pragma GCC visibility push(default)
+
+/* One game at a time. path: a .wua, .wud, .wux, .rpx or a game's folder. The game then runs by itself, at
+ * its own speed. Null: `error` says why. */
+BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
+                         const BotoWiiUVideo* video, const BotoWiiUFolders* folders, const char* path,
+                         char* error, size_t error_size);
+void boto_wiiu_pause(BotoWiiU* wiiu, int paused);
+/* 0: the game has ended by itself. */
+int boto_wiiu_running(const BotoWiiU* wiiu);
+/* Why it ended, or null. Stays valid until boto_wiiu_close. */
+const char* boto_wiiu_error(const BotoWiiU* wiiu);
+void boto_wiiu_close(BotoWiiU* wiiu); /* at any time; the saves are on disk after it */
+int boto_wiiu_api(void);
+
+#pragma GCC visibility pop
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

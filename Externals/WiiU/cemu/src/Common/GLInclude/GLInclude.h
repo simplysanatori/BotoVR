@@ -6,7 +6,7 @@
 #include "wglext.h"
 #endif
 
-#if BOOST_PLAT_ANDROID
+#if BOOST_PLAT_ANDROID || defined(BOTO_HOST)
 #define EGL_EGL_PROTOTYPES 0
 #include "egl.h"
 #undef EGL_EGL_PROTOTYPES

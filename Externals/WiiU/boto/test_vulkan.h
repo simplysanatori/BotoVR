@@ -1,0 +1,27 @@
+/* Copyright 2026 Boto VR
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * For the test driver: a Vulkan device with no window, in place of Boto VR's, that keeps pictures. */
+
+#pragma once
+
+#include <memory>
+#include <string>
+
+#include "boto_wiiu.h"
+
+class TestVulkan
+{
+public:
+  /* Null, with a line on stderr, when there is no GPU. */
+  static std::unique_ptr<TestVulkan> Create();
+  virtual ~TestVulkan() = default;
+
+  virtual const BotoWiiUVulkan* Vulkan() const = 0;
+  virtual const BotoWiiUVideo* Video() const = 0;
+  /* Before a game. */
+  virtual void Start() = 0;
+  /* The next picture of each screen is written to PATH_tv.png and PATH_gamepad.png. */
+  virtual void Keep(const std::string& path) = 0;
+  virtual int Pictures(int screen) const = 0;
+};

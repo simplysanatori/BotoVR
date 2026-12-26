@@ -1,3 +1,6 @@
+#ifdef BOTO_HOST
+#include "host.h"
+#endif
 #include "Cafe/OS/common/OSCommon.h"
 #include "WindowSystem.h"
 #include "Cafe/GameProfile/GameProfile.h"
@@ -175,6 +178,9 @@ void LoadMainExecutable()
 		if (!applicationRPX)
 		{
 			WindowSystem::ShowErrorDialog(_tr("Failed to run this title because the executable is damaged"));
+#ifdef BOTO_HOST
+			BotoHost::GameFailed("The game's program is damaged.");
+#endif
 			cemuLog_createLogFile(false);
 			cemuLog_waitForFlush();
 			exit(0);
@@ -997,14 +1003,22 @@ namespace CafeSystem
 			coreinit::OSSchedulerBegin(1);
 	}
 
+#ifdef BOTO_HOST
+	static std::thread s_launchThread;
+#endif
+
 	void LaunchForegroundTitle()
 	{
 		PPCTimer_waitForInit();
 		// start system
 		sSystemRunning = true;
 		WindowSystem::NotifyGameLoaded();
+#ifdef BOTO_HOST // it has to be over before the game can be stopped
+		s_launchThread = std::thread(_LaunchTitleThread);
+#else
 		std::thread t(_LaunchTitleThread);
 		t.detach();
+#endif
 	}
 
 	bool IsTitleRunning()
@@ -1177,6 +1191,10 @@ namespace CafeSystem
 	{
 		if(!sSystemRunning)
 			return;
+#ifdef BOTO_HOST
+		if (s_launchThread.joinable())
+			s_launchThread.join();
+#endif
 		coreinit::OSSchedulerEnd();
 		Latte_Stop();
 		coreinit::IPCCloseAllHandles();

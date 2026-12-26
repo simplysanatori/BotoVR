@@ -1,0 +1,45 @@
+# Wii U
+
+Built as one library, `libboto-wiiu`, with the interface in `boto/boto_wiiu.h`.
+
+| Folder | From | Licence |
+|---|---|---|
+| cemu | [WatermelonU](https://github.com/SapphireRhodonite/Cemu) 443dc69, a fork of [Cemu](https://github.com/cemu-project/Cemu) | MPL-2.0 |
+| cemu/dependencies/ih264d | the same | Apache-2.0 |
+| cemu/dependencies/imgui | the same | MIT |
+| cemu/dependencies/xbyak_aarch64 | the same | Apache-2.0 |
+| cemu/dependencies/ZArchive | the same | MIT-0 |
+| cemu/bin/resources/sharedFonts | the same | OFL-1.1 |
+
+Left out: the windows (wxWidgets, Android), OpenGL, Metal, the Vulkan headers (N64's are used), the empty
+library packages for vcpkg, icons and tests.
+
+## Build
+
+The other libraries it needs are in `vcpkg.json`, linked statically. With vcpkg at 9849e070ad:
+
+```
+vcpkg install --x-manifest-root=Externals/WiiU --x-install-root=LIBS --triplet=x64-linux
+cmake -S Externals/WiiU -B build-wiiu -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+      -DCMAKE_LINKER_TYPE=LLD -DCMAKE_BUILD_TYPE=Release -DBOTO_WIIU_LIBS=LIBS/x64-linux
+ninja -C build-wiiu
+```
+
+It needs `cemu/bin/gameProfiles` and `cemu/bin/resources` as its data folder.
+
+- It has no picture speed of its own to set: the game runs by itself at its own speed.
+- It uses Boto VR's Vulkan device. `boto/vulkan_host.cpp` fills in Cemu's table of Vulkan functions; a
+  swapchain there is three plain images.
+- The renderer goes with each game, the rest of Cemu stays for as long as the program runs. So its folders
+  can't change after the first game.
+- `boto-wiiu-test` runs games with no Boto VR: options at the top of `boto/test_driver.cpp`.
+
+## What I changed in cemu
+
+All of it is under `BOTO_HOST`:
+
+- No X11, no windows, and the device and the surfaces come from `boto/`.
+- Places that called `exit()` end the game instead, or go on (the microphone).
+- The thread that starts a game is waited for before the game is stopped.
+- A game that starts another one, or ends, goes through `boto/boto_wiiu.cpp`, which may be stopping it.
+- The workaround for Breath of the Wild that starts the program a second time is off.

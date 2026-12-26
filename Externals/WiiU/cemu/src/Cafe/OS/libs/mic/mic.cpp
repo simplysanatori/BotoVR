@@ -168,7 +168,9 @@ void micExport_MICInit(PPCInterpreter_t* hCPU)
 			catch (std::runtime_error& ex)
 			{
 				cemuLog_log(LogType::Force, "can't initialize audio input: {}", ex.what());
+#ifndef BOTO_HOST
 				exit(0);
+#endif
 			}
 		}
 	}

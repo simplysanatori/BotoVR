@@ -79,7 +79,7 @@ if(ANDROID)
   target_link_libraries(CemuCommon PRIVATE Boost::iostreams)
 endif()
 
-if (UNIX AND NOT APPLE AND NOT ANDROID)
+if (UNIX AND NOT APPLE AND NOT ANDROID AND NOT BOTO_HOST)
 	target_link_libraries(CemuCommon PRIVATE X11::X11 X11::Xrender X11::Xutil)
 endif()
 

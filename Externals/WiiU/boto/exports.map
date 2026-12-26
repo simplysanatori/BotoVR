@@ -1,0 +1,11 @@
+{
+  global:
+    boto_wiiu_open;
+    boto_wiiu_pause;
+    boto_wiiu_running;
+    boto_wiiu_error;
+    boto_wiiu_close;
+    boto_wiiu_api;
+  local:
+    *;
+};

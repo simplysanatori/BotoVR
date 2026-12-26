@@ -1,3 +1,6 @@
+#ifdef BOTO_HOST
+#include "host.h"
+#endif
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/LatteTextureVk.h"
@@ -117,7 +120,8 @@ std::vector<VulkanRenderer::DeviceInfo> VulkanRenderer::GetDevices()
 	std::vector<const char*> requiredExtensions;
 	requiredExtensions.clear();
 	requiredExtensions.emplace_back(VK_KHR_SURFACE_EXTENSION_NAME);
-	#if BOOST_OS_WINDOWS
+	#if defined(BOTO_HOST)
+	#elif BOOST_OS_WINDOWS
 	requiredExtensions.emplace_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 	#elif BOOST_PLAT_ANDROID
 	requiredExtensions.emplace_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
@@ -400,7 +404,7 @@ void VulkanRenderer::GetDeviceFeatures()
 	m_featureControl.limits.calcUniformBufferAlignmentM1 = std::max(m_featureControl.limits.minUniformBufferOffsetAlignment, m_featureControl.limits.nonCoherentAtomSize) - 1;
 }
 
-#if BOOST_OS_LINUX
+#if BOOST_OS_LINUX && !defined(BOTO_HOST) // it starts the program a second time
 #include <sys/wait.h>
 #include "resource/IconsFontAwesome5.h"
 
@@ -594,7 +598,7 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 		throw std::runtime_error("Unable to load instanced Vulkan functions");
 
 	// Workaround for BOTW + RADV. Runes like Magnesis and the camera cause GPU crashes.
-#if BOOST_OS_LINUX
+#if BOOST_OS_LINUX && !defined(BOTO_HOST)
 	uint64 currentTitleId = CafeSystem::GetForegroundTitleId();
 	if (currentTitleId == 0x00050000101c9500 || currentTitleId == 0x00050000101c9400 || currentTitleId == 0x00050000101c9300)
 	{
@@ -1562,7 +1566,8 @@ std::vector<const char*> VulkanRenderer::CheckInstanceExtensionSupport(FeatureCo
 	// build list of required extensions
 	std::vector<const char*> requiredInstanceExtensions;
 	requiredInstanceExtensions.emplace_back(VK_KHR_SURFACE_EXTENSION_NAME);
-	#if BOOST_OS_WINDOWS
+	#if defined(BOTO_HOST)
+	#elif BOOST_OS_WINDOWS
 	requiredInstanceExtensions.emplace_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 	#elif BOOST_PLAT_ANDROID
 	requiredInstanceExtensions.emplace_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
@@ -1653,7 +1658,8 @@ VkSurfaceKHR VulkanRenderer::CreateWinSurface(VkInstance instance, HWND hwindow)
 }
 #endif
 
-#if BOOST_PLAT_ANDROID
+#if defined(BOTO_HOST)
+#elif BOOST_PLAT_ANDROID
 VkSurfaceKHR VulkanRenderer::CreateAndroidSurface(VkInstance instance, ANativeWindow* window)
 {
     VkAndroidSurfaceCreateInfoKHR sci{};
@@ -1747,7 +1753,9 @@ VkSurfaceKHR VulkanRenderer::CreateFramebufferSurface(VkInstance instance, struc
 #else
 VkSurfaceKHR VulkanRenderer::CreateFramebufferSurface(VkInstance instance, WindowSystem::WindowHandleInfo& windowInfo)
 {
-#if BOOST_OS_WINDOWS
+#if defined(BOTO_HOST)
+	return BotoHost::CreateSurface(&windowInfo == &WindowSystem::GetWindowInfo().canvas_pad);
+#elif BOOST_OS_WINDOWS
 	return CreateWinSurface(instance, static_cast<HWND>(windowInfo.surface.load()));
 #elif BOOST_OS_LINUX || BOOST_OS_BSD
 	if (windowInfo.backend == WindowSystem::WindowHandleInfo::Backend::X11)

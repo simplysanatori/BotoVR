@@ -1,0 +1,256 @@
+/* Copyright 2026 Boto VR
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * Runs games through boto_wiiu.h with no Boto VR around, one after the other in one process. Not
+ * installed. Every run prints one line; the exit code is 0 when all ran to the end of their time.
+ *
+ *   boto-wiiu-test --data DIR --user DIR --cache DIR [options] GAME[:SECONDS] ...
+ *   --keep S:PATH       after S seconds the pictures of game N go to PATHN-S_tv.png and PATHN-S_gamepad.png
+ *   --press S:B:X:Y     from S seconds on, for half a second, the GamePad holds the buttons B (hex) and the
+ *                       left stick at X, Y
+ *   --touch S:X:Y       from S seconds on, for a quarter of one, the GamePad is touched there (0 to 1)
+ *   --pause S           after S seconds it is paused for two, which must stop the pictures
+ *   --log               all of Cemu's log
+ *   VALIDATE=1 in the environment: with Vulkan's validation layer */
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "boto_wiiu.h"
+#include "test_vulkan.h"
+
+namespace
+{
+using Clock = std::chrono::steady_clock;
+
+struct Event
+{
+  double at, until;
+  uint32_t buttons;
+  float x, y;
+  bool touch;
+};
+struct Picture
+{
+  double at;
+  std::string path;
+};
+std::vector<Event> s_events;
+std::vector<Picture> s_pictures;
+bool s_log = false;
+
+struct Run
+{
+  Clock::time_point start = Clock::now();
+  std::atomic<uint64_t> frames[2]{}, loud[2]{}, reads{}, rumbles{}, errors{};
+  double Seconds() const { return std::chrono::duration<double>(Clock::now() - start).count(); }
+};
+
+/* This process's, from /proc/self/status. */
+long Status(const char* name)
+{
+  std::ifstream file("/proc/self/status");
+  for (std::string line; std::getline(file, line);)
+  {
+    if (line.rfind(name, 0) == 0)
+      return std::atol(line.c_str() + std::strlen(name) + 1);
+  }
+  return 0;
+}
+
+void Log(void* user, int level, const char* text)
+{
+  if (level == 1)
+    ++static_cast<Run*>(user)->errors;
+  if (s_log || level == 1)
+    std::fprintf(stderr, "  [%d] %s\n", level, text);
+}
+void Audio(void* user, int screen, const int16_t* stereo, size_t frames)
+{
+  Run& run = *static_cast<Run*>(user);
+  run.frames[screen] += frames;
+  if (std::any_of(stereo, stereo + frames * 2, [](int16_t s) { return std::abs(s) > 64; }))
+    run.loud[screen] += frames;
+}
+int ReadPad(void* user, int player, BotoWiiUPad* pad)
+{
+  if (player != 0)
+    return 0;
+  Run& run = *static_cast<Run*>(user);
+  ++run.reads;
+  const double now = run.Seconds();
+  for (const Event& event : s_events)
+  {
+    if (now < event.at || now >= event.until)
+      continue;
+    if (event.touch)
+    {
+      pad->touching = 1;
+      pad->touch_x = event.x;
+      pad->touch_y = event.y;
+    }
+    else
+    {
+      pad->buttons |= event.buttons;
+      pad->left_x = event.x;
+      pad->left_y = event.y;
+    }
+  }
+  return 1;
+}
+void Rumble(void* user, int, int on)
+{
+  static_cast<Run*>(user)->rumbles += on;
+}
+
+bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string& path, double seconds,
+          double pause_at, int number)
+{
+  Run run;
+  const BotoWiiUHost host{&run, Log, Audio, ReadPad, Rumble};
+  vulkan.Start();
+  char error[256] = "";
+  BotoWiiU* const wiiu = boto_wiiu_open(&host, vulkan.Vulkan(), vulkan.Video(), &folders, path.c_str(),
+                                        error, sizeof(error));
+  if (!wiiu)
+  {
+    std::printf("%d %s: NOT STARTED: %s\n", number, path.c_str(), error);
+    return false;
+  }
+  const double opened = run.Seconds();
+  double first = 0.0;
+  bool paused = false, pause_worked = true;
+  int at_pause = 0, before = 0;
+  double last_second = 0.0;
+  std::vector<int> each_second;
+  std::vector<Picture> pictures = s_pictures;
+  while (run.Seconds() < seconds && boto_wiiu_running(wiiu))
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    const double now = run.Seconds();
+    const int count = vulkan.Pictures(BOTO_WIIU_TV);
+    if (!first && count)
+      first = now;
+    if (now - last_second >= 1.0)
+    {
+      each_second.push_back(count - before);
+      before = count;
+      last_second = now;
+    }
+    if (!pictures.empty() && now >= pictures.front().at)
+    {
+      vulkan.Keep(pictures.front().path + std::to_string(number) + "-" +
+                  std::to_string(int(pictures.front().at)));
+      pictures.erase(pictures.begin());
+    }
+    if (pause_at > 0.0 && !paused && now >= pause_at)
+    {
+      paused = true;
+      boto_wiiu_pause(wiiu, 1);
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
+      at_pause = vulkan.Pictures(BOTO_WIIU_TV);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+      pause_worked = vulkan.Pictures(BOTO_WIIU_TV) == at_pause;
+      boto_wiiu_pause(wiiu, 0);
+    }
+  }
+  const double ran = run.Seconds();
+  const bool running = boto_wiiu_running(wiiu);
+  const char* const why = boto_wiiu_error(wiiu);
+  const std::string reason = why ? why : "";
+  boto_wiiu_close(wiiu);
+  const double closed = run.Seconds() - ran;
+
+  std::printf("%d %s: %.0f s, opened in %.1f, first picture at %.1f, closed in %.2f; pictures TV %d, "
+              "GamePad %d; sound TV %.1f s (%.1f loud), GamePad %.1f s (%.1f loud); pad read %llu; "
+              "threads %ld, memory %ld MB%s%s%s%s\n",
+              number, std::filesystem::path(path).filename().c_str(), ran, opened, first, closed,
+              vulkan.Pictures(BOTO_WIIU_TV), vulkan.Pictures(BOTO_WIIU_GAMEPAD), run.frames[0] / 48000.0,
+              run.loud[0] / 48000.0, run.frames[1] / 48000.0, run.loud[1] / 48000.0,
+              (unsigned long long)run.reads, Status("Threads:"), Status("VmRSS:") / 1024,
+              running ? "" : ", ENDED BY ITSELF", reason.empty() ? "" : ": ", reason.c_str(),
+              pause_worked ? "" : ", PAUSE DID NOT STOP IT");
+  std::printf("  TV pictures each second:");
+  for (int count : each_second)
+    std::printf(" %d", count);
+  std::printf("\n");
+  std::fflush(stdout);
+  return running && pause_worked;
+}
+}  // namespace
+
+int main(int argc, char** argv)
+{
+  BotoWiiUFolders folders{};
+  std::vector<std::pair<std::string, double>> games;
+  double pause_at = 0.0;
+  for (int i = 1; i < argc; ++i)
+  {
+    const std::string option = argv[i];
+    const auto next = [&] {
+      if (i + 1 >= argc)
+        std::exit((std::fprintf(stderr, "%s needs a value\n", option.c_str()), 2));
+      return argv[++i];
+    };
+    if (option == "--data")
+      folders.data = next();
+    else if (option == "--user")
+      folders.user = next();
+    else if (option == "--cache")
+      folders.cache = next();
+    else if (option == "--log")
+      s_log = true;
+    else if (option == "--pause")
+      pause_at = std::atof(next());
+    else if (option == "--keep")
+    {
+      const std::string value = next();
+      const size_t colon = value.find(':');
+      s_pictures.push_back({std::atof(value.c_str()), value.substr(colon + 1)});
+    }
+    else if (option == "--press" || option == "--touch")
+    {
+      Event event{};
+      event.touch = option == "--touch";
+      const char* const value = next();
+      const int found = event.touch ?
+                            std::sscanf(value, "%lf:%f:%f", &event.at, &event.x, &event.y) :
+                            std::sscanf(value, "%lf:%x:%f:%f", &event.at, &event.buttons, &event.x, &event.y);
+      if (found < 2)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
+      event.until = event.at + (event.touch ? 0.25 : 0.5);
+      s_events.push_back(event);
+    }
+    else
+    {
+      const size_t colon = option.rfind(':');
+      const bool timed = colon != std::string::npos && option.find('/', colon) == std::string::npos;
+      games.emplace_back(timed ? option.substr(0, colon) : option,
+                         timed ? std::atof(option.c_str() + colon + 1) : 30.0);
+    }
+  }
+  if (!folders.data || !folders.user || !folders.cache || games.empty())
+    return std::fprintf(stderr, "See the top of test_driver.cpp\n"), 2;
+  std::sort(s_pictures.begin(), s_pictures.end(),
+            [](const Picture& a, const Picture& b) { return a.at < b.at; });
+
+  const auto vulkan = TestVulkan::Create();
+  if (!vulkan)
+    return 2;
+  bool good = boto_wiiu_api() == BOTO_WIIU_API;
+  int number = 0;
+  for (const auto& [path, seconds] : games)
+    good &= Play(*vulkan, folders, path, seconds, pause_at, ++number);
+  std::fflush(stdout);
+  std::_Exit(good ? 0 : 1); /* as Boto VR: the library stays loaded, with its threads */
+}

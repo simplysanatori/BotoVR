@@ -96,7 +96,9 @@ void MMURange::mapMem()
 	{
 		std::string errorMsg = _tr("Unable to allocate {} memory", name);
 		WindowSystem::ShowErrorDialog(errorMsg, _tr("Error"));
-		#if BOOST_OS_WINDOWS
+		#if defined(BOTO_HOST)
+		throw std::runtime_error(errorMsg);
+		#elif BOOST_OS_WINDOWS
 		ExitProcess(-1);
 		#else
 		exit(-1);
@@ -154,6 +156,9 @@ void memory_init()
 	{
 		debugBreakpoint();
 		WindowSystem::ShowErrorDialog(_tr("Unable to reserve 4GB of memory"), _tr("Error"));
+#ifdef BOTO_HOST
+		throw std::runtime_error("Unable to reserve 4 GB of memory.");
+#endif
 		exit(-1);
 	}
 	for (auto& itr : g_mmuRanges)
