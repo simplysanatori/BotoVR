@@ -22,9 +22,10 @@ enum class PadKind
   WiiRemoteSideways,
   WiiNunchuk,
   WiiClassic,
+  WiiUGamePad,
 };
 
-constexpr std::size_t NUM_PAD_KINDS = 5;
+constexpr std::size_t NUM_PAD_KINDS = 6;
 
 enum class PadControl
 {

@@ -122,10 +122,13 @@ void CheatsManager::RefreshCodeTabs(Core::State state)
   const u16 revision = SConfig::GetInstance().GetRevision();
 
   const bool n64 = !game_id.empty() && m_system.IsN64();
+  const bool wiiu = !game_id.empty() && m_system.IsWiiU();
   // The others are for the GameCube's and the Wii's code and memory.
   m_tab_widget->setTabText(0, n64 ? tr("GameShark Codes") : tr("AR Code"));
   for (int i = 1; i < m_tab_widget->count(); ++i)
-    m_tab_widget->setTabVisible(i, !n64);
+    m_tab_widget->setTabVisible(i, !n64 && !wiiu);
+  // None for a Wii U game.
+  m_tab_widget->setTabVisible(0, !wiiu);
 
   if (m_game_id == game_id && m_game_tdb_id == game_tdb_id && m_revision == revision)
     return;

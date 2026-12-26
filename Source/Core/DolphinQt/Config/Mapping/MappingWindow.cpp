@@ -54,6 +54,7 @@
 #include "DolphinQt/Config/Mapping/HotkeyVR.h"
 #include "DolphinQt/Config/Mapping/HotkeyWii.h"
 #include "DolphinQt/Config/Mapping/MappingCommon.h"
+#include "DolphinQt/Config/Mapping/WiiUPadEmu.h"
 #include "DolphinQt/Config/Mapping/WiimoteEmuExtension.h"
 #include "DolphinQt/Config/Mapping/WiimoteEmuExtensionMotionInput.h"
 #include "DolphinQt/Config/Mapping/WiimoteEmuExtensionMotionSimulation.h"
@@ -612,6 +613,15 @@ void MappingWindow::SetMappingType(MappingWindow::Type type)
     }
     // Hide tabs by default. "Nunchuk" selection triggers an event to show them.
     ShowExtensionMotionTabs(false);
+    break;
+  }
+  case Type::MAPPING_WIIU:
+  {
+    const QString name =
+        GetPort() == 0 ? tr("Wii U GamePad") : tr("Pro Controller %1").arg(GetPort());
+    widget = new WiiUPadEmu(this);
+    setWindowTitle(name);
+    AddWidget(name, widget);
     break;
   }
   case Type::MAPPING_HOTKEYS:

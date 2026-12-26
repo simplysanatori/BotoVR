@@ -44,6 +44,8 @@ public:
     MAPPING_GC_MICROPHONE,
     // Wii
     MAPPING_WIIMOTE_EMU,
+    // Wii U
+    MAPPING_WIIU,
     // Hotkeys
     MAPPING_HOTKEYS,
     // Freelook

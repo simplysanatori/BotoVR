@@ -21,6 +21,7 @@
 #include "Core/HW/WiimoteEmu/Extension/Classic.h"
 #include "Core/HW/WiimoteEmu/Extension/Nunchuk.h"
 #include "Core/HW/WiimoteEmu/WiimoteEmu.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/System.h"
 #include "Core/VRWiiController.h"
 
@@ -48,7 +49,9 @@ constexpr std::string_view CLICK = " Click";
 
 InputConfig* GetConfig(PadKind kind)
 {
-  return kind == PadKind::GameCube ? Pad::GetConfig() : Wiimote::GetConfig();
+  return kind == PadKind::GameCube    ? Pad::GetConfig() :
+         kind == PadKind::WiiUGamePad ? WiiUPads::GetConfig() :
+                                        Wiimote::GetConfig();
 }
 
 VRWiiController::Kind GetStoreKind(PadKind kind)
@@ -101,6 +104,51 @@ Place GetPlace(PadKind kind, PadTarget target)
       return stick(PadGroup::MainStick);
     case PadTarget::CStick:
       return stick(PadGroup::CStick);
+    default:
+      return {};
+    }
+  }
+
+  if (kind == PadKind::WiiUGamePad)
+  {
+    const auto button = [](const char* name) {
+      return Place{WiiUPads::GetGroup(0, WiiUPadGroup::Buttons), {name}};
+    };
+    const auto dpad = [](const char* name) {
+      return Place{WiiUPads::GetGroup(0, WiiUPadGroup::DPad), {name}};
+    };
+    const auto stick = [](WiiUPadGroup group) {
+      return Place{WiiUPads::GetGroup(0, group), {"Up", "Down", "Left", "Right"}};
+    };
+    switch (target)
+    {
+    case PadTarget::A:
+    case PadTarget::B:
+    case PadTarget::X:
+    case PadTarget::Y:
+    case PadTarget::L:
+    case PadTarget::R:
+    case PadTarget::ZL:
+    case PadTarget::ZR:
+      return button(GetTargetName(target));
+    case PadTarget::Plus:
+      return button("+");
+    case PadTarget::Minus:
+      return button("-");
+    case PadTarget::Home:
+      return button("HOME");
+    case PadTarget::DPadUp:
+      return dpad("Up");
+    case PadTarget::DPadDown:
+      return dpad("Down");
+    case PadTarget::DPadLeft:
+      return dpad("Left");
+    case PadTarget::DPadRight:
+      return dpad("Right");
+    case PadTarget::LeftStick:
+      return stick(WiiUPadGroup::LeftStick);
+    case PadTarget::RightStick:
+      return stick(WiiUPadGroup::RightStick);
     default:
       return {};
     }
@@ -333,7 +381,9 @@ std::string DescribeUp(std::string expression)
 std::pair<PadKind, PadLabels> GetPadBindings(bool wii)
 {
   const auto choice = VRWiiController::GetCurrent(Core::System::GetInstance());
-  const PadKind kind = wii ? ToKind(choice) : PadKind::GameCube;
+  const PadKind kind = Core::System::GetInstance().IsWiiU() ? PadKind::WiiUGamePad :
+                       wii                                  ? ToKind(choice) :
+                                                              PadKind::GameCube;
   Labels labels;
   const auto lock = ControllerEmu::EmulatedController::GetStateLock();
   if (kind == PadKind::GameCube)
@@ -351,6 +401,26 @@ std::pair<PadKind, PadLabels> GetPadBindings(bool wii)
     labels.Direction(PadControl::Stick, Pad::GetGroup(0, PadGroup::MainStick));
     labels.Direction(PadControl::CStick, Pad::GetGroup(0, PadGroup::CStick));
     labels.Direction(PadControl::DPad, Pad::GetGroup(0, PadGroup::DPad));
+    return {kind, labels.Take()};
+  }
+
+  if (kind == PadKind::WiiUGamePad)
+  {
+    const auto* const pad = WiiUPads::GetGroup(0, WiiUPadGroup::Buttons);
+    labels.Button(PadControl::A, pad, "A");
+    labels.Button(PadControl::B, pad, "B");
+    labels.Button(PadControl::X, pad, "X");
+    labels.Button(PadControl::Y, pad, "Y");
+    labels.Button(PadControl::L, pad, "L");
+    labels.Button(PadControl::R, pad, "R");
+    labels.Button(PadControl::ZL, pad, "ZL");
+    labels.Button(PadControl::ZR, pad, "ZR");
+    labels.Button(PadControl::Plus, pad, "+");
+    labels.Button(PadControl::Minus, pad, "-");
+    labels.Button(PadControl::Home, pad, "HOME");
+    labels.Direction(PadControl::DPad, WiiUPads::GetGroup(0, WiiUPadGroup::DPad));
+    labels.Direction(PadControl::LeftStick, WiiUPads::GetGroup(0, WiiUPadGroup::LeftStick));
+    labels.Direction(PadControl::RightStick, WiiUPads::GetGroup(0, WiiUPadGroup::RightStick));
     return {kind, labels.Take()};
   }
 
@@ -417,6 +487,7 @@ std::string GetPadEditLock(PadKind kind)
   // Others have none of these controls, or not from here.
   auto& system = Core::System::GetInstance();
   const bool known =
+      kind == PadKind::WiiUGamePad ||
       system.IsWii() ? VRWiiController::GetCurrent(system) != VRWiiController::Choice::None :
                        Config::Get(Config::GetInfoForSIDevice(0)) ==
                            SerialInterface::SIDEVICE_GC_CONTROLLER;
@@ -493,22 +564,38 @@ void SetPadBindings(PadKind kind, const std::vector<std::pair<PadTarget, PadBind
 
 void ResetPadBindings(PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+  {
+    {
+      const auto lock = ControllerEmu::EmulatedController::GetStateLock();
+      GetConfig(kind)->GetController(0)->LoadDefaults(g_controller_interface);
+    }
+    ApplyAndSave(kind);
+    return;
+  }
   VRWiiController::ResetMapping(GetStoreKind(kind));
   GetConfig(kind)->GenerateControllerTextures();
 }
 
 PadScope GetPadScope(PadKind kind)
 {
+  // One mapping for every Wii U game.
+  if (kind == PadKind::WiiUGamePad)
+    return PadScope::Global;
   return VRWiiController::HasGameMapping(GetStoreKind(kind)) ? PadScope::Game : PadScope::Global;
 }
 
 std::string GetPadScopeLock(PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return "Wii U games all have the same controls.";
   return VRWiiController::GetGameMappingLock(GetStoreKind(kind));
 }
 
 std::vector<std::string> GetPadProfiles(PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return {};
   for (int choice = 0; choice < static_cast<int>(VRWiiController::NAMES.size()); ++choice)
   {
     const auto controller = static_cast<VRWiiController::Choice>(choice);
@@ -520,17 +607,23 @@ std::vector<std::string> GetPadProfiles(PadKind kind)
 
 std::string GetPadProfile(PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return {};
   return VRWiiController::GetProfile(GetStoreKind(kind));
 }
 
 void SetPadProfile(PadKind kind, const std::string& name)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return;
   VRWiiController::SetProfile(Core::System::GetInstance(), GetStoreKind(kind), name);
   GetConfig(kind)->GenerateControllerTextures();
 }
 
 void SetPadScope(PadKind kind, PadScope scope)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return;
   auto& system = Core::System::GetInstance();
   if (scope == PadScope::Game)
     VRWiiController::MakeGameMapping(system, GetStoreKind(kind));

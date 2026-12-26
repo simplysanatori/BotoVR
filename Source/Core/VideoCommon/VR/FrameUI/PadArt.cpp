@@ -833,6 +833,69 @@ void DrawClassic(const Painter& p, const PadLabels& labels)
   Unbound(p, labels, R, CLASSIC_R + Point{0.0f, 14.0f}, 50.0f, "R");
 }
 
+// --- The Wii U GamePad, 1590 units wide: the middle of its width at 0 ---
+
+constexpr Point GAMEPAD_L{-600.0f, 46.0f};
+constexpr Point GAMEPAD_ZL{-420.0f, 22.0f};
+constexpr Point GAMEPAD_R{600.0f, 46.0f};
+constexpr Point GAMEPAD_ZR{420.0f, 22.0f};
+constexpr Point GAMEPAD_LEFT_STICK{-612.0f, 240.0f};
+constexpr Point GAMEPAD_RIGHT_STICK{612.0f, 240.0f};
+constexpr Point GAMEPAD_DPAD{-612.0f, 490.0f};
+constexpr Point GAMEPAD_X{612.0f, 402.0f};
+constexpr Point GAMEPAD_Y{524.0f, 490.0f};
+constexpr Point GAMEPAD_A{700.0f, 490.0f};
+constexpr Point GAMEPAD_B{612.0f, 578.0f};
+constexpr Point GAMEPAD_PLUS{520.0f, 660.0f};
+constexpr Point GAMEPAD_MINUS{520.0f, 740.0f};
+constexpr Point GAMEPAD_HOME{0.0f, 738.0f};
+
+void DrawGamePad(const Painter& p, const PadLabels& labels)
+{
+  using enum PadControl;
+  // ZL and ZR, then L and R, behind the body.
+  for (const bool right : {false, true})
+  {
+    Solid(p,
+          p.Path("M -520 100 L -516 30 C -514 12 -504 4 -486 4 L -354 4 C -336 4 -326 12 -324 30 "
+                 "L -320 100",
+                 right),
+          PART);
+    Solid(p,
+          p.Path("M -740 170 L -736 110 C -730 62 -690 34 -630 30 L -500 28 C -484 28 -476 36 "
+                 "-476 52 L -476 120",
+                 right),
+          PART);
+  }
+
+  Solid(p, p.RoundRect(-795.0f, 72.0f, 795.0f, 826.0f, 130.0f), BODY);
+  Solid(p, p.RoundRect(-432.0f, 172.0f, 432.0f, 658.0f, 14.0f), PART);
+  Detail(p, p.RoundRect(-404.0f, 188.0f, 404.0f, 642.0f, 6.0f), true);
+
+  Solid(p, p.Cross(GAMEPAD_DPAD, 112.0f, 38.0f, 10.0f), PART);
+  for (const Point d : {Point{0.0f, -1.0f}, Point{0.0f, 1.0f}, Point{-1.0f, 0.0f}, Point{1.0f, 0.0f}})
+    Detail(p, p.Line(GAMEPAD_DPAD + d * 46.0f, GAMEPAD_DPAD + d * 82.0f));
+
+  for (const Point c : {GAMEPAD_X, GAMEPAD_Y, GAMEPAD_A, GAMEPAD_B})
+    Solid(p, p.Circle(c, 46.0f), PART);
+  for (const Point c : {GAMEPAD_PLUS, GAMEPAD_MINUS})
+    Solid(p, p.Circle(c, 26.0f), PART);
+  Solid(p, p.Circle(GAMEPAD_HOME, 32.0f), PART);
+
+  for (const Point c : {GAMEPAD_LEFT_STICK, GAMEPAD_RIGHT_STICK})
+  {
+    Solid(p, p.Circle(c, 88.0f), PART);
+    Detail(p, p.Circle(c, 62.0f), true);
+  }
+
+  Unbound(p, labels, A, GAMEPAD_A, 50.0f, "A");
+  Unbound(p, labels, B, GAMEPAD_B, 50.0f, "B");
+  Unbound(p, labels, X, GAMEPAD_X, 50.0f, "X");
+  Unbound(p, labels, Y, GAMEPAD_Y, 50.0f, "Y");
+  Unbound(p, labels, Plus, GAMEPAD_PLUS, 42.0f, "+");
+  Unbound(p, labels, Minus, GAMEPAD_MINUS, 42.0f, "-");
+}
+
 // --- Callouts ---
 
 enum class Side
@@ -873,8 +936,47 @@ constexpr float ROW_H = 26.0f;
 constexpr float LEADER_DP = 1.5f;
 constexpr float DOT_DP = 3.5f;
 
+const char* GamePadActionOf(PadControl control)
+{
+  switch (control)
+  {
+  case PadControl::A:
+    return "GamePad A";
+  case PadControl::B:
+    return "GamePad B";
+  case PadControl::X:
+    return "GamePad X";
+  case PadControl::Y:
+    return "GamePad Y";
+  case PadControl::L:
+    return "GamePad L";
+  case PadControl::R:
+    return "GamePad R";
+  case PadControl::ZL:
+    return "GamePad ZL";
+  case PadControl::ZR:
+    return "GamePad ZR";
+  case PadControl::Plus:
+    return "GamePad Plus";
+  case PadControl::Minus:
+    return "GamePad Minus";
+  case PadControl::Home:
+    return "GamePad Home";
+  case PadControl::DPad:
+    return "GamePad D-Pad";
+  case PadControl::LeftStick:
+    return "GamePad Left Stick";
+  case PadControl::RightStick:
+    return "GamePad Right Stick";
+  default:
+    return "";
+  }
+}
+
 const char* ActionOf(PadControl control, PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return GamePadActionOf(control);
   // By controller: the GameCube Controller's, the Wii Remote's, the Classic Controller's.
   const auto of = [kind](const char* gamecube, const char* remote, const char* classic) {
     return kind == PadKind::GameCube ? gamecube : kind == PadKind::WiiClassic ? classic : remote;
@@ -1213,6 +1315,30 @@ Plan ClassicPlan()
           }};
 }
 
+Plan GamePadPlan()
+{
+  using enum PadControl;
+  return {{-800.0f, 0.0f, 800.0f, 830.0f},
+          DrawGamePad,
+          PadKind::WiiUGamePad,
+          {
+              {ZL, Side::Left, GAMEPAD_ZL, true, {-520.0f, -20.0f}},
+              {L, Side::Left, GAMEPAD_L},
+              {LeftStick, Side::Left, GAMEPAD_LEFT_STICK},
+              {DPad, Side::Left, GAMEPAD_DPAD},
+              {Home, Side::Left, GAMEPAD_HOME},
+              {ZR, Side::Right, GAMEPAD_ZR, true, {520.0f, -20.0f}},
+              {R, Side::Right, GAMEPAD_R},
+              {RightStick, Side::Right, GAMEPAD_RIGHT_STICK},
+              {X, Side::Right, GAMEPAD_X},
+              {A, Side::Right, GAMEPAD_A},
+              {Y, Side::Right, GAMEPAD_Y, true, {600.0f, 640.0f}},
+              {B, Side::Right, GAMEPAD_B},
+              {Plus, Side::Right, GAMEPAD_PLUS},
+              {Minus, Side::Right, GAMEPAD_MINUS},
+          }};
+}
+
 Plan GetPlan(PadKind kind)
 {
   switch (kind)
@@ -1223,6 +1349,8 @@ Plan GetPlan(PadKind kind)
     return NunchukPlan();
   case PadKind::WiiClassic:
     return ClassicPlan();
+  case PadKind::WiiUGamePad:
+    return GamePadPlan();
   case PadKind::WiiRemote:
   case PadKind::WiiRemoteSideways:
     break;
@@ -1285,7 +1413,10 @@ std::vector<Anchor> SidewaysAnchors()
 // The middle of an arm, from the D-Pad's.
 float GetArm(PadKind kind)
 {
-  return kind == PadKind::GameCube ? 6.5f : kind == PadKind::WiiClassic ? 93.0f : 33.0f;
+  return kind == PadKind::GameCube    ? 6.5f :
+         kind == PadKind::WiiClassic  ? 93.0f :
+         kind == PadKind::WiiUGamePad ? 75.0f :
+                                        33.0f;
 }
 
 void DrawLinks(Kit* kit, const Painter& painter, PadKind kind, const std::vector<Anchor>& anchors,

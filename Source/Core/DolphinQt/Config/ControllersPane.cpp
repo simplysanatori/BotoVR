@@ -5,8 +5,11 @@
 
 #include <QVBoxLayout>
 
+#include "Core/WiiU/WiiUGameInfo.h"
+
 #include "DolphinQt/Config/CommonControllersWidget.h"
 #include "DolphinQt/Config/GamecubeControllersWidget.h"
+#include "DolphinQt/Config/WiiUControllersWidget.h"
 #include "DolphinQt/Config/WiimoteControllersWidget.h"
 
 ControllersPane::ControllersPane()
@@ -24,6 +27,8 @@ void ControllersPane::CreateMainLayout()
 
   layout->addWidget(gamecube_controllers);
   layout->addWidget(m_wiimote_controllers);
+  if constexpr (WiiU::IS_SUPPORTED)
+    layout->addWidget(new WiiUControllersWidget(this));
   layout->addWidget(common);
   layout->addStretch(1);
 }

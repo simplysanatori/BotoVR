@@ -90,6 +90,9 @@ Sides GetSides(PadKind kind)
   case PadKind::WiiClassic:
     return {{ZL, L, Minus, DPadUp, DPadLeft, DPadRight, DPadDown, LeftStick},
             {ZR, R, Home, Plus, X, A, B, Y, RightStick}};
+  case PadKind::WiiUGamePad:
+    return {{ZL, L, LeftStick, DPadUp, DPadLeft, DPadRight, DPadDown, Home},
+            {ZR, R, RightStick, X, A, Y, B, Plus, Minus}};
   }
   return {};
 }
