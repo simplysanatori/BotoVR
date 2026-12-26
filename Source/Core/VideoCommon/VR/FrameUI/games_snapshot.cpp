@@ -147,7 +147,8 @@ std::vector<int> GamesShown(const GamesList& list, SystemFilter chip, GamesSort 
 }
 
 const char* ChipName(SystemFilter chip) {
-    static constexpr std::array<const char*, kSystemFilters> kNames{"All", "GameCube", "Wii", "N64"};
+    static constexpr std::array<const char*, kSystemFilters> kNames{"All", "GameCube", "Wii", "N64",
+                                                                 "Wii U"};
     return kNames[static_cast<std::size_t>(chip)];
 }
 
@@ -159,6 +160,8 @@ const char* SystemName(GameSystem system) {
         return "Wii";
     case GameSystem::N64:
         return "N64";
+    case GameSystem::WiiU:
+        return "Wii U";
     default:
         return "Homebrew";
     }

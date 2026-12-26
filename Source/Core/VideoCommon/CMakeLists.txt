@@ -252,6 +252,9 @@ add_library(videocommon
   VR/Layers/SceneDepth.h
   Widescreen.cpp
   Widescreen.h
+  WiiUPicture.h
+  WiiUVideo.cpp
+  WiiUVideo.h
   XFMemory.cpp
   XFMemory.h
   XFStateManager.cpp
@@ -260,10 +263,11 @@ add_library(videocommon
   XFStructs.h
 )
 
-# For the interface to the N64 library (N64Video.h)
+# For the interfaces to the N64 and Wii U libraries (N64Video.h, WiiUVideo.h)
 target_include_directories(videocommon
 PUBLIC
   ${PROJECT_SOURCE_DIR}/Externals/N64
+  ${PROJECT_SOURCE_DIR}/Externals/WiiU
 PRIVATE
   ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include
 )

@@ -46,6 +46,8 @@ GameSystem GetSystem(DiscIO::Platform platform)
     return GameSystem::Wii;
   case DiscIO::Platform::N64:
     return GameSystem::N64;
+  case DiscIO::Platform::WiiU:
+    return GameSystem::WiiU;
   default:
     return GameSystem::Other;
   }

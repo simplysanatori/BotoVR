@@ -225,6 +225,8 @@ const char* GetRepository(CoverSystem system)
     return "Nintendo_-_Wii";
   case CoverSystem::N64:
     return "Nintendo_-_Nintendo_64";
+  case CoverSystem::WiiU:
+    return "Nintendo_-_Wii_U";
   default:
     return "Nintendo_-_GameCube";
   }
@@ -266,8 +268,10 @@ std::vector<std::string> LibretroNames(const CoverQuery& query)
 {
   std::vector<std::string> names;
   const bool n64 = query.system == CoverSystem::N64;
+  // The discs' names come from Sys/covers.txt.
+  const bool own_name = n64 || query.system == CoverSystem::WiiU;
   const auto add = [&](const std::string& name) {
-    std::string escaped = LibretroEscape(n64 ? MoveArticle(name) : name);
+    std::string escaped = LibretroEscape(own_name ? MoveArticle(name) : name);
     if (!escaped.empty() && std::ranges::find(names, escaped) == names.end())
       names.push_back(std::move(escaped));
   };

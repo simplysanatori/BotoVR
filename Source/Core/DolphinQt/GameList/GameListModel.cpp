@@ -118,6 +118,10 @@ QVariant GameListModel::data(const QModelIndex& index, int role) const
         if (!banner.isNull())
           banner = ToBanner(banner);
       }
+      else if (game.GetPlatform() == DiscIO::Platform::WiiU)
+      {
+        banner = ToBanner(banner);  // a square icon
+      }
       if (banner.isNull())
         banner = Resources::GetMisc(Resources::MiscID::BannerMissing).pixmap(GAMECUBE_BANNER_SIZE);
 
@@ -358,6 +362,8 @@ bool GameListModel::ShouldDisplayGameListItem(int index) const
       return Config::Get(Config::MAIN_GAMELIST_LIST_ELF_DOL);
     case DiscIO::Platform::N64:
       return Config::Get(Config::MAIN_GAMELIST_LIST_N64);
+    case DiscIO::Platform::WiiU:
+      return Config::Get(Config::MAIN_GAMELIST_LIST_WIIU);
     default:
       return false;
     }

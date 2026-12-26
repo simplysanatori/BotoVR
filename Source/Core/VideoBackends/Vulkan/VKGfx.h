@@ -61,6 +61,7 @@ public:
   void WaitForGPUIdle() override;
   void OnConfigChanged(u32 bits) override;
   std::unique_ptr<N64Video::Device> CreateN64Device() override;
+  std::unique_ptr<WiiUVideo::Device> CreateWiiUDevice() override;
 
   void ClearRegion(const MathUtil::Rectangle<int>& target_rc, bool color_enable, bool alpha_enable,
                    bool z_enable, u32 color, u32 z) override;

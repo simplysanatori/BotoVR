@@ -16,16 +16,17 @@
 
 namespace FrameXr::Menu {
 
-enum class GameSystem : int { GameCube, Wii, N64, Other };
+enum class GameSystem : int { GameCube, Wii, N64, WiiU, Other };
 /// The chips.
-enum class SystemFilter : int { All, GameCube, Wii, N64 };
-constexpr int kSystemFilters = 4;
+enum class SystemFilter : int { All, GameCube, Wii, N64, WiiU };
+constexpr int kSystemFilters = 5;
 
 inline bool FilterMatches(SystemFilter filter, GameSystem system) {
     return filter == SystemFilter::All ||
            (filter == SystemFilter::GameCube && system == GameSystem::GameCube) ||
            (filter == SystemFilter::Wii && system == GameSystem::Wii) ||
-           (filter == SystemFilter::N64 && system == GameSystem::N64);
+           (filter == SystemFilter::N64 && system == GameSystem::N64) ||
+           (filter == SystemFilter::WiiU && system == GameSystem::WiiU);
 }
 
 /// A picture: straight RGBA, rows top down (a game's banner, or a composed cover).

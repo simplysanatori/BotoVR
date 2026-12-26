@@ -38,7 +38,7 @@ namespace N64Video
 {
 namespace
 {
-constexpr u32 NATIVE_HEIGHT = 480;
+constexpr u32 NATIVE_WIDTH = 640, NATIVE_HEIGHT = 480;
 // World Scale 1 is this many of the game's units a metre: the N64's games count in centimetres, or
 // near it.
 constexpr float UNITS_PER_METRE = 100.0f;
@@ -367,12 +367,13 @@ void RunOnVideoThread()
       ShowHud(hud);
     }
 #endif
-    g_presenter->ShowN64Picture(s_shown.picture, hud ? s_shown.hud : nullptr);
+    g_presenter->ShowLibraryPicture(s_shown.picture, hud ? s_shown.hud : nullptr, NATIVE_WIDTH,
+                                    NATIVE_HEIGHT);
   }
   else if (Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >=
            IDLE_PRESENT_US)
   {
-    g_presenter->ShowN64Picture(nullptr, nullptr);
+    g_presenter->ShowLibraryPicture(nullptr, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
   }
   else
   {

@@ -295,6 +295,8 @@ void ProcessorInterfaceManager::ResetButton_Tap()
   if (!Core::IsRunning(m_system))
     return;
 
+  if (m_system.IsWiiU())
+    return;  // the console has no such button
   if (m_system.IsN64())
   {
     Core::RunOnCPUThread(m_system, [] {

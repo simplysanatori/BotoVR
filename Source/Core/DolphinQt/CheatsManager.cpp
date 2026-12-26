@@ -51,7 +51,7 @@ CheatsManager::~CheatsManager()
 void CheatsManager::OnStateChanged(Core::State state)
 {
   RefreshCodeTabs(state);
-  if (state == Core::State::Paused && !m_system.IsN64())
+  if (state == Core::State::Paused && !m_system.RunsInLibrary())
     UpdateAllCheatSearchWidgetCurrentValues();
 }
 

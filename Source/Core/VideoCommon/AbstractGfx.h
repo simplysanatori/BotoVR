@@ -34,6 +34,10 @@ struct SurfaceInfo
   AbstractTextureFormat format = {};
 };
 
+namespace WiiUVideo
+{
+class Device;
+}
 namespace N64Video
 {
 class Device;
@@ -198,6 +202,8 @@ public:
 
   // This backend's device for the N64 games' renderer. Null: it can't have it.
   virtual std::unique_ptr<N64Video::Device> CreateN64Device();
+  // The same for Wii U games.
+  virtual std::unique_ptr<WiiUVideo::Device> CreateWiiUDevice();
 
   // Called when the configuration changes, and backend structures need to be updated.
   virtual void OnConfigChanged(u32 changed_bits);

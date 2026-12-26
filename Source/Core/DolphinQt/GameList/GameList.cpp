@@ -560,7 +560,7 @@ void GameList::ShowContextMenu(const QPoint&)
     menu->addAction(tr("Remove Tag..."), this, &GameList::DeleteTag);
 
     // It has no NetPlay.
-    if (platform == DiscIO::Platform::N64)
+    if (platform == DiscIO::Platform::N64 || platform == DiscIO::Platform::WiiU)
     {
       menu->exec(QCursor::pos());
       return;

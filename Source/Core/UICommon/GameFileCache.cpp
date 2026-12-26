@@ -23,14 +23,14 @@
 
 namespace UICommon
 {
-static constexpr u32 CACHE_REVISION = 28;  // Last changed for N64 games
+static constexpr u32 CACHE_REVISION = 29;  // Last changed for Wii U games
 
 std::vector<std::string> FindAllGamePaths(std::span<const std::string_view> directories_to_scan,
                                           bool recursive_scan)
 {
   constexpr auto search_extensions = std::to_array<std::string_view>(
       {".gcm", ".tgc", ".bin", ".iso", ".ciso", ".gcz", ".wbfs", ".wia", ".rvz", ".nfs", ".wad",
-       ".dol", ".elf", ".json", ".z64", ".n64", ".v64"});
+       ".dol", ".elf", ".json", ".z64", ".n64", ".v64", ".wua"});
 
   // TODO: We could process paths iteratively as they are found
   return Common::DoFileSearch(directories_to_scan, search_extensions, recursive_scan);

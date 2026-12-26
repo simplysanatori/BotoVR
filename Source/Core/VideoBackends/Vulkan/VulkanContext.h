@@ -167,6 +167,11 @@ public:
   {
     return m_n64_enabled ? &m_n64_features : nullptr;
   }
+  // The same for Wii U games, which Cemu draws. What it can do without may be missing in it.
+  const VkPhysicalDeviceFeatures2* GetWiiUFeatures() const
+  {
+    return m_wiiu_enabled ? &m_wiiu_features.all : nullptr;
+  }
   const std::vector<std::string>& GetDeviceExtensions() const { return m_device_extensions; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
@@ -291,6 +296,25 @@ private:
   VkPhysicalDeviceFeatures2 m_n64_features = {};
   VkPhysicalDeviceDescriptorIndexingFeatures m_n64_descriptor_indexing = {};
   VkPhysicalDeviceScalarBlockLayoutFeatures m_n64_scalar_layout = {};
+  // The parts with a type are in the chain of `all`.
+  struct WiiUFeatures
+  {
+    VkPhysicalDeviceFeatures2 all = {};
+    VkPhysicalDeviceCustomBorderColorFeaturesEXT border_color = {};
+    VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT cache_control = {};
+    VkPhysicalDevicePipelineRobustnessFeaturesEXT robustness = {};
+    VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT loop_layout = {};
+    VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT loop_state = {};
+    VkPhysicalDeviceVertexAttributeDivisorFeaturesKHR divisor = {};
+    VkPhysicalDeviceDepthClipEnableFeaturesEXT depth_clip = {};
+  };
+  // Calls `f` with each part, its type and its extension.
+  template <typename F>
+  static void ForEachWiiUFeature(WiiUFeatures& features, F f);
+  // Fills m_wiiu_features with what the GPU has, and adds to the device's own.
+  bool ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features);
+  bool m_wiiu_enabled = false;
+  WiiUFeatures m_wiiu_features;
   bool m_fdm_non_subsampled_enabled = false;
   bool m_want_shading_rate_foveation = false;
   bool m_device_fault_enabled = false;

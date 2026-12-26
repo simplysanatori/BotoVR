@@ -768,7 +768,8 @@ void MenuBar::AddShowPlatformsMenu(QMenu* view_menu)
       {tr("Show Triforce"), &Config::MAIN_GAMELIST_LIST_TRI},
       {tr("Show WAD"), &Config::MAIN_GAMELIST_LIST_WAD},
       {tr("Show ELF/DOL"), &Config::MAIN_GAMELIST_LIST_ELF_DOL},
-      {tr("Show N64"), &Config::MAIN_GAMELIST_LIST_N64}};
+      {tr("Show N64"), &Config::MAIN_GAMELIST_LIST_N64},
+      {tr("Show Wii U"), &Config::MAIN_GAMELIST_LIST_WIIU}};
 
   QActionGroup* platform_group = new QActionGroup(this);
   auto* const plat_menu{new QtUtils::NonAutodismissibleMenu(tr("Show Platforms"), view_menu)};

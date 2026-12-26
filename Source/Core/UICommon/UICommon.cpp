@@ -35,6 +35,7 @@
 #include "Core/HW/GCPad.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/IOS.h"
 #include "Core/IOS/STM/STM.h"
@@ -202,6 +203,7 @@ void InitControllers(const WindowSystemInfo& wsi)
   Pad::InitializeGBA();
   Keyboard::Initialize();
   Wiimote::Initialize(Wiimote::InitializeMode::DO_NOT_WAIT_FOR_WIIMOTES);
+  WiiUPads::Initialize();
   HotkeyManagerEmu::Initialize();
   FreeLook::Initialize();
 }
@@ -212,6 +214,7 @@ void ShutdownControllers()
   Pad::ShutdownGBA();
   Keyboard::Shutdown();
   Wiimote::Shutdown();
+  WiiUPads::Shutdown();
   HotkeyManagerEmu::Shutdown();
   FreeLook::Shutdown();
 

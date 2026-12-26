@@ -233,9 +233,18 @@ static void DoState(Core::System& system, PointerWrap& p)
 #endif  // USE_RETRO_ACHIEVEMENTS
 }
 
+// Not of a game that runs by itself, on threads of its library.
+static bool HasStates(Core::System& system)
+{
+  if (!system.IsWiiU())
+    return true;
+  OSD::AddMessage("Wii U games have no save states", OSD::Duration::NORMAL);
+  return false;
+}
+
 static bool CheckIfStateLoadIsAllowed(Core::System& system)
 {
-  if (!Core::IsRunningOrStarting(system))
+  if (!Core::IsRunningOrStarting(system) || !HasStates(system))
     return false;
 
   if (NetPlay::IsNetPlayRunning())
@@ -548,6 +557,8 @@ static void SaveAsFromCore(Core::System& system, std::string filename, SaveOptio
 
 void SaveAs(Core::System& system, std::string filename, SaveOptions options)
 {
+  if (!HasStates(system))
+    return;
   if (options.wait_for_completion)
   {
     std::promise<void> completion;
@@ -937,7 +948,7 @@ static void LoadAsFromCore(Core::System& system, std::string filename)
 
       // since we could be in an inconsistent state now (and might crash or whatever), undo.
       // An N64 game is as it was.
-      if (!system.IsN64())
+      if (!system.RunsInLibrary())
         UndoLoadState(system);
     }
   }

@@ -449,10 +449,13 @@ bool MovieManager::BeginRecordingInput(const ControllerTypeArray& controllers,
       (controllers == ControllerTypeArray{} && wiimotes == WiimoteEnabledArray{}))
     return false;
 
-  if (m_system.IsN64() && Core::IsRunningOrStarting(m_system))
+  if (m_system.RunsInLibrary() && Core::IsRunningOrStarting(m_system))
   {
     Core::DisplayMessage(
-        Common::GetStringT("Input cannot be recorded or played back in N64 games."), 4000);
+        m_system.IsWiiU() ?
+            Common::GetStringT("Input cannot be recorded or played back in Wii U games.") :
+            Common::GetStringT("Input cannot be recorded or played back in N64 games."),
+        4000);
     return false;
   }
 

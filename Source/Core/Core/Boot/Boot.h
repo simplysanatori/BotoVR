@@ -13,6 +13,7 @@
 
 #include "Common/CommonTypes.h"
 #include "Core/IOS/IOSC.h"
+#include "Core/WiiU/WiiUGameInfo.h"
 #include "DiscIO/Blob.h"
 #include "DiscIO/Enums.h"
 #include "DiscIO/N64Rom.h"
@@ -148,13 +149,19 @@ struct BootParameters
     std::optional<std::string> rom_patch = {};
   };
 
+  struct WiiU
+  {
+    std::string path;
+    ::WiiU::GameInfo info;
+  };
+
   static std::unique_ptr<BootParameters>
   GenerateFromFile(std::string boot_path, BootSessionData boot_session_data_ = BootSessionData());
   static std::unique_ptr<BootParameters>
   GenerateFromFile(std::vector<std::string> paths,
                    BootSessionData boot_session_data_ = BootSessionData());
 
-  using Parameters = std::variant<Disc, Executable, DiscIO::VolumeWAD, NANDTitle, IPL, DFF, N64>;
+  using Parameters = std::variant<Disc, Executable, DiscIO::VolumeWAD, NANDTitle, IPL, DFF, N64, WiiU>;
   BootParameters(Parameters&& parameters_, BootSessionData boot_session_data_ = BootSessionData());
 
   Parameters parameters;

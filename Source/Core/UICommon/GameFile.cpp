@@ -35,6 +35,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/IOS/ES/Formats.h"
 #include "Core/TitleDatabase.h"
+#include "Core/WiiU/WiiUGameInfo.h"
 
 #include "DiscIO/Blob.h"
 #include "DiscIO/DiscExtractor.h"
@@ -182,6 +183,37 @@ GameFile::GameFile(std::string path) : m_file_path(std::move(path))
     }
   }
 
+  if (!IsValid() && WiiU::IsWiiUExtension(GetExtension()))
+  {
+    if (const std::optional<WiiU::GameInfo> info = WiiU::ReadGameInfo(m_file_path))
+    {
+      m_valid = true;
+      m_file_size = m_volume_size = File::GetSize(m_file_path);
+      m_volume_size_type = DiscIO::DataSizeType::Accurate;
+      m_is_datel_disc = false;
+      m_is_nkit = false;
+      m_platform = DiscIO::Platform::WiiU;
+      m_blob_type = DiscIO::BlobType::PLAIN;
+      m_region = info->region;
+      m_country = DiscIO::Country::Unknown;
+      m_revision = static_cast<u16>(info->version);
+      m_internal_name = info->name;
+      m_long_names.emplace(DiscIO::Language::English, info->name);
+      m_long_makers.emplace(DiscIO::Language::English, info->publisher);
+      m_game_id = info->GetGameID();
+      m_gametdb_id = info->GetGameTDBID();
+      m_maker_id = info->maker_id;
+      if (!info->icon.empty())
+      {
+        // In a banner the blue comes first.
+        m_volume_banner.width = m_volume_banner.height = WiiU::ICON_SIZE;
+        m_volume_banner.buffer = info->icon;
+        for (u32& p : m_volume_banner.buffer)
+          p = (p & 0xff00ff00) | (p & 0xff) << 16 | (p >> 16 & 0xff);
+      }
+    }
+  }
+
   if (!IsValid() && GetExtension() == ".json")
   {
     auto descriptor = DiscIO::ParseGameModDescriptorFile(m_file_path);
@@ -253,6 +285,8 @@ bool GameFile::CustomCoverChanged()
 
 std::string GameFile::GetCoverID() const
 {
+  if (m_platform == DiscIO::Platform::WiiU)
+    return "WUP" + m_gametdb_id;  // some of them are a disc's too
   if (m_platform != DiscIO::Platform::N64)
     return m_gametdb_id;
   // Not the four characters alone, which a Wii channel can have too. A game without a code has the
@@ -303,15 +337,18 @@ bool GameFile::DownloadCover(CoverKind kind) const
   static const Core::TitleDatabase title_database;
 
   const bool n64 = GetPlatform() == DiscIO::Platform::N64;
+  const bool wiiu = GetPlatform() == DiscIO::Platform::WiiU;
   return EnsureCover(
       {.game_id = id,
        .system = n64                          ? CoverSystem::N64 :
+                 wiiu                         ? CoverSystem::WiiU :
                  DiscIO::IsWii(GetPlatform()) ? CoverSystem::Wii :
                                                 CoverSystem::GameCube,
        .region = m_region,
        .file_name = m_file_name,
-       .title = n64 ? GetLongName() :
-                      title_database.GetTitleName(m_gametdb_id, DiscIO::Language::English),
+       .title = n64 || wiiu ?
+                    GetLongName() :
+                    title_database.GetTitleName(m_gametdb_id, DiscIO::Language::English),
        .kind = kind});
 }
 
@@ -876,6 +913,7 @@ bool GameFile::ShouldShowFileFormatDetails() const
     return false;
   case DiscIO::Platform::ELFOrDOL:
   case DiscIO::Platform::N64:
+  case DiscIO::Platform::WiiU:
     return false;
   default:
     return true;
@@ -891,6 +929,7 @@ std::string GameFile::GetFileFormatName() const
 
   case DiscIO::Platform::ELFOrDOL:
   case DiscIO::Platform::N64:
+  case DiscIO::Platform::WiiU:
   {
     std::string extension = GetExtension();
     Common::ToUpper(&extension);

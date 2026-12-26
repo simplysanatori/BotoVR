@@ -335,6 +335,8 @@ add_library(core
   HW/WII_IPC.h
   HW/Wiimote.cpp
   HW/Wiimote.h
+  HW/WiiUPad.cpp
+  HW/WiiUPad.h
   HW/WiimoteCommon/DataReport.cpp
   HW/WiimoteCommon/DataReport.h
   HW/WiimoteCommon/WiimoteConstants.h
@@ -616,6 +618,11 @@ add_library(core
   WiiRoot.h
   WiiUtils.cpp
   WiiUtils.h
+  WiiU/WiiUGame.cpp
+  WiiU/WiiUGame.h
+  WiiU/WiiUGameInfo.h
+  WiiU/WiiULibrary.cpp
+  WiiU/WiiULibrary.h
 )
 
 if(ENABLE_VR)
@@ -737,10 +744,11 @@ elseif(_M_ARM_64)
   )
 endif()
 
-# The interface to the N64 library, which is a file of its own (Core/N64)
+# The interfaces to the N64 and Wii U libraries, which are files of their own (Core/N64, Core/WiiU)
 target_include_directories(core
 PUBLIC
   ${PROJECT_SOURCE_DIR}/Externals/N64
+  ${PROJECT_SOURCE_DIR}/Externals/WiiU
 PRIVATE
   ${PROJECT_SOURCE_DIR}/Externals/Vulkan-Headers/include
 )

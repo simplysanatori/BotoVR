@@ -2463,6 +2463,8 @@ void VrUi::ReadGames()
     game.title = m_menu.title;
     if (Core::System::GetInstance().IsN64())
       game.system = FrameXr::Menu::GameSystem::N64;
+    else if (Core::System::GetInstance().IsWiiU())
+      game.system = FrameXr::Menu::GameSystem::WiiU;
     else if (m_menu.wii)
       game.system = FrameXr::Menu::GameSystem::Wii;
     games.running = game.path;

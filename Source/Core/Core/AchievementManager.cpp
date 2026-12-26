@@ -1612,6 +1612,8 @@ u32 AchievementManager::MemoryPeeker(u32 address, u8* buffer, u32 num_bytes, rc_
     const N64::Game* const game = N64::Game::GetCurrent();
     return game ? game->ReadMemory(address, buffer, num_bytes) : 0u;
   }
+  if (system.IsWiiU())
+    return 0u;
   for (u32 num_read = 0; num_read < num_bytes; num_read++)
   {
     auto value = system.GetMMU().HostTryRead<u8>(thread_guard, address + num_read,

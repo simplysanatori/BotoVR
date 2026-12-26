@@ -458,6 +458,8 @@ std::string VRModeSwitch::GetRefusal() const
   const Core::State state = Core::GetState(m_system);
   if (state != Core::State::Running && state != Core::State::Paused)
     return "Wait until the game runs.";
+  if (m_system.IsWiiU())
+    return "Not in a Wii U game: it has no save states. Close the game first.";
   if (AchievementManager::GetInstance().IsHardcoreModeActive())
     return "Not in Hardcore Mode: it has no save states. Close the game first.";
   if (NetPlay::IsNetPlayRunning())

@@ -35,6 +35,7 @@
 #include "VideoCommon/VertexLoaderManager.h"
 #include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoBackendBase.h"
+#include "VideoCommon/WiiUPicture.h"
 
 namespace Fifo
 {
@@ -315,6 +316,7 @@ void FifoManager::RunGpuLoop()
           return;
 
         N64Video::RunOnVideoThread();
+        WiiUVideo::RunOnVideoThread();
 
         if (m_use_deterministic_gpu_thread)
         {

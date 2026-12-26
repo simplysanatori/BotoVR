@@ -23,6 +23,7 @@
 #include "VideoBackends/Vulkan/VKVertexFormat.h"
 #include "VideoBackends/Vulkan/VulkanContext.h"
 #include "VideoBackends/Vulkan/VulkanN64.h"
+#include "VideoBackends/Vulkan/VulkanWiiU.h"
 
 #include "VideoCommon/DriverDetails.h"
 #include "VideoCommon/FramebufferManager.h"
@@ -557,6 +558,11 @@ bool VKGfx::IsFullscreen() const
 std::unique_ptr<N64Video::Device> VKGfx::CreateN64Device()
 {
   return std::make_unique<VulkanN64Device>();
+}
+
+std::unique_ptr<WiiUVideo::Device> VKGfx::CreateWiiUDevice()
+{
+  return std::make_unique<VulkanWiiUDevice>();
 }
 
 void VKGfx::ExecuteCommandBuffer(bool submit_off_thread, bool wait_for_completion)

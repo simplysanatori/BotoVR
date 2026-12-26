@@ -41,9 +41,11 @@ public:
               TimePoint presentation_time);
   void ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_height);
 
-  // N64 games, which have no XFB (N64Video.h): a new picture and the HUD that lies over it in the
-  // window (none: null), or without a picture the last ones again.
-  void ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud);
+  // N64 and Wii U games, which have no XFB (N64Video.h, WiiUVideo.h): a new picture and the HUD that
+  // lies over it in the window (none: null), or without a picture the last ones again. The size is
+  // the console's own, which has the picture's shape.
+  void ShowLibraryPicture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud, int width,
+                          int height);
 
   void SetNextSwapEstimatedTime(u64 ticks, TimePoint host_time);
 
@@ -211,8 +213,8 @@ private:
   std::unique_ptr<VideoCommon::PostProcessing> m_post_processor;
   std::unique_ptr<VideoCommon::OnScreenUI> m_onscreen_ui;
 
-  // The picture is an N64 game's (ShowN64Picture).
-  bool m_shows_n64 = false;
+  // The picture is from ShowLibraryPicture.
+  bool m_shows_library_picture = false;
   std::shared_ptr<AbstractTexture> m_n64_hud;
 
   u64 m_frame_count = 0;

@@ -66,6 +66,7 @@
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/SI/SI_Device.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/USB/Bluetooth/BTEmu.h"
 #include "Core/Movie.h"
@@ -76,6 +77,7 @@
 #include "Core/State.h"
 #include "Core/System.h"
 #include "Core/WiiUtils.h"
+#include "Core/WiiU/WiiULibrary.h"
 
 #include "DiscIO/DirectoryBlob.h"
 #include "DiscIO/N64Rom.h"
@@ -477,6 +479,9 @@ void MainWindow::InitControllers()
 
   Pad::LoadGBAConfig();
   Pad::GetGBAConfig()->SaveConfig();
+
+  WiiUPads::LoadConfig();
+  WiiUPads::GetConfig()->SaveConfig();
 
   Keyboard::LoadConfig();
   Keyboard::GetConfig()->SaveConfig();
@@ -924,7 +929,8 @@ QStringList MainWindow::PromptFileNames()
       this, tr("Select a File"),
       settings.value(QStringLiteral("mainwindow/lastdir"), QString{}).toString(),
       QStringLiteral("%1 (*.elf *.dol *.gcm *.bin *.iso *.tgc *.wbfs *.ciso *.gcz *.wia *.rvz "
-                     "hif_000000.nfs *.wad *.dff *.m3u *.json *.z64 *.n64 *.v64);;%2 (*)")
+                     "hif_000000.nfs *.wad *.dff *.m3u *.json *.z64 *.n64 *.v64 "
+                     "*.wua);;%2 (*)")
           .arg(tr("All GC/Wii/N64 files"))
           .arg(tr("All Files")));
 
@@ -1295,6 +1301,11 @@ std::string MainWindow::PlayFromVR(const std::string& path)
     if (std::string error = N64::GetBootError(); !error.empty())
       return error;
   }
+  if (std::holds_alternative<BootParameters::WiiU>(boot->parameters))
+  {
+    if (std::string error = WiiU::GetBootError(); !error.empty())
+      return error;
+  }
 
   m_pending_boot = std::move(boot);
   m_pending_from_vr = true;
@@ -1410,12 +1421,17 @@ static bool IsForVR(const BootParameters* parameters)
       parameters ? std::get_if<BootParameters::Disc>(&parameters->parameters) : nullptr;
   const auto* const n64 =
       parameters ? std::get_if<BootParameters::N64>(&parameters->parameters) : nullptr;
-  if (((disc && disc->volume) || n64) &&
+  const auto* const wiiu =
+      parameters ? std::get_if<BootParameters::WiiU>(&parameters->parameters) : nullptr;
+  if (((disc && disc->volume) || n64 || wiiu) &&
       Config::GetActiveLayerForConfig(setting) == Config::LayerType::Base)
   {
-    const std::string id = n64 ? DiscIO::GetN64GameID(n64->rom, PathToFileName(n64->path)) :
-                                 disc->volume->GetGameID();
-    const u16 revision = n64 ? n64->rom.revision : disc->volume->GetRevision().value_or(0);
+    const std::string id = n64  ? DiscIO::GetN64GameID(n64->rom, PathToFileName(n64->path)) :
+                           wiiu ? wiiu->info.GetGameID() :
+                                  disc->volume->GetGameID();
+    const u16 revision = n64  ? n64->rom.revision :
+                         wiiu ? static_cast<u16>(wiiu->info.version) :
+                                disc->volume->GetRevision().value_or(0);
     const Config::Layer global(ConfigLoaders::GenerateGlobalGameConfigLoader(id, revision));
     const Config::Layer local(ConfigLoaders::GenerateLocalGameConfigLoader(id, revision));
     if (const auto own = local.Get<OpenXRPresentationMode>(setting.GetLocation()))
@@ -1515,7 +1531,12 @@ void MainWindow::BootGame(std::unique_ptr<BootParameters>&& parameters)
       parameters ? std::get_if<BootParameters::Disc>(&parameters->parameters) : nullptr;
   const auto* const file =
       parameters ? std::get_if<BootParameters::Executable>(&parameters->parameters) : nullptr;
-  m_vr_games->SetRunning(disc ? disc->path : file ? file->path : m_n64_path);
+  const auto* const wiiu =
+      parameters ? std::get_if<BootParameters::WiiU>(&parameters->parameters) : nullptr;
+  m_vr_games->SetRunning(disc ? disc->path :
+                         file ? file->path :
+                         wiiu ? wiiu->path :
+                                m_n64_path);
 #endif
   const bool booted = BootManager::BootCore(m_system, std::move(parameters),
                                             ::GetWindowSystemInfo(m_render_widget->windowHandle()));
@@ -2313,6 +2334,12 @@ void MainWindow::OnStartRecording()
   {
     ModalMessageBox::warning(this, tr("Error"),
                              tr("Input cannot be recorded or played back in N64 games."));
+    return;
+  }
+  if (Core::IsUninitialized(m_system) && game && game->GetPlatform() == DiscIO::Platform::WiiU)
+  {
+    ModalMessageBox::warning(this, tr("Error"),
+                             tr("Input cannot be recorded or played back in Wii U games."));
     return;
   }
 

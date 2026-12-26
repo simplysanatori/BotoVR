@@ -43,6 +43,12 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
                           QString::fromStdString(game.GetLongName())));
 
   auto* const info = new InfoWidget(game);
+  if (game.GetPlatform() == DiscIO::Platform::WiiU)
+  {
+    AddWrappedPane(info, tr("Info"));
+    OnDoneCreatingPanes();
+    return;
+  }
   if (game.GetPlatform() == DiscIO::Platform::N64)
   {
     // The others are for the GameCube's and the Wii's hardware and code.

@@ -63,6 +63,7 @@
 #include "Core/HW/SystemTimers.h"
 #include "Core/HW/VideoInterface.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/Host.h"
 #include "Core/IOS/IOS.h"
 #include "Core/MemTools.h"
@@ -79,6 +80,8 @@
 #include "Core/State.h"
 #include "Core/System.h"
 #include "Core/WiiRoot.h"
+#include "Core/WiiU/WiiUGame.h"
+#include "Core/WiiU/WiiULibrary.h"
 
 #ifdef USE_MEMORYWATCHER
 #include "Core/MemoryWatcher.h"
@@ -98,6 +101,7 @@
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/VideoBackendBase.h"
 #include "VideoCommon/VideoEvents.h"
+#include "VideoCommon/WiiUVideo.h"
 #if defined(ANDROID) && defined(ENABLE_VR)
 #include "VideoCommon/VR/OpenXRManager.h"
 #endif
@@ -278,7 +282,10 @@ bool Init(Core::System& system, std::unique_ptr<BootParameters> boot, const Wind
   HostDispatchJobs(system);
 
   INFO_LOG_FMT(BOOT, "Starting core = {} mode",
-               system.IsN64() ? "N64" : (system.IsWii() ? "Wii" : "GameCube"));
+               system.IsN64()  ? "N64" :
+               system.IsWiiU() ? "Wii U" :
+               system.IsWii()  ? "Wii" :
+                                 "GameCube");
   INFO_LOG_FMT(BOOT, "CPU Thread separate = {}", system.IsDualCoreMode() ? "Yes" : "No");
 
   // Manually reactivate the video backend in case a GameINI overrides the video backend setting.
@@ -603,6 +610,54 @@ static void N64Thread(Core::System& system, const BootParameters::N64& boot,
     PanicAlertFmt("{}", error);
 }
 
+// Runs a Wii U game in place of the PowerPC. What is wrong with it, for the player, or empty.
+static std::string RunWiiUGame(Core::System& system, const BootParameters::WiiU& boot)
+{
+  std::string error;
+  const WiiU::Library* const library = WiiU::GetLibrary(&error);
+  if (!library)
+    return error;
+
+  // The library is done with the video backend's device before the backend shuts down.
+  const WiiUVideo::Connection video = WiiUVideo::Connect();
+  const Common::ScopeGuard video_guard{[] { WiiUVideo::Disconnect(); }};
+  if (!video.error.empty())
+    return video.error;
+  const std::unique_ptr<WiiU::Game> game =
+      WiiU::Game::Open(system, *library, WiiU::GetDevices(system), video.vulkan, video.video,
+                       WiiU::GetFolders(), boot.path, &error);
+  if (!game)
+    return error;
+
+  system.GetPowerPC().InjectExternalCPUCore(game.get());
+  {
+    std::lock_guard core_lock(s_core_mutex);
+
+    // Not when another thread called Stop.
+    State expected = State::Starting;
+    s_state.compare_exchange_strong(expected, State::Running);
+  }
+  CPUSetInitialExecutionState(system);
+
+  system.GetCPU().Run();
+
+  system.GetPowerPC().InjectExternalCPUCore(nullptr);
+  return game->GetError();
+}
+
+static void WiiUThread(Core::System& system, const BootParameters::WiiU& boot)
+{
+  // It only looks after the game, whose own threads do the work: no core for it.
+  Common::SetCurrentThreadName("Wii U thread");
+
+  // Clear performance data collected from previous threads.
+  system.GetPerfMetrics().Reset();
+
+  // Only once the game is closed, as for an N64 game.
+  if (const std::string error = RunWiiUGame(system, boot); !error.empty())
+    PanicAlertFmt("{}", error);
+}
+
 // Returns a RAII object for video backend initialization and deinitialization.
 // Returns nullptr on failure.
 [[nodiscard]] static auto GetInitializedVideoGuard(Core::System& system,
@@ -713,6 +768,8 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
 
   Pad::LoadConfig();
   Pad::LoadGBAConfig();
+  if (system.IsWiiU())
+    WiiUPads::LoadConfig();
   Keyboard::LoadConfig();
 
   BootSessionData boot_session_data = std::move(boot->boot_session_data);
@@ -807,6 +864,9 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
   std::optional<BootParameters::N64> n64;
   if (auto* const parameters = std::get_if<BootParameters::N64>(&boot->parameters))
     n64 = *parameters;
+  std::optional<BootParameters::WiiU> wiiu;
+  if (auto* const parameters = std::get_if<BootParameters::WiiU>(&boot->parameters))
+    wiiu = *parameters;
 
   std::optional<DiscIO::Riivolution::SavegameRedirect> savegame_redirect = std::nullopt;
   if (system.IsWii())
@@ -852,6 +912,8 @@ static void EmuThread(Core::System& system, std::unique_ptr<BootParameters> boot
   // Become the CPU thread.
   if (n64)
     N64Thread(system, *n64, savestate_path, delete_savestate);
+  else if (wiiu)
+    WiiUThread(system, *wiiu);
   else
     cpu_thread_func(system, savestate_path, delete_savestate);
 }
@@ -1051,8 +1113,8 @@ void Callback_FramePresented(const PresentInfo& present_info)
 {
   Core::System& system = Core::System::GetInstance();
   auto& perf_metrics = system.GetPerfMetrics();
-  // Between an N64 game's pictures the last one is shown again: no frame of the game.
-  if (!system.IsN64() ||
+  // Between the pictures of an N64 or Wii U game the last one is shown again: no frame of the game.
+  if (!system.RunsInLibrary() ||
       present_info.reason != PresentInfo::PresentReason::VideoInterfaceDuplicate)
   {
     perf_metrics.CountFrame();
@@ -1227,6 +1289,11 @@ void HostDispatchJobs(Core::System& system)
 // NOTE: Host Thread
 void DoFrameStep(Core::System& system)
 {
+  if (system.IsWiiU())
+  {
+    OSD::AddMessage("Wii U games can't be played frame by frame");
+    return;
+  }
   if (AchievementManager::GetInstance().IsHardcoreModeActive())
   {
     OSD::AddMessage("Frame stepping is disabled in RetroAchievements hardcore mode");

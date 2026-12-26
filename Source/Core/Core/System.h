@@ -151,6 +151,9 @@ public:
   bool IsWii() const { return m_is_wii; }
   // An N64 game runs in a library of its own (Core/N64): none of the GameCube's hardware does.
   bool IsN64() const { return m_is_n64; }
+  // The same for a Wii U game (Core/WiiU).
+  bool IsWiiU() const { return m_is_wiiu; }
+  bool RunsInLibrary() const { return m_is_n64 || m_is_wiiu; }
   bool IsBranchWatchIgnoreApploader() { return m_branch_watch_ignore_apploader; }
   u32 GetSimulatedMemorySize() const { return m_simulated_memory_size; }
 
@@ -158,6 +161,7 @@ public:
   void SetIsTriforce(bool is_triforce) { m_is_triforce = is_triforce; }
   void SetIsWii(bool is_wii) { m_is_wii = is_wii; }
   void SetIsN64(bool is_n64) { m_is_n64 = is_n64; }
+  void SetIsWiiU(bool is_wiiu) { m_is_wiiu = is_wiiu; }
   void SetIsBranchWatchIgnoreApploader(bool enable) { m_branch_watch_ignore_apploader = enable; }
 
   SoundStream* GetSoundStream() const;
@@ -223,6 +227,7 @@ private:
   bool m_is_triforce = false;
   bool m_is_wii = false;
   std::atomic<bool> m_is_n64 = false;
+  std::atomic<bool> m_is_wiiu = false;
   bool m_branch_watch_ignore_apploader = false;
   u32 m_simulated_memory_size{0};
 };

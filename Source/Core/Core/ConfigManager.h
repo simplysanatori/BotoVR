@@ -39,6 +39,11 @@ class TMDReader;
 
 struct BootParameters;
 
+namespace WiiU
+{
+struct GameInfo;
+}
+
 static constexpr std::string_view DEFAULT_GAME_ID = "00000000";
 
 struct SConfig
@@ -83,6 +88,7 @@ struct SConfig
   void SetRunningGameMetadata(const IOS::ES::TMDReader& tmd, DiscIO::Platform platform);
   void SetRunningGameMetadata(const std::string& game_id);
   void SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view file_name);
+  void SetRunningGameMetadata(const WiiU::GameInfo& info);
 
   void SetElfDolID(const std::string& game_id);
 

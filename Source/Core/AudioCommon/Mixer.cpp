@@ -178,6 +178,7 @@ std::size_t Mixer::Mix(s16* samples, std::size_t num_samples)
   m_skylander_portal_mixer.Mix(samples, num_samples);
   m_achievement_mixer.Mix(samples, num_samples);
   m_n64_mixer.Mix(samples, num_samples);
+  m_wiiu_mixer.Mix(samples, num_samples);
   for (std::size_t i = 0; i < m_gba_mixers.size(); ++i)
   {
     if (!m_config_gba_routing_enabled || !m_config_gba_output_enabled[i])
@@ -347,6 +348,16 @@ void Mixer::PushN64Samples(const s16* samples, std::size_t num_samples, u32 samp
     m_n64_mixer.SetInputSampleRateDividend(sample_rate);
   for (std::size_t i = 0; i != num_samples; ++i)
     m_n64_mixer.PushSample(samples[i * 2], samples[i * 2 + 1]);
+}
+
+void Mixer::PushWiiUSamples(const s16* samples, std::size_t num_samples)
+{
+  if (!IsOutputSampleRateValid())
+    return;
+
+  // The library pushes host-endian LR-ordered stereo samples.
+  for (std::size_t i = 0; i != num_samples; ++i)
+    m_wiiu_mixer.PushSample(samples[i * 2], samples[i * 2 + 1]);
 }
 
 std::size_t Mixer::MixGBA(std::size_t device_number, s16* samples, std::size_t num_samples)

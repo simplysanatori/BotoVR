@@ -49,8 +49,11 @@ void GameListDialog::PopulateGameList()
   for (int i = 0; i < m_game_list_model.rowCount(QModelIndex()); i++)
   {
     std::shared_ptr<const UICommon::GameFile> game = m_game_list_model.GetGameFile(i);
-    if (game->GetPlatform() == DiscIO::Platform::N64)
+    if (game->GetPlatform() == DiscIO::Platform::N64 ||
+        game->GetPlatform() == DiscIO::Platform::WiiU)
+    {
       continue;  // it has no NetPlay
+    }
 
     auto* item =
         new QListWidgetItem(QString::fromStdString(m_game_list_model.GetNetPlayName(*game)));

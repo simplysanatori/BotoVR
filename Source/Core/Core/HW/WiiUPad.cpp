@@ -1,0 +1,229 @@
+// Copyright 2026 Dolphin Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "Core/HW/WiiUPad.h"
+
+#include <algorithm>
+#include <memory>
+
+#include <boto/boto_wiiu.h>
+
+#include "Common/Common.h"
+#include "Common/MathUtil.h"
+
+#include "InputCommon/ControllerEmu/ControlGroup/AnalogStick.h"
+#include "InputCommon/ControllerEmu/ControlGroup/Buttons.h"
+#include "InputCommon/ControllerEmu/ControlGroup/ControlGroup.h"
+#include "InputCommon/ControllerEmu/ControlGroup/IMUAccelerometer.h"
+#include "InputCommon/ControllerEmu/ControlGroup/IMUGyroscope.h"
+#include "InputCommon/ControllerEmu/StickGate.h"
+#include "InputCommon/InputConfig.h"
+
+namespace
+{
+constexpr std::array<const char*, 13> BUTTON_NAMES{"A",  "B", "X", "Y",    "L",  "R",  "ZL",
+                                                   "ZR", "+", "-", "HOME", "L3", "R3"};
+constexpr std::array<u32, 13> BUTTON_BITS{
+    BOTO_WIIU_A,    BOTO_WIIU_B,    BOTO_WIIU_X,       BOTO_WIIU_Y,      BOTO_WIIU_L,
+    BOTO_WIIU_R,    BOTO_WIIU_ZL,   BOTO_WIIU_ZR,      BOTO_WIIU_PLUS,   BOTO_WIIU_MINUS,
+    BOTO_WIIU_HOME, BOTO_WIIU_STICK_L, BOTO_WIIU_STICK_R};
+constexpr std::array<u32, 4> DPAD_BITS{BOTO_WIIU_UP, BOTO_WIIU_DOWN, BOTO_WIIU_LEFT,
+                                       BOTO_WIIU_RIGHT};
+
+InputConfig s_config("WiiUPad", _trans("Wii U Controller"), "WiiUPad", "WiiUPad");
+
+WiiUPad* GetPad(int player)
+{
+  return static_cast<WiiUPad*>(s_config.GetController(player));
+}
+}  // namespace
+
+WiiUPad::WiiUPad(const unsigned int index) : m_index(index)
+{
+  using Translatability = ControllerEmu::Translatability;
+
+  groups.emplace_back(m_buttons = new ControllerEmu::Buttons(_trans("Buttons")));
+  for (const char* const name : BUTTON_NAMES)
+    m_buttons->AddInput(Translatability::DoNotTranslate, name);
+
+  // The sticks go round: no notches.
+  groups.emplace_back(m_left_stick = new ControllerEmu::AnalogStick(
+                          _trans("Left Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
+  groups.emplace_back(m_right_stick = new ControllerEmu::AnalogStick(
+                          _trans("Right Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
+
+  groups.emplace_back(m_dpad = new ControllerEmu::Buttons(_trans("D-Pad")));
+  for (const char* const name : named_directions)
+    m_dpad->AddInput(Translatability::Translate, name);
+
+  if (m_index == 0)
+  {
+    groups.emplace_back(m_accelerometer = new ControllerEmu::IMUAccelerometer(
+                            "IMUAccelerometer", _trans("Accelerometer")));
+    groups.emplace_back(
+        m_gyroscope = new ControllerEmu::IMUGyroscope("IMUGyroscope", _trans("Gyroscope")));
+  }
+
+  groups.emplace_back(m_rumble = new ControllerEmu::ControlGroup(_trans("Rumble")));
+  m_rumble->AddOutput(Translatability::Translate, _trans("Motor"));
+}
+
+std::string WiiUPad::GetName() const
+{
+  return std::string("WiiUPad") + char('1' + m_index);
+}
+
+InputConfig* WiiUPad::GetConfig() const
+{
+  return &s_config;
+}
+
+ControllerEmu::ControlGroup* WiiUPad::GetGroup(WiiUPadGroup group)
+{
+  switch (group)
+  {
+  case WiiUPadGroup::Buttons:
+    return m_buttons;
+  case WiiUPadGroup::LeftStick:
+    return m_left_stick;
+  case WiiUPadGroup::RightStick:
+    return m_right_stick;
+  case WiiUPadGroup::DPad:
+    return m_dpad;
+  case WiiUPadGroup::Accelerometer:
+    return m_accelerometer;
+  case WiiUPadGroup::Gyroscope:
+    return m_gyroscope;
+  case WiiUPadGroup::Rumble:
+    return m_rumble;
+  }
+  return nullptr;
+}
+
+WiiUPadStatus WiiUPad::GetInput() const
+{
+  const auto lock = GetStateLock();
+  WiiUPadStatus status;
+  // The GamePad is a part of the console. A Pro Controller is there when it has a mapping and its
+  // device is on.
+  const auto is_bound = [](const auto& control) { return control->control_ref->BoundCount() > 0; };
+  status.connected = m_index == 0 || (std::ranges::any_of(m_buttons->controls, is_bound) &&
+                                      IsDefaultDeviceConnected());
+  if (!status.connected)
+    return status;
+
+  m_buttons->GetState(&status.buttons, BUTTON_BITS.data());
+  m_dpad->GetState(&status.buttons, DPAD_BITS.data());
+  const auto left = m_left_stick->GetState();
+  const auto right = m_right_stick->GetState();
+  status.left_x = static_cast<float>(left.x);
+  status.left_y = static_cast<float>(left.y);
+  status.right_x = static_cast<float>(right.x);
+  status.right_y = static_cast<float>(right.y);
+
+  if (!m_accelerometer)
+    return status;
+  const auto accel = m_accelerometer->GetState();
+  const auto gyro = m_gyroscope->GetState();
+  if (accel && gyro)
+  {
+    // From a Wii Remote's directions (x left, y backwards; a turn's x is down) to SDL's.
+    constexpr float g = static_cast<float>(MathUtil::GRAVITY_ACCELERATION);
+    status.has_motion = true;
+    status.accel = {-accel->x / g, accel->z / g, accel->y / g};
+    status.gyro = {-gyro->x, gyro->z, gyro->y};
+  }
+  return status;
+}
+
+void WiiUPad::SetRumble(bool on)
+{
+  const auto lock = GetStateLock();
+  m_rumble->controls[0]->control_ref->State(on ? 1.0 : 0.0);
+}
+
+void WiiUPad::LoadDefaults(const ControllerInterface& ciface)
+{
+  EmulatedController::LoadDefaults(ciface);
+  // The other players' controllers are chosen by the player.
+  if (m_index != 0)
+    return;
+
+#ifdef ENABLE_VR
+  SetDefaultDevice("OpenXR/0/OpenXR Controller");
+  // By position, as the GameCube pad's: A is the right button on a Nintendo controller. HOME has
+  // none.
+  constexpr std::array<const char*, 13> buttons{"`B`",
+                                                "`A`",
+                                                "`Y`",
+                                                "`X`",
+                                                "`Left Bumper`",
+                                                "`Right Bumper`",
+                                                "`Left Trigger`",
+                                                "`Right Trigger`",
+                                                "`Menu`",
+                                                "`View`",
+                                                "",
+                                                "`Left Stick Click`",
+                                                "`Right Stick Click`"};
+  for (size_t i = 0; i < buttons.size(); ++i)
+    m_buttons->SetControlExpression(static_cast<int>(i), buttons[i]);
+
+  constexpr std::array<const char*, 4> directions{"Up", "Down", "Left", "Right"};
+  for (size_t i = 0; i < directions.size(); ++i)
+  {
+    const int index = static_cast<int>(i);
+    m_left_stick->SetControlExpression(index, std::string("`Left Stick ") + directions[i] + "`");
+    m_right_stick->SetControlExpression(index, std::string("`Right Stick ") + directions[i] + "`");
+    m_dpad->SetControlExpression(index, std::string("`D-Pad ") + directions[i] + "`");
+  }
+  m_left_stick->SetCalibrationData({1.0});
+  m_right_stick->SetCalibrationData({1.0});
+  m_rumble->SetControlExpression(0, "Motor");
+#endif
+}
+
+namespace WiiUPads
+{
+InputConfig* GetConfig()
+{
+  return &s_config;
+}
+
+void Initialize()
+{
+  if (s_config.ControllersNeedToBeCreated())
+  {
+    for (unsigned int i = 0; i < COUNT; ++i)
+      s_config.CreateController<WiiUPad>(i);
+  }
+  s_config.RegisterHotplugCallback();
+  s_config.LoadConfig();
+}
+
+void Shutdown()
+{
+  s_config.UnregisterHotplugCallback();
+  s_config.ClearControllers();
+}
+
+void LoadConfig()
+{
+  s_config.LoadConfig();
+}
+
+WiiUPadStatus GetStatus(int player)
+{
+  return GetPad(player)->GetInput();
+}
+
+void SetRumble(int player, bool on)
+{
+  GetPad(player)->SetRumble(on);
+}
+
+ControllerEmu::ControlGroup* GetGroup(int player, WiiUPadGroup group)
+{
+  return GetPad(player)->GetGroup(group);
+}
+}  // namespace WiiUPads

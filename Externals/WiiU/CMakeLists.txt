@@ -85,7 +85,7 @@ foreach(part Common gui Cafe Cemu config input audio util imgui resource)
 endforeach()
 set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 
-add_library(boto-wiiu SHARED boto/boto_wiiu.cpp boto/game_info.cpp boto/vulkan_host.cpp)
+add_library(boto-wiiu SHARED boto/at_exit.cpp boto/boto_wiiu.cpp boto/game_info.cpp boto/vulkan_host.cpp)
 target_include_directories(boto-wiiu PUBLIC boto ${VULKAN_HEADERS})
 cemu_use_precompiled_header(boto-wiiu)
 target_link_libraries(boto-wiiu PRIVATE

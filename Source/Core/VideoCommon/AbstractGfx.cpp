@@ -13,6 +13,7 @@
 #include "VideoCommon/ShaderCache.h"
 #include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/WiiUPicture.h"
 
 std::unique_ptr<AbstractGfx> g_gfx;
 
@@ -168,6 +169,11 @@ AbstractGfx::ConvertFramebufferRectangle(const MathUtil::Rectangle<int>& rect, u
 std::unique_ptr<VideoCommon::AsyncShaderCompiler> AbstractGfx::CreateAsyncShaderCompiler()
 {
   return std::make_unique<VideoCommon::AsyncShaderCompiler>();
+}
+
+std::unique_ptr<WiiUVideo::Device> AbstractGfx::CreateWiiUDevice()
+{
+  return nullptr;
 }
 
 std::unique_ptr<N64Video::Device> AbstractGfx::CreateN64Device()

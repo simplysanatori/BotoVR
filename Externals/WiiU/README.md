@@ -9,7 +9,7 @@ Built as one library, `libboto-wiiu`, with the interface in `boto/boto_wiiu.h`.
 | cemu/dependencies/imgui | the same | MIT |
 | cemu/dependencies/xbyak_aarch64 | the same | Apache-2.0 |
 | cemu/dependencies/ZArchive | the same | MIT-0 |
-| cemu/bin/resources/sharedFonts | the same | OFL-1.1 |
+| ../../Data/Sys/WiiU/resources/sharedFonts | the same | OFL-1.1 |
 
 Left out: the windows (wxWidgets, Android), OpenGL, Metal, the Vulkan headers (N64's are used), the empty
 library packages for vcpkg, icons and tests.
@@ -28,7 +28,7 @@ ninja -C build-wiiu
 For the Steam Frame, add `-DCMAKE_TOOLCHAIN_FILE=Externals/WiiU/toolchain-aarch64.cmake` and
 `-DBOTO_WIIU_SYSROOT=` with an arm64 Linux in it. The libraries have to be arm64 too.
 
-It needs `cemu/bin/gameProfiles` and `cemu/bin/resources` as its data folder.
+It needs `Data/Sys/WiiU` (upstream's `bin/gameProfiles` and `bin/resources`) as its data folder.
 
 - It has no picture speed of its own to set: the game runs by itself at its own speed.
 - It uses Boto VR's Vulkan device. `boto/vulkan_host.cpp` fills in Cemu's table of Vulkan functions; a

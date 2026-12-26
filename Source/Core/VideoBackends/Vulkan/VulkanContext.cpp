@@ -12,6 +12,8 @@
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 
+#include "Core/WiiU/WiiUGameInfo.h"
+
 #include "VideoCommon/DriverDetails.h"
 #include "VideoCommon/VideoCommon.h"
 #ifdef ENABLE_VR
@@ -901,6 +903,22 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   AddExtension(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME, false);
   AddExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME, false);
 
+  if constexpr (WiiU::IS_SUPPORTED)
+  {
+    // Cemu's. They change nothing for other games. VK_EXT_depth_range_unrestricted, which does, is
+    // below, with its condition.
+    for (const char* const name :
+         {VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME, VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
+          VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME, VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME,
+          VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME,
+          VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME, VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME,
+          VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME,
+          VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME})
+    {
+      AddExtension(name, false);
+    }
+  }
+
   if (!DriverDetails::HasBug(DriverDetails::BUG_BROKEN_DEPTH_CLAMP_CONTROL))
   {
     // Unrestricted depth range is one of the few extensions that changes the behavior
@@ -920,6 +938,58 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
     }
   }
 
+  return true;
+}
+
+template <typename F>
+void VulkanContext::ForEachWiiUFeature(WiiUFeatures& features, F f)
+{
+  f(features.border_color, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_FEATURES_EXT,
+    VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
+  f(features.cache_control,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT,
+    VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
+  f(features.robustness, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES_EXT,
+    VK_EXT_PIPELINE_ROBUSTNESS_EXTENSION_NAME);
+  f(features.loop_layout,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT,
+    VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME);
+  f(features.loop_state,
+    VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT,
+    VK_EXT_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_EXTENSION_NAME);
+  f(features.divisor, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_KHR,
+    VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
+  f(features.depth_clip, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT,
+    VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
+}
+
+bool VulkanContext::ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features)
+{
+  if (!WiiU::IS_SUPPORTED || m_device_info.apiVersion < VK_API_VERSION_1_1 ||
+      !vkGetPhysicalDeviceFeatures2 ||
+      !Common::Contains(m_device_extensions, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME))
+  {
+    return false;
+  }
+
+  WiiUFeatures& features = m_wiiu_features;
+  features.all.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+  ForEachWiiUFeature(features, [&](auto& part, VkStructureType type, const char* extension) {
+    if (!Common::Contains(m_device_extensions, std::string_view{extension}))
+      return;
+    part.sType = type;
+    InsertIntoChain(&features.all, &part);
+  });
+  vkGetPhysicalDeviceFeatures2(m_physical_device, &features.all);
+  const VkPhysicalDeviceFeatures has = features.all.features;
+  if (!has.imageCubeArray || !has.depthBiasClamp || !has.independentBlend)
+    return false;
+
+  // robustBufferAccess stays off: it would cost the GameCube's and the Wii's games something.
+  device_features->imageCubeArray = VK_TRUE;
+  device_features->depthBiasClamp = VK_TRUE;
+  device_features->vertexPipelineStoresAndAtomics = has.vertexPipelineStoresAndAtomics;
+  features.all.features = *device_features;
   return true;
 }
 
@@ -1224,6 +1294,8 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     }
   }
   INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run N64 games.", use_n64 ? "" : "not");
+  m_wiiu_enabled = ChooseWiiUFeatures(&device_features);
+  INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run Wii U games.", m_wiiu_enabled ? "" : "not");
   if (use_fragment_density_map)
   {
     fdm_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT;
@@ -1232,8 +1304,10 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     fdm_features.fragmentDensityMapNonSubsampledImages =
         m_device_info.fragmentDensityMapNonSubsampled ? VK_TRUE : VK_FALSE;
   }
+  WiiUFeatures wiiu_features = m_wiiu_features;  // in a chain of its own
   if (use_multiview || use_timeline_semaphore || use_fragment_density_map || use_device_fault ||
-      use_address_binding || use_frame_gen || use_fragment_shading_rate || use_n64)
+      use_address_binding || use_frame_gen || use_fragment_shading_rate || use_n64 ||
+      m_wiiu_enabled)
   {
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
     features2.features = device_features;
@@ -1298,6 +1372,13 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     {
       InsertIntoChain(&features2, &descriptor_indexing_features);
       InsertIntoChain(&features2, &scalar_layout_features);
+    }
+    if (m_wiiu_enabled)
+    {
+      ForEachWiiUFeature(wiiu_features, [&](auto& part, VkStructureType, const char*) {
+        if (part.sType != VkStructureType{})
+          InsertIntoChain(&features2, &part);
+      });
     }
     if (use_address_binding)
     {

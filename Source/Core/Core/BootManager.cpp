@@ -158,10 +158,11 @@ bool BootCore(Core::System& system, std::unique_ptr<BootParameters> boot,
     }
   }
 
-  if (system.IsN64())
+  if (system.RunsInLibrary())
   {
     // No memory card is opened or made, and no network adapter or other console is plugged in. A
-    // port that has something other than a pad has nothing for the N64.
+    // port that has something other than a pad has nothing for the N64, and a Wii U game has
+    // controllers of its own.
     for (const auto& device : {std::cref(Config::MAIN_SLOT_A), std::cref(Config::MAIN_SLOT_B),
                                std::cref(Config::MAIN_SERIAL_PORT_1)})
     {
@@ -174,7 +175,7 @@ bool BootCore(Core::System& system, std::unique_ptr<BootParameters> boot,
         Config::SetCurrent(port, SerialInterface::SIDevices::SIDEVICE_NONE);
     }
     // The picture is shown from the video thread, whatever the setting is: this thread is inside the
-    // game's library for all of a frame.
+    // N64's library for all of a frame, and the Wii U's has threads of its own.
     Config::SetCurrent(Config::MAIN_CPU_THREAD, true);
   }
 
@@ -243,6 +244,7 @@ void RestoreConfig()
   Config::RemoveLayer(Config::LayerType::LocalGame);
   SConfig::GetInstance().ResetRunningGameMetadata();
   Core::System::GetInstance().SetIsN64(false);
+  Core::System::GetInstance().SetIsWiiU(false);
 }
 
 }  // namespace BootManager

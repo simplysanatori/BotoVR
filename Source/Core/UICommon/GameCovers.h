@@ -42,6 +42,7 @@ enum class CoverSystem
   GameCube,
   Wii,
   N64,
+  WiiU,
 };
 
 struct CoverQuery

@@ -57,6 +57,8 @@
 #include "Core/System.h"
 #include "Core/TitleDatabase.h"
 #include "Core/WC24PatchEngine.h"
+#include "Core/WiiU/WiiULibrary.h"
+#include "Core/WiiU/WiiUGameInfo.h"
 
 #include "VideoCommon/HiresTextures.h"
 #include "VideoCommon/VR/eye_foveation.h"
@@ -690,6 +692,18 @@ void SConfig::SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view
   Host_TitleChanged();
 }
 
+void SConfig::SetRunningGameMetadata(const WiiU::GameInfo& info)
+{
+  std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
+  const std::string game_id = info.GetGameID();
+  // Not its title ID: that is looked up as one of the Wii's.
+  SetRunningGameMetadata(game_id, info.GetGameTDBID(), 0, static_cast<u16>(info.version),
+                         info.region, 0);
+  m_title_name = info.name;
+  m_title_description = fmt::format("{} ({})", m_title_name, game_id);
+  Host_TitleChanged();
+}
+
 void SConfig::SetRunningGameMetadata(const std::string& game_id, const std::string& gametdb_id,
                                      u64 title_id, u16 revision, DiscIO::Region region,
                                      u32 simulated_memory_size)
@@ -1025,20 +1039,46 @@ struct SetGameMetadata
     config->SetRunningGameMetadata(n64.rom, PathToFileName(n64.path));
 
     // After the game's own settings, which may choose a backend.
-    if (const std::string error = N64::GetBootError(); !error.empty())
+    return CheckLibrary(N64::GetBootError());
+  }
+
+  bool operator()(const BootParameters::WiiU& wiiu) const
+  {
+    if (NetPlay::IsNetPlayRunning())
     {
-      system.SetIsN64(false);
-      config->ResetRunningGameMetadata();
-      Config::ClearCurrentRunLayer();
-      Config::RemoveLayer(Config::LayerType::GlobalGame);
-      Config::RemoveLayer(Config::LayerType::LocalGame);
-      PanicAlertFmt("{}", error);
+      PanicAlertFmtT("Wii U games cannot be played with NetPlay.");
       return false;
     }
-    return true;
+    if (system.GetMovie().IsMovieActive())
+    {
+      PanicAlertFmtT("Input cannot be recorded or played back in Wii U games.");
+      return false;
+    }
+
+    *region = wiiu.info.region;
+    system.SetIsWii(false);
+    system.SetIsTriforce(false);
+    system.SetIsWiiU(true);
+    config->SetRunningGameMetadata(wiiu.info);
+    return CheckLibrary(WiiU::GetBootError());
   }
 
 private:
+  // Undoes all of it when there is an error.
+  bool CheckLibrary(const std::string& error) const
+  {
+    if (error.empty())
+      return true;
+    system.SetIsN64(false);
+    system.SetIsWiiU(false);
+    config->ResetRunningGameMetadata();
+    Config::ClearCurrentRunLayer();
+    Config::RemoveLayer(Config::LayerType::GlobalGame);
+    Config::RemoveLayer(Config::LayerType::LocalGame);
+    PanicAlertFmt("{}", error);
+    return false;
+  }
+
   SConfig* config;
   Core::System& system;
   DiscIO::Region* region;
@@ -1048,6 +1088,7 @@ bool SConfig::SetPathsAndGameMetadata(Core::System& system, const BootParameters
 {
   system.SetIsMIOS(false);
   system.SetIsN64(false);
+  system.SetIsWiiU(false);
   m_disc_booted_from_game_list = false;
   if (!std::visit(SetGameMetadata(this, system, &m_region), boot.parameters))
     return false;

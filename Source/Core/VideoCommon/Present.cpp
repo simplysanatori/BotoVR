@@ -335,7 +335,8 @@ void Presenter::ImmediateSwap(u32 xfb_addr, u32 fb_width, u32 fb_stride, u32 fb_
   video_events.after_present_event.Trigger(present_info);
 }
 
-void Presenter::ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud)
+void Presenter::ShowLibraryPicture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud,
+                                   int width, int height)
 {
   // The emulated clock stands still for these games.
   const TimePoint now = Clock::now();
@@ -344,7 +345,7 @@ void Presenter::ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTe
                        Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond());
 
   const bool is_new = picture != nullptr;
-  m_shows_n64 = true;
+  m_shows_library_picture = true;
   if (is_new)
   {
     ReleaseXFBContentLock();
@@ -352,9 +353,9 @@ void Presenter::ShowN64Picture(RcTcacheEntry picture, std::shared_ptr<AbstractTe
     m_xfb_entry->AcquireContentLock();
     m_xfb_rect = m_xfb_entry->texture->GetRect();
     m_n64_hud = std::move(hud);
-    // The console's own size, for Aspect Ratio's Raw.
-    m_last_xfb_width = 640;
-    m_last_xfb_height = 480;
+    // For Aspect Ratio's Raw.
+    m_last_xfb_width = width;
+    m_last_xfb_height = height;
   }
 
   PresentInfo present_info{
@@ -604,8 +605,8 @@ float Presenter::AdjustAspectRatioForCustomCrop(float input_aspect_ratio) const
 
 float Presenter::GetSourceAspectRatio() const
 {
-  if (m_shows_n64)
-    return 4.0f / 3.0f;
+  if (m_shows_library_picture)
+    return static_cast<float>(m_last_xfb_width) / static_cast<float>(m_last_xfb_height);
   return Core::System::GetInstance().GetVideoInterface().GetAspectRatio();
 }
 
