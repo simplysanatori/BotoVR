@@ -160,6 +160,7 @@
 #include "VideoCommon/Present.h"
 #include "VideoCommon/VideoConfig.h"
 #ifdef ENABLE_VR
+#include "VideoCommon/VR/FrameUI/GamesHost.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #endif
 
@@ -275,6 +276,7 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   m_vr_games = new VRGames(
       m_game_list->GetGameListModel(), [this](const std::string& path) { return PlayFromVR(path); },
       this);
+  ConnectThumbnails();
 #endif
 
   QSettings& settings = Settings::GetQSettings();
@@ -819,6 +821,32 @@ void MainWindow::ConnectHost()
 {
   connect(Host::GetInstance(), &Host::RequestStop, this, &MainWindow::RequestStopFromEmulation);
 }
+
+#ifdef ENABLE_VR
+// The download is VRGames'; the VR menu and the VR settings start it, too.
+void MainWindow::ConnectThumbnails()
+{
+  const auto show_progress = [this] {
+    const int percent = VR::UI::GetThumbnailsDownload().percent;
+    if (percent < 0)
+      return;
+    const QString text = tr("Downloading \u00b7 %1%").arg(percent);
+    m_menu_bar->SetThumbnailsProgress(text);
+    m_game_count->ShowProgress(text);
+  };
+  connect(m_menu_bar, &MenuBar::DownloadThumbnails, this, [show_progress] {
+    if (const VR::UI::GamesHost* const host = VR::UI::GetGamesHost())
+      host->download_thumbnails();
+    show_progress();
+  });
+  GameTracker& tracker = m_game_list->GetGameListModel().GetTracker();
+  connect(&tracker, &GameTracker::CoversProgress, this, show_progress);
+  connect(&tracker, &GameTracker::CoversDownloaded, this, [this] {
+    m_menu_bar->SetThumbnailsProgress({});
+    m_game_count->ShowResult(QString::fromStdString(VR::UI::GetThumbnailsDownload().result));
+  });
+}
+#endif
 
 void MainWindow::ConnectStack()
 {

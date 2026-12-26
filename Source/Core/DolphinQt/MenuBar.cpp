@@ -65,6 +65,7 @@
 #include "DolphinQt/Updater.h"
 
 #include "UICommon/AutoUpdate.h"
+#include "UICommon/GameCovers.h"
 #include "UICommon/GameFile.h"
 
 #ifdef RC_CLIENT_SUPPORTS_RAINTEGRATION
@@ -602,6 +603,13 @@ void MenuBar::AddViewMenu()
           &Settings::SetGameCountVisible);
 
   view_menu->addSeparator();
+#ifdef ENABLE_VR
+  if (UICommon::COVERS_ARE_SHOWN)
+  {
+    m_download_thumbnails =
+        view_menu->addAction(tr("Download Thumbnails"), this, &MenuBar::DownloadThumbnails);
+  }
+#endif
   QAction* const purge_action =
       view_menu->addAction(tr("Purge Game List Cache"), this, &MenuBar::PurgeGameListCache);
   purge_action->setEnabled(false);
@@ -615,6 +623,14 @@ void MenuBar::AddViewMenu()
 #else
   view_menu->addAction(tr("Search"), this, &MenuBar::ShowSearch, QKeySequence::Find);
 #endif
+}
+
+void MenuBar::SetThumbnailsProgress(const QString& text)
+{
+  if (!m_download_thumbnails)
+    return;
+  m_download_thumbnails->setText(text.isEmpty() ? tr("Download Thumbnails") : text);
+  m_download_thumbnails->setEnabled(text.isEmpty());
 }
 
 void MenuBar::AddOptionsMenu()

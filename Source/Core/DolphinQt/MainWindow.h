@@ -155,6 +155,9 @@ private:
   void ConnectMenuBar();
   void ConnectRenderWidget();
   void ConnectStack();
+#ifdef ENABLE_VR
+  void ConnectThumbnails();
+#endif
   void ConnectToolBar();
 
   void InitControllers();

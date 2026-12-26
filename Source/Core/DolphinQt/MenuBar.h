@@ -53,6 +53,9 @@ public:
 
   QMenu* GetListColumnsMenu() const { return m_cols_menu; }
 
+  // Empty when no thumbnails are being downloaded.
+  void SetThumbnailsProgress(const QString& text);
+
   void InstallUpdateManually();
 
 signals:
@@ -120,6 +123,7 @@ signals:
   // View
   void ShowList();
   void ShowGrid();
+  void DownloadThumbnails();
   void PurgeGameListCache();
   void ShowSearch();
   void ColumnVisibilityToggled(const QString& row, bool visible);
@@ -313,6 +317,8 @@ private:
   QAction* m_jit_branch_off;
   QAction* m_jit_register_cache_off;
   QAction* m_debugger_show_demangled_names;
+
+  QAction* m_download_thumbnails = nullptr;
 
   bool m_game_selected = false;
 
