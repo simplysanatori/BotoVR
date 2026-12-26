@@ -15,6 +15,8 @@
  *   --log               all of Cemu's log
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
 
+#include <sys/resource.h>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -76,6 +78,15 @@ long Status(const char* name)
   return 0;
 }
 
+/* Seconds of all cores so far. */
+double CpuTime()
+{
+  rusage usage{};
+  getrusage(RUSAGE_SELF, &usage);
+  return double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) +
+         double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
+}
+
 void Log(void* user, int level, const char* text)
 {
   if (level == 1)
@@ -135,6 +146,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
           double pause_at, int number)
 {
   Run run;
+  const double cpu = CpuTime();
   const BotoWiiUHost host{&run, Log, Audio, ReadPad, Rumble};
   vulkan.Start();
   char error[256] = "";
@@ -183,6 +195,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
     }
   }
   const double ran = run.Seconds();
+  const double cores = (CpuTime() - cpu) / ran;
   const bool running = boto_wiiu_running(wiiu);
   const char* const why = boto_wiiu_error(wiiu);
   const std::string reason = why ? why : "";
@@ -191,11 +204,11 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
 
   std::printf("%d %s: %.0f s, opened in %.1f, first picture at %.1f, closed in %.2f; pictures TV %d, "
               "GamePad %d; sound TV %.1f s (%.1f loud), GamePad %.1f s (%.1f loud); pad read %llu; "
-              "threads %ld, memory %ld MB%s%s%s%s\n",
+              "cores %.1f; threads %ld, memory %ld MB%s%s%s%s\n",
               number, std::filesystem::path(path).filename().c_str(), ran, opened, first, closed,
               vulkan.Pictures(BOTO_WIIU_TV), vulkan.Pictures(BOTO_WIIU_GAMEPAD), run.frames[0] / 48000.0,
               run.loud[0] / 48000.0, run.frames[1] / 48000.0, run.loud[1] / 48000.0,
-              (unsigned long long)run.reads, Status("Threads:"), Status("VmRSS:") / 1024,
+              (unsigned long long)run.reads, cores, Status("Threads:"), Status("VmRSS:") / 1024,
               running ? "" : ", ENDED BY ITSELF", reason.empty() ? "" : ": ", reason.c_str(),
               pause_worked ? "" : ", PAUSE DID NOT STOP IT");
   std::printf("  TV pictures each second:");
