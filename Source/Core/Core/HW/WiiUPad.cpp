@@ -3,6 +3,7 @@
 
 #include "Core/HW/WiiUPad.h"
 
+#include <mutex>
 #include <algorithm>
 #include <memory>
 
@@ -36,6 +37,9 @@ WiiUPad* GetPad(int player)
 {
   return static_cast<WiiUPad*>(s_config.GetController(player));
 }
+
+std::mutex s_touch_mutex;
+std::array<std::optional<std::array<float, 2>>, 2> s_touches;
 }  // namespace
 
 WiiUPad::WiiUPad(const unsigned int index) : m_index(index)
@@ -214,7 +218,26 @@ void LoadConfig()
 
 WiiUPadStatus GetStatus(int player)
 {
-  return GetPad(player)->GetInput();
+  WiiUPadStatus status = GetPad(player)->GetInput();
+  if (player == 0)
+  {
+    const std::lock_guard lock(s_touch_mutex);
+    for (const auto& touch : s_touches)
+    {
+      if (touch)
+      {
+        status.touch = touch;
+        break;
+      }
+    }
+  }
+  return status;
+}
+
+void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point)
+{
+  const std::lock_guard lock(s_touch_mutex);
+  s_touches[static_cast<size_t>(from)] = point;
 }
 
 void SetRumble(int player, bool on)

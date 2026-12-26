@@ -157,10 +157,11 @@ public:
   }
   bool SubmitFlatFrame() override;
   bool SubmitStereoFlatFrame() override;
-  bool CopyToHud(AbstractTexture* texture) override;
-  XrSwapchain GetHudSwapchain() const override
+  bool CopyToPanel(Panel panel, AbstractTexture* texture) override;
+  XrSwapchain GetPanelSwapchain(Panel panel) const override
   {
-    return m_hud_shown ? m_hud_swapchain.swapchain : XR_NULL_HANDLE;
+    const XRVkPanel& p = m_panels[static_cast<size_t>(panel)];
+    return p.shown ? p.swapchain.swapchain : XR_NULL_HANDLE;
   }
   bool PrepareStopConfirmationLayer(std::string_view text) override;
   XrCompositionLayerQuad* GetStopConfirmationLayer() override;
@@ -228,11 +229,15 @@ private:
 
   std::array<XRVkEyeSwapchain, 2> m_eye_swapchains{};
   XRVkLayeredSwapchain m_layered_swapchain{};
-  // The HUD of N64 games, made at the first one, the size of an eye.
-  bool CreateHudSwapchain(uint32_t width, uint32_t height);
-  XRVkEyeSwapchain m_hud_swapchain{};
-  bool m_hud_failed = false;
-  bool m_hud_shown = false;
+  // CopyToPanel's, each made at the first picture, in its size.
+  struct XRVkPanel
+  {
+    XRVkEyeSwapchain swapchain{};
+    bool failed = false;
+    bool shown = false;
+  };
+  bool CreatePanelSwapchain(XRVkEyeSwapchain* swapchain, uint32_t width, uint32_t height);
+  std::array<XRVkPanel, static_cast<size_t>(Panel::Count)> m_panels{};
 
   std::unique_ptr<VulkanOpenXRConfirmationOverlay> m_stop_confirmation_overlay;
 

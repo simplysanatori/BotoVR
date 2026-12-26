@@ -1384,6 +1384,7 @@ void OpenXRManager::DestroySession()
     m_publish_serial = 0;
   }
   m_video_handoff_active.store(0, std::memory_order_release);
+  SetSecondScreen(XR_NULL_HANDLE);
 
   m_views = {};
   m_eye_views = {};
@@ -1719,7 +1720,8 @@ void OpenXRManager::FrameThreadLoop()
                                        last_frame.is_stereo_quad ? 2 :
                                                                    1) +
                                       (backdrop ? 1 : 0) +
-                                      (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE ? 1 : 0);
+                                      (last_frame.hud.subImage.swapchain != XR_NULL_HANDLE ? 1 : 0) +
+                                      (GetSecondScreenQuad().visible ? 1 : 0);
       m_ui->BuildLayers(m_reference_space, game_layers, &ui_layers);
     }
 
@@ -1761,6 +1763,7 @@ void OpenXRManager::FrameThreadLoop()
     // prepending, blend mode, and the graphics queue lock live in EndFrameDetached.
     XrCompositionLayerProjection projection_layer{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     std::array<XrCompositionLayerCylinderKHR, 2> cylinder_layers{};
+    SecondScreenLayer second_screen;
     std::vector<XrCompositionLayerBaseHeader*> layers;
     const bool submit_content = should_render && have_frame;
     // Black Frame Insertion: this refresh shows black in the screen's place (a copy of the
@@ -1835,6 +1838,7 @@ void OpenXRManager::FrameThreadLoop()
         AddScreenLayers(
             (dark ? dark_frame : generated ? generated_frame : last_frame).ScreenQuads(),
             screen.curve_radius, &cylinder_layers, &layers);
+        AddSecondScreenLayer(&second_screen, &layers);
       }
       else
       {
@@ -3779,6 +3783,7 @@ bool OpenXRManager::EndPreparedFrameForPacingThread()
 
   XrCompositionLayerProjection projection_layer{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
   std::array<XrCompositionLayerCylinderKHR, 2> cylinder_layers{};
+  SecondScreenLayer second_screen;
   std::vector<XrCompositionLayerBaseHeader*> layers;
   if (last_frame.valid)
   {
@@ -3786,6 +3791,7 @@ bool OpenXRManager::EndPreparedFrameForPacingThread()
     {
       AddScreenLayers(last_frame.ScreenQuads(), GetScreenQuad().curve_radius, &cylinder_layers,
                       &layers);
+      AddSecondScreenLayer(&second_screen, &layers);
     }
     else
     {
@@ -4087,6 +4093,7 @@ void OpenXRManager::ResetScreenPlacement()
                       Config::GFX_VR_SCREEN_SIZE.GetDefaultValue(),
                       Config::GFX_VR_SCREEN_YAW.GetDefaultValue(),
                       Config::GFX_VR_SCREEN_PITCH.GetDefaultValue()});
+  SetSecondPlace({});
 }
 
 std::optional<std::array<FrameXr::Vis::EyeFov, 2>> OpenXRManager::LocateEyes() const
@@ -4160,6 +4167,81 @@ FrameXr::Input::PanelQuad OpenXRManager::GetScreenQuad() const
   return quad;
 }
 
+UI::SecondPlace OpenXRManager::GetSecondPlace() const
+{
+  std::lock_guard lock(m_flat_screen_pose_mutex);
+  const UI::SecondPlace config{
+      g_ActiveConfig.vr_detach_screens && g_ActiveConfig.vr_secondary_screen_placed,
+      g_ActiveConfig.vr_secondary_screen_distance, g_ActiveConfig.vr_secondary_screen_yaw,
+      g_ActiveConfig.vr_secondary_screen_pitch, g_ActiveConfig.vr_secondary_screen_size / 100.0f};
+  if (config != m_second_place_config)
+  {
+    m_second_place_config = config;
+    m_second_place = config;
+  }
+  return m_second_place;
+}
+
+void OpenXRManager::SetSecondPlace(const UI::SecondPlace& place)
+{
+  std::lock_guard lock(m_flat_screen_pose_mutex);
+  m_second_place = place;
+}
+
+void OpenXRManager::SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels)
+{
+  std::lock_guard lock(m_flat_screen_pose_mutex);
+  m_second_screen = {swapchain, pixels};
+}
+
+FrameXr::Input::PanelQuad OpenXRManager::GetSecondScreenQuad() const
+{
+  SecondScreenImage image;
+  {
+    std::lock_guard lock(m_flat_screen_pose_mutex);
+    image = m_second_screen;
+  }
+  if (image.swapchain == XR_NULL_HANDLE || image.pixels.height <= 0 ||
+      g_ActiveConfig.vr_hide_secondary_screen)
+  {
+    return {};
+  }
+  return UI::PlaceSecondScreen(GetScreenAnchor(), GetScreenQuad(),
+                               {static_cast<u32>(g_ActiveConfig.vr_screen_layout),
+                                static_cast<float>(g_ActiveConfig.vr_screen_gap)},
+                               GetSecondPlace(),
+                               static_cast<float>(image.pixels.width) /
+                                   static_cast<float>(image.pixels.height));
+}
+
+void OpenXRManager::AddSecondScreenLayer(SecondScreenLayer* layer,
+                                         std::vector<XrCompositionLayerBaseHeader*>* layers) const
+{
+  const FrameXr::Input::PanelQuad screen = GetSecondScreenQuad();
+  if (!screen.visible)
+    return;
+  layer->quad = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+  layer->quad.space = m_reference_space;
+  layer->quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+  {
+    std::lock_guard lock(m_flat_screen_pose_mutex);
+    if (m_second_screen.swapchain == XR_NULL_HANDLE)
+      return;
+    layer->quad.subImage.swapchain = m_second_screen.swapchain;
+    layer->quad.subImage.imageRect.extent = m_second_screen.pixels;
+  }
+  PlaceScreenLayer(screen, &layer->quad);
+  if (screen.curve_radius > 0.0f)
+  {
+    layer->cylinder = FrameXr::MakeCylinderLayer(layer->quad, screen.curve_radius);
+    layers->push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer->cylinder));
+  }
+  else
+  {
+    layers->push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer->quad));
+  }
+}
+
 float OpenXRManager::GetNaturalScreenShift() const
 {
   // On a curved screen this is the arc, not the chord (as in Azahar for Frame): the picture lies along
@@ -4200,14 +4282,16 @@ bool OpenXRManager::EndScreenFrame(std::span<XrCompositionLayerQuad> quads, floa
 {
   std::array<XrCompositionLayerCylinderKHR, 2> cylinders{};
   std::vector<XrCompositionLayerBaseHeader*> layers;
+  SecondScreenLayer second_screen;
   AddScreenLayers(quads, 0.0f, &cylinders, &layers);
-  if (curve_radius <= 0.0f)
+  if (curve_radius <= 0.0f && !GetSecondScreenQuad().visible)
     return EndFrame(layers);
 
   // The cached frame holds quads: they are bent as they are submitted.
   CacheSubmittedFrame(layers);
   layers.clear();
   AddScreenLayers(quads, curve_radius, &cylinders, &layers);
+  AddSecondScreenLayer(&second_screen, &layers);
   return EndFrameDetached(m_frame_state.predictedDisplayTime, GetActiveBlendMode(),
                           m_frame_state.shouldRender == XR_TRUE, layers);
 }

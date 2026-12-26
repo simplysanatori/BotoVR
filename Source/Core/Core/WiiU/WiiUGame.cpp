@@ -45,6 +45,12 @@ BotoWiiUPad ConvertPad(const WiiUPadStatus& status)
   pad.left_y = status.left_y;
   pad.right_x = status.right_x;
   pad.right_y = status.right_y;
+  if (status.touch)
+  {
+    pad.touching = 1;
+    pad.touch_x = (*status.touch)[0];
+    pad.touch_y = (*status.touch)[1];
+  }
   pad.has_motion = status.has_motion;
   std::ranges::copy(status.gyro, pad.gyro);
   std::ranges::copy(status.accel, pad.accel);

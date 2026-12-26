@@ -41,6 +41,8 @@ struct WiiUPadStatus
   bool has_motion = false;
   std::array<float, 3> gyro{};
   std::array<float, 3> accel{};
+  // Its screen, 0 to 1 from the upper left.
+  std::optional<std::array<float, 2>> touch;
 };
 
 // The Wii U GamePad (index 0), and the Pro Controllers of the players after it, which have the same
@@ -83,4 +85,13 @@ InputConfig* GetConfig();
 WiiUPadStatus GetStatus(int player);
 void SetRumble(int player, bool on);
 ControllerEmu::ControlGroup* GetGroup(int player, WiiUPadGroup group);
+
+// Where the GamePad's screen is touched, from a controller's beam or from the mouse. Any thread; it
+// stays until the next call. The beam goes first.
+enum class TouchFrom
+{
+  Beam,
+  Mouse,
+};
+void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point);
 }  // namespace WiiUPads

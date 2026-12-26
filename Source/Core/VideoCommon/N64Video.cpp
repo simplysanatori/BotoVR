@@ -236,11 +236,12 @@ void ShowHud(bool visible)
     VR::g_openxr->SetHudPanel(XR_NULL_HANDLE);
     return;
   }
+  constexpr auto HUD = VR::IOpenXRSwapchain::Panel::Hud;
   VR::IOpenXRSwapchain* const swapchain = VR::g_openxr->GetSwapchain();
-  if (s_shown.hud_changed && swapchain->CopyToHud(s_shown.hud.get()))
+  if (s_shown.hud_changed && swapchain->CopyToPanel(HUD, s_shown.hud.get()))
     s_shown.hud_changed = false;
   const float height = g_ActiveConfig.vr_screen_size;
-  VR::g_openxr->SetHudPanel(swapchain->GetHudSwapchain(),
+  VR::g_openxr->SetHudPanel(swapchain->GetPanelSwapchain(HUD),
                             {static_cast<int32_t>(s_shown.hud->GetWidth()),
                              static_cast<int32_t>(s_shown.hud->GetHeight())},
                             {height * 4.0f / 3.0f, height});

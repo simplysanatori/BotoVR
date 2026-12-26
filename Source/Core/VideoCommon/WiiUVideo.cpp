@@ -3,8 +3,10 @@
 
 #include "VideoCommon/WiiUVideo.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -14,6 +16,7 @@
 #include "Common/CommonTypes.h"
 #include "Common/MsgHandler.h"
 #include "Common/Timer.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/System.h"
 #include "VideoCommon/AbstractFramebuffer.h"
 #include "VideoCommon/AbstractGfx.h"
@@ -24,6 +27,9 @@
 #include "VideoCommon/TextureCacheBase.h"
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/WiiUPicture.h"
+#ifdef ENABLE_VR
+#include "VideoCommon/VR/OpenXRManager.h"
+#endif
 
 namespace WiiUVideo
 {
@@ -35,6 +41,11 @@ constexpr u32 TV_WIDTH = 1920, TV_HEIGHT = 1080;
 constexpr u32 GAMEPAD_WIDTH = 854, GAMEPAD_HEIGHT = 480;
 // Without a new picture the menus and messages are still drawn this often.
 constexpr u64 IDLE_PRESENT_US = 33'000;
+// A new picture on the second screen alone waits this long for the main one's, so that a window
+// with VSync does not show each frame twice.
+constexpr u64 SECOND_PRESENT_US = 20'000;
+// Between the screens in the window, for each step of Screen Gap: this part of its height.
+constexpr float WINDOW_GAP = 1.0f / 400.0f;
 
 std::atomic<bool> s_running{false};
 
@@ -54,9 +65,41 @@ std::unique_ptr<Device> s_device;
 BotoWiiUVideo s_callbacks{};
 
 // The video thread's.
-std::shared_ptr<TCacheEntry> s_tv;
-std::shared_ptr<AbstractTexture> s_gamepad;
+// By the library's index.
+struct Shown
+{
+  std::shared_ptr<TCacheEntry> picture;
+  bool is_new = false;
+};
+std::array<Shown, 2> s_shown;
+bool s_swapped = false;  // the GamePad's is the main one
+bool s_second_waits = false;
+bool s_panel_waits = false;
 u64 s_last_present_us = 0;
+
+// The window's mouse.
+struct Mouse
+{
+  MathUtil::Rectangle<int> gamepad;
+  float x = 0, y = 0;
+  bool down = false;
+  bool touching = false;
+};
+std::mutex s_mouse_mutex;
+Mouse s_mouse;
+
+// s_mouse_mutex is held.
+void UpdateTouch()
+{
+  std::optional<std::array<float, 2>> point;
+  if (s_mouse.touching)
+  {
+    const MathUtil::Rectangle<int>& area = s_mouse.gamepad;
+    point = {std::clamp((s_mouse.x - area.left) / area.GetWidth(), 0.0f, 1.0f),
+             std::clamp((s_mouse.y - area.top) / area.GetHeight(), 0.0f, 1.0f)};
+  }
+  WiiUPads::SetTouch(WiiUPads::TouchFrom::Mouse, point);
+}
 
 void WakeVideoThread()
 {
@@ -97,42 +140,66 @@ TextureConfig GetConfig(const BotoWiiUPicture& picture, u32 layers)
                        AbstractTextureType::Texture_2DArray);
 }
 
-// The library's images into Boto's own textures. False: the TV has nothing new.
-bool TakePictures()
+// The library's images into Boto's own textures.
+void TakePictures()
 {
-  const std::optional<BotoWiiUPicture> tv = Take(BOTO_WIIU_TV);
-  const std::optional<BotoWiiUPicture> gamepad = Take(BOTO_WIIU_GAMEPAD);
-  if (!tv && !gamepad)
-    return false;
-
-  if (tv)
+  bool any = false;
+  for (int i = 0; i < 2; ++i)
   {
+    const std::optional<BotoWiiUPicture> picture = Take(i);
+    if (!picture)
+      continue;
     // Side by Side and the headset's 3D screen show a layer to each eye, whatever is in it.
     const bool both_eyes = g_ActiveConfig.stereo_mode != StereoMode::Off &&
                            g_ActiveConfig.stereo_mode != StereoMode::OpenXR;
-    const TextureConfig config = GetConfig(*tv, both_eyes ? 2 : 1);
-    if (!s_tv || s_tv->texture->GetConfig() != config)
+    const TextureConfig config = GetConfig(*picture, both_eyes ? 2 : 1);
+    Shown& shown = s_shown[i];
+    if (!shown.picture || shown.picture->texture->GetConfig() != config)
     {
-      s_tv = std::make_shared<TCacheEntry>(g_gfx->CreateTexture(config, "Wii U TV picture"),
-                                           nullptr);
+      shown.picture = std::make_shared<TCacheEntry>(
+          g_gfx->CreateTexture(config, i == BOTO_WIIU_TV ? "Wii U TV picture" :
+                                                           "Wii U GamePad picture"),
+          nullptr);
     }
-    s_device->Copy(*tv, s_tv->texture.get());
+    s_device->Copy(*picture, shown.picture->texture.get());
+    shown.is_new = true;
+    any = true;
   }
-  if (gamepad)
-  {
-    const TextureConfig config = GetConfig(*gamepad, 1);
-    if (!s_gamepad || s_gamepad->GetConfig() != config)
-      s_gamepad = g_gfx->CreateTexture(config, "Wii U GamePad picture");
-    s_device->Copy(*gamepad, s_gamepad.get());
-  }
+  if (!any)
+    return;
   s_device->Submit();
 
   const std::lock_guard lock(s_mutex);
   for (Screen& screen : s_screens)
     screen.copying.reset();
   s_changed.notify_all();
-  return tv.has_value();
 }
+
+#ifdef ENABLE_VR
+// The second screen's picture to its panel in the headset.
+void ShowOnPanel(int index, bool is_new)
+{
+  if (!VR::g_openxr || !VR::g_openxr->GetSwapchain())
+    return;
+  AbstractTexture* const texture =
+      s_shown[index].picture ? s_shown[index].picture->texture.get() : nullptr;
+  if (!texture || g_ActiveConfig.vr_hide_secondary_screen)
+  {
+    VR::g_openxr->SetSecondScreen(XR_NULL_HANDLE);
+    s_panel_waits = true;
+    return;
+  }
+  if (!is_new && !s_panel_waits)
+    return;
+  const auto panel = index == BOTO_WIIU_TV ? VR::IOpenXRSwapchain::Panel::Tv :
+                                             VR::IOpenXRSwapchain::Panel::GamePad;
+  VR::IOpenXRSwapchain* const swapchain = VR::g_openxr->GetSwapchain();
+  s_panel_waits = !swapchain->CopyToPanel(panel, texture);
+  VR::g_openxr->SetSecondScreen(
+      swapchain->GetPanelSwapchain(panel),
+      {static_cast<int32_t>(texture->GetWidth()), static_cast<int32_t>(texture->GetHeight())});
+}
+#endif
 }  // namespace
 
 bool IsRunning()
@@ -140,26 +207,115 @@ bool IsRunning()
   return s_running.load(std::memory_order_acquire);
 }
 
-std::shared_ptr<AbstractTexture> GetGamePadPicture()
-{
-  return s_gamepad;
-}
-
 void RunOnVideoThread()
 {
   if (!IsRunning())
     return;
 
-  if (TakePictures())
-    g_presenter->ShowLibraryPicture(s_tv, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
-  else if (Common::Timer::NowUs() - s_last_present_us >= IDLE_PRESENT_US)
+  TakePictures();
+  // Not before there are two.
+  const bool swap = g_ActiveConfig.vr_swap_screens && s_shown[BOTO_WIIU_TV].picture &&
+                    s_shown[BOTO_WIIU_GAMEPAD].picture;
+  const bool swapped_now = std::exchange(s_swapped, swap) != swap;
+  Shown& main = s_shown[swap ? BOTO_WIIU_GAMEPAD : BOTO_WIIU_TV];
+  const int second_index = swap ? BOTO_WIIU_TV : BOTO_WIIU_GAMEPAD;
+  Shown& second = s_shown[second_index];
+  const bool main_is_new = std::exchange(main.is_new, false) || (swapped_now && main.picture);
+  const bool second_is_new = std::exchange(second.is_new, false) || swapped_now;
+#ifdef ENABLE_VR
+  ShowOnPanel(second_index, second_is_new);
+#endif
+  const bool show_second = second.picture && !g_ActiveConfig.vr_hide_secondary_screen;
+  g_presenter->SetSecondPicture(
+      show_second ? std::shared_ptr<AbstractTexture>(second.picture, second.picture->texture.get()) :
+                    nullptr);
+  s_second_waits |= second_is_new && show_second;
+
+  const u64 waited_us = Common::Timer::NowUs() - s_last_present_us;
+  if (main_is_new)
+    g_presenter->ShowLibraryPicture(main.picture, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
+  else if (waited_us >= (s_second_waits ? SECOND_PRESENT_US : IDLE_PRESENT_US))
     g_presenter->ShowLibraryPicture(nullptr, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
   else
     return;
+  s_second_waits = false;
   s_last_present_us = Common::Timer::NowUs();
 
   // The end of a frame, which a GameCube game's command stream says.
   CheckForConfigChanges();
+}
+
+WindowPlaces PlaceInWindow(int width, int height, float main_aspect, float second_aspect, int layout,
+                           int gap, float scale)
+{
+  const float window_width = static_cast<float>(std::max(width, 1));
+  const float window_height = static_cast<float>(std::max(height, 1));
+  const float ratio = std::clamp(scale * 0.5f, 0.125f, 4.0f);
+  const float space = static_cast<float>(gap) * WINDOW_GAP * window_height;
+  const bool side_by_side = layout == 1;
+  // Of the main one: the rest follows.
+  float h;
+  if (side_by_side)
+  {
+    h = std::min((window_width - space) / (main_aspect + ratio * second_aspect),
+                 window_height / std::max(1.0f, ratio));
+  }
+  else
+  {
+    h = std::min((window_height - space) / (1.0f + ratio),
+                 window_width / std::max(main_aspect, ratio * second_aspect));
+  }
+  const float w = h * main_aspect;
+  const float second_h = h * ratio;
+  const float second_w = second_h * second_aspect;
+  const auto place = [](float x, float y, float rect_width, float rect_height) {
+    const int left = static_cast<int>(std::lround(x)), top = static_cast<int>(std::lround(y));
+    return MathUtil::Rectangle<int>(left, top, left + static_cast<int>(std::lround(rect_width)),
+                                    top + static_cast<int>(std::lround(rect_height)));
+  };
+  if (side_by_side)
+  {
+    const float left = (window_width - (w + space + second_w)) * 0.5f;
+    return {place(left, (window_height - h) * 0.5f, w, h),
+            place(left + w + space, (window_height - second_h) * 0.5f, second_w, second_h)};
+  }
+  const float top = (window_height - (h + space + second_h)) * 0.5f;
+  return {place((window_width - w) * 0.5f, top, w, h),
+          place((window_width - second_w) * 0.5f, top + h + space, second_w, second_h)};
+}
+
+void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Rectangle<int>& second)
+{
+  const std::lock_guard lock(s_mouse_mutex);
+  s_mouse.gamepad = !IsRunning() ? MathUtil::Rectangle<int>{} : s_swapped ? main : second;
+  if (s_mouse.touching && s_mouse.gamepad.GetWidth() <= 0)
+  {
+    s_mouse.touching = false;
+    UpdateTouch();
+  }
+}
+
+void OnMouseMove(float x, float y)
+{
+  const std::lock_guard lock(s_mouse_mutex);
+  s_mouse.x = x;
+  s_mouse.y = y;
+  if (s_mouse.touching)
+    UpdateTouch();
+}
+
+void OnMouseButtons(u32 buttons)
+{
+  const std::lock_guard lock(s_mouse_mutex);
+  const bool down = (buttons & 1) != 0;
+  if (std::exchange(s_mouse.down, down) == down)
+    return;
+  const MathUtil::Rectangle<int>& area = s_mouse.gamepad;
+  // It goes on past the edge, held there.
+  const bool touching = down && s_mouse.x >= area.left && s_mouse.x < area.right &&
+                        s_mouse.y >= area.top && s_mouse.y < area.bottom;
+  if (std::exchange(s_mouse.touching, touching) != touching)
+    UpdateTouch();
 }
 
 Connection Connect()
@@ -192,9 +348,17 @@ void Disconnect()
   {
     // The textures belong to the video thread. The presenter keeps the last picture.
     AsyncRequests::GetInstance()->PushBlockingEvent([] {
-      s_tv.reset();
-      s_gamepad.reset();
+      s_shown = {};
+      s_swapped = s_second_waits = s_panel_waits = false;
+      g_presenter->SetSecondPicture(nullptr);
+#ifdef ENABLE_VR
+      if (VR::g_openxr)
+        VR::g_openxr->SetSecondScreen(XR_NULL_HANDLE);
+#endif
     });
+    const std::lock_guard lock(s_mouse_mutex);
+    s_mouse = {};
+    UpdateTouch();
   }
   s_device.reset();
 }

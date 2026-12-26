@@ -7,6 +7,9 @@
 
 #include <boto/boto_wiiu.h>
 
+#include "Common/CommonTypes.h"
+#include "Common/MathUtil.h"
+
 class AbstractTexture;
 
 // A Wii U game's pictures, from the library's thread to the presenter (WiiUVideo.cpp).
@@ -35,6 +38,21 @@ public:
 bool IsRunning();
 // The GPU loop.
 void RunOnVideoThread();
-// Video thread: the GamePad's picture, or null before the first one.
-std::shared_ptr<AbstractTexture> GetGamePadPicture();
+
+// ---- In the window ----
+
+struct WindowPlaces
+{
+  MathUtil::Rectangle<int> main;
+  MathUtil::Rectangle<int> second;
+};
+// Both screens in a window, as large as they fit. `layout` and `gap` are Screen Layout and Screen
+// Gap, `scale` is Secondary Screen Size: at 1 the second one is half as high as the main one.
+WindowPlaces PlaceInWindow(int width, int height, float main_aspect, float second_aspect, int layout,
+                           int gap, float scale);
+// Video thread: where they are shown (empty: not at all).
+void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Rectangle<int>& second);
+// The window's thread. The left button on the GamePad's picture is a touch.
+void OnMouseMove(float x, float y);
+void OnMouseButtons(u32 buttons);
 }  // namespace WiiUVideo

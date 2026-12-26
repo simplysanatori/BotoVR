@@ -231,6 +231,20 @@ private:
   void ShowBriefToast(std::string text);
   FrameXr::Vis::Toast::Placed GetToastCorner() const;
   void SaveScreenPlacement();
+  // What a beam is on: the nearer of the two screens.
+  struct Aimed
+  {
+    enum class At
+    {
+      Nothing,
+      Main,
+      Second,
+    };
+    At at = At::Nothing;
+    FrameXr::Input::QuadHit hit;
+  };
+  Aimed AimAtScreens(const FrameXr::Input::Ray& ray) const;
+  void UpdateTouch(const Frame& frame, const Controllers& controllers);
 
   FrameXr::Input::PanelQuad GetMenuQuad() const;
   FrameXr::Input::Posef PlaceAhead(float distance, float drop) const;
@@ -275,6 +289,13 @@ private:
 
   // Moving the screen.
   int m_grab_hand = -1;
+  bool m_grab_second = false;
+  // The Secondary Screen's place or size, since they were saved.
+  bool m_second_changed = false;
+  // The hand whose trigger touches the Secondary Screen, or is being pulled for it.
+  int m_touch_hand = -1;
+  bool m_touching = false;
+  std::array<bool, 2> m_trigger_down{};
   std::array<bool, 2> m_grip_down{};
   std::array<bool, 2> m_grip_pressed{};  // since the last frame
   int m_nudge = 0;

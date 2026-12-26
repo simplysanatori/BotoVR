@@ -183,13 +183,18 @@ void AddMain(Builder* builder, const MenuState& state)
     bool active = false;
     bool disabled = false;
   };
+  // A Wii U game has no save states and no other speeds, but two screens.
+  const bool wiiu = state.settings.wiiu;
   const std::array<TileItem, 8> tiles{{
-      {MenuItem::QuickSave, Icon::kSave, "Quick Save"},
-      {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false, !state.saves.has_quick_save},
-      {MenuItem::SaveState, Icon::kSaveAs, "Save State"},
-      {MenuItem::LoadState, Icon::kFolderOpen, "Load State"},
+      {MenuItem::QuickSave, Icon::kSave, "Quick Save", false, wiiu},
+      {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false,
+       wiiu || !state.saves.has_quick_save},
+      {MenuItem::SaveState, Icon::kSaveAs, "Save State", false, wiiu},
+      {MenuItem::LoadState, Icon::kFolderOpen, "Load State", false, wiiu},
       {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
+      wiiu      ? TileItem{MenuItem::SwapScreens, Icon::kSwapVert, "Swap Screens",
+                           state.settings.IsOn(SettingId::SwapScreens)} :
       state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} :
                   TileItem{MenuItem::FastForward, Icon::kSpeed, "Fast Forward", state.fast_forward},
       {MenuItem::Stop, Icon::kClose, "Close Game"},
@@ -211,6 +216,7 @@ void AddMain(Builder* builder, const MenuState& state)
   flat.rect = {LEFT, BOTTOM - 56.0f, RIGHT, BOTTOM};
   flat.icon = Icon::kTv;
   flat.label = "Switch to Flat";
+  flat.disabled = wiiu;
 }
 
 // Save State and Load State: the slots in two columns, over them in Load State the autosaves' card
@@ -952,13 +958,18 @@ void AddControls(Builder* builder, const MenuState& state)
   }
   builder->Text("VR Menu", "Hold Menu for 1 Second");
   builder->Text("Close Game", "Hold View for 1.5 Seconds");
-  builder->Text("Quick Save", "View, then Right Bumper");
-  builder->Text("Quick Load", "View, then Hold Left Bumper");
-  builder->Text("Fast Forward", "View, then Right Trigger");
+  if (!state.settings.wiiu)
+  {
+    builder->Text("Quick Save", "View, then Right Bumper");
+    builder->Text("Quick Load", "View, then Hold Left Bumper");
+    builder->Text("Fast Forward", "View, then Right Trigger");
+  }
   builder->Text("Reset Position or View", "Hold R3 for 1 Second");
   if (state.settings.l3_switches_display)
     builder->Text("Immersive Mode On or Off", "Hold L3 for 1 Second");
   builder->Gap(12.0f);
+  if (state.settings.wiiu)
+    builder->Text("Touch the Secondary Screen", "Point and Pull the Trigger");
   builder->Text("Move Screen", "Grip");
   builder->Text("Screen Distance and Size", "Grip and Stick");
   builder->Text("Nudge Screen", "Grip and D-Pad Left or Right");
@@ -1909,7 +1920,9 @@ void AddSettings(Builder* builder, const MenuState& state)
   MenuWidget& section = builder->Add(Kind::Segmented, MenuItem::Section);
   section.rect = {LEFT, TOP, LEFT + SECTIONS_W, TOP + CONTROL_H};
   section.control = section.rect;
-  section.options = {"General", "Graphics", "Immersive"};
+  section.options = {"General", "Graphics"};
+  if (!state.settings.wiiu)
+    section.options.push_back("Immersive");
   section.selected = static_cast<int>(state.section) - static_cast<int>(MenuSection::General);
   AddScope(builder, state, state.section);
   AddList(builder, state, state.section);
@@ -1966,6 +1979,8 @@ PadKind GetControllerPad(int controller)
 
 const char* GetPadName(PadKind kind)
 {
+  if (kind == PadKind::WiiUGamePad)
+    return "Wii U GamePad";
   for (int i = 0; i < static_cast<int>(VRWiiController::NAMES.size()); ++i)
   {
     if (GetControllerPad(i) == kind)

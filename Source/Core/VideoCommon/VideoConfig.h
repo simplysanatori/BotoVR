@@ -420,6 +420,17 @@ struct VideoConfig final
   bool vr_lock_screen = false;
   int vr_controllers = 0;  // GFX_VR_CONTROLLERS
   int vr_screen_curve = 0;
+  // The Secondary Screen, a Wii U game's GamePad.
+  int vr_screen_layout = 0;
+  int vr_screen_gap = 4;
+  int vr_secondary_screen_size = 100;
+  bool vr_detach_screens = false;
+  bool vr_swap_screens = false;
+  bool vr_hide_secondary_screen = false;
+  bool vr_secondary_screen_placed = false;
+  float vr_secondary_screen_distance = 2.0f;
+  float vr_secondary_screen_yaw = 0.0f;
+  float vr_secondary_screen_pitch = 0.0f;
   float vr_screen_depth = 100.0f;
   float vr_screen_hud_depth = 0.0f;  // GFX_VR_SCREEN_HUD_DEPTH: 0 is off
   float vr_layer_separation = 0.0f;  // GFX_VR_LAYER_SEPARATION: 0 is off

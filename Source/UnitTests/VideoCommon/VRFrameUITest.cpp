@@ -1215,20 +1215,25 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
             s.section == MenuSection::Online ? MenuTab::Online :
                                                MenuTab::Settings;
     std::set<int> found;
-    for (float scroll = 0.0f;; scroll += 8.0f)
+    // The rows for two screens are there in a Wii U game only, and others are not.
+    for (const bool wiiu : {false, true})
     {
-      const MenuList list = *VrMenu::GetList(s);
-      s.scroll[i] = std::min(scroll, list.bar.max_scroll);
-      for (const MenuWidget& w : VrMenu::Layout(s))
+      for (float scroll = 0.0f;; scroll += 8.0f)
       {
-        if (w.item == MenuItem::Setting && w.rect.y0 >= list.bar.list.y0 &&
-            w.rect.y1 <= list.bar.list.y1)
+        s.settings.wiiu = wiiu;
+        const MenuList list = *VrMenu::GetList(s);
+        s.scroll[i] = std::min(scroll, list.bar.max_scroll);
+        for (const MenuWidget& w : VrMenu::Layout(s))
         {
-          found.insert(w.index);
+          if (w.item == MenuItem::Setting && w.rect.y0 >= list.bar.list.y0 &&
+              w.rect.y1 <= list.bar.list.y1)
+          {
+            found.insert(w.index);
+          }
         }
+        if (scroll >= list.bar.max_scroll)
+          break;
       }
-      if (scroll >= list.bar.max_scroll)
-        break;
     }
     for (const SettingRow& row : GetSettingRows())
     {

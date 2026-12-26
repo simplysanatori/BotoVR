@@ -230,6 +230,17 @@ const Info<float> GFX_VR_SCREEN_YAW{{System::GFX, "VR", "ScreenYaw"}, 0.0f};
 const Info<float> GFX_VR_SCREEN_PITCH{{System::GFX, "VR", "ScreenPitch"}, 0.0f};
 const Info<bool> GFX_VR_LOCK_SCREEN{{System::GFX, "VR", "LockScreen"}, false};
 const Info<int> GFX_VR_SCREEN_CURVE{{System::GFX, "VR", "ScreenCurve"}, 0};
+const Info<int> GFX_VR_SCREEN_LAYOUT{{System::GFX, "VR", "ScreenLayout"}, 0};
+const Info<int> GFX_VR_SCREEN_GAP{{System::GFX, "VR", "ScreenGap"}, 4};
+const Info<int> GFX_VR_SECONDARY_SCREEN_SIZE{{System::GFX, "VR", "SecondaryScreenSize"}, 100};
+const Info<bool> GFX_VR_DETACH_SCREENS{{System::GFX, "VR", "DetachScreens"}, false};
+const Info<bool> GFX_VR_SWAP_SCREENS{{System::GFX, "VR", "SwapScreens"}, false};
+const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN{{System::GFX, "VR", "HideSecondaryScreen"}, false};
+const Info<bool> GFX_VR_SECONDARY_SCREEN_PLACED{{System::GFX, "VR", "SecondaryScreenPlaced"}, false};
+const Info<float> GFX_VR_SECONDARY_SCREEN_DISTANCE{{System::GFX, "VR", "SecondaryScreenDistance"},
+                                                   2.0f};
+const Info<float> GFX_VR_SECONDARY_SCREEN_YAW{{System::GFX, "VR", "SecondaryScreenYaw"}, 0.0f};
+const Info<float> GFX_VR_SECONDARY_SCREEN_PITCH{{System::GFX, "VR", "SecondaryScreenPitch"}, 0.0f};
 const Info<float> GFX_VR_SCREEN_DEPTH{{System::GFX, "VR", "ScreenDepth"}, 100.0f};
 const Info<float> GFX_VR_SCREEN_HUD_DEPTH{{System::GFX, "VR", "ScreenHudDepth"}, 0.0f};
 const Info<float> GFX_VR_LAYER_SEPARATION{{System::GFX, "VR", "LayerSeparation"}, 3.0f};

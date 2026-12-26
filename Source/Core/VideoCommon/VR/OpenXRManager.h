@@ -31,6 +31,7 @@
 #include "VideoCommon/VR/CameraAnchorMath.h"
 #include "VideoCommon/VR/ControllerScheme.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
+#include "VideoCommon/VR/FrameUI/SecondScreen.h"
 #include "VideoCommon/VR/FrameUI/ipd_smoother.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
 #include "VideoCommon/VR/TrackedViews.h"
@@ -108,11 +109,20 @@ public:
   }
   virtual bool SubmitStereoFlatFrame();
 
-  // ---- A HUD over the eyes' images, on a panel of its own (N64 games) ----
+  // ---- Pictures on panels of their own ----
+  enum class Panel
+  {
+    Hud,  // over the eyes' images (N64 games)
+    // The Secondary Screen: one for each picture, which are not the same size (Swap Screens).
+    Tv,
+    GamePad,
+    Count,
+  };
   // Video thread. Copies `texture` into the panel's next image; false: not now, try again later.
-  virtual bool CopyToHud(AbstractTexture* texture) { return false; }
+  // A panel's pictures are all the size of the first.
+  virtual bool CopyToPanel(Panel panel, AbstractTexture* texture) { return false; }
   // None until the first copy.
-  virtual XrSwapchain GetHudSwapchain() const { return XR_NULL_HANDLE; }
+  virtual XrSwapchain GetPanelSwapchain(Panel panel) const { return XR_NULL_HANDLE; }
 
   // Vulkan-backed OpenXR calls can touch the VkQueue bound to the XrSession. Backends that need
   // external queue synchronization return a held lock here; other backends return an empty lock.
@@ -368,6 +378,15 @@ public:
   // Until the settings change. The caller saves it to them.
   void SetScreenPlacement(const UI::ScreenPlacement& placement);
   void ResetScreenPlacement();
+
+  // ---- The Secondary Screen (a Wii U game's GamePad) ----
+  // Any thread, as GetScreenQuad. Not visible when there is none, or it is hidden.
+  FrameXr::Input::PanelQuad GetSecondScreenQuad() const;
+  UI::SecondPlace GetSecondPlace() const;
+  // As SetScreenPlacement.
+  void SetSecondPlace(const UI::SecondPlace& place);
+  // Video thread. What it shows, from now on; null: nothing.
+  void SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels = {});
 
   // ---- Flat mono panel (vr_flat_screen) ----
 
@@ -1011,6 +1030,22 @@ private:
   // Follows the settings when they change, and a grip in between.
   mutable UI::ScreenPlacement m_screen_placement;
   mutable UI::ScreenPlacement m_screen_placement_config;
+  mutable UI::SecondPlace m_second_place;
+  mutable UI::SecondPlace m_second_place_config;
+  struct SecondScreenImage
+  {
+    XrSwapchain swapchain = XR_NULL_HANDLE;
+    XrExtent2Di pixels{};
+  };
+  SecondScreenImage m_second_screen;  // m_flat_screen_pose_mutex
+  struct SecondScreenLayer
+  {
+    XrCompositionLayerQuad quad{XR_TYPE_COMPOSITION_LAYER_QUAD};
+    XrCompositionLayerCylinderKHR cylinder{XR_TYPE_COMPOSITION_LAYER_CYLINDER_KHR};
+  };
+  // Over the main screen's layers.
+  void AddSecondScreenLayer(SecondScreenLayer* layer,
+                            std::vector<XrCompositionLayerBaseHeader*>* layers) const;
   XrCompositionLayerQuad m_flat_quad_layer{XR_TYPE_COMPOSITION_LAYER_QUAD};
 };
 

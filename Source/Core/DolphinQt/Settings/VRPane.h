@@ -69,6 +69,8 @@ public:
   void AddDisplay();
   QGridLayout* AddScreen();
   void AddImmersive();
+  // The TV's and the GamePad's, in the headset and in the window.
+  void AddWiiUScreens();
   void AddHeadset();
   // Background: Passthrough and Chroma Key in one row.
   void AddBackground(QGridLayout* layout, unsigned displays);

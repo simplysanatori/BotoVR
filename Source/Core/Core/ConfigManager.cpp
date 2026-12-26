@@ -222,6 +222,12 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("PointerBottomPitchRange", Config::GFX_VR_POINTER_BOTTOM_PITCH_RANGE);
   ClearAppliedVRSetting("PointerBottomBarElevation", Config::GFX_VR_POINTER_BOTTOM_BAR_ELEVATION);
   ClearAppliedVRSetting("ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
+  ClearAppliedVRSetting("ScreenLayout", Config::GFX_VR_SCREEN_LAYOUT);
+  ClearAppliedVRSetting("ScreenGap", Config::GFX_VR_SCREEN_GAP);
+  ClearAppliedVRSetting("SecondaryScreenSize", Config::GFX_VR_SECONDARY_SCREEN_SIZE);
+  ClearAppliedVRSetting("DetachScreens", Config::GFX_VR_DETACH_SCREENS);
+  ClearAppliedVRSetting("SwapScreens", Config::GFX_VR_SWAP_SCREENS);
+  ClearAppliedVRSetting("HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);
   ClearAppliedVRSetting("ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ClearAppliedVRSetting("ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ClearAppliedVRSetting("LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);
@@ -344,6 +350,12 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "PointerBottomPitchRange", Config::GFX_VR_POINTER_BOTTOM_PITCH_RANGE);
   ApplyVRSetting(values, "PointerBottomBarElevation", Config::GFX_VR_POINTER_BOTTOM_BAR_ELEVATION);
   ApplyVRSetting(values, "ScreenCurve", Config::GFX_VR_SCREEN_CURVE);
+  ApplyVRSetting(values, "ScreenLayout", Config::GFX_VR_SCREEN_LAYOUT);
+  ApplyVRSetting(values, "ScreenGap", Config::GFX_VR_SCREEN_GAP);
+  ApplyVRSetting(values, "SecondaryScreenSize", Config::GFX_VR_SECONDARY_SCREEN_SIZE);
+  ApplyVRSetting(values, "DetachScreens", Config::GFX_VR_DETACH_SCREENS);
+  ApplyVRSetting(values, "SwapScreens", Config::GFX_VR_SWAP_SCREENS);
+  ApplyVRSetting(values, "HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);
   ApplyVRSetting(values, "ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
   ApplyVRSetting(values, "ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ApplyVRSetting(values, "LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);

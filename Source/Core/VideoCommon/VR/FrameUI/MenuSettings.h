@@ -36,6 +36,12 @@ enum class SettingId : int
   ScreenCurve,
   AspectRatio,
   LockScreen,
+  ScreenLayout,
+  ScreenGap,
+  SecondaryScreenSize,
+  DetachScreens,
+  SwapScreens,
+  HideSecondaryScreen,
   VirtualScreen,
 
   // General
@@ -248,6 +254,7 @@ struct SettingState
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
   bool can_foveate = true;  // OpenXRManager::CanOfferFoveation
   bool n64 = false;  // the running game, which RT64 draws
+  bool wiiu = false;  // the running game, which Cemu draws
 
   // The running game's, or the global one, as chosen.
   float Get(SettingId id) const;

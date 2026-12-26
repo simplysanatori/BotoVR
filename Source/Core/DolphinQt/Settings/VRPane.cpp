@@ -33,7 +33,9 @@
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/System.h"
+#include "Core/WiiU/WiiUGameInfo.h"
 
+#include "DolphinQt/Config/ConfigControls/ConfigInteger.h"
 #include "DolphinQt/Config/HideObjectAddEditDialog.h"
 #include "DolphinQt/Config/ToolTipControls/ToolTipComboBox.h"
 #include "DolphinQt/Debugger/CullingCodeFinderWidget.h"
@@ -142,6 +144,20 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Screen Curve"), tr("Bends the screen so its sides come toward you.")}},
       {Config::GFX_VR_LOCK_SCREEN.GetLocation(),
        {tr("Lock Screen"), tr("Keeps the grips from moving the screen.")}},
+
+      // The Wii U's two screens
+      {Config::GFX_VR_SCREEN_LAYOUT.GetLocation(),
+       {tr("Screen Layout"), tr("Where the Secondary Screen sits.")}},
+      {Config::GFX_VR_SCREEN_GAP.GetLocation(),
+       {tr("Screen Gap"), tr("How far apart the two screens are.")}},
+      {Config::GFX_VR_SECONDARY_SCREEN_SIZE.GetLocation(),
+       {tr("Secondary Screen Size"), tr("How large the Secondary Screen is.")}},
+      {Config::GFX_VR_DETACH_SCREENS.GetLocation(),
+       {tr("Detach Screens"), tr("The Secondary Screen moves on its own.")}},
+      {Config::GFX_VR_SWAP_SCREENS.GetLocation(),
+       {tr("Swap Screens"), tr("The two screens trade pictures.")}},
+      {Config::GFX_VR_HIDE_SECONDARY_SCREEN.GetLocation(),
+       {tr("Hide Secondary Screen"), tr("Shows only the Primary Screen.")}},
 
       // Immersive
       {Config::GFX_VR_UNITS_PER_METER.GetLocation(),
@@ -745,6 +761,25 @@ QGridLayout* VRSettingsPage::AddScreen()
   return layout;
 }
 
+void VRSettingsPage::AddWiiUScreens()
+{
+  auto* const layout = AddGroup(tr("Wii U Screens"), ALL);
+  AddChoice<int>(layout, ALL, Config::GFX_VR_SCREEN_LAYOUT,
+                 {{tr("Stacked"), 0}, {tr("Side by Side"), 1}});
+  const auto add_number = [this, layout](const Config::Info<int>& setting, int minimum, int maximum,
+                                         int step, const QString& unit) {
+    auto* const number = Prepare(new ConfigInteger(minimum, maximum, setting, m_layer, step));
+    number->setSuffix(unit);
+    AddRow(layout, ALL, MakeLabel(setting.GetLocation()), number);
+  };
+  add_number(Config::GFX_VR_SCREEN_GAP, 0, Config::GFX_VR_SCREEN_GAP_MAX, 1, QStringLiteral("°"));
+  add_number(Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN,
+             Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX, 5, QStringLiteral("%"));
+  AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS);
+  AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
+  AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
+}
+
 void VRSettingsPage::AddImmersive()
 {
   // In the headset; its rows other than Immersive Mode only in Immersive (as the VR menu).
@@ -1107,6 +1142,8 @@ VRPane::VRPane(QWidget* parent) : QWidget(parent)
   m_page = new VRSettingsPage(this, main_layout);
   m_page->AddDisplay();
   AddScreenRows(m_page->AddScreen());
+  if constexpr (WiiU::IS_SUPPORTED)
+    m_page->AddWiiUScreens();
   m_page->AddImmersive();
   m_page->AddHeadset();
   AddMenuAndPointers();
@@ -1481,6 +1518,13 @@ void VRPane::ResetSettings()
         Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE,
         Config::GFX_VR_LAYER_SEPARATION, Config::GFX_VR_SCREEN_HUD_DEPTH,
         Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_MOTION_CLARITY, Config::GFX_VR_LOCK_SCREEN);
+
+  // Two screens
+  reset(Config::GFX_VR_SCREEN_LAYOUT, Config::GFX_VR_SCREEN_GAP,
+        Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_DETACH_SCREENS,
+        Config::GFX_VR_SWAP_SCREENS, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
+        Config::GFX_VR_SECONDARY_SCREEN_PLACED, Config::GFX_VR_SECONDARY_SCREEN_DISTANCE,
+        Config::GFX_VR_SECONDARY_SCREEN_YAW, Config::GFX_VR_SECONDARY_SCREEN_PITCH);
 
   // Immersive
   reset(Config::GFX_VR_UNITS_PER_METER, Config::GFX_VR_STEREO_SEPARATION,

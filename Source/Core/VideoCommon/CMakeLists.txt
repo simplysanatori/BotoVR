@@ -348,6 +348,8 @@ if(ENABLE_VR)
     VR/FrameUI/PadEdit.h
     VR/FrameUI/ScreenPlacement.cpp
     VR/FrameUI/ScreenPlacement.h
+    VR/FrameUI/SecondScreen.cpp
+    VR/FrameUI/SecondScreen.h
     VR/FrameUI/Stats.cpp
     VR/FrameUI/Stats.h
     VR/FrameUI/VrMenu.cpp
@@ -384,6 +386,8 @@ if(ENABLE_VR)
     VR/FrameUI/UnlockSounds.h
     VR/FrameUI/Online.cpp
     VR/FrameUI/Online.h
+    VR/FrameUI/screen_rig.cpp
+    VR/FrameUI/screen_rig.h
     VR/FrameUI/stats_place.cpp
     VR/FrameUI/stats_place.h
     VR/FrameUI/toast_corner.cpp

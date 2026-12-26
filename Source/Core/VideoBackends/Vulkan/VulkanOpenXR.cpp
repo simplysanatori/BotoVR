@@ -979,9 +979,10 @@ std::unique_ptr<VR::UI::Overlay> VulkanOpenXR::CreateUIOverlay(uint32_t width, u
                              [this] { return AcquireGraphicsQueueLock(); });
 }
 
-bool VulkanOpenXR::CreateHudSwapchain(uint32_t width, uint32_t height)
+bool VulkanOpenXR::CreatePanelSwapchain(XRVkEyeSwapchain* swapchain, uint32_t width,
+                                        uint32_t height)
 {
-  auto& sc = m_hud_swapchain;
+  auto& sc = *swapchain;
   sc.width = width;
   sc.height = height;
 
@@ -1003,7 +1004,7 @@ bool VulkanOpenXR::CreateHudSwapchain(uint32_t width, uint32_t height)
   }
   if (XR_FAILED(result))
   {
-    ERROR_LOG_FMT(VIDEO, "OpenXR: xrCreateSwapchain failed for the HUD ({}).",
+    ERROR_LOG_FMT(VIDEO, "OpenXR: xrCreateSwapchain failed for a panel ({}).",
                   static_cast<int>(result));
     sc.swapchain = XR_NULL_HANDLE;
     return false;
@@ -1032,18 +1033,19 @@ bool VulkanOpenXR::CreateHudSwapchain(uint32_t width, uint32_t height)
   return true;
 }
 
-bool VulkanOpenXR::CopyToHud(AbstractTexture* texture)
+bool VulkanOpenXR::CopyToPanel(Panel panel_id, AbstractTexture* texture)
 {
-  if (m_hud_failed)
+  XRVkPanel& panel = m_panels[static_cast<size_t>(panel_id)];
+  if (panel.failed)
     return false;
-  if (m_hud_swapchain.swapchain == XR_NULL_HANDLE &&
-      !CreateHudSwapchain(texture->GetWidth(), texture->GetHeight()))
+  auto& sc = panel.swapchain;
+  if (sc.swapchain == XR_NULL_HANDLE &&
+      !CreatePanelSwapchain(&sc, texture->GetWidth(), texture->GetHeight()))
   {
     // What there is of it goes with the others (DestroySwapchains).
-    m_hud_failed = true;
+    panel.failed = true;
     return false;
   }
-  auto& sc = m_hud_swapchain;
   if (texture->GetWidth() != sc.width || texture->GetHeight() != sc.height)
     return false;
 
@@ -1073,7 +1075,7 @@ bool VulkanOpenXR::CopyToHud(AbstractTexture* texture)
   XrSwapchainImageReleaseInfo release_info{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
   auto queue_lock = AcquireGraphicsQueueLock();
   const bool released = XR_SUCCEEDED(xrReleaseSwapchainImage(sc.swapchain, &release_info));
-  m_hud_shown |= ready && released;
+  panel.shown |= ready && released;
   return ready && released;
 }
 
@@ -2131,11 +2133,14 @@ void VulkanOpenXR::DestroySwapchains()
   // Stop the compositor's references before destroying the prompt's runtime-owned images.
   m_stop_confirmation_overlay.reset();
 
-  DestroySwapchainVulkanObjects(m_hud_swapchain);
-  if (m_hud_swapchain.swapchain != XR_NULL_HANDLE)
-    xrDestroySwapchain(m_hud_swapchain.swapchain);
-  m_hud_swapchain.swapchain = XR_NULL_HANDLE;
-  m_hud_shown = m_hud_failed = false;
+  for (XRVkPanel& panel : m_panels)
+  {
+    DestroySwapchainVulkanObjects(panel.swapchain);
+    if (panel.swapchain.swapchain != XR_NULL_HANDLE)
+      xrDestroySwapchain(panel.swapchain.swapchain);
+    panel.swapchain.swapchain = XR_NULL_HANDLE;
+    panel.shown = panel.failed = false;
+  }
 
   DestroySwapchainVulkanObjects(m_layered_swapchain);
 

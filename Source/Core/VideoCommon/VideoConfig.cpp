@@ -204,6 +204,12 @@ void VideoConfig::Refresh()
 
   stereo_mode = Config::Get(Config::GFX_STEREO_MODE);
   vr_presentation_mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
+  // A Wii U game's picture is drawn once, for the screen.
+  if (vr_presentation_mode == OpenXRPresentationMode::Immersive &&
+      Core::System::GetInstance().IsWiiU())
+  {
+    vr_presentation_mode = OpenXRPresentationMode::StereoScreen;
+  }
   bool vr_openxr_enabled = Config::Get(Config::GFX_VR_ENABLE_OPENXR);
   vr_flat_screen = Config::Get(Config::GFX_VR_FLAT_SCREEN);
   vr_stereo_screen = Config::Get(Config::GFX_VR_STEREO_SCREEN);
@@ -305,6 +311,20 @@ void VideoConfig::Refresh()
   vr_lock_screen = Config::Get(Config::GFX_VR_LOCK_SCREEN);
   vr_controllers = Config::VR_CONTROLLERS_CAN_BE_CHOSEN ? Config::Get(Config::GFX_VR_CONTROLLERS) : 0;
   vr_screen_curve = Config::Get(Config::GFX_VR_SCREEN_CURVE);
+  vr_screen_layout = std::clamp(Config::Get(Config::GFX_VR_SCREEN_LAYOUT), 0, 1);
+  vr_screen_gap = std::clamp(Config::Get(Config::GFX_VR_SCREEN_GAP), 0, Config::GFX_VR_SCREEN_GAP_MAX);
+  vr_secondary_screen_size = std::clamp(Config::Get(Config::GFX_VR_SECONDARY_SCREEN_SIZE),
+                                        Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN,
+                                        Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX);
+  vr_detach_screens = Config::Get(Config::GFX_VR_DETACH_SCREENS);
+  vr_swap_screens = Config::Get(Config::GFX_VR_SWAP_SCREENS);
+  vr_hide_secondary_screen = Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN);
+  vr_secondary_screen_placed = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_PLACED);
+  vr_secondary_screen_distance = std::clamp(Config::Get(Config::GFX_VR_SECONDARY_SCREEN_DISTANCE),
+                                            Config::GFX_VR_SCREEN_DISTANCE_MIN,
+                                            Config::GFX_VR_SCREEN_DISTANCE_MAX);
+  vr_secondary_screen_yaw = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_YAW);
+  vr_secondary_screen_pitch = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_PITCH);
   vr_screen_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_DEPTH), 0.0f, 100.0f);
   vr_screen_hud_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_HUD_DEPTH),
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,

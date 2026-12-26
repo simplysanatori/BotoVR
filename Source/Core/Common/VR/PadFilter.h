@@ -63,9 +63,10 @@ public:
   // VR menu has the controllers and the game gets nothing. `grab_hand`: that hand holds the
   // screen (-1: neither), and its grip and stick, and the D-Pad, stay away from the game.
   // `stats_hand`: that hand holds the stats, and its grip and stick do. `scale_hand`: the same for
-  // the hand whose grip and stick change World Scale in Immersive.
+  // the hand whose grip and stick change World Scale in Immersive. `touch_hand`: that hand's trigger
+  // touches the Secondary Screen, and stays away from the game.
   PadEvents Update(Controllers* controllers, s64 now_ns, bool blocked, int grab_hand,
-                   int stats_hand = -1, int scale_hand = -1);
+                   int stats_hand = -1, int scale_hand = -1, int touch_hand = -1);
 
   // The session lost focus: nothing held counts any more.
   void Reset();

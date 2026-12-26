@@ -43,6 +43,7 @@
 #include "Core/HW/GCPad.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiiUPad.h"
 #include "Core/ModeSwitch.h"
 #include "Core/N64/GameShark.h"
 #include "Core/NetPlayProto.h"
@@ -100,6 +101,10 @@ constexpr int DOT_PIXELS = 64;
 constexpr int DOT_X = 160;
 constexpr float BEAM_WIDTH = 0.008f;
 constexpr float STUB_LENGTH = 0.5f;
+// A trigger counts as pulled for a touch from here on, as it does for the game (PadFilter).
+constexpr float TOUCH_PULL = 0.1f;
+// ScreenPlacement's, for the Secondary Screen's size.
+constexpr float SECOND_STICK_THRESHOLD = 0.25f;
 
 constexpr float GRIP_ON = 0.60f;
 constexpr float GRIP_OFF = 0.40f;
@@ -767,6 +772,7 @@ VrUi::~VrUi()
   m_mirror.Hide();
   if (m_home)
     Common::VR::HomePanel::SetShown(false);
+  WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
 
   // The game must not be left paused, or fast, without a menu to change that.
   QueueJob(ResumeFromMenu);
@@ -869,11 +875,14 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateStats(frame, raw, dt);
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
+  UpdateTouch(frame, raw);
 
-  m_filter.SetL3SwitchesDisplay(s_l3_switches_display);
+  // A Wii U game's picture is only for the screen, and L3 is one of its buttons.
+  m_filter.SetL3SwitchesDisplay(s_l3_switches_display &&
+                                !Core::System::GetInstance().IsWiiU());
   // With the menu on its Position tab the game runs, but it does not get the controllers.
   const PadEvents events = m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand,
-                                           m_stats_hand, m_scale_hand);
+                                           m_stats_hand, m_scale_hand, m_touch_hand);
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
@@ -948,7 +957,7 @@ void VrUi::HandleEvents(const PadEvents& events)
     QueueSave(State::GetQuickSavePath());
   if (events.quick_load)
     LoadState(State::GetQuickSavePath(), "Quick Save", 0);
-  if (events.fast_forward)
+  if (events.fast_forward && !Core::System::GetInstance().IsWiiU())
     SetFastForward(!m_fast_forward);
   if (events.switch_mode)
     SwitchMode();
@@ -964,6 +973,7 @@ void VrUi::HandleEvents(const PadEvents& events)
   else if (events.reset_screen)
   {
     m_manager->ResetScreenPlacement();
+    m_second_changed = Core::System::GetInstance().IsWiiU();
     SaveScreenPlacement();
     m_manager->RequestFlatScreenReanchor();
     ShowBriefToast("Position Reset");
@@ -1070,6 +1080,25 @@ void VrUi::SaveScreenPlacement()
     Config::SetBaseOrCurrent(Config::GFX_VR_SCREEN_YAW, placement.yaw_deg);
     Config::SetBaseOrCurrent(Config::GFX_VR_SCREEN_PITCH, placement.pitch_deg);
   });
+  if (!std::exchange(m_second_changed, false))
+    return;
+  const SecondPlace second = m_manager->GetSecondPlace();
+  const int size = static_cast<int>(std::lround(second.scale * 100.0f));
+  // Shown until the config has it, and the same after that.
+  SecondPlace rounded = second;
+  rounded.scale = static_cast<float>(size) / 100.0f;
+  m_manager->SetSecondPlace(rounded);
+  QueueConfig([second, size] {
+    using namespace GameSettingScope;
+    if (Config::Get(Config::GFX_VR_SECONDARY_SCREEN_SIZE) != size)
+      SetWhereItIs(Config::GFX_VR_SECONDARY_SCREEN_SIZE, size, Store::VRFile);
+    if (!Config::Get(Config::GFX_VR_DETACH_SCREENS))
+      return;
+    Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_PLACED, second.on_its_own);
+    Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_DISTANCE, second.distance);
+    Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_YAW, second.yaw_deg);
+    Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_PITCH, second.pitch_deg);
+  });
 }
 
 // ---- Moving the screen --------------------------------------------------------------------------
@@ -1101,19 +1130,34 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
       m_grab_hand = -1;
       SaveScreenPlacement();
     }
-    if (m_grab_hand < 0 && pressed && m_stats_hand != hand && frame.has_screen &&
+    if (m_grab_hand < 0 && pressed && m_touch_hand != hand && m_stats_hand != hand && frame.has_screen &&
         c.aim_pose.valid && can_move && !g_ActiveConfig.vr_lock_screen)
     {
-      const PanelQuad screen = m_manager->GetScreenQuad();
       const Ray ray = RayFromPose(ToPose(c.aim_pose));
-      if (screen.visible && IntersectQuad(ray, screen).in_bounds)
+      const Aimed aimed = AimAtScreens(ray);
+      if (aimed.at != Aimed::At::Nothing)
       {
         m_grab_hand = hand;
+        m_grab_second = aimed.at == Aimed::At::Second;
+        // Detached: from the first grab on it no longer follows the main one.
+        if (g_ActiveConfig.vr_detach_screens && !m_manager->GetSecondPlace().on_its_own)
+        {
+          const PanelQuad second = m_manager->GetSecondScreenQuad();
+          if (second.visible)
+          {
+            m_manager->SetSecondPlace(DetachSecondScreen(m_manager->GetScreenAnchor(), second));
+            m_second_changed = true;
+          }
+        }
         m_size_toast.Reset();
         m_nudge = 0;
         m_curve_step = 0;
         m_curve = static_cast<float>(g_ActiveConfig.vr_screen_curve);
-        m_grab.Begin(m_manager->GetScreenAnchor(), m_manager->GetScreenPlacement(), ray);
+        const bool alone = m_grab_second && m_manager->GetSecondPlace().on_its_own;
+        m_grab.Begin(m_manager->GetScreenAnchor(),
+                     alone ? ToScreenPlacement(m_manager->GetSecondPlace()) :
+                             m_manager->GetScreenPlacement(),
+                     ray);
       }
     }
   }
@@ -1122,9 +1166,32 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
     return;
 
   const auto& c = controllers[static_cast<std::size_t>(m_grab_hand)];
-  ScreenPlacement placement = m_manager->GetScreenPlacement();
+  SecondPlace second = m_manager->GetSecondPlace();
+  // The Secondary Screen moves alone when it is on its own. Else the two move, and the stick
+  // sideways is for the size of the one that is held.
+  const bool alone = m_grab_second && second.on_its_own;
+  ScreenPlacement placement =
+      alone ? ToScreenPlacement(second) : m_manager->GetScreenPlacement();
   const float height = placement.height;
-  placement = MoveWithStick(placement, c.thumbstick_x, c.thumbstick_y, dt);
+  const bool sideways = std::abs(c.thumbstick_x) > std::abs(c.thumbstick_y);
+  if (m_grab_second && sideways)
+  {
+    const float scale = FrameXr::Input::ScreenRig::SecondScaleWithStick(
+        second.scale, c.thumbstick_x, dt, SECOND_STICK_THRESHOLD);
+    if (scale != second.scale)
+    {
+      second.scale = scale;
+      m_manager->SetSecondPlace(second);
+      m_second_changed = true;
+      const int percent = static_cast<int>(std::lround(scale * 100.0f));
+      if (m_size_toast.Due(percent, frame.time_ns))
+        ShowToast(fmt::format("Secondary Screen Size: {}%", percent), ToastFit::kShortNs);
+    }
+  }
+  else
+  {
+    placement = MoveWithStick(placement, c.thumbstick_x, c.thumbstick_y, dt);
+  }
   if (placement.height != height)
   {
     const int percent = GrabRules::ScreenSizePercent(placement.height, ScreenPlacement{}.height);
@@ -1157,6 +1224,14 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
     }
     m_nudge = nudge;
   }
+  if (alone)
+  {
+    m_manager->SetSecondPlace(WithScreenPlacement(second, placement));
+    m_second_changed = true;
+    // Only the main one bends.
+    m_curve_step = 0;
+    return;
+  }
   m_manager->SetScreenPlacement(placement);
 
   // Up or down bends it, a step a press.
@@ -1179,6 +1254,79 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
                                        GameSettingScope::Store::VRFile);
       });
     }
+  }
+}
+
+VrUi::Aimed VrUi::AimAtScreens(const Ray& ray) const
+{
+  Aimed aimed;
+  const PanelQuad screens[] = {m_manager->GetScreenQuad(), m_manager->GetSecondScreenQuad()};
+  for (int i = 0; i < 2; ++i)
+  {
+    if (!screens[i].visible)
+      continue;
+    const QuadHit hit = IntersectQuad(ray, screens[i]);
+    if (!hit.in_bounds || (aimed.at != Aimed::At::Nothing && hit.t >= aimed.hit.t))
+      continue;
+    aimed.at = i == 0 ? Aimed::At::Main : Aimed::At::Second;
+    aimed.hit = hit;
+  }
+  return aimed;
+}
+
+// A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
+// anywhere else it is the game's (Azahar VR's rule).
+void VrUi::UpdateTouch(const Frame& frame, const Controllers& controllers)
+{
+  const bool can = Core::System::GetInstance().IsWiiU() && frame.has_screen && !m_menu_open;
+  const auto gamepad = g_ActiveConfig.vr_swap_screens ? Aimed::At::Main : Aimed::At::Second;
+  for (int hand = 0; hand < 2; ++hand)
+  {
+    const auto i = static_cast<std::size_t>(hand);
+    const auto& c = controllers[i];
+    const bool down = c.trigger_button || c.trigger_value > TOUCH_PULL;
+    const bool pressed = down && !m_trigger_down[i];
+    m_trigger_down[i] = down;
+    if (m_touch_hand == hand && (!down || !can))
+      m_touch_hand = -1;
+    if (m_touch_hand >= 0 || !pressed || !can || m_grab_hand == hand || m_stats_hand == hand ||
+        !c.aim_pose.valid || controllers[0].view_button || controllers[1].view_button)
+    {
+      continue;
+    }
+    const Ray ray = RayFromPose(ToPose(c.aim_pose));
+    // The stats are in front of the screens.
+    if (m_stats_shown && IntersectQuad(ray, m_stats_window.GetQuad()).in_bounds)
+      continue;
+    if (AimAtScreens(ray).at == gamepad)
+    {
+      m_touch_hand = hand;
+      m_touching = false;
+    }
+  }
+
+  if (m_touch_hand < 0)
+  {
+    m_touching = false;
+    WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
+    return;
+  }
+  const auto& c = controllers[static_cast<std::size_t>(m_touch_hand)];
+  m_touching = c.trigger_value > (m_touching ? PadFilter::TRIGGER_OFF : PadFilter::TRIGGER_ON) ||
+               (c.trigger_button && c.trigger_value <= 0.0f);
+  if (!m_touching)
+  {
+    WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
+    return;
+  }
+  const PanelQuad screen = gamepad == Aimed::At::Main ? m_manager->GetScreenQuad() :
+                                                       m_manager->GetSecondScreenQuad();
+  const QuadHit hit = IntersectQuad(RayFromPose(ToPose(c.aim_pose)), screen);
+  // Past its edge it goes on, held there. Off its plane it stays where it was.
+  if (screen.visible && c.aim_pose.valid && hit.on_plane)
+  {
+    WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam,
+                       std::array{std::clamp(hit.u, 0.0f, 1.0f), std::clamp(hit.v, 0.0f, 1.0f)});
   }
 }
 
@@ -1287,9 +1435,9 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
     return;
   }
 
-  std::array<PanelQuad, 1> screens;
+  std::array<PanelQuad, 2> screens;
   if (frame.has_screen)
-    screens[0] = m_manager->GetScreenQuad();
+    screens = {m_manager->GetScreenQuad(), m_manager->GetSecondScreenQuad()};
   const Vec3f eye = frame.head.position;
   if (std::exchange(m_stats_to_place, false))
   {
@@ -1598,8 +1746,7 @@ void VrUi::UpdateMenuGrab(const Frame& frame, const Controllers& controllers)
       // A screen behind the menu: held as in a game (UpdateGrab), the menu away until let go.
       if (!frame.has_screen || g_ActiveConfig.vr_lock_screen)
         continue;
-      const PanelQuad screen = m_manager->GetScreenQuad();
-      if (screen.visible && IntersectQuad(ray, screen).in_bounds)
+      if (AimAtScreens(ray).at != Aimed::At::Nothing)
       {
         m_aside = Aside::ByGrip;
         EndDrag();
@@ -1721,13 +1868,18 @@ void VrUi::RefreshMenuState()
     settings.scope = SettingScope::Global;
   settings.immersive = !m_frame.has_screen;
   settings.can_switch_mode = s_can_switch_mode;
-  settings.l3_switches_display = s_l3_switches_display;
+  settings.l3_switches_display =
+      s_l3_switches_display && !Core::System::GetInstance().IsWiiU();
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
+  settings.wiiu = Core::System::GetInstance().IsWiiU();
+  if (settings.wiiu && m_menu.section == MenuSection::Immersive)
+    m_menu.section = MenuSection::General;
   // A mapping window is another place to change them.
-  const u32 mappings = Pad::GetConfig()->GetChanges() + Wiimote::GetConfig()->GetChanges();
+  const u32 mappings = Pad::GetConfig()->GetChanges() + Wiimote::GetConfig()->GetChanges() +
+                       WiiUPads::GetConfig()->GetChanges();
   if (std::exchange(m_mappings_seen, mappings) != mappings)
     RequestBindings();
   if (m_menu.tab == MenuTab::Stats)
@@ -3083,6 +3235,10 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     HandleEvents(events);
     CloseMenu();
     break;
+  case MenuItem::SwapScreens:
+    ChangeSetting(SettingId::SwapScreens,
+                  m_menu.settings.IsOn(SettingId::SwapScreens) ? 0.0f : 1.0f);
+    break;
   case MenuItem::FastForward:
     SetFastForward(!m_fast_forward);
     break;
@@ -3363,7 +3519,8 @@ void VrUi::Activate(const MenuWidget& widget, int option)
 void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
 {
   const PanelQuad menu = GetMenuQuad();
-  const PanelQuad screen = frame.has_screen ? m_manager->GetScreenQuad() : PanelQuad{};
+  const PanelQuad main = frame.has_screen ? m_manager->GetScreenQuad() : PanelQuad{};
+  const PanelQuad second = frame.has_screen ? m_manager->GetSecondScreenQuad() : PanelQuad{};
   const bool wii = Core::System::GetInstance().IsWii();
   for (std::size_t hand = 0; hand < 2; ++hand)
   {
@@ -3402,10 +3559,17 @@ void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
     }
 
     const bool grabbing = m_grab_hand == static_cast<int>(hand);
-    if (!screen.visible || (!g_ActiveConfig.vr_pointer_beams && !grabbing))
+    const bool touching = m_touch_hand == static_cast<int>(hand);
+    // The one that is held or touched, or else the one it is on.
+    const bool on_second =
+        grabbing ? m_grab_second :
+        touching ? !g_ActiveConfig.vr_swap_screens :
+                   frame.has_screen && AimAtScreens(ray).at == Aimed::At::Second;
+    const PanelQuad& screen = on_second ? second : main;
+    if (!screen.visible || (!g_ActiveConfig.vr_pointer_beams && !grabbing && !touching))
       continue;
     const QuadHit hit = IntersectQuad(ray, screen);
-    if (!hit.in_bounds && !grabbing)
+    if (!hit.in_bounds && !grabbing && !touching)
       continue;
     beam.visible = true;
     beam.end = hit.on_plane ? hit.point_world : ray.origin + ray.direction * STUB_LENGTH;

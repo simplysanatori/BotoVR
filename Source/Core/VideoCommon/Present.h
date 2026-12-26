@@ -46,6 +46,8 @@ public:
   // the console's own, which has the picture's shape.
   void ShowLibraryPicture(RcTcacheEntry picture, std::shared_ptr<AbstractTexture> hud, int width,
                           int height);
+  // Video thread. In the window only: the headset has it on a panel (OpenXRManager). Null: none.
+  void SetSecondPicture(std::shared_ptr<AbstractTexture> picture);
 
   void SetNextSwapEstimatedTime(u64 ticks, TimePoint host_time);
 
@@ -136,6 +138,7 @@ private:
   float GetSourceAspectRatio() const;
 
   void DrawN64Hud();
+  bool ShowsSecondPicture() const;
 
   void OnBackBufferSizeChanged();
 
@@ -216,6 +219,9 @@ private:
   // The picture is from ShowLibraryPicture.
   bool m_shows_library_picture = false;
   std::shared_ptr<AbstractTexture> m_n64_hud;
+  // A Wii U game's Secondary Screen, beside the main picture in the window.
+  std::shared_ptr<AbstractTexture> m_second_picture;
+  MathUtil::Rectangle<int> m_second_rectangle = {};
 
   u64 m_frame_count = 0;
   u64 m_present_count = 0;

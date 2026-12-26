@@ -25,6 +25,7 @@
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
 #include "VideoCommon/Widescreen.h"
+#include "VideoCommon/WiiUPicture.h"
 
 #ifdef ENABLE_VR
 #include <chrono>
@@ -941,6 +942,18 @@ void Presenter::UpdateDrawRectangle()
   m_target_rectangle.top = static_cast<int>(std::round(win_height / 2.0 - int_draw_height / 2.0));
   m_target_rectangle.right = m_target_rectangle.left + int_draw_width;
   m_target_rectangle.bottom = m_target_rectangle.top + int_draw_height;
+
+  m_second_rectangle = {};
+  if (ShowsSecondPicture())
+  {
+    const WiiUVideo::WindowPlaces places = WiiUVideo::PlaceInWindow(
+        m_backbuffer_width, m_backbuffer_height, draw_aspect_ratio,
+        static_cast<float>(m_second_picture->GetWidth()) / m_second_picture->GetHeight(),
+        g_ActiveConfig.vr_screen_layout, g_ActiveConfig.vr_screen_gap,
+        g_ActiveConfig.vr_secondary_screen_size / 100.0f);
+    m_target_rectangle = places.main;
+    m_second_rectangle = places.second;
+  }
 }
 
 std::tuple<float, float> Presenter::ScaleToDisplayAspectRatio(const int width, const int height,
@@ -1396,6 +1409,18 @@ void Presenter::RenderXFBToScreen(const MathUtil::Rectangle<int>& target_rc,
   }
 }
 
+void Presenter::SetSecondPicture(std::shared_ptr<AbstractTexture> picture)
+{
+  m_second_picture = std::move(picture);
+}
+
+bool Presenter::ShowsSecondPicture() const
+{
+  // Side by Side has the picture's halves for the eyes.
+  return m_second_picture && g_ActiveConfig.stereo_mode == StereoMode::Off &&
+         !g_ActiveConfig.VRSessionActive();
+}
+
 void Presenter::DrawN64Hud()
 {
   // In the headset it is a layer of its own (OpenXRManager::SetHudPanel): this is the window's.
@@ -1535,6 +1560,12 @@ void Presenter::Present(PresentInfo* present_info)
     AdjustRectanglesToFitBounds(&render_target_rc, &render_source_rc, m_backbuffer_width,
                                 m_backbuffer_height);
     RenderXFBToScreen(render_target_rc, m_xfb_entry->texture.get(), render_source_rc);
+    if (ShowsSecondPicture())
+    {
+      m_post_processor->BlitFromTexture(m_second_rectangle, m_second_picture->GetRect(),
+                                        m_second_picture.get(), 0);
+    }
+    WiiUVideo::SetWindowPlaces(m_target_rectangle, m_second_rectangle);
   }
 #ifdef ENABLE_VR
   else if (openxr_direct_to_hmd && vr_frame_started && m_xfb_entry && !IsOpenXRFlat() &&
@@ -1659,12 +1690,14 @@ void Presenter::SetKey(u32 key, bool is_down, const char* chars)
 
 void Presenter::SetMousePos(float x, float y)
 {
+  WiiUVideo::OnMouseMove(x, y);
   if (m_onscreen_ui)
     m_onscreen_ui->SetMousePos(x, y);
 }
 
 void Presenter::SetMousePress(u32 button_mask)
 {
+  WiiUVideo::OnMouseButtons(button_mask);
   if (m_onscreen_ui)
     m_onscreen_ui->SetMousePress(button_mask);
 }

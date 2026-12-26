@@ -224,6 +224,20 @@ extern const Info<float> GFX_VR_SCREEN_PITCH;
 extern const Info<bool> GFX_VR_LOCK_SCREEN;
 // Degrees the screen is bent round you: 0 (flat), 15, 30, 45, 60, 75 or 90.
 extern const Info<int> GFX_VR_SCREEN_CURVE;
+// The Secondary Screen, a Wii U game's GamePad (VR::UI::PlaceSecondScreen). 0 Stacked, 1 Side by Side.
+extern const Info<int> GFX_VR_SCREEN_LAYOUT;
+// 0 (joined) to 20; 4 is the layout's own place.
+extern const Info<int> GFX_VR_SCREEN_GAP;
+// Percent, 25 to 1000.
+extern const Info<int> GFX_VR_SECONDARY_SCREEN_SIZE;
+extern const Info<bool> GFX_VR_DETACH_SCREENS;
+extern const Info<bool> GFX_VR_SWAP_SCREENS;
+extern const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN;
+// Its own place with Detach Screens, once a screen was moved.
+extern const Info<bool> GFX_VR_SECONDARY_SCREEN_PLACED;
+extern const Info<float> GFX_VR_SECONDARY_SCREEN_DISTANCE;
+extern const Info<float> GFX_VR_SECONDARY_SCREEN_YAW;
+extern const Info<float> GFX_VR_SECONDARY_SCREEN_PITCH;
 // Stereoscopic 3D, percent of natural 3D: at 100 the farthest things are as far apart on the screen
 // as the eyes, and depth is true to the screen's distance.
 extern const Info<float> GFX_VR_SCREEN_DEPTH;
@@ -431,6 +445,9 @@ static constexpr float GFX_VR_SCREEN_DISTANCE_STEP = 0.1f;
 static constexpr float GFX_VR_SCREEN_SIZE_MIN = 0.5f;
 static constexpr float GFX_VR_SCREEN_SIZE_MAX = 5.0f;
 static constexpr float GFX_VR_SCREEN_SIZE_STEP = 0.1f;
+static constexpr int GFX_VR_SCREEN_GAP_MAX = 20;
+static constexpr int GFX_VR_SECONDARY_SCREEN_SIZE_MIN = 25;
+static constexpr int GFX_VR_SECONDARY_SCREEN_SIZE_MAX = 1000;
 static constexpr float GFX_VR_HEAD_LOCKED_CURVATURE_MIN = 0.0f;
 static constexpr float GFX_VR_HEAD_LOCKED_CURVATURE_MAX = 5.0f;
 static constexpr float GFX_VR_HEAD_LOCKED_CURVATURE_STEP = 0.01f;

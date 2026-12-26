@@ -88,6 +88,11 @@ std::string FormatDegrees(float value)
   return fmt::format("{:.1f}\u00b0", value);
 }
 
+std::string FormatWholeDegrees(float value)
+{
+  return fmt::format("{:.0f}\u00b0", value);
+}
+
 std::string FormatWorldScale(float value)
 {
   return fmt::format("{:.4g}", value);
@@ -247,6 +252,28 @@ std::vector<SettingRow> MakeScreenRows()
       With(MakeRow(LockScreen, SECTION, RowKind::Switch, "Lock Screen",
                    "Keeps the grips from moving the screen."),
            SettingStore::Global, RowDisplay::Screen),
+      // Azahar VR's, for its second screen.
+      With(MakeChoice(ScreenLayout, SECTION, RowKind::Segmented, "Screen Layout",
+                      "Where the Secondary Screen sits.", {{"Stacked", 0}, {"Side by Side", 1}}),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(ScreenGap, SECTION, "Screen Gap", "How far apart the two screens are.",
+                      {0.0f, ToNumber(Config::GFX_VR_SCREEN_GAP_MAX), 1.0f}, FormatWholeDegrees),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(SecondaryScreenSize, SECTION, "Secondary Screen Size",
+                      "How large the Secondary Screen is.",
+                      {ToNumber(Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN),
+                       ToNumber(Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX), 5.0f},
+                      FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(DetachScreens, SECTION, RowKind::Switch, "Detach Screens",
+                   "The Secondary Screen moves on its own."),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(SwapScreens, SECTION, RowKind::Switch, "Swap Screens",
+                   "The two screens trade pictures."),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeRow(HideSecondaryScreen, SECTION, RowKind::Switch, "Hide Secondary Screen",
+                   "Shows only the Primary Screen."),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(VirtualScreen, SECTION, RowKind::Switch, "2D Parts on a Screen",
                    "Puts menus, videos and the HUD on a screen in front of you."),
            SettingStore::VRFile, RowDisplay::Immersive),
@@ -997,6 +1024,12 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::ScreenCurve, Config::GFX_VR_SCREEN_CURVE),
       BindAspectRatio(),
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
+      Bind(SettingId::ScreenLayout, Config::GFX_VR_SCREEN_LAYOUT),
+      Bind(SettingId::ScreenGap, Config::GFX_VR_SCREEN_GAP),
+      Bind(SettingId::SecondaryScreenSize, Config::GFX_VR_SECONDARY_SCREEN_SIZE),
+      Bind(SettingId::DetachScreens, Config::GFX_VR_DETACH_SCREENS),
+      Bind(SettingId::SwapScreens, Config::GFX_VR_SWAP_SCREENS),
+      Bind(SettingId::HideSecondaryScreen, Config::GFX_VR_HIDE_SECONDARY_SCREEN),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
       BindBackground(),
@@ -1209,12 +1242,46 @@ static bool DoesNothingInN64(SettingId id, bool immersive)
   }
 }
 
+// A Wii U game's picture comes finished from Cemu, once, for the screen, and there are no save states
+// and no other speeds.
+static bool DoesNothingInWiiU(const SettingRow& row)
+{
+  switch (row.id)
+  {
+  case SettingId::InternalResolution:
+  case SettingId::DynamicResolution:
+  case SettingId::ScreenDepth:
+  case SettingId::Convergence:
+  case SettingId::FoveatedRendering:
+  case SettingId::VulkanRecordingWorker:
+  case SettingId::FastForwardSpeed:
+  case SettingId::FastForwardAudio:
+  case SettingId::Autosave:
+  case SettingId::AutosaveEvery:
+  case SettingId::AutosaveKeep:
+  case SettingId::L3SwitchesDisplay:
+    return true;
+  default:
+    return DoesNothingInN64(row.id, false) || row.section == MenuSection::Immersive;
+  }
+}
+
 bool IsRowShown(const SettingRow& row, const SettingState& state)
 {
+  if (state.wiiu && DoesNothingInWiiU(row))
+    return false;
   if (state.n64 && DoesNothingInN64(row.id, state.immersive))
     return false;
   switch (row.id)
   {
+  // Only a Wii U game has two screens.
+  case SettingId::ScreenLayout:
+  case SettingId::ScreenGap:
+  case SettingId::SecondaryScreenSize:
+  case SettingId::DetachScreens:
+  case SettingId::SwapScreens:
+  case SettingId::HideSecondaryScreen:
+    return state.wiiu;
   // The rings, while Foveated Rendering is on and follows the eyes (as Azahar VR's, under it).
   case SettingId::FoveationInnerRing:
   case SettingId::FoveationMiddleRing:
