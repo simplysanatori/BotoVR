@@ -345,6 +345,10 @@ void Presenter::ShowLibraryPicture(RcTcacheEntry picture, std::shared_ptr<Abstra
       static_cast<u64>(std::chrono::duration<double>(now.time_since_epoch()).count() *
                        Core::System::GetInstance().GetSystemTimers().GetTicksPerSecond());
 
+  // Their frames have no end that a command stream says (after_frame_event), and a screenshot is
+  // written at one.
+  g_frame_dumper->FlushFrameDump();
+
   const bool is_new = picture != nullptr;
   m_shows_library_picture = true;
   if (is_new)
