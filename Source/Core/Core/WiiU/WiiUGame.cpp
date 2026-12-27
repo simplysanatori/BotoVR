@@ -29,6 +29,8 @@
 
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 
+#include "VideoCommon/PerformanceMetrics.h"
+
 namespace WiiU
 {
 namespace
@@ -37,6 +39,7 @@ using Clock = std::chrono::steady_clock;
 
 // How often the controllers are read: a game asks once a frame, and gets what is no older than this.
 constexpr auto INPUT_INTERVAL = std::chrono::milliseconds(2);
+constexpr u32 SOUND_RATE = 48000;
 // The clock doesn't jump when the computer slept.
 constexpr double LONGEST_STEP = 0.1;
 
@@ -178,6 +181,8 @@ void Game::Run()
         std::min(std::chrono::duration<double>(now - last).count(), LONGEST_STEP);
     last = now;
     core_timing.AdvanceWithoutEvents(static_cast<s64>(seconds * ticks_per_second));
+    m_system.GetPerfMetrics().CountPerformanceMarker(
+        m_sound_frames.load(std::memory_order_relaxed), SOUND_RATE);
   }
   m_library.pause(m_game, 1);
 }
@@ -247,7 +252,10 @@ void Game::OnLog(void*, int level, const char* text)
 
 void Game::OnAudio(void* user, int screen, const int16_t* stereo, size_t frames)
 {
-  static_cast<Game*>(user)->m_devices.audio(screen, stereo, frames);
+  Game* const game = static_cast<Game*>(user);
+  if (screen == BOTO_WIIU_TV)
+    game->m_sound_frames.fetch_add(static_cast<s64>(frames), std::memory_order_relaxed);
+  game->m_devices.audio(screen, stereo, frames);
 }
 
 int Game::OnReadPad(void* user, int player, BotoWiiUPad* pad)

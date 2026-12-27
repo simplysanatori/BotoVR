@@ -300,7 +300,7 @@ TEST(VRStats, WhatIsNotKnownHasNoRow)
   const auto groups = GetStatsGroups(stats);
   for (const char* const label :
        {"Frame Time", "Peak Frame Time", "Slow Frames", "CPU", "GPU", "GPU Clock", "GPU Time",
-        "Late Frames", "Resolution", "Picture", "Last Change", "CPU Temp", "GPU Temp", "Limit"})
+        "Late Frames", "Resolution", "Picture", "Dynamic Resolution", "Last Change", "CPU Temp", "GPU Temp", "Limit"})
   {
     EXPECT_EQ(Find(groups, label), "(none)") << label;
   }

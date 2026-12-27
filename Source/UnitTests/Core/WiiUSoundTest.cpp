@@ -37,20 +37,28 @@ int Both(size_t i)
 {
   return Music(i) + Voice(i);
 }
+// Never the same again, as music is.
+int Song(size_t i)
+{
+  const double t = static_cast<double>(i) / 48000.0;
+  return static_cast<int>(std::lround(4000.0 * std::sin(700.0 * t + 90.0 * std::sin(3.1 * t)) +
+                                      3000.0 * std::sin(1900.0 * t + 300.0 * std::sin(0.7 * t))));
+}
 int Silence(size_t)
 {
   return 0;
 }
 
 // Both channels alike.
-std::vector<s16> Mix(const Sound& tv, const Sound& gamepad)
+std::vector<s16> Mix(const Sound& tv, const Sound& gamepad, size_t blocks = BLOCKS,
+                     int* lag = nullptr)
 {
   std::vector<s16> out;
   WiiU::SoundMix mix([&out](const s16* samples, size_t frames) {
     out.insert(out.end(), samples, samples + frames * 2);
   });
   std::vector<s16> block(BLOCK * 2);
-  for (size_t n = 0; n < BLOCKS; ++n)
+  for (size_t n = 0; n < blocks; ++n)
   {
     for (const bool is_tv : {true, false})
     {
@@ -62,6 +70,8 @@ std::vector<s16> Mix(const Sound& tv, const Sound& gamepad)
         mix.PushGamePad(block.data(), BLOCK);
     }
   }
+  if (lag)
+    *lag = mix.GetLag();
   return out;
 }
 
@@ -91,6 +101,29 @@ TEST(WiiUSound, WhatOnlyOneHasIsThere)
   EXPECT_EQ(Difference(Mix(Music, Voice), Both), 0);
   // The TV's sound and one of its own.
   EXPECT_LE(Difference(Mix(Music, Both), Both), 300);
+}
+
+// Without an echo, and with what only the GamePad has.
+TEST(WiiUSound, TheTwoAreLinedUp)
+{
+  for (const int late : {-3168, -48, 288, 4000})
+  {
+    const auto shifted = [late](size_t i) {
+      return Song(static_cast<size_t>(static_cast<int>(i) + 10000 - late));
+    };
+    const auto tv = [](size_t i) { return Song(i + 10000); };
+    int lag = 0;
+    const std::vector<s16> out = Mix(tv, shifted, 4 * BLOCKS, &lag);
+    EXPECT_EQ(lag, late);
+    int most = 0;
+    for (size_t i = out.size() - 48000; i < out.size(); ++i)
+      most = std::max(most, std::abs(out[i] - tv(i / 2)));
+    EXPECT_LE(most, 1) << late;
+  }
+  // Nothing alike: nothing moves.
+  int lag = 1;
+  Mix(Song, Voice, 4 * BLOCKS, &lag);
+  EXPECT_EQ(lag, 0);
 }
 
 TEST(WiiUSound, TheTVDoesNotWaitForTheGamePad)

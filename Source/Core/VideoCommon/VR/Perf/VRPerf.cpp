@@ -64,7 +64,10 @@ void ReadEmulation(Second* s)
   s->fps = metrics.GetFPS();
   s->vps = metrics.GetVPS();
   s->speed = metrics.GetSpeed();
-  s->efb_scale = g_framebuffer_manager ? static_cast<int>(g_framebuffer_manager->GetEFBScale()) : 0;
+  // Cemu has the resolution of a Wii U game.
+  s->efb_scale = g_framebuffer_manager && !Core::System::GetInstance().IsWiiU() ?
+                     static_cast<int>(g_framebuffer_manager->GetEFBScale()) :
+                     0;
 }
 
 void WriteLine(const Second& s)

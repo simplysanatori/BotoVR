@@ -144,7 +144,8 @@ std::vector<StatsGroup> GetStatsGroups(const Perf::Stats& stats)
         {"Picture", fmt::format("{} x {}", second.efb_scale * static_cast<int>(EFB_WIDTH),
                                 second.efb_scale * static_cast<int>(EFB_HEIGHT))});
   }
-  resolution.rows.push_back({"Dynamic Resolution", FormatDynamicResolution(stats.resolution)});
+  if (second.efb_scale > 0)
+    resolution.rows.push_back({"Dynamic Resolution", FormatDynamicResolution(stats.resolution)});
   if (const auto& change = stats.resolution.change)
   {
     resolution.rows.push_back(

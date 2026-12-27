@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -100,6 +101,8 @@ private:
   std::array<bool, WiiUPads::COUNT> m_rumbles{};  // as the motors are
 
   int m_speed = 100;  // percent, as the library has it
+  // Of the TV: the console makes 48000 a second, so they tell how fast it runs.
+  std::atomic<s64> m_sound_frames = 0;
 
   bool m_stopped = false;
   std::string m_error;
