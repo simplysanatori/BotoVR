@@ -237,7 +237,8 @@ void Game::ApplySpeed()
   // Dolphin's 0 is as fast as it goes.
   constexpr int FASTEST = 1000;
   const float speed = Config::Get(Config::MAIN_EMULATION_SPEED);
-  const int percent = speed <= 0.0f ? FASTEST : static_cast<int>(std::lround(speed * 100.0f));
+  const bool unlimited = speed <= 0.0f || Core::GetIsThrottlerTempDisabled();
+  const int percent = unlimited ? FASTEST : static_cast<int>(std::lround(speed * 100.0f));
   if (std::exchange(m_speed, percent) != percent)
     m_library.speed(m_game, percent);
 }
