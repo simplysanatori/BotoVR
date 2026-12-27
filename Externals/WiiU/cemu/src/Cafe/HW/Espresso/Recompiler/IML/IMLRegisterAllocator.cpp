@@ -463,27 +463,27 @@ bool _livenessRangeStartCompare(raLivenessRange* lhs, raLivenessRange* rhs)
 
 void _sortSegmentAllSubrangesLinkedList(IMLSegment* imlSegment)
 {
-	raLivenessRange* subrangeList[4096 + 1];
-	sint32 count = 0;
+	// Boto VR: no fixed size. Fatal Frame has a segment with more than 4096
+	std::vector<raLivenessRange*> subrangeList;
 	// disassemble linked list
 	raLivenessRange* subrangeItr = imlSegment->raInfo.linkedList_allSubranges;
 	while (subrangeItr)
 	{
-		cemu_assert(count < 4096);
-		subrangeList[count] = subrangeItr;
-		count++;
+		cemu_assert(subrangeList.size() < 0x100000); // a list that goes round
+		subrangeList.push_back(subrangeItr);
 		// next
 		subrangeItr = subrangeItr->link_allSegmentRanges.next;
 	}
+	const sint32 count = (sint32)subrangeList.size();
 	if (count == 0)
 	{
 		imlSegment->raInfo.linkedList_allSubranges = nullptr;
 		return;
 	}
 	// sort
-	std::sort(subrangeList, subrangeList + count, _livenessRangeStartCompare);
+	std::sort(subrangeList.begin(), subrangeList.end(), _livenessRangeStartCompare);
 	// reassemble linked list
-	subrangeList[count] = nullptr;
+	subrangeList.push_back(nullptr);
 	imlSegment->raInfo.linkedList_allSubranges = subrangeList[0];
 	subrangeList[0]->link_allSegmentRanges.prev = nullptr;
 	subrangeList[0]->link_allSegmentRanges.next = subrangeList[1];

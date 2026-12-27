@@ -5,6 +5,7 @@
 #endif
 #include "util/highresolutiontimer/HighResolutionTimer.h"
 #include "config/CemuConfig.h"
+#include "config/ActiveSettings.h"
 #include "Cafe/CafeSystem.h"
 
 sint32 s_customVsyncFrequency = -1;
@@ -29,7 +30,8 @@ HRTick LatteTime_CalculateTimeBetweenVSync()
 		tick /= 1002ull;
 		tick /= 60ull;
 	}
-	return tick;
+	// Boto VR: Fast Forward
+	return tick * 100 / ActiveSettings::GetSpeedPercent();
 }
 
 void LatteTiming_setCustomVsyncFrequency(sint32 frequency)

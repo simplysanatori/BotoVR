@@ -8,6 +8,7 @@
 
 #include <pthread.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -462,6 +463,7 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
   {
     if (s_game)
       throw std::runtime_error("A game is running already.");
+    ActiveSettings::SetSpeedPercent(100);
     game->host = *host;
     s_log.m_target = game.get();
     cemuLog_setCallbacks(&s_log);
@@ -503,6 +505,11 @@ void boto_wiiu_pause(BotoWiiU*, int paused)
     CafeSystem::PauseTitle();
   else
     CafeSystem::ResumeTitle();
+}
+
+void boto_wiiu_speed(BotoWiiU*, int percent)
+{
+  ActiveSettings::SetSpeedPercent(static_cast<uint32>(std::clamp(percent, 10, 1000)));
 }
 
 int boto_wiiu_running(const BotoWiiU* wiiu)

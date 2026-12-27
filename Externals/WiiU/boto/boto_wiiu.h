@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BOTO_WIIU_API 2
+#define BOTO_WIIU_API 3
 
 /* The two screens. */
 enum
@@ -133,6 +133,9 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
                          const BotoWiiUVideo* video, const BotoWiiUFolders* folders, const char* path,
                          char* error, size_t error_size);
 void boto_wiiu_pause(BotoWiiU* wiiu, int paused);
+/* Fast forward: how fast the console runs, in percent, 10 to 1000. Each game starts at 100. The sound
+ * comes that much faster. Any thread. */
+void boto_wiiu_speed(BotoWiiU* wiiu, int percent);
 /* 0: the game has ended by itself. */
 int boto_wiiu_running(const BotoWiiU* wiiu);
 /* Why it ended, or null. Stays valid until boto_wiiu_close. */

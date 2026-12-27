@@ -2,6 +2,7 @@
 #include "Cafe/OS/libs/snd_core/ax_internal.h"
 #include "audio/IAudioAPI.h"
 #include "config/CemuConfig.h"
+#include "config/ActiveSettings.h"
 #include "Common/CafeStaticVar.h"
 
 namespace snd_core
@@ -491,7 +492,9 @@ namespace snd_core
 				additional_blocks_required = (g_tvAudio && g_tvAudio->NeedAdditionalBlocks()) || (g_padAudio && g_padAudio->NeedAdditionalBlocks());
 		}
 
-		const auto wait_duration = additional_blocks_required ? kWaitDurationFast : kWaitDuration;
+		// Boto VR: Fast Forward
+		const uint32 speed = ActiveSettings::GetSpeedPercent();
+		const std::chrono::nanoseconds wait_duration = (additional_blocks_required ? kWaitDurationFast : kWaitDuration) * 100 / speed;
 
 		// s_ax_interval_timer increases by the wait period
 		// it can lag behind by multiple periods (up to kTimeout) if there is minor stutter in the CPU thread
@@ -508,7 +511,7 @@ namespace snd_core
 			return;
 
 		// handle minimum wait time (1.7MS)
-		if ((now - s_last_check) < kWaitDurationMinimum)
+		if ((now - s_last_check) < kWaitDurationMinimum * 100 / speed)
 			return;
 		s_last_check = now;
 

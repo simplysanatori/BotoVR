@@ -1,5 +1,6 @@
 #pragma once
 #include "config/CemuConfig.h"
+#include <atomic>
 #include "config/NetworkSettings.h"
 
 // global active settings for fast access (reflects settings from command line and game profile)
@@ -106,6 +107,10 @@ public:
 
 	static void SetTimerShiftFactor(uint8 shiftFactor);
 
+	// Boto VR: Fast Forward. 100 is the console's own speed; never 0
+	[[nodiscard]] static uint32 GetSpeedPercent() { return s_speed_percent.load(std::memory_order_relaxed); }
+	static void SetSpeedPercent(uint32 percent) { s_speed_percent = percent; }
+
 	// gpu
 	[[nodiscard]] static PrecompiledShaderOption GetPrecompiledShadersOption();
 	[[nodiscard]] static bool RenderUpsideDownEnabled();
@@ -151,6 +156,7 @@ private:
 	inline static bool s_dump_libcurl_requests = false;
 
 	// timer speed
+	inline static std::atomic<uint32> s_speed_percent{100};
 	inline static uint8 s_timer_shift = 3; // right shift factor, 0 -> 8x, 3 -> 1x, 4 -> 0.5x
 
 	// debug

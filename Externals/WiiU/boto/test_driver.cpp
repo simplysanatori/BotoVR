@@ -12,7 +12,10 @@
  *   --touch S:X:Y       from S seconds on, for a quarter of one, the GamePad is touched there (0 to 1)
  *   --turn S:DEG        the GamePad is held upright, facing the TV; from S seconds on it turns DEG degrees to
  *                       the right in a second
+ *   --speed S:PERCENT   from S seconds on it runs that fast
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
+ *   --sound PATH        what is heard, as raw 16 bit stereo: PATHN_tv.raw and PATHN_gamepad.raw
+ *   --pro               a Pro Controller too, which holds what the GamePad holds
  *   --log               all of Cemu's log
  *   boto-wiiu-test --info GAME ...   says what they are; ICONS=DIR in the environment: with their icons
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
@@ -62,11 +65,15 @@ std::vector<Picture> s_pictures;
 double s_film_from = -1.0, s_film_until = 0.0;
 std::string s_film;
 bool s_log = false;
+bool s_pro = false;
+std::vector<std::pair<double, int>> s_speeds;  // seconds, percent
+std::string s_sound;
 
 struct Run
 {
   Clock::time_point start = Clock::now();
   std::atomic<uint64_t> frames[2]{}, loud[2]{}, reads{}, rumbles{}, errors{};
+  std::ofstream sound[2];
   double Seconds() const { return std::chrono::duration<double>(Clock::now() - start).count(); }
 };
 
@@ -109,12 +116,14 @@ void Audio(void* user, int screen, const int16_t* stereo, size_t frames)
 {
   Run& run = *static_cast<Run*>(user);
   run.frames[screen] += frames;
+  if (run.sound[screen].is_open())
+    run.sound[screen].write(reinterpret_cast<const char*>(stereo), std::streamsize(frames * 4));
   if (std::any_of(stereo, stereo + frames * 2, [](int16_t s) { return std::abs(s) > 64; }))
     run.loud[screen] += frames;
 }
 int ReadPad(void* user, int player, BotoWiiUPad* pad)
 {
-  if (player != 0)
+  if (player > (s_pro ? 1 : 0))
     return 0;
   Run& run = *static_cast<Run*>(user);
   ++run.reads;
@@ -125,6 +134,8 @@ int ReadPad(void* user, int player, BotoWiiUPad* pad)
       continue;
     if (event.touch)
     {
+      if (player != 0)
+        continue;
       pad->touching = 1;
       pad->touch_x = event.x;
       pad->touch_y = event.y;
@@ -157,6 +168,8 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
           double pause_at, int number)
 {
   Run run;
+  for (int i = 0; i < 2 && !s_sound.empty(); ++i)
+    run.sound[i].open(s_sound + std::to_string(number) + (i ? "_gamepad.raw" : "_tv.raw"), std::ios::binary);
   const double cpu = CpuTime();
   const BotoWiiUHost host{&run, Log, Audio, ReadPad, Rumble};
   vulkan.Start();
@@ -170,6 +183,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   }
   const double opened = run.Seconds();
   double first = 0.0;
+  size_t speed = 0;
   bool paused = false, pause_worked = true;
   int at_pause = 0, before = 0, filmed = 0;
   double last_second = 0.0;
@@ -204,6 +218,8 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
       vulkan.Film({});
       filmed = 2;
     }
+    for (; speed < s_speeds.size() && now >= s_speeds[speed].first; ++speed)
+      boto_wiiu_speed(wiiu, s_speeds[speed].second);
     if (pause_at > 0.0 && !paused && now >= pause_at)
     {
       paused = true;
@@ -225,12 +241,12 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   const double closed = run.Seconds() - ran;
 
   std::printf("%d %s: %.0f s, opened in %.1f, first picture at %.1f, closed in %.2f; pictures TV %d, "
-              "GamePad %d; sound TV %.1f s (%.1f loud), GamePad %.1f s (%.1f loud); pad read %llu; "
+              "GamePad %d; sound TV %.1f s (%.1f loud), GamePad %.1f s (%.1f loud); pad read %llu, rumble %llu; "
               "cores %.1f; threads %ld, memory %ld MB%s%s%s%s\n",
               number, std::filesystem::path(path).filename().c_str(), ran, opened, first, closed,
               vulkan.Pictures(BOTO_WIIU_TV), vulkan.Pictures(BOTO_WIIU_GAMEPAD), run.frames[0] / 48000.0,
               run.loud[0] / 48000.0, run.frames[1] / 48000.0, run.loud[1] / 48000.0,
-              (unsigned long long)run.reads, cores, Status("Threads:"), Status("VmRSS:") / 1024,
+              (unsigned long long)run.reads, (unsigned long long)run.rumbles, cores, Status("Threads:"), Status("VmRSS:") / 1024,
               running ? "" : ", ENDED BY ITSELF", reason.empty() ? "" : ": ", reason.c_str(),
               pause_worked ? "" : ", PAUSE DID NOT STOP IT");
   std::printf("  TV pictures each second:");
@@ -288,6 +304,18 @@ int main(int argc, char** argv)
       folders.cache = next();
     else if (option == "--log")
       s_log = true;
+    else if (option == "--sound")
+      s_sound = next();
+    else if (option == "--pro")
+      s_pro = true;
+    else if (option == "--speed")
+    {
+      std::pair<double, int> speed;
+      const char* const value = next();
+      if (std::sscanf(value, "%lf:%d", &speed.first, &speed.second) != 2)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
+      s_speeds.push_back(speed);
+    }
     else if (option == "--pause")
       pause_at = std::atof(next());
     else if (option == "--keep")

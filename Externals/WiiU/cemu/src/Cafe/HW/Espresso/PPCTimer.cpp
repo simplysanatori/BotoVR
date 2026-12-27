@@ -159,6 +159,11 @@ uint64 PPCTimer_getFromRDTSC()
 	elapsedTick <<= 3ull; // *8
 	uint8 timerShiftFactor = ActiveSettings::GetTimerShiftFactor();
 	elapsedTick >>= timerShiftFactor;
+	// Boto VR: Fast Forward, in percent; what is left over counts the next time
+	static uint64 s_speedRemainder = 0;
+	const uint64 speedTicks = elapsedTick * ActiveSettings::GetSpeedPercent() + s_speedRemainder;
+	elapsedTick = speedTicks / 100;
+	s_speedRemainder = speedTicks % 100;
 
 	_tickSummary += elapsedTick;
 
