@@ -32,15 +32,69 @@ constexpr double ALIKE_LAG = 0.5;
 constexpr double BETTER_LAG = 0.1;
 // For the gain right after a change, and for the last frames of a lag.
 constexpr size_t RECENT = 12000;
+// For the exact lag.
+constexpr size_t EXACT = 36000;
+constexpr double MORE_EXACT = 0.02;
 
 constexpr size_t PAST = std::max<size_t>(SEARCH_SAMPLES * SEARCH_STEP,
-                                         RECENT + 2 * (LONGEST_LAG + SEARCH_STEP));
+                                         EXACT + 2 * (LONGEST_LAG + SEARCH_STEP));
 
-float GetCopy(double tv, double gamepad, double both)
+// How much of each of the first `count` sounds is in the last one, so that the least of it is left. No
+// less than nothing. All 0 when that explains little of it.
+template <size_t N>
+std::array<float, N - 1> GetCopies(const std::array<std::array<double, N>, N>& products, size_t count)
 {
-  if (both <= 0.0 || both * both <= ALIKE * tv * gamepad)
-    return 0.0f;
-  return std::min(static_cast<float>(both / tv), LOUDEST_COPY);
+  const size_t whole = N - 1;
+  std::array<bool, N> used{};
+  std::fill_n(used.begin(), count, true);
+  std::array<double, N> copies{};
+  for (;;)
+  {
+    // Gauss-Jordan. A silent sound's row is left out.
+    auto m = products;
+    copies = {};
+    std::array<bool, N> solved{};
+    for (size_t i = 0; i < count; ++i)
+    {
+      if (!used[i] || m[i][i] <= products[i][i] * 1e-3 + 1.0)
+        continue;
+      solved[i] = true;
+      const double pivot = m[i][i];
+      for (size_t c = 0; c < N; ++c)
+        m[i][c] /= pivot;
+      for (size_t r = 0; r < count; ++r)
+      {
+        if (r == i || !used[r])
+          continue;
+        const double factor = m[r][i];
+        for (size_t c = 0; c < N; ++c)
+          m[r][c] -= factor * m[i][c];
+      }
+    }
+    size_t least = count;
+    for (size_t i = 0; i < count; ++i)
+    {
+      if (!solved[i])
+        continue;
+      copies[i] = m[i][whole];
+      if (copies[i] < 0.0 && (least == count || copies[i] < copies[least]))
+        least = i;
+    }
+    if (least == count)
+      break;
+    used[least] = false;
+  }
+
+  double explained = 0.0;
+  for (size_t i = 0; i < count; ++i)
+    explained += copies[i] * products[i][whole];
+  std::array<float, N - 1> result{};
+  if (explained > ALIKE * products[whole][whole])
+  {
+    for (size_t i = 0; i < count; ++i)
+      result[i] = std::min(static_cast<float>(copies[i]), LOUDEST_COPY);
+  }
+  return result;
 }
 }  // namespace
 
@@ -82,7 +136,7 @@ void SoundMix::Mix()
   m_tv.clear();
   m_gamepad.clear();
   m_output(m_mixed.data(), frames);
-  SearchLag(frames);
+  SearchLags(frames);
 }
 
 void SoundMix::Remember(const std::vector<s16>& tv, const std::vector<s16>& gamepad)
@@ -102,60 +156,114 @@ void SoundMix::Remember(const std::vector<s16>& tv, const std::vector<s16>& game
   }
 }
 
-void SoundMix::MixBlock(size_t frames)
+void SoundMix::Multiply(size_t frames, double keep)
 {
-  m_mixed.resize(frames * 2);
-  const auto start = static_cast<std::ptrdiff_t>(m_past_tv.size() - frames * 2);
-  // The one that is early waits for the other. The TV's own sound never does.
-  const auto get_tv = [&](int lag, size_t i) {
-    return static_cast<float>(
-        m_past_tv[static_cast<size_t>(start - 2 * std::max(lag, 0)) + i]);
-  };
-  const auto get_gamepad = [&](int lag, size_t i) {
-    return static_cast<float>(
-        m_past_gamepad[static_cast<size_t>(start - 2 * std::max(-lag, 0)) + i]);
+  // The first sample of each, two apart from the next.
+  std::array<const s16*, MOST_COPIES> tv_sounds{};
+  const s16* const tv = m_past_tv.data() + m_past_tv.size() - frames * 2;
+  for (size_t i = 0; i < m_lags.size() * 2; ++i)
+    tv_sounds[i] = tv - (m_delay + m_lags[i / 2]) * 2 + i % 2;
+  const s16* const gamepad =
+      m_past_gamepad.data() + m_past_gamepad.size() - (frames + static_cast<size_t>(m_delay)) * 2;
+  const auto multiply = [frames](const s16* a, const s16* b) {
+    s64 sum = 0;
+    for (size_t i = 0; i < frames * 2; i += 2)
+      sum += static_cast<s32>(a[i]) * b[i];
+    return static_cast<double>(sum);
   };
 
+  for (auto& channel : m_channels)
+  {
+    for (auto& row : channel.products)
+    {
+      for (double& product : row)
+        product *= keep;
+    }
+  }
+  for (size_t a = 0; a < m_lags.size() * 2; ++a)
+  {
+    for (size_t b = a; b < m_lags.size() * 2; ++b)
+    {
+      const double product = multiply(tv_sounds[a], tv_sounds[b]);
+      for (Channel& channel : m_channels)
+      {
+        channel.products[a][b] += product;
+        channel.products[b][a] = channel.products[a][b];
+      }
+    }
+    for (size_t c = 0; c < m_channels.size(); ++c)
+    {
+      auto& products = m_channels[c].products;
+      products[a][MOST_COPIES] += multiply(tv_sounds[a], gamepad + c);
+      products[MOST_COPIES][a] = products[a][MOST_COPIES];
+    }
+  }
+  for (size_t c = 0; c < m_channels.size(); ++c)
+    m_channels[c].products[MOST_COPIES][MOST_COPIES] += multiply(gamepad + c, gamepad + c);
+}
+
+void SoundMix::GetOwn(size_t frames, bool with_new_copies, std::vector<float>* own)
+{
+  own->resize(frames * 2);
+  const s16* const tv = m_past_tv.data() + m_past_tv.size() - frames * 2;
+  const s16* const gamepad =
+      m_past_gamepad.data() + m_past_gamepad.size() - (frames + static_cast<size_t>(m_delay)) * 2;
+  std::copy_n(gamepad, frames * 2, own->begin());
   for (size_t c = 0; c < m_channels.size(); ++c)
   {
     Channel& channel = m_channels[c];
-    double tv = 0.0, gamepad = 0.0, both = 0.0;
-    for (size_t i = c; i < frames * 2; i += 2)
+    const auto copies =
+        with_new_copies ? GetCopies(channel.products, m_lags.size() * 2) : channel.copies;
+    for (size_t copy = 0; copy < m_lags.size() * 2; ++copy)
     {
-      const double a = get_tv(m_lag, i), b = get_gamepad(m_lag, i);
-      tv += a * a;
-      gamepad += b * b;
-      both += a * b;
-    }
-    channel.tv = channel.tv * KEEP + tv;
-    channel.gamepad = channel.gamepad * KEEP + gamepad;
-    channel.both = channel.both * KEEP + both;
-
-    const float copy = GetCopy(channel.tv, channel.gamepad, channel.both);
-    // Over the block: a step would be heard.
-    const float step = (copy - channel.copy) / static_cast<float>(frames);
-    const float over = 1.0f / static_cast<float>(frames);
-    float now = channel.copy, share = 0.0f;
-    for (size_t i = c; i < frames * 2; i += 2)
-    {
-      now += step;
-      float own = get_gamepad(m_lag, i) - now * get_tv(m_lag, i);
-      if (m_old_lag)
+      const s16* const from = tv - (m_delay + m_lags[copy / 2]) * 2 + copy % 2;
+      // Over the block: a step would be heard.
+      const float step = (copies[copy] - channel.copies[copy]) / static_cast<float>(frames);
+      float now = channel.copies[copy];
+      if (now == 0.0f && step == 0.0f)
+        continue;
+      for (size_t i = 0; i < frames * 2; i += 2)
       {
-        share += over;
-        const float old = get_gamepad(*m_old_lag, i) - m_old_copy[c] * get_tv(*m_old_lag, i);
-        own = old + (own - old) * share;
+        now += step;
+        (*own)[i + c] -= now * static_cast<float>(from[i]);
       }
-      m_mixed[i] = static_cast<s16>(std::lround(
-          std::clamp(static_cast<float>(m_past_tv[static_cast<size_t>(start) + i]) + own,
-                     -32768.0f, 32767.0f)));
     }
-    channel.copy = copy;
+    channel.copies = copies;
   }
-  m_old_lag.reset();
 }
 
-void SoundMix::SearchLag(size_t frames)
+void SoundMix::MixBlock(size_t frames)
+{
+  Multiply(frames, KEEP);
+  GetOwn(frames, !m_has_new_lag, &m_own);
+  if (std::exchange(m_has_new_lag, false))
+  {
+    const auto swap = [this] {
+      std::swap(m_channels, m_old_channels);
+      std::swap(m_lags, m_old_lags);
+      std::swap(m_delay, m_old_delay);
+    };
+    swap();
+    GetOwn(frames, false, &m_old_own);
+    swap();
+    for (size_t i = 0; i < m_own.size(); ++i)
+    {
+      const float share = static_cast<float>(i / 2 + 1) / static_cast<float>(frames);
+      m_own[i] = m_old_own[i] + (m_own[i] - m_old_own[i]) * share;
+    }
+  }
+
+  // The TV's own sound never waits.
+  m_mixed.resize(frames * 2);
+  const s16* const tv = m_past_tv.data() + m_past_tv.size() - frames * 2;
+  for (size_t i = 0; i < m_mixed.size(); ++i)
+  {
+    m_mixed[i] = static_cast<s16>(
+        std::lround(std::clamp(static_cast<float>(tv[i]) + m_own[i], -32768.0f, 32767.0f)));
+  }
+}
+
+void SoundMix::SearchLags(size_t frames)
 {
   Search& s = m_search;
   s.frames_since += frames;
@@ -187,12 +295,16 @@ void SoundMix::SearchLag(size_t frames)
       s.gamepad_energy += static_cast<double>(s.gamepad[i]) * s.gamepad[i];
     s.next = -SEARCH_LAGS;
     s.best = 0;
-    s.best_alike = s.lag_alike = 0.0;
+    s.best_alike = s.known_alike = 0.0;
     return;
   }
 
   constexpr double QUIET_ENERGY = QUIET * QUIET * SEARCH_WINDOW;
-  const int current = static_cast<int>(std::lround(static_cast<double>(m_lag) / SEARCH_STEP));
+  const auto is_known = [this](int step) {
+    return std::ranges::any_of(m_lags, [step](int lag) {
+      return std::abs(lag - step * SEARCH_STEP) < 2 * SEARCH_STEP;
+    });
+  };
   const int end = std::min(s.next + SEARCH_LAGS_PER_BLOCK, SEARCH_LAGS + 1);
   for (; s.next < end && s.gamepad_energy > QUIET_ENERGY; ++s.next)
   {
@@ -211,18 +323,20 @@ void SoundMix::SearchLag(size_t frames)
       s.best_alike = alike;
       s.best = s.next;
     }
-    if (std::abs(s.next - current) <= 1)
-      s.lag_alike = std::max(s.lag_alike, alike);
+    if (is_known(s.next))
+      s.known_alike = std::max(s.known_alike, alike);
   }
   if (s.next <= SEARCH_LAGS && s.gamepad_energy > QUIET_ENERGY)
     return;
 
   // Two searches have to agree: a tune can be like itself a beat later.
   std::optional<int> found;
-  if (s.best_alike > ALIKE_LAG && s.best_alike > s.lag_alike + BETTER_LAG)
+  if (s.best_alike > ALIKE_LAG && s.best_alike > s.known_alike + BETTER_LAG)
     found = s.best;
   if (found && s.found && std::abs(*found - *s.found) <= 1)
-    SetLag(Refine(*found * SEARCH_STEP));
+    AddLag(Refine(*found * SEARCH_STEP));
+  else if (s.best_alike > ALIKE_LAG)
+    Correct(s.best * SEARCH_STEP);
   s.found = found;
   s.tv.clear();
 }
@@ -249,7 +363,7 @@ int SoundMix::Refine(int lag) const
   for (int at = std::max(lag - SEARCH_STEP, -LONGEST_LAG);
        at <= std::min(lag + SEARCH_STEP, LONGEST_LAG); ++at)
   {
-    if (const double alike = GetAlike(at, RECENT); alike > best_alike)
+    if (const double alike = GetAlike(at, EXACT); alike > best_alike)
     {
       best_alike = alike;
       best = at;
@@ -258,28 +372,50 @@ int SoundMix::Refine(int lag) const
   return best;
 }
 
-void SoundMix::SetLag(int lag)
+// One that is known was perhaps found where little told it from its neighbours.
+void SoundMix::Correct(int near)
 {
-  if (lag == m_lag)
+  const auto lag = std::ranges::find_if(m_lags, [near](int known) {
+    return known != 0 && std::abs(known - near) < 2 * SEARCH_STEP;
+  });
+  if (lag == m_lags.end())
     return;
-  m_old_lag = m_lag;
-  m_lag = lag;
-  for (size_t c = 0; c < m_channels.size(); ++c)
-  {
-    Channel& channel = m_channels[c];
-    m_old_copy[c] = channel.copy;
-    // As if it had been so all the time.
-    const s16* const tv = m_past_tv.data() + m_past_tv.size() - (RECENT + std::max(lag, 0)) * 2;
-    const s16* const gamepad =
-        m_past_gamepad.data() + m_past_gamepad.size() - (RECENT + std::max(-lag, 0)) * 2;
-    channel = {};
-    for (size_t i = c; i < RECENT * 2; i += 2)
-    {
-      channel.tv += static_cast<double>(tv[i]) * tv[i];
-      channel.gamepad += static_cast<double>(gamepad[i]) * gamepad[i];
-      channel.both += static_cast<double>(tv[i]) * gamepad[i];
-    }
-    channel.copy = GetCopy(channel.tv, channel.gamepad, channel.both);
-  }
+  const int better = Refine(near);
+  if (better == *lag || GetAlike(better, EXACT) < GetAlike(*lag, EXACT) + MORE_EXACT)
+    return;
+  KeepOld();
+  *lag = better;
+  StartLags();
+}
+
+void SoundMix::AddLag(int lag)
+{
+  if (std::ranges::find(m_lags, lag) != m_lags.end())
+    return;
+  KeepOld();
+  // The one found first goes. 0 stays.
+  if (m_lags.size() == MOST_LAGS)
+    m_lags.erase(m_lags.begin() + 1);
+  m_lags.push_back(lag);
+  StartLags();
+}
+
+void SoundMix::KeepOld()
+{
+  m_old_channels = m_channels;
+  m_old_lags = m_lags;
+  m_old_delay = m_delay;
+  m_has_new_lag = true;
+}
+
+void SoundMix::StartLags()
+{
+  // It only grows: each change is heard in the GamePad's own sounds.
+  m_delay = std::max(m_delay, -*std::ranges::min_element(m_lags));
+
+  // As if it had been so all the time.
+  Multiply(RECENT, 0.0);
+  for (Channel& channel : m_channels)
+    channel.copies = GetCopies(channel.products, m_lags.size() * 2);
 }
 }  // namespace WiiU

@@ -51,7 +51,7 @@ int Silence(size_t)
 
 // Both channels alike.
 std::vector<s16> Mix(const Sound& tv, const Sound& gamepad, size_t blocks = BLOCKS,
-                     int* lag = nullptr)
+                     std::vector<int>* lags = nullptr)
 {
   std::vector<s16> out;
   WiiU::SoundMix mix([&out](const s16* samples, size_t frames) {
@@ -70,8 +70,8 @@ std::vector<s16> Mix(const Sound& tv, const Sound& gamepad, size_t blocks = BLOC
         mix.PushGamePad(block.data(), BLOCK);
     }
   }
-  if (lag)
-    *lag = mix.GetLag();
+  if (lags)
+    *lags = mix.GetLags();
   return out;
 }
 
@@ -103,27 +103,43 @@ TEST(WiiUSound, WhatOnlyOneHasIsThere)
   EXPECT_LE(Difference(Mix(Music, Both), Both), 300);
 }
 
-// Without an echo, and with what only the GamePad has.
+int MostAtTheEnd(const std::vector<s16>& out, const Sound& expected)
+{
+  int most = 0;
+  for (size_t i = out.size() - 48000; i < out.size(); ++i)
+    most = std::max(most, std::abs(out[i] - expected(i / 2)));
+  return most;
+}
+
+// No echo.
 TEST(WiiUSound, TheTwoAreLinedUp)
 {
+  const auto tv = [](size_t i) { return Song(i + 10000); };
   for (const int late : {-3168, -48, 288, 4000})
   {
     const auto shifted = [late](size_t i) {
       return Song(static_cast<size_t>(static_cast<int>(i) + 10000 - late));
     };
-    const auto tv = [](size_t i) { return Song(i + 10000); };
-    int lag = 0;
-    const std::vector<s16> out = Mix(tv, shifted, 4 * BLOCKS, &lag);
-    EXPECT_EQ(lag, late);
-    int most = 0;
-    for (size_t i = out.size() - 48000; i < out.size(); ++i)
-      most = std::max(most, std::abs(out[i] - tv(i / 2)));
-    EXPECT_LE(most, 1) << late;
+    std::vector<int> lags;
+    const std::vector<s16> out = Mix(tv, shifted, 4 * BLOCKS, &lags);
+    EXPECT_EQ(lags, (std::vector{0, late}));
+    EXPECT_LE(MostAtTheEnd(out, tv), 1) << late;
   }
   // Nothing alike: nothing moves.
-  int lag = 1;
-  Mix(Song, Voice, 4 * BLOCKS, &lag);
-  EXPECT_EQ(lag, 0);
+  std::vector<int> lags;
+  Mix(Song, Voice, 4 * BLOCKS, &lags);
+  EXPECT_EQ(lags, std::vector{0});
+}
+
+// Nintendo Land: some sounds are early on the GamePad, others are not.
+TEST(WiiUSound, SomeEarlyAndSomeNot)
+{
+  const auto tv = [](size_t i) { return Song(i + 10000); };
+  const auto gamepad = [](size_t i) { return Song(i + 13168) + Song(i + 10000) / 2; };
+  std::vector<int> lags;
+  const std::vector<s16> out = Mix(tv, gamepad, 4 * BLOCKS, &lags);
+  EXPECT_EQ(lags, (std::vector{0, -3168}));
+  EXPECT_LE(MostAtTheEnd(out, tv), 60);
 }
 
 TEST(WiiUSound, TheTVDoesNotWaitForTheGamePad)

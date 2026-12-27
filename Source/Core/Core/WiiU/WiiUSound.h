@@ -18,8 +18,9 @@ namespace WiiU
 // them, and a few have sounds that only the GamePad makes. What the GamePad has of the TV's sound is
 // taken out of it, and the rest is added to the TV's.
 //
-// Some send the GamePad's earlier, as a TV is late with its own: Nintendo Land by 66 ms. From one place
-// that is an echo, so the two are lined up first.
+// Some send the GamePad's earlier, as a TV is late with its own: Nintendo Land some sounds by 66 ms and
+// others not at all. From one place that is an echo. So the GamePad's waits for the TV's, and what it
+// has of the TV's is looked for at each of these times.
 class SoundMix
 {
 public:
@@ -31,21 +32,24 @@ public:
   void PushTV(const s16* samples, size_t frames);
   void PushGamePad(const s16* samples, size_t frames);
 
-  // By how many frames the GamePad has the TV's sound later, or earlier (below 0).
-  int GetLag() const { return m_lag; }
+  // By how many frames the GamePad has the TV's sound later, or earlier (below 0). 0 is always one.
+  const std::vector<int>& GetLags() const { return m_lags; }
 
 private:
+  static constexpr size_t MOST_LAGS = 4;
+  // Left and right at each lag, as the GamePad's can be the two in one.
+  static constexpr size_t MOST_COPIES = MOST_LAGS * 2;
+
+  // One of the GamePad's.
   struct Channel
   {
-    // Lately: the TV's sound squared, the GamePad's, and the two multiplied.
-    double tv = 0.0;
-    double gamepad = 0.0;
-    double both = 0.0;
-    // How loud the GamePad has the TV's sound.
-    float copy = 0.0f;
+    // Lately: the TV's sounds and, as the last one, the GamePad's, multiplied with each other.
+    std::array<std::array<double, MOST_COPIES + 1>, MOST_COPIES + 1> products{};
+    // How loud the GamePad has each of the TV's.
+    std::array<float, MOST_COPIES> copies{};
   };
 
-  // The search for the lag, a few steps with each block.
+  // The search for the lags, a few steps with each block.
   struct Search
   {
     std::vector<float> tv, gamepad;  // mono, at SEARCH_RATE
@@ -54,7 +58,7 @@ private:
     int next = 0;  // the step
     int best = 0;
     double best_alike = 0.0;
-    double lag_alike = 0.0;  // of m_lag
+    double known_alike = 0.0;  // the most of m_lags
     size_t frames_since = 0;
     std::optional<int> found;  // the time before
   };
@@ -62,8 +66,15 @@ private:
   void Mix();
   void Remember(const std::vector<s16>& tv, const std::vector<s16>& gamepad);
   void MixBlock(size_t frames);
-  void SearchLag(size_t frames);
-  void SetLag(int lag);
+  // The last frames into m_channels.
+  void Multiply(size_t frames, double keep);
+  // What the GamePad has on its own, of the last frames.
+  void GetOwn(size_t frames, bool with_new_copies, std::vector<float>* own);
+  void SearchLags(size_t frames);
+  void AddLag(int lag);
+  void Correct(int near);
+  void KeepOld();
+  void StartLags();
   int Refine(int lag) const;
   // How alike the two were at a lag, of all channels at full rate.
   double GetAlike(int lag, size_t frames) const;
@@ -74,10 +85,14 @@ private:
   // What was, up to and with the block that is mixed.
   std::vector<s16> m_past_tv, m_past_gamepad;
   std::array<Channel, 2> m_channels{};
-  int m_lag = 0;
-  // The lag before, while the sound goes over from it in one block.
-  std::optional<int> m_old_lag;
-  std::array<float, 2> m_old_copy{};
+  std::vector<int> m_lags{0};
+  int m_delay = 0;  // of the GamePad's
+  // The sound goes over from the state before a new lag in one block.
+  std::vector<float> m_own, m_old_own;
+  bool m_has_new_lag = false;
+  std::array<Channel, 2> m_old_channels{};
+  std::vector<int> m_old_lags;
+  int m_old_delay = 0;
   Search m_search;
 };
 }  // namespace WiiU
