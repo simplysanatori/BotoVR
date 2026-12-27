@@ -1280,8 +1280,7 @@ static bool DoesNothingInN64(SettingId id, bool immersive)
   }
 }
 
-// A Wii U game's picture comes finished from Cemu, once, for the screen, and there are no save states
-// and no other speeds.
+// A Wii U game's picture comes finished from Cemu, once, for the screen, and there are no save states.
 static bool DoesNothingInWiiU(const SettingRow& row)
 {
   switch (row.id)
