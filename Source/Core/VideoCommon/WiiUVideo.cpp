@@ -21,10 +21,16 @@
 #include "VideoCommon/AbstractFramebuffer.h"
 #include "VideoCommon/AbstractGfx.h"
 #include "VideoCommon/AbstractTexture.h"
+#include "VideoCommon/AbstractPipeline.h"
+#include "VideoCommon/AbstractShader.h"
 #include "VideoCommon/AsyncRequests.h"
 #include "VideoCommon/Fifo.h"
+#include "VideoCommon/FramebufferShaderGen.h"
 #include "VideoCommon/Present.h"
+#include "VideoCommon/RenderState.h"
+#include "VideoCommon/ShaderCache.h"
 #include "VideoCommon/TextureCacheBase.h"
+#include "VideoCommon/VertexManagerBase.h"
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/WiiUPicture.h"
 #ifdef ENABLE_VR
@@ -176,6 +182,90 @@ void TakePictures()
 }
 
 #ifdef ENABLE_VR
+// What Gaze-Dim Secondary Screen and Secondary Screen Opacity do to a picture. No runtime is sure to
+// do either to a layer (SteamVR has no colour scale).
+class Shade
+{
+public:
+  struct Look
+  {
+    float brightness = 1.0f;
+    float alpha = 1.0f;
+    bool operator==(const Look&) const = default;
+  };
+
+  // Null: it cannot.
+  AbstractTexture* Draw(const AbstractTexture* picture, const Look& look)
+  {
+    const TextureConfig config(picture->GetWidth(), picture->GetHeight(), 1, 1, 1,
+                               AbstractTextureFormat::RGBA8, AbstractTextureFlag_RenderTarget,
+                               AbstractTextureType::Texture_2DArray);
+    if (!m_pipeline && !CreatePipeline())
+      return nullptr;
+    if (!m_texture || m_texture->GetConfig() != config)
+    {
+      m_framebuffer.reset();
+      m_texture = g_gfx->CreateTexture(config, "Wii U shaded picture");
+      if (m_texture)
+        m_framebuffer = g_gfx->CreateFramebuffer(m_texture.get(), nullptr);
+    }
+    if (!m_framebuffer)
+      return nullptr;
+
+    g_gfx->BeginUtilityDrawing();
+    const std::array<float, 8> uniforms{0.0f, 0.0f, 1.0f, 1.0f, look.brightness, look.alpha};
+    g_vertex_manager->UploadUtilityUniforms(&uniforms, sizeof(uniforms));
+    g_gfx->SetAndDiscardFramebuffer(m_framebuffer.get());
+    g_gfx->SetViewportAndScissor(m_framebuffer->GetRect());
+    g_gfx->SetPipeline(m_pipeline.get());
+    g_gfx->SetTexture(0, picture);
+    g_gfx->SetSamplerState(0, RenderState::GetPointSamplerState());
+    g_gfx->Draw(0, 3);
+    g_gfx->EndUtilityDrawing();
+    m_texture->FinishedRendering();
+    return m_texture.get();
+  }
+
+private:
+  bool CreatePipeline()
+  {
+    if (std::exchange(m_tried, true))
+      return false;
+    m_shader = g_gfx->CreateShaderFromSource(
+        ShaderStage::Pixel, FramebufferShaderGen::GenerateShadedCopyPixelShader(), nullptr,
+        "Shaded copy pixel shader");
+    if (!m_shader)
+      return false;
+    AbstractPipelineConfig config;
+    config.vertex_shader = g_shader_cache->GetTextureCopyVertexShader();
+    config.pixel_shader = m_shader.get();
+    config.rasterization_state = RenderState::GetNoCullRasterizationState(PrimitiveType::Triangles);
+    config.depth_state = RenderState::GetNoDepthTestingDepthState();
+    config.blending_state = RenderState::GetNoBlendingBlendState();
+    config.framebuffer_state = RenderState::GetRGBA8FramebufferState();
+    config.usage = AbstractPipelineUsage::Utility;
+    m_pipeline = g_gfx->CreatePipeline(config);
+    return m_pipeline != nullptr;
+  }
+
+  bool m_tried = false;
+  std::unique_ptr<AbstractShader> m_shader;
+  std::unique_ptr<AbstractPipeline> m_pipeline;
+  std::unique_ptr<AbstractTexture> m_texture;
+  std::unique_ptr<AbstractFramebuffer> m_framebuffer;
+};
+std::unique_ptr<Shade> s_shade;
+Shade::Look s_shown_look;
+
+Shade::Look GetLook()
+{
+  // In steps, so that a fade ends.
+  Shade::Look look{std::round(VR::g_openxr->GetSecondBrightness() * 100.0f) / 100.0f, 1.0f};
+  if (VR::g_openxr->IsSecondScreenOnWrist())
+    look.alpha = static_cast<float>(g_ActiveConfig.vr_wrist_screen_opacity) / 100.0f;
+  return look;
+}
+
 // The second screen's picture to its panel in the headset.
 void ShowOnPanel(int index, bool is_new)
 {
@@ -189,15 +279,29 @@ void ShowOnPanel(int index, bool is_new)
     s_panel_waits = true;
     return;
   }
-  if (!is_new && !s_panel_waits)
+  Shade::Look look = GetLook();
+  if (!is_new && !s_panel_waits && look == s_shown_look)
     return;
   const auto panel = index == BOTO_WIIU_TV ? VR::IOpenXRSwapchain::Panel::Tv :
                                              VR::IOpenXRSwapchain::Panel::GamePad;
   VR::IOpenXRSwapchain* const swapchain = VR::g_openxr->GetSwapchain();
-  s_panel_waits = !swapchain->CopyToPanel(panel, texture);
+  AbstractTexture* picture = texture;
+  if (look != Shade::Look{})
+  {
+    if (!s_shade)
+      s_shade = std::make_unique<Shade>();
+    if (AbstractTexture* const shaded = s_shade->Draw(texture, look))
+      picture = shaded;
+    else
+      look.alpha = 1.0f;
+  }
+  s_panel_waits = !swapchain->CopyToPanel(panel, picture);
+  if (!s_panel_waits)
+    s_shown_look = look;
   VR::g_openxr->SetSecondScreen(
       swapchain->GetPanelSwapchain(panel),
-      {static_cast<int32_t>(texture->GetWidth()), static_cast<int32_t>(texture->GetHeight())});
+      {static_cast<int32_t>(texture->GetWidth()), static_cast<int32_t>(texture->GetHeight())},
+      s_shown_look.alpha < 1.0f);
 }
 #endif
 }  // namespace
@@ -377,6 +481,8 @@ void Disconnect()
       s_swapped = s_second_waits = s_panel_waits = false;
       g_presenter->SetSecondPicture(nullptr);
 #ifdef ENABLE_VR
+      s_shade.reset();
+      s_shown_look = {};
       if (VR::g_openxr)
         VR::g_openxr->SetSecondScreen(XR_NULL_HANDLE);
 #endif

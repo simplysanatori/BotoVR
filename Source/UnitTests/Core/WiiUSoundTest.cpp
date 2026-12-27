@@ -142,6 +142,19 @@ TEST(WiiUSound, SomeEarlyAndSomeNot)
   EXPECT_LE(MostAtTheEnd(out, tv), 60);
 }
 
+// The delay changes by a little, as when a game starts its streams again: the old one is corrected.
+TEST(WiiUSound, ALagIsCorrected)
+{
+  const auto tv = [](size_t i) { return Song(i + 10000); };
+  const auto gamepad = [](size_t i) {
+    return Song(i + (i < 2 * BLOCKS * BLOCK ? 13170 : 13160));
+  };
+  std::vector<int> lags;
+  const std::vector<s16> out = Mix(tv, gamepad, 8 * BLOCKS, &lags);
+  EXPECT_EQ(lags, (std::vector{0, -3160}));
+  EXPECT_LE(MostAtTheEnd(out, tv), 1);
+}
+
 TEST(WiiUSound, TheTVDoesNotWaitForTheGamePad)
 {
   size_t frames = 0;

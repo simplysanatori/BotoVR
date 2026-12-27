@@ -425,6 +425,7 @@ struct VideoConfig final
   int vr_screen_gap = 4;
   int vr_secondary_screen_size = 100;
   int vr_wrist_screen_size = 160;
+  int vr_wrist_screen_opacity = 100;
   int vr_wrist_screen_angle = 100;
   int vr_wrist_screen_arm = 0;
   int vr_motion_controls = 1;  // GFX_VR_MOTION_CONTROLS
@@ -433,6 +434,8 @@ struct VideoConfig final
   bool DetachesScreens() const { return vr_detach_screens && vr_screen_layout != 2; }
   bool vr_swap_screens = false;
   bool vr_hide_secondary_screen = false;
+  bool vr_gaze_dim_secondary = false;
+  int vr_gaze_dim_amount = 70;
   bool vr_secondary_screen_placed = false;
   float vr_secondary_screen_distance = 2.0f;
   float vr_secondary_screen_yaw = 0.0f;

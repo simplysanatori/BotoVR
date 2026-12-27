@@ -13,6 +13,7 @@
 #include "Common/VR/PadFilter.h"
 #include "Core/HW/WiiUPad.h"
 #include "VideoCommon/VR/FrameUI/SecondScreen.h"
+#include "VideoCommon/VR/FrameUI/gaze_dimmer.h"
 #include "VideoCommon/VR/FrameUI/wrist_screen.h"
 #include "VideoCommon/WiiUPicture.h"
 
@@ -385,4 +386,38 @@ TEST(VRSecondScreen, BothFitInAPicture)
         EXPECT_GT(places.second.top, places.main.bottom);
     }
   }
+}
+
+// Gaze-Dim Secondary Screen: dim while the eyes are on the main one, and at once bright again.
+TEST(VRSecondScreen, DimUntilLookedAt)
+{
+  const PanelQuad main = MainScreen({}, 0);
+  const PanelQuad second = PlaceSecondScreen(ANCHOR, main, {}, {}, GAMEPAD);
+  const Posef head{main.pose.orientation, ANCHOR.position};
+  const auto gaze_at = [&](const Vec3f& point) {
+    const Vec3f d = Rotate(Conjugate(head.orientation), point - head.position);
+    return std::array{d.x / -d.z, d.y / -d.z};
+  };
+  EXPECT_FALSE(LooksAtSecondScreen(head, gaze_at(main.pose.position), second));
+  EXPECT_TRUE(LooksAtSecondScreen(head, gaze_at(second.pose.position), second));
+  PanelQuad hidden = second;
+  hidden.visible = false;
+  EXPECT_FALSE(LooksAtSecondScreen(head, gaze_at(second.pose.position), hidden));
+
+  constexpr float FRAME = 1.0f / 90.0f;
+  FrameXr::GazeDimmer dimmer;
+  const auto run = [&](float seconds, bool looks, bool sees, bool bright = false) {
+    float now = 0.0f;
+    for (float t = 0.0f; t < seconds; t += FRAME)
+      now = dimmer.Update(true, looks, sees, bright, FRAME, FrameXr::GazeDimmer::DimBrightnessFor(70));
+    return now;
+  };
+  EXPECT_FLOAT_EQ(run(0.4f, false, true), 1.0f);  // a glance away
+  EXPECT_FLOAT_EQ(run(0.5f, false, true), 0.3f);
+  EXPECT_FLOAT_EQ(run(0.2f, false, false), 0.3f);  // a blink
+  EXPECT_FLOAT_EQ(run(0.12f, true, true), 1.0f);
+  EXPECT_FLOAT_EQ(run(1.0f, false, true), 0.3f);
+  EXPECT_FLOAT_EQ(run(1.0f, false, false), 1.0f);  // no eye tracking
+  EXPECT_FLOAT_EQ(run(1.0f, false, true), 0.3f);
+  EXPECT_FLOAT_EQ(run(0.12f, false, true, true), 1.0f);  // the menu is open
 }

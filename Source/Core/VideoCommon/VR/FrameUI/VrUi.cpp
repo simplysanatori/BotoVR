@@ -873,14 +873,15 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateGrips(raw);
   UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
+  UpdateDetached();
   UpdateWristScreen(frame, raw);
+  UpdateGazeDim(frame, dt);
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
   UpdateTouch(frame, raw);
 
-  // A Wii U game's picture is only for the screen, and L3 is one of its buttons.
-  m_filter.SetL3SwitchesDisplay(s_l3_switches_display &&
-                                !Core::System::GetInstance().IsWiiU());
+  // Held in a Wii U game, L3 is for its screens.
+  m_filter.SetL3SwitchesDisplay(s_l3_switches_display || Core::System::GetInstance().IsWiiU());
   // With the menu on its Position tab the game runs, but it does not get the controllers.
   const PadEvents events = m_filter.Update(controllers, frame.time_ns, m_menu_open, m_grab_hand,
                                            m_stats_hand, m_scale_hand, m_touch_hand);
@@ -954,13 +955,27 @@ void VrUi::HandleEvents(const PadEvents& events)
   if (events.open_menu)
     OpenMenu(m_frame);
 
-  if (events.quick_save)
+  // A Wii U game has two screens, and no save states: what is for those is for its screens.
+  const bool wiiu = Core::System::GetInstance().IsWiiU();
+  if (wiiu && events.quick_save)
+    SetFromShortcut(Config::GFX_VR_SWAP_SCREENS, !g_ActiveConfig.vr_swap_screens);
+  if (wiiu && events.quick_load)
+    SetFromShortcut(Config::GFX_VR_HIDE_SECONDARY_SCREEN, !g_ActiveConfig.vr_hide_secondary_screen);
+  if (wiiu && events.switch_mode && m_frame.has_screen)
+  {
+    // Stacked, Side by Side, Wrist.
+    const int layout = (g_ActiveConfig.vr_screen_layout + 1) % 3;
+    SetFromShortcut(Config::GFX_VR_SCREEN_LAYOUT, layout);
+    const SettingRow& row = GetSettingRow(SettingId::ScreenLayout);
+    ShowBriefToast(fmt::format("{}: {}", row.label, row.options[layout].label));
+  }
+  if (events.quick_save && !wiiu)
     QueueSave(State::GetQuickSavePath());
-  if (events.quick_load)
+  if (events.quick_load && !wiiu)
     LoadState(State::GetQuickSavePath(), "Quick Save", 0);
   if (events.fast_forward)
     SetFastForward(!m_fast_forward);
-  if (events.switch_mode)
+  if (events.switch_mode && !wiiu)
     SwitchMode();
   // As the menu's Switch to Flat.
   if (events.vr_flat && Core::System::GetInstance().IsWiiU())
@@ -993,6 +1008,17 @@ void VrUi::HandleEvents(const PadEvents& events)
     m_hint = Hint::Stop;
   else
     m_hint = Hint::None;
+}
+
+template <typename T>
+void VrUi::SetFromShortcut(const Config::Info<T>& setting, T value)
+{
+  QueueConfig(
+      [&setting, value] {
+        GameSettingScope::SetWhereItIs(setting, value, GameSettingScope::Store::VRFile);
+      },
+      true);
+  QueueReadSettings(++m_settings_serial);
 }
 
 void VrUi::SetFastForward(bool on)
@@ -1102,6 +1128,21 @@ void VrUi::SaveScreenPlacement()
     Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_YAW, second.yaw_deg);
     Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_PITCH, second.pitch_deg);
   });
+}
+
+// As Azahar VR: with a new Screen Layout, or Detach Screens off, it is beside the main one again.
+void VrUi::UpdateDetached()
+{
+  const int layout = g_ActiveConfig.vr_screen_layout;
+  const bool again = std::exchange(m_seen_layout, layout) != layout || !g_ActiveConfig.vr_detach_screens;
+  if (!std::exchange(m_seen_a_layout, true) || !again)
+  {
+    m_linking = false;
+    return;
+  }
+  if (!g_ActiveConfig.vr_secondary_screen_placed || std::exchange(m_linking, true))
+    return;
+  QueueConfig([] { Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_PLACED, false); });
 }
 
 // ---- Moving the screen --------------------------------------------------------------------------
@@ -1325,6 +1366,21 @@ void VrUi::UpdateWristScreen(const Frame& frame, const Controllers& controllers)
     m_wrist_screen.Reset();
   }
   m_manager->SetWristPlace(OpenXRManager::WristPlace{out.shown, out.pose, width});
+}
+
+// As Azahar VR: not while the screens are swapped, nor under the menu.
+void VrUi::UpdateGazeDim(const Frame& frame, float dt)
+{
+  const bool on = g_ActiveConfig.vr_gaze_dim_secondary && m_manager->HasEyeGaze() &&
+                  frame.has_screen && Core::System::GetInstance().IsWiiU();
+  const bool bright = g_ActiveConfig.vr_swap_screens || m_menu_open;
+  const auto& gaze = m_manager->GetHeadGaze();
+  const bool sees = gaze.has_value() && frame.head_valid;
+  const bool looks =
+      sees && LooksAtSecondScreen(frame.head, *gaze, m_manager->GetSecondScreenQuad());
+  m_manager->SetSecondBrightness(m_gaze_dimmer.Update(
+      on, looks, sees, bright, dt,
+      FrameXr::GazeDimmer::DimBrightnessFor(static_cast<unsigned>(g_ActiveConfig.vr_gaze_dim_amount))));
 }
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
@@ -1925,6 +1981,7 @@ void VrUi::RefreshMenuState()
       s_l3_switches_display && !Core::System::GetInstance().IsWiiU();
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
+  settings.has_eye_gaze = m_manager->HasEyeGaze();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();

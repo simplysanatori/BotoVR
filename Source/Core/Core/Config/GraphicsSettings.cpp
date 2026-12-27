@@ -234,12 +234,15 @@ const Info<int> GFX_VR_SCREEN_LAYOUT{{System::GFX, "VR", "ScreenLayout"}, 0};
 const Info<int> GFX_VR_SCREEN_GAP{{System::GFX, "VR", "ScreenGap"}, 4};
 const Info<int> GFX_VR_SECONDARY_SCREEN_SIZE{{System::GFX, "VR", "SecondaryScreenSize"}, 100};
 const Info<int> GFX_VR_WRIST_SCREEN_SIZE{{System::GFX, "VR", "WristScreenSize"}, 160};
+const Info<int> GFX_VR_WRIST_SCREEN_OPACITY{{System::GFX, "VR", "WristScreenOpacity"}, 100};
 const Info<int> GFX_VR_WRIST_SCREEN_ANGLE{{System::GFX, "VR", "WristScreenAngle"}, 100};
 const Info<int> GFX_VR_WRIST_SCREEN_ARM{{System::GFX, "VR", "WristScreenArm"}, 0};
 const Info<int> GFX_VR_MOTION_CONTROLS{{System::GFX, "VR", "MotionControls"}, 1};
 const Info<bool> GFX_VR_DETACH_SCREENS{{System::GFX, "VR", "DetachScreens"}, false};
 const Info<bool> GFX_VR_SWAP_SCREENS{{System::GFX, "VR", "SwapScreens"}, false};
 const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN{{System::GFX, "VR", "HideSecondaryScreen"}, false};
+const Info<bool> GFX_VR_GAZE_DIM_SECONDARY{{System::GFX, "VR", "GazeDimSecondary"}, false};
+const Info<int> GFX_VR_GAZE_DIM_AMOUNT{{System::GFX, "VR", "GazeDimAmount"}, 70};
 const Info<bool> GFX_VR_SECONDARY_SCREEN_PLACED{{System::GFX, "VR", "SecondaryScreenPlaced"}, false};
 const Info<float> GFX_VR_SECONDARY_SCREEN_DISTANCE{{System::GFX, "VR", "SecondaryScreenDistance"},
                                                    2.0f};

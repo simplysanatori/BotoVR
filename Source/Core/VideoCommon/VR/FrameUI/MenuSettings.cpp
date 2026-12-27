@@ -268,7 +268,12 @@ std::vector<SettingRow> MakeScreenRows()
       With(MakeSlider(WristScreenSize, SECTION, "Secondary Screen Size",
                       "How big it is on your wrist.",
                       {ToNumber(Config::GFX_VR_WRIST_SCREEN_SIZE_MIN),
-                       ToNumber(Config::GFX_VR_WRIST_SCREEN_SIZE_MAX), 5.0f},
+                       ToNumber(Config::GFX_VR_WRIST_SCREEN_SIZE_MAX), 10.0f},
+                      FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(WristScreenOpacity, SECTION, "Secondary Screen Opacity",
+                      "Lower lets you see through it.",
+                      {ToNumber(Config::GFX_VR_WRIST_SCREEN_OPACITY_MIN), 100.0f, 10.0f},
                       FormatPercent),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(WristScreenAngle, SECTION, "Wrist Angle",
@@ -298,6 +303,14 @@ std::vector<SettingRow> MakeScreenRows()
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(HideSecondaryScreen, SECTION, RowKind::Switch, "Hide Secondary Screen",
                    "Shows only the Primary Screen."),
+           SettingStore::VRFile, RowDisplay::Screen),
+      // With eye tracking.
+      With(MakeRow(GazeDimSecondary, SECTION, RowKind::Switch, "Gaze-Dim Secondary Screen",
+                   "Dims the Secondary Screen until you look at it."),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(GazeDimAmount, SECTION, "Dim Amount",
+                      "How much the Secondary Screen dims while you're not looking at it.",
+                      {0.0f, 100.0f, 10.0f}, FormatPercent),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeRow(VirtualScreen, SECTION, RowKind::Switch, "2D Parts on a Screen",
                    "Puts menus, videos and the HUD on a screen in front of you."),
@@ -1061,6 +1074,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::ScreenLayout, Config::GFX_VR_SCREEN_LAYOUT),
       Bind(SettingId::ScreenGap, Config::GFX_VR_SCREEN_GAP),
       Bind(SettingId::WristScreenSize, Config::GFX_VR_WRIST_SCREEN_SIZE),
+      Bind(SettingId::WristScreenOpacity, Config::GFX_VR_WRIST_SCREEN_OPACITY),
       Bind(SettingId::WristScreenAngle, Config::GFX_VR_WRIST_SCREEN_ANGLE),
       Bind(SettingId::WristScreenArm, Config::GFX_VR_WRIST_SCREEN_ARM),
       Bind(SettingId::MotionControls, Config::GFX_VR_MOTION_CONTROLS),
@@ -1068,6 +1082,8 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::DetachScreens, Config::GFX_VR_DETACH_SCREENS),
       Bind(SettingId::SwapScreens, Config::GFX_VR_SWAP_SCREENS),
       Bind(SettingId::HideSecondaryScreen, Config::GFX_VR_HIDE_SECONDARY_SCREEN),
+      Bind(SettingId::GazeDimSecondary, Config::GFX_VR_GAZE_DIM_SECONDARY),
+      Bind(SettingId::GazeDimAmount, Config::GFX_VR_GAZE_DIM_AMOUNT),
       Bind(SettingId::VirtualScreen, Config::GFX_VR_VIRTUAL_SCREEN),
       Bind(SettingId::WindowScale, Config::MAIN_INTERFACE_WINDOW_SCALE),
       BindBackground(),
@@ -1319,7 +1335,12 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   case SettingId::SecondaryScreenSize:
   case SettingId::DetachScreens:
     return state.wiiu && state.Get(SettingId::ScreenLayout) != 2.0f;
+  case SettingId::GazeDimSecondary:
+    return state.wiiu && state.has_eye_gaze;
+  case SettingId::GazeDimAmount:
+    return state.wiiu && state.has_eye_gaze && state.IsOn(SettingId::GazeDimSecondary);
   case SettingId::WristScreenSize:
+  case SettingId::WristScreenOpacity:
   case SettingId::WristScreenAngle:
   case SettingId::WristScreenArm:
     return state.wiiu && state.Get(SettingId::ScreenLayout) == 2.0f;

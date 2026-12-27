@@ -155,11 +155,25 @@ static void HandleFrameStepHotkeys()
   }
 }
 
+// A Wii U game's two screens. Saved, as the menu's.
+static void ToggleScreens(const Config::Info<bool>& setting, const char* name)
+{
+  const bool on = !Config::Get(setting);
+  Config::SetBaseOrCurrent(setting, on);
+  OSD::AddMessage(fmt::format("{}: {}", name, on ? "On" : "Off"));
+}
+
 #ifdef ENABLE_VR
 // As in the headset, where VrUi does it.
 static void HandleFlatShortcuts(const Common::VR::FlatShortcuts::Pressed& pressed)
 {
-  if (pressed.quick_save)
+  // A Wii U game has two screens, and no save states.
+  const bool wiiu = Core::System::GetInstance().IsWiiU();
+  if (wiiu && pressed.quick_save)
+    ToggleScreens(Config::GFX_VR_SWAP_SCREENS, "Swap Screens");
+  if (wiiu && pressed.quick_load)
+    ToggleScreens(Config::GFX_VR_HIDE_SECONDARY_SCREEN, "Hide Secondary Screen");
+  if (pressed.quick_save && !wiiu)
   {
     Core::QueueHostJob([](Core::System& system) {
       if (!Config::Get(Config::MAIN_SAVE_STATE_NOTICE_SHOWN))
@@ -173,7 +187,7 @@ static void HandleFlatShortcuts(const Common::VR::FlatShortcuts::Pressed& presse
       State::SaveAs(system, path);
     });
   }
-  if (pressed.quick_load)
+  if (pressed.quick_load && !wiiu)
   {
     Core::QueueHostJob([](Core::System& system) {
       const std::string path = State::GetQuickSavePath();
@@ -638,18 +652,10 @@ void HotkeyScheduler::Run()
       }
 #endif
 
-      // A Wii U game's two screens. Saved, as the menu's.
-      const auto toggle_screens = [&system](Hotkey key, const Config::Info<bool>& setting,
-                                            const char* name) {
-        if (!IsHotkey(key) || !system.IsWiiU())
-          return;
-        const bool on = !Config::Get(setting);
-        Config::SetBaseOrCurrent(setting, on);
-        OSD::AddMessage(fmt::format("{}: {}", name, on ? "On" : "Off"));
-      };
-      toggle_screens(HK_VR_SWAP_SCREENS, Config::GFX_VR_SWAP_SCREENS, "Swap Screens");
-      toggle_screens(HK_VR_HIDE_SECONDARY_SCREEN, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
-                     "Hide Secondary Screen");
+      if (IsHotkey(HK_VR_SWAP_SCREENS) && system.IsWiiU())
+        ToggleScreens(Config::GFX_VR_SWAP_SCREENS, "Swap Screens");
+      if (IsHotkey(HK_VR_HIDE_SECONDARY_SCREEN) && system.IsWiiU())
+        ToggleScreens(Config::GFX_VR_HIDE_SECONDARY_SCREEN, "Hide Secondary Screen");
 
       if (IsHotkey(HK_VR_RESET_POSITION))
       {

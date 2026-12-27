@@ -332,6 +332,26 @@ std::string GenerateTextureCopyPixelShader()
   return code.GetBuffer();
 }
 
+std::string GenerateShadedCopyPixelShader()
+{
+  ShaderCode code;
+  EmitUniformBufferDeclaration(code);
+  code.Write("{{"
+             "  float2 src_offset;\n"
+             "  float2 src_size;\n"
+             "  float brightness;\n"
+             "  float alpha;\n"
+             "}};\n\n");
+  EmitSamplerDeclarations(code, 0, 1, false);
+  EmitPixelMainDeclaration(code, 1, 0);
+  code.Write("{{\n"
+             "  ocol0 = float4(");
+  EmitSampleTexture(code, 0, "v_tex0");
+  code.Write(".rgb * brightness, alpha);\n"
+             "}}\n");
+  return code.GetBuffer();
+}
+
 std::string GenerateColorPixelShader()
 {
   ShaderCode code;

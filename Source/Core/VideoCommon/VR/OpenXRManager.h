@@ -396,7 +396,11 @@ public:
   // As SetScreenPlacement.
   void SetSecondPlace(const UI::SecondPlace& place);
   // Video thread. What it shows, from now on; null: nothing.
-  void SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels = {});
+  // `see_through`: by its picture's alpha.
+  void SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels = {}, bool see_through = false);
+  // How bright its picture is to be, 0 to 1 (Gaze-Dim Secondary Screen). Any thread.
+  void SetSecondBrightness(float brightness) { m_second_brightness.store(brightness); }
+  float GetSecondBrightness() const { return m_second_brightness.load(); }
 
   // ---- Flat mono panel (vr_flat_screen) ----
 
@@ -452,6 +456,8 @@ public:
   bool ShouldRender() const { return m_should_render_snapshot.load(std::memory_order_acquire); }
 
   const std::array<XREyeView, 2>& GetEyeViews() const { return m_eye_views; }
+  // Where the eyes look, as tangents of the head. Pacing thread.
+  const std::optional<std::array<float, 2>>& GetHeadGaze() const { return m_head_gaze; }
   // Eye-Tracked Foveation: whether the headset gives the gaze (from the session start), and where
   // the eyes look with GetEyeViews (video thread): for each eye, tangents across and up of that
   // eye (as its field of view), nothing while it is not tracked.
@@ -974,6 +980,7 @@ private:
   XrSpace m_eye_gaze_space = XR_NULL_HANDLE;
   std::atomic<bool> m_eye_gaze_ready{false};
   Foveation::GazeFilter m_gaze_filter;  // pacing thread
+  std::optional<std::array<float, 2>> m_head_gaze;  // pacing thread
   std::mutex m_gaze_mutex;
   std::optional<GazeOfEyes> m_gaze_published;
   std::optional<EyeGazeTangents> m_gaze_snapshot;  // video thread
@@ -1046,7 +1053,9 @@ private:
   {
     XrSwapchain swapchain = XR_NULL_HANDLE;
     XrExtent2Di pixels{};
+    bool see_through = false;
   };
+  std::atomic<float> m_second_brightness{1.0f};
   SecondScreenImage m_second_screen;  // m_flat_screen_pose_mutex
   std::optional<WristPlace> m_wrist_place;  // m_flat_screen_pose_mutex
   struct SecondScreenLayer

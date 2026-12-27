@@ -319,6 +319,8 @@ void VideoConfig::Refresh()
   vr_wrist_screen_size = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_SIZE),
                                     Config::GFX_VR_WRIST_SCREEN_SIZE_MIN,
                                     Config::GFX_VR_WRIST_SCREEN_SIZE_MAX);
+  vr_wrist_screen_opacity = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_OPACITY),
+                                       Config::GFX_VR_WRIST_SCREEN_OPACITY_MIN, 100);
   vr_wrist_screen_angle = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_ANGLE), 0,
                                      Config::GFX_VR_WRIST_SCREEN_ANGLE_MAX);
   vr_wrist_screen_arm = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_ARM),
@@ -328,6 +330,8 @@ void VideoConfig::Refresh()
   vr_detach_screens = Config::Get(Config::GFX_VR_DETACH_SCREENS);
   vr_swap_screens = Config::Get(Config::GFX_VR_SWAP_SCREENS);
   vr_hide_secondary_screen = Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN);
+  vr_gaze_dim_secondary = Config::Get(Config::GFX_VR_GAZE_DIM_SECONDARY);
+  vr_gaze_dim_amount = std::clamp(Config::Get(Config::GFX_VR_GAZE_DIM_AMOUNT), 0, 100);
   vr_secondary_screen_placed = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_PLACED);
   vr_secondary_screen_distance = std::clamp(Config::Get(Config::GFX_VR_SECONDARY_SCREEN_DISTANCE),
                                             Config::GFX_VR_SCREEN_DISTANCE_MIN,

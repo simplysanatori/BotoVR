@@ -39,12 +39,15 @@ enum class SettingId : int
   ScreenLayout,
   ScreenGap,
   WristScreenSize,
+  WristScreenOpacity,
   WristScreenAngle,
   WristScreenArm,
   SecondaryScreenSize,
   DetachScreens,
   SwapScreens,
   HideSecondaryScreen,
+  GazeDimSecondary,
+  GazeDimAmount,
   VirtualScreen,
 
   // General
@@ -256,6 +259,7 @@ struct SettingState
   bool l3_switches_display = true;  // GFX_VR_L3_SWITCHES_DISPLAY, for the controls help
   bool can_curve = true;  // the VR runtime
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
+  bool has_eye_gaze = false;   // OpenXRManager::HasEyeGaze
   bool can_foveate = true;  // OpenXRManager::CanOfferFoveation
   bool n64 = false;  // the running game, which RT64 draws
   bool wiiu = false;  // the running game, which Cemu draws

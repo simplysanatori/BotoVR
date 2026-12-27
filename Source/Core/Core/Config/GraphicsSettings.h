@@ -234,6 +234,7 @@ extern const Info<int> GFX_VR_SECONDARY_SCREEN_SIZE;
 // Wrist: percent, degrees round the wrist from its back, and Arm Position in centimetres
 // (wrist_screen.h).
 extern const Info<int> GFX_VR_WRIST_SCREEN_SIZE;
+extern const Info<int> GFX_VR_WRIST_SCREEN_OPACITY;
 extern const Info<int> GFX_VR_WRIST_SCREEN_ANGLE;
 extern const Info<int> GFX_VR_WRIST_SCREEN_ARM;
 // What moves a Wii U GamePad without motion controls of its own in the mapping: 0 nothing, 1 the right
@@ -242,6 +243,8 @@ extern const Info<int> GFX_VR_MOTION_CONTROLS;
 extern const Info<bool> GFX_VR_DETACH_SCREENS;
 extern const Info<bool> GFX_VR_SWAP_SCREENS;
 extern const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN;
+extern const Info<bool> GFX_VR_GAZE_DIM_SECONDARY;
+extern const Info<int> GFX_VR_GAZE_DIM_AMOUNT;
 // Its own place with Detach Screens, once a screen was moved.
 extern const Info<bool> GFX_VR_SECONDARY_SCREEN_PLACED;
 extern const Info<float> GFX_VR_SECONDARY_SCREEN_DISTANCE;
@@ -457,6 +460,7 @@ static constexpr float GFX_VR_SCREEN_SIZE_STEP = 0.1f;
 static constexpr int GFX_VR_SCREEN_GAP_MAX = 20;
 static constexpr int GFX_VR_WRIST_SCREEN_SIZE_MIN = 50;
 static constexpr int GFX_VR_WRIST_SCREEN_SIZE_MAX = 200;
+static constexpr int GFX_VR_WRIST_SCREEN_OPACITY_MIN = 20;
 static constexpr int GFX_VR_WRIST_SCREEN_ANGLE_MAX = 360;
 static constexpr int GFX_VR_WRIST_SCREEN_ARM_MAX = 12;
 static constexpr int GFX_VR_SECONDARY_SCREEN_SIZE_MIN = 25;

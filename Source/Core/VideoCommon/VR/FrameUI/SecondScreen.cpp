@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "VideoCommon/VR/FrameUI/gaze_dimmer.h"
+
 namespace VR::UI
 {
 namespace Rig = FrameXr::Input::ScreenRig;
@@ -51,6 +53,15 @@ PanelQuad PlaceSecondScreen(const ScreenAnchor& anchor, const PanelQuad& main,
   quad.width_m *= linked.size;
   quad.curve_radius = linked.curve_radius;
   return quad;
+}
+
+bool LooksAtSecondScreen(const Posef& head, const std::array<float, 2>& gaze,
+                         const PanelQuad& second)
+{
+  const Vec3f direction = FrameXr::Input::Normalized(Vec3f{gaze[0], gaze[1], -1.0f});
+  const FrameXr::Input::QuadHit hit = FrameXr::Input::IntersectQuad(
+      {head.position, FrameXr::Input::Rotate(head.orientation, direction)}, second);
+  return second.visible && FrameXr::GazeDimmer::WithinLookMargin(hit.on_plane, hit.u, hit.v);
 }
 
 SecondPlace DetachSecondScreen(const ScreenAnchor& anchor, const PanelQuad& second)

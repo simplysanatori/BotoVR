@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <optional>
 
 #include <QCheckBox>
 #include <QDir>
@@ -154,6 +155,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Secondary Screen Size"), tr("How large the Secondary Screen is.")}},
       {Config::GFX_VR_WRIST_SCREEN_SIZE.GetLocation(),
        {tr("Secondary Screen Size"), tr("How big it is on your wrist.")}},
+      {Config::GFX_VR_WRIST_SCREEN_OPACITY.GetLocation(),
+       {tr("Secondary Screen Opacity"), tr("Lower lets you see through it.")}},
       {Config::GFX_VR_WRIST_SCREEN_ANGLE.GetLocation(),
        {tr("Wrist Angle"), tr("0\u00b0 is the back of your wrist, 180\u00b0 the inside.")}},
       {Config::GFX_VR_WRIST_SCREEN_ARM.GetLocation(),
@@ -167,6 +170,11 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Swap Screens"), tr("The two screens trade pictures.")}},
       {Config::GFX_VR_HIDE_SECONDARY_SCREEN.GetLocation(),
        {tr("Hide Secondary Screen"), tr("Shows only the Primary Screen.")}},
+      {Config::GFX_VR_GAZE_DIM_SECONDARY.GetLocation(),
+       {tr("Gaze-Dim Secondary Screen"), tr("Dims the Secondary Screen until you look at it.")}},
+      {Config::GFX_VR_GAZE_DIM_AMOUNT.GetLocation(),
+       {tr("Dim Amount"),
+        tr("How much the Secondary Screen dims while you're not looking at it.")}},
 
       // Immersive
       {Config::GFX_VR_UNITS_PER_METER.GetLocation(),
@@ -790,20 +798,26 @@ void VRSettingsPage::AddWiiUScreens()
   AddChoice<int>(layout, ALL, Config::GFX_VR_SCREEN_LAYOUT,
                  {{tr("Stacked"), 0}, {tr("Side by Side"), 1}, {tr("Wrist"), 2}});
   const auto add_number = [this, layout](const Config::Info<int>& setting, int minimum, int maximum,
-                                         int step, const QString& unit, bool for_wrist) {
+                                         int step, const QString& unit,
+                                         std::optional<bool> for_wrist) {
     auto* const number = Prepare(new ConfigInteger(minimum, maximum, setting, m_layer, step));
     number->setSuffix(unit);
     QLabel* const label = MakeLabel(setting.GetLocation());
     AddRow(layout, ALL, label, number);
-    m_for_wrist.emplace_back(for_wrist, label);
-    m_for_wrist.emplace_back(for_wrist, number);
+    if (for_wrist)
+    {
+      m_for_wrist.emplace_back(*for_wrist, label);
+      m_for_wrist.emplace_back(*for_wrist, number);
+    }
   };
   add_number(Config::GFX_VR_SCREEN_GAP, 0, Config::GFX_VR_SCREEN_GAP_MAX, 1, QStringLiteral("°"),
              false);
   add_number(Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN,
              Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX, 5, QStringLiteral("%"), false);
   add_number(Config::GFX_VR_WRIST_SCREEN_SIZE, Config::GFX_VR_WRIST_SCREEN_SIZE_MIN,
-             Config::GFX_VR_WRIST_SCREEN_SIZE_MAX, 5, QStringLiteral("%"), true);
+             Config::GFX_VR_WRIST_SCREEN_SIZE_MAX, 10, QStringLiteral("%"), true);
+  add_number(Config::GFX_VR_WRIST_SCREEN_OPACITY, Config::GFX_VR_WRIST_SCREEN_OPACITY_MIN, 100, 10,
+             QStringLiteral("%"), true);
   add_number(Config::GFX_VR_WRIST_SCREEN_ANGLE, 0, Config::GFX_VR_WRIST_SCREEN_ANGLE_MAX, 5,
              QStringLiteral("°"), true);
   add_number(Config::GFX_VR_WRIST_SCREEN_ARM, -Config::GFX_VR_WRIST_SCREEN_ARM_MAX,
@@ -816,6 +830,8 @@ void VRSettingsPage::AddWiiUScreens()
   AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
+  AddBool(layout, HEADSET, Config::GFX_VR_GAZE_DIM_SECONDARY);
+  add_number(Config::GFX_VR_GAZE_DIM_AMOUNT, 0, 100, 10, QStringLiteral("%"), std::nullopt);
 }
 
 void VRSettingsPage::AddImmersive()
@@ -1560,7 +1576,9 @@ void VRPane::ResetSettings()
   // Two screens
   reset(Config::GFX_VR_SCREEN_LAYOUT, Config::GFX_VR_SCREEN_GAP,
         Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_WRIST_SCREEN_SIZE,
-        Config::GFX_VR_WRIST_SCREEN_ANGLE, Config::GFX_VR_WRIST_SCREEN_ARM,
+        Config::GFX_VR_WRIST_SCREEN_OPACITY, Config::GFX_VR_WRIST_SCREEN_ANGLE,
+        Config::GFX_VR_WRIST_SCREEN_ARM, Config::GFX_VR_GAZE_DIM_SECONDARY,
+        Config::GFX_VR_GAZE_DIM_AMOUNT,
         Config::GFX_VR_MOTION_CONTROLS, Config::GFX_VR_DETACH_SCREENS,
         Config::GFX_VR_SWAP_SCREENS, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
         Config::GFX_VR_SECONDARY_SCREEN_PLACED, Config::GFX_VR_SECONDARY_SCREEN_DISTANCE,

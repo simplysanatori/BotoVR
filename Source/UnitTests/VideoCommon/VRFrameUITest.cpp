@@ -1233,6 +1233,8 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
       for (float scroll = 0.0f;; scroll += 8.0f)
       {
         s.settings.wiiu = layout >= 0.0f;
+        s.settings.has_eye_gaze = true;
+        s.settings.Set(SettingId::GazeDimSecondary, 1.0f);
         s.settings.Set(SettingId::ScreenLayout, std::max(layout, 0.0f));
         const MenuList list = *VrMenu::GetList(s);
         s.scroll[i] = std::min(scroll, list.bar.max_scroll);

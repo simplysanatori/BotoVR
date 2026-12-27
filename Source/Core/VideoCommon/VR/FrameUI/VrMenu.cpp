@@ -971,7 +971,13 @@ void AddControls(Builder* builder, const MenuState& state)
   }
   builder->Text("VR Menu", "Hold Menu for 1 Second");
   builder->Text("Close Game", "Hold View for 1.5 Seconds");
-  if (!state.settings.wiiu)
+  if (state.settings.wiiu)
+  {
+    builder->Text("Swap Screens", "View, then Right Bumper");
+    builder->Text("Hide Secondary Screen", "View, then Hold Left Bumper");
+    builder->Text("Screen Layout", "Hold L3 for 1 Second");
+  }
+  else
   {
     builder->Text("Quick Save", "View, then Right Bumper");
     builder->Text("Quick Load", "View, then Hold Left Bumper");

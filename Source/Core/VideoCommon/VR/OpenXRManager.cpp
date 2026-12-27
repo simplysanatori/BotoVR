@@ -621,14 +621,16 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
 
 #if !defined(ANDROID)
   // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and
-  // Foveated Rendering is on. Read at a game start.
+  // Foveated Rendering is on. Read at a game start. A Wii U game has it for Gaze-Dim Secondary
+  // Screen, which can be turned on at any time.
   {
     s_runtime_lists_eye_gaze.store(runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME),
                                    std::memory_order_relaxed);
-    if (Config::Get(Config::GFX_VR_FOVEATION_LEVEL) > Config::GFX_VR_FOVEATION_LEVEL_OFF)
+    if (Config::Get(Config::GFX_VR_FOVEATION_LEVEL) > Config::GFX_VR_FOVEATION_LEVEL_OFF ||
+        Core::System::GetInstance().IsWiiU())
     {
       const bool listed = runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
-      INFO_LOG_FMT(OPENXR, "OpenXR: Runtime {} XR_EXT_eye_gaze_interaction (Eye-Tracked Foveation).",
+      INFO_LOG_FMT(OPENXR, "OpenXR: Runtime {} XR_EXT_eye_gaze_interaction.",
                    listed ? "lists" : "does not list");
       if (listed)
         enabled_extensions.push_back(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
@@ -2556,7 +2558,7 @@ bool OpenXRManager::InitializeInputActions()
     if (XR_FAILED(xrCreateActionSpace(m_session, &gaze_space_info, &m_eye_gaze_space)))
       m_eye_gaze_space = XR_NULL_HANDLE;
     m_eye_gaze_ready.store(m_eye_gaze_space != XR_NULL_HANDLE, std::memory_order_release);
-    INFO_LOG_FMT(OPENXR, "OpenXR: Eye gaze for foveation {}.",
+    INFO_LOG_FMT(OPENXR, "OpenXR: Eye gaze {}.",
                  m_eye_gaze_space != XR_NULL_HANDLE ? "ready" : "unavailable");
   }
 
@@ -2587,6 +2589,7 @@ void OpenXRManager::DestroyInputActions()
     m_gaze_published.reset();
   }
   m_gaze_filter.Reset();
+  m_head_gaze.reset();
   if (m_eye_gaze_space != XR_NULL_HANDLE)
     xrDestroySpace(m_eye_gaze_space);
   m_eye_gaze_space = XR_NULL_HANDLE;
@@ -2873,6 +2876,7 @@ void OpenXRManager::UpdateEyeGaze()
                          std::chrono::steady_clock::now().time_since_epoch())
                          .count();
   const auto head = m_gaze_filter.Update(sample, now_ns);
+  m_head_gaze = head;
 
   // Each eye's own tangents: the eyes' orientations in the head's space.
   std::optional<GazeOfEyes> eyes;
@@ -4200,10 +4204,10 @@ bool OpenXRManager::IsSecondScreenOnWrist() const
   return m_wrist_place.has_value();
 }
 
-void OpenXRManager::SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels)
+void OpenXRManager::SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels, bool see_through)
 {
   std::lock_guard lock(m_flat_screen_pose_mutex);
-  m_second_screen = {swapchain, pixels};
+  m_second_screen = {swapchain, pixels, see_through};
 }
 
 FrameXr::Input::PanelQuad OpenXRManager::GetSecondScreenQuad() const
@@ -4253,6 +4257,11 @@ void OpenXRManager::AddSecondScreenLayer(SecondScreenLayer* layer,
       return;
     layer->quad.subImage.swapchain = m_second_screen.swapchain;
     layer->quad.subImage.imageRect.extent = m_second_screen.pixels;
+    if (m_second_screen.see_through)
+    {
+      layer->quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT |
+                               XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
+    }
   }
   PlaceScreenLayer(screen, &layer->quad);
   if (screen.curve_radius > 0.0f)
