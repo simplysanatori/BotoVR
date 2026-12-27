@@ -50,6 +50,15 @@ struct WindowPlaces
 // Gap, `scale` is Secondary Screen Size: at 1 the second one is half as high as the main one.
 WindowPlaces PlaceInWindow(int width, int height, float main_aspect, float second_aspect, int layout,
                            int gap, float scale);
+// Both in a picture of their own, for screenshots: laid out as in a wide window, the main one with
+// the size it is given, and nothing around them.
+struct PicturePlaces : WindowPlaces
+{
+  int width = 0;
+  int height = 0;
+};
+PicturePlaces PlaceInPicture(int main_width, int main_height, float second_aspect, int layout,
+                             int gap, float scale);
 // Video thread: where they are shown (empty: not at all).
 void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Rectangle<int>& second);
 // The window's thread. The left button on the GamePad's picture is a touch.

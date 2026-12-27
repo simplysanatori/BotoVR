@@ -427,6 +427,24 @@ void Presenter::ProcessFrameDumping(u64 ticks) const
     int width = target_rect.GetWidth();
     int height = target_rect.GetHeight();
 
+    // A Wii U game's two screens, neither much smaller than it is.
+    WiiUVideo::PicturePlaces both;
+    if (m_second_picture && width > 0 && height > 0)
+    {
+      const int second_height = static_cast<int>(m_second_picture->GetHeight());
+      if (height < second_height)
+      {
+        width = width * second_height / height;
+        height = second_height;
+      }
+      both = WiiUVideo::PlaceInPicture(
+          width, height, static_cast<float>(m_second_picture->GetWidth()) / second_height,
+          g_ActiveConfig.vr_screen_layout, g_ActiveConfig.vr_screen_gap,
+          g_ActiveConfig.vr_secondary_screen_size / 100.0f);
+      width = both.width;
+      height = both.height;
+    }
+
     const int resolution_lcm = g_frame_dumper->GetRequiredResolutionLeastCommonMultiple();
 
     // Ensure divisibility by the dumper LCM and a min of 1 to make it compatible with all the
@@ -439,6 +457,15 @@ void Presenter::ProcessFrameDumping(u64 ticks) const
       width += resolution_lcm - (width % resolution_lcm);
     if ((height % resolution_lcm) != 0 || height == 0)
       height += resolution_lcm - (height % resolution_lcm);
+
+    if (both.width > 0)
+    {
+      g_frame_dumper->DumpCurrentFrame(
+          {{{m_xfb_entry->texture.get(), m_xfb_rect, both.main},
+            {m_second_picture.get(), m_second_picture->GetRect(), both.second}}},
+          width, height, ticks, m_frame_count);
+      return;
+    }
 
     // Remove any black borders, there would be no point in including them in the recording
     target_rect.left = 0;

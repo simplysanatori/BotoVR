@@ -360,3 +360,29 @@ TEST(VRSecondScreen, ATouchingTriggerStaysFromTheGameUntilItIsLetGo)
   EXPECT_EQ(step(0.0f, -1), 0.0f);
   EXPECT_EQ(step(1.0f, -1), 1.0f);
 }
+
+// A screenshot has both, and no more than both.
+TEST(VRSecondScreen, BothFitInAPicture)
+{
+  constexpr float GAMEPAD_ASPECT = 854.0f / 480.0f;
+  for (const int layout : {0, 1})
+  {
+    for (const float scale : {0.5f, 1.0f, 3.0f})
+    {
+      const WiiUVideo::PicturePlaces places =
+          WiiUVideo::PlaceInPicture(1920, 1080, GAMEPAD_ASPECT, layout, 10, scale);
+      EXPECT_EQ(places.main.GetWidth(), 1920);
+      EXPECT_EQ(places.main.GetHeight(), 1080);
+      EXPECT_NEAR(places.second.GetHeight(), 540 * scale, 1);
+      EXPECT_NEAR(places.second.GetWidth(), 540 * scale * GAMEPAD_ASPECT, 1);
+      EXPECT_EQ(std::min(places.main.left, places.second.left), 0);
+      EXPECT_EQ(std::min(places.main.top, places.second.top), 0);
+      EXPECT_EQ(std::max(places.main.right, places.second.right), places.width);
+      EXPECT_EQ(std::max(places.main.bottom, places.second.bottom), places.height);
+      if (layout == 1)
+        EXPECT_GT(places.second.left, places.main.right);
+      else
+        EXPECT_GT(places.second.top, places.main.bottom);
+    }
+  }
+}

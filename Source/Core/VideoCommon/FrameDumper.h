@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+
 #include "Common/CommonTypes.h"
 #include "Common/Event.h"
 #include "Common/Flag.h"
@@ -29,6 +31,16 @@ public:
   void DumpCurrentFrame(const AbstractTexture* src_texture,
                         const MathUtil::Rectangle<int>& src_rect,
                         const MathUtil::Rectangle<int>& target_rect, u64 ticks, int frame_number);
+
+  // Two pictures in one, black around them.
+  struct Part
+  {
+    const AbstractTexture* texture;
+    MathUtil::Rectangle<int> source;
+    MathUtil::Rectangle<int> target;
+  };
+  void DumpCurrentFrame(const std::array<Part, 2>& parts, int width, int height, u64 ticks,
+                        int frame_number);
 
   void SaveScreenshot(std::string filename);
 

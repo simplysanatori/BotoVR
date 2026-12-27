@@ -71,6 +71,21 @@ void FrameDumper::DumpCurrentFrame(const AbstractTexture* src_texture,
   m_frame_dump_needs_flush = true;
 }
 
+void FrameDumper::DumpCurrentFrame(const std::array<Part, 2>& parts, int width, int height,
+                                   u64 ticks, int frame_number)
+{
+  if (!CheckFrameDumpRenderTexture(width, height))
+    return;
+  g_gfx->SetAndClearFramebuffer(m_frame_dump_render_framebuffer.get(), {{0.0f, 0.0f, 0.0f, 1.0f}});
+  for (const Part& part : parts)
+  {
+    g_gfx->ScaleTexture(m_frame_dump_render_framebuffer.get(), part.target, part.texture,
+                        part.source);
+  }
+  DumpCurrentFrame(m_frame_dump_render_texture.get(), m_frame_dump_render_texture->GetRect(),
+                   m_frame_dump_render_texture->GetRect(), ticks, frame_number);
+}
+
 bool FrameDumper::CheckFrameDumpRenderTexture(u32 target_width, u32 target_height)
 {
   // Ensure framebuffer exists (we lazily allocate it in case frame dumping isn't used).

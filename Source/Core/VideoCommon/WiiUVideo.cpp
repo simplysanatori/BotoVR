@@ -284,6 +284,31 @@ WindowPlaces PlaceInWindow(int width, int height, float main_aspect, float secon
           place((window_width - second_w) * 0.5f, top + h + space, second_w, second_h)};
 }
 
+PicturePlaces PlaceInPicture(int main_width, int main_height, float second_aspect, int layout,
+                             int gap, float scale)
+{
+  // Large, as the places are whole pixels.
+  constexpr int HEIGHT = 9000, WIDTH = 16000;
+  const WindowPlaces window =
+      PlaceInWindow(WIDTH, HEIGHT, static_cast<float>(main_width) / main_height, second_aspect,
+                    layout, gap, scale);
+  const int left = std::min(window.main.left, window.second.left);
+  const int top = std::min(window.main.top, window.second.top);
+  const double size = static_cast<double>(main_height) / window.main.GetHeight();
+  const auto place = [&](const MathUtil::Rectangle<int>& from, int width, int height) {
+    const int x = static_cast<int>(std::lround((from.left - left) * size));
+    const int y = static_cast<int>(std::lround((from.top - top) * size));
+    return MathUtil::Rectangle<int>(x, y, x + width, y + height);
+  };
+  PicturePlaces places;
+  places.main = place(window.main, main_width, main_height);
+  places.second = place(window.second, static_cast<int>(std::lround(window.second.GetWidth() * size)),
+                        static_cast<int>(std::lround(window.second.GetHeight() * size)));
+  places.width = std::max(places.main.right, places.second.right);
+  places.height = std::max(places.main.bottom, places.second.bottom);
+  return places;
+}
+
 void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Rectangle<int>& second)
 {
   const std::lock_guard lock(s_mouse_mutex);
