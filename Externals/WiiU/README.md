@@ -9,6 +9,7 @@ Built as one library, `libboto-wiiu`, with the interface in `boto/boto_wiiu.h`.
 | cemu/dependencies/imgui | the same | MIT |
 | cemu/dependencies/xbyak_aarch64 | the same | Apache-2.0 |
 | cemu/dependencies/ZArchive | the same | MIT-0 |
+| cemu/src/resource/fontawesome-webfont.ttf | the same | OFL-1.1 |
 | ../../Data/Sys/WiiU/resources/sharedFonts | the same | OFL-1.1 |
 
 Left out: the windows (wxWidgets, Android), OpenGL, Metal, the Vulkan headers (N64's are used), the empty

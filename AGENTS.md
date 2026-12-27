@@ -281,10 +281,24 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
   Elite, Windows, the Linux tarball and a Frame copy outside `~/botovr` get a toast or the release page. A test build
   (`ENABLE_TESTS`, no release) reads `BOTOVR_UPDATE_TEST_URL` and `BOTOVR_UPDATE_TEST_PLATFORM`
   (`frame|linuxpc|windows`); `SelfUpdateTest`'s `EndToEnd` runs against such a server with `BOTOVR_UPDATE_E2E`.
+- Wii U games run in `libboto-wiiu` (`Externals/WiiU`, its README has the build): Cemu's fork WatermelonU behind the C
+  interface `boto/boto_wiiu.h`, which draws on Boto VR's Vulkan device. Vulkan only, flat pictures only.
+  - `Core/WiiU/`: `WiiULibrary` loads it, `WiiUGame` runs a game in the CPU thread's place, `WiiUGameInfo` reads a
+    `.wua`, `WiiUPacks` lists and sets graphic packs, `WiiUSound` makes one sound of the TV's and the GamePad's.
+    `Core/HW/WiiUPad` has the GamePad and four Pro Controllers.
+  - `VideoCommon/WiiUVideo.cpp` takes both pictures. The main one goes the way of an N64 picture
+    (`Presenter::ShowLibraryPicture`), the second one is a layer of its own in the headset (`FrameUI/SecondScreen`,
+    placed by `screen_rig` and `wrist_screen`, ported from Azahar VR) and a second rectangle in the window.
+  - The library stays loaded and its folders are fixed by the first call, so a test that uses other folders runs alone.
+  - No save states and no RetroAchievements. So Flat and VR change by a restart (`VRModeSwitch::StartsOver`).
+  - The speed on the Stats page is counted from the TV's sound, 48000 a second.
+  - Graphic packs are Cemu's (`cemu-project/cemu_graphic_packs`, CC0-1.0). None ship: Mods downloads the release that
+    `GameMods::GetGraphicPacksEntry` names, with its size and SHA-256.
+  - New Super Mario Bros. U leaves its Miis out without the console's `FFLResMiddle.dat` (`cemu/src/Cafe/GamePatch.cpp`).
 - Licences: Dolphin's files are GPL-2.0-or-later. Files that follow Azahar for Frame's say GPL-3.0-or-later in their
   first lines (`DynamicResolutionController.h`, `WindowFit.h`, `GameModeWindows.*`, `GameMods/Install.cpp`, `VrMenu.*`, `VrUi.cpp`,
   `games_snapshot.*`, `games_tab.*`, `grid_focus.h`, `cover_art.*`, `PadEdit.*`, `GrabHint.h`, `list_scroll.*`, `ipd_smoother.h`, `cylinder_layer.h`, `window_parallax.h`, `ListNav.h`, `GamepadNavigation.*`,
-  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`, `SelfUpdate/SelfUpdate.*`, `DolphinQt/UpdatePrompt.*`, `vr/UpdateInstaller.kt`, `FrameUI/screen_rig.*`, `FrameUI/wrist_screen.*`, `VRSecondScreenTest.cpp`, `GameMods/Packs.*` and `GameModsPacksTest.cpp` (ported from KartFrame); `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
+  `TheaterOverlay.h`, `TheaterDock.*`, `Common/OpenPage.*`, `Common/VR/ChordLatch.h`, `grab_rules.h`, `Perf/Thermal.h`, `ui_sound.*`, `VRMenuSoundTest.cpp`, `motion_clarity.h`, `VRMotionClarityTest.cpp`, `Perf/Optimize.*`, `VROptimizeTest.cpp`, `Data/Sys/Shaders/SuperResolution/*`, `VR/FrameGen.*`, `VKFrameGen.*`, `VRFrameGenTest.cpp`, `SelfUpdate/SelfUpdate.*`, `DolphinQt/UpdatePrompt.*`, `vr/UpdateInstaller.kt`, `FrameUI/screen_rig.*`, `FrameUI/SecondScreen.*`, `FrameUI/wrist_screen.*`, `VRSecondScreenTest.cpp`, `GameMods/Packs.*` and `GameModsPacksTest.cpp` (ported from KartFrame); `LSFG/lsfg*` keep Eden's and lsfg-vk's GPL-3.0-or-later lines), so a build as a whole is GPL-3.0-or-later. Keep those notices when the files change.
 - Testing: unit tests (`VRFrameUITest`, `GameModsTest`, `DynamicResolutionTest`), and games on a desktop with a
   simulated headset. Headset results are the owner's to confirm.
 

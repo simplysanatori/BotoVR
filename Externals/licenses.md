@@ -120,4 +120,4 @@ copyright notices and licence texts are in LICENSES/WiiU-libraries.txt:
 - glslang: BSD 3-Clause, BSD 2-Clause, MIT and Apache-2.0
 - libpng, zlib: their own
 - libzip, Zstandard: BSD 3-Clause
-- The fonts in Data/Sys/WiiU/resources/sharedFonts: OFL-1.1
+- The fonts in Data/Sys/WiiU/resources/sharedFonts, and Font Awesome: OFL-1.1

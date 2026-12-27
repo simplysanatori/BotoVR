@@ -2378,8 +2378,16 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-The fonts in Data/Sys/WiiU/resources/sharedFonts, from Noto Sans CJK (OFL-1.1)
+The fonts in Data/Sys/WiiU/resources/sharedFonts, from Noto Sans CJK, and
+Font Awesome 4.7 inside the library, http://fontawesome.io (OFL-1.1)
 ==============================================================================
+
+CafeCn.ttf, CafeKr.ttf, CafeStd.ttf, CafeTw.ttf:
+Copyright © 2014, 2015 Adobe Systems Incorporated (http://www.adobe.com/).
+Noto is a trademark of Google Inc.
+
+Font Awesome:
+Copyright Dave Gandy 2016. All rights reserved.
 
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.
