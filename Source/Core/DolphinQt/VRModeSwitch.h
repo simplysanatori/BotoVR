@@ -59,7 +59,7 @@ public:
   VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_bar, Actions actions);
   ~VRModeSwitch() override;
 
-  // From the save to the check of the load.
+  // From the save (a Wii U game: from its end) to the check of the load.
   bool IsSwitching() const { return m_phase != Phase::Idle; }
   // The game's mode while one runs, else the one games start in.
   ModeSwitch::Mode GetMode() const;
@@ -75,6 +75,8 @@ public:
   bool OnStopComplete(bool cancelled);
 
   void Request(ModeSwitch::Mode mode);
+  // From its beginning, in the same mode.
+  void Restart();
 
 private:
   enum class Phase
@@ -95,6 +97,7 @@ private:
       Title,
       IPL,
       N64,
+      WiiU,
     };
 
     Kind kind = Kind::None;
@@ -137,7 +140,10 @@ private:
   void UpdateButton();
   void CycleSideBySide();
   void Poll();
-  void Ask();
+  // In the window, with the game paused.
+  void Ask(ModeSwitch::Mode mode);
+  // A Wii U game has no save states: it starts over, which it is not to do unasked.
+  bool StartsOver() const;
 
   Core::System& m_system;
   QPointer<QWidget> m_main;
@@ -146,6 +152,7 @@ private:
   Phase m_phase = Phase::Idle;
   ModeSwitch::Mode m_target = ModeSwitch::Mode::Flat;
   bool m_fell_back = false;
+  bool m_restart = false;  // Restart()'s
   bool m_flat_instead = false;  // this start is StartFlatInstead's
   std::optional<std::string> m_start_state;  // the state the game was started with
   Recipe m_recipe;

@@ -1,0 +1,104 @@
+// Copyright 2026 Boto VR
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "Core/WiiU/WiiUSound.h"
+
+namespace
+{
+constexpr size_t BLOCK = 576;
+constexpr size_t BLOCKS = 160;  // about two seconds
+
+int Tone(size_t i, double hz, double volume)
+{
+  constexpr double PI = 3.14159265358979;
+  return static_cast<int>(
+      std::lround(volume * std::sin(2.0 * PI * hz * static_cast<double>(i) / 48000.0)));
+}
+
+using Sound = std::function<int(size_t)>;
+
+int Music(size_t i)
+{
+  return Tone(i, 220, 6000) + Tone(i, 1375, 3000);
+}
+int Voice(size_t i)
+{
+  return Tone(i, 517, 5000);
+}
+int Both(size_t i)
+{
+  return Music(i) + Voice(i);
+}
+int Silence(size_t)
+{
+  return 0;
+}
+
+// Both channels alike.
+std::vector<s16> Mix(const Sound& tv, const Sound& gamepad)
+{
+  std::vector<s16> out;
+  WiiU::SoundMix mix([&out](const s16* samples, size_t frames) {
+    out.insert(out.end(), samples, samples + frames * 2);
+  });
+  std::vector<s16> block(BLOCK * 2);
+  for (size_t n = 0; n < BLOCKS; ++n)
+  {
+    for (const bool is_tv : {true, false})
+    {
+      for (size_t i = 0; i < block.size(); ++i)
+        block[i] = static_cast<s16>((is_tv ? tv : gamepad)(n * BLOCK + i / 2));
+      if (is_tv)
+        mix.PushTV(block.data(), BLOCK);
+      else
+        mix.PushGamePad(block.data(), BLOCK);
+    }
+  }
+  return out;
+}
+
+// The largest one, after the first half second.
+int Difference(const std::vector<s16>& out, const Sound& expected)
+{
+  EXPECT_EQ(out.size(), BLOCKS * BLOCK * 2);
+  int most = 0;
+  for (size_t i = 48000; i < out.size(); ++i)
+    most = std::max(most, std::abs(out[i] - expected(i / 2)));
+  return most;
+}
+}  // namespace
+
+TEST(WiiUSound, TheSameOnBothIsThereOnce)
+{
+  EXPECT_LE(Difference(Mix(Music, Music), Music), 1);
+  // Louder or quieter on the GamePad.
+  EXPECT_LE(Difference(Mix(Music, [](size_t i) { return Music(i) * 2; }), Music), 1);
+  EXPECT_LE(Difference(Mix(Music, [](size_t i) { return Music(i) / 3; }), Music), 1);
+}
+
+TEST(WiiUSound, WhatOnlyOneHasIsThere)
+{
+  EXPECT_EQ(Difference(Mix(Silence, Voice), Voice), 0);
+  EXPECT_EQ(Difference(Mix(Music, Silence), Music), 0);
+  EXPECT_EQ(Difference(Mix(Music, Voice), Both), 0);
+  // The TV's sound and one of its own.
+  EXPECT_LE(Difference(Mix(Music, Both), Both), 300);
+}
+
+TEST(WiiUSound, TheTVDoesNotWaitForTheGamePad)
+{
+  size_t frames = 0;
+  WiiU::SoundMix mix([&frames](const s16*, size_t count) { frames += count; });
+  const std::vector<s16> block(BLOCK * 2, 100);
+  for (int i = 0; i < 10; ++i)
+    mix.PushTV(block.data(), BLOCK);
+  EXPECT_EQ(frames, 9 * BLOCK);
+}

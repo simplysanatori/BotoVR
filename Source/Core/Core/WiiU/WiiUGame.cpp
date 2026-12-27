@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <memory>
 #include <thread>
 #include <utility>
 
@@ -23,6 +25,7 @@
 #include "Core/HW/CPU.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/System.h"
+#include "Core/WiiU/WiiUSound.h"
 
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 
@@ -70,12 +73,15 @@ Devices GetDevices(Core::System& system)
   };
   devices.read_pad = WiiUPads::GetStatus;
   devices.rumble = WiiUPads::SetRumble;
-  devices.audio = [&system](int screen, const s16* samples, size_t count) {
-    // Most games play the same on the GamePad as on the TV: one of them is enough.
-    if (screen != BOTO_WIIU_TV)
-      return;
+  const auto mix = std::make_shared<SoundMix>([&system](const s16* samples, size_t count) {
     if (SoundStream* const stream = system.GetSoundStream())
       stream->GetMixer()->PushWiiUSamples(samples, count);
+  });
+  devices.audio = [mix](int screen, const s16* samples, size_t count) {
+    if (screen == BOTO_WIIU_TV)
+      mix->PushTV(samples, count);
+    else
+      mix->PushGamePad(samples, count);
   };
   return devices;
 }
@@ -158,6 +164,7 @@ void Game::Run()
     CPUThreadConfigCallback::CheckForConfigChanges();
     ReadPads();
     ApplyRumble();
+    ApplySpeed();
     if (!m_library.running(m_game))
     {
       OnStopped();
@@ -218,6 +225,16 @@ void Game::ApplyRumble()
     if (std::exchange(m_rumbles[i], on) != on)
       m_devices.rumble(static_cast<int>(i), on);
   }
+}
+
+void Game::ApplySpeed()
+{
+  // Dolphin's 0 is as fast as it goes.
+  constexpr int FASTEST = 1000;
+  const float speed = Config::Get(Config::MAIN_EMULATION_SPEED);
+  const int percent = speed <= 0.0f ? FASTEST : static_cast<int>(std::lround(speed * 100.0f));
+  if (std::exchange(m_speed, percent) != percent)
+    m_library.speed(m_game, percent);
 }
 
 void Game::OnLog(void*, int level, const char* text)

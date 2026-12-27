@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <ranges>
+#include <span>
 #include <utility>
 
 #include <fmt/format.h>
@@ -157,8 +158,8 @@ void AddRail(Builder* builder, const MenuState& state)
 void AddMain(Builder* builder, const MenuState& state)
 {
   constexpr float GAP = 12.0f;
-  constexpr int COLUMNS = 4;
-  constexpr float TILE_W = (RIGHT - LEFT - GAP * (COLUMNS - 1)) / COLUMNS;
+  const int columns = state.settings.wiiu ? 3 : 4;
+  const float tile_w = (RIGHT - LEFT - GAP * (columns - 1)) / columns;
   constexpr float BOTTOM = PANE.y1 - 24.0f;
   constexpr float RESUME_Y0 = PANE.y0 + 24.0f + 52.0f;
   constexpr float TILES_Y0 = RESUME_Y0 + 64.0f + 20.0f;
@@ -183,28 +184,38 @@ void AddMain(Builder* builder, const MenuState& state)
     bool active = false;
     bool disabled = false;
   };
-  // A Wii U game has no save states and no other speeds, but two screens.
-  const bool wiiu = state.settings.wiiu;
-  const std::array<TileItem, 8> tiles{{
-      {MenuItem::QuickSave, Icon::kSave, "Quick Save", false, wiiu},
-      {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false,
-       wiiu || !state.saves.has_quick_save},
-      {MenuItem::SaveState, Icon::kSaveAs, "Save State", false, wiiu},
-      {MenuItem::LoadState, Icon::kFolderOpen, "Load State", false, wiiu},
+  const TileItem fast_forward{MenuItem::FastForward, Icon::kSpeed, "Fast Forward",
+                              state.fast_forward};
+  const std::array<TileItem, 8> gamecube{{
+      {MenuItem::QuickSave, Icon::kSave, "Quick Save"},
+      {MenuItem::QuickLoad, Icon::kHistory, "Quick Load", false, !state.saves.has_quick_save},
+      {MenuItem::SaveState, Icon::kSaveAs, "Save State"},
+      {MenuItem::LoadState, Icon::kFolderOpen, "Load State"},
       {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
       {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
-      wiiu      ? TileItem{MenuItem::SwapScreens, Icon::kSwapVert, "Swap Screens",
-                           state.settings.IsOn(SettingId::SwapScreens)} :
-      state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} :
-                  TileItem{MenuItem::FastForward, Icon::kSpeed, "Fast Forward", state.fast_forward},
+      state.wii ? TileItem{MenuItem::Home, Icon::kHome, "Wii Home"} : fast_forward,
       {MenuItem::Stop, Icon::kClose, "Close Game"},
   }};
+  // A Wii U game has no save states, but two screens.
+  const bool wiiu = state.settings.wiiu;
+  const std::array<TileItem, 6> two_screens{{
+      fast_forward,
+      {MenuItem::SwapScreens, Icon::kSwapVert, "Swap Screens",
+       state.settings.IsOn(SettingId::SwapScreens)},
+      {MenuItem::HideSecondaryScreen, Icon::kVisibilityOff, "Hide Secondary Screen",
+       state.settings.IsOn(SettingId::HideSecondaryScreen)},
+      {MenuItem::Screenshot, Icon::kPhotoCamera, "Screenshot"},
+      {MenuItem::Restart, Icon::kRestartAlt, "Restart"},
+      {MenuItem::Stop, Icon::kClose, "Close Game"},
+  }};
+  const std::span<const TileItem> tiles =
+      wiiu ? std::span<const TileItem>(two_screens) : std::span<const TileItem>(gamecube);
   for (std::size_t i = 0; i < tiles.size(); ++i)
   {
-    const float x = LEFT + static_cast<float>(i % COLUMNS) * (TILE_W + GAP);
-    const float y = TILES_Y0 + static_cast<float>(i / COLUMNS) * (TILE_H + GAP);
+    const float x = LEFT + static_cast<float>(i % columns) * (tile_w + GAP);
+    const float y = TILES_Y0 + static_cast<float>(i / columns) * (TILE_H + GAP);
     MenuWidget& w = builder->Add(Kind::Tile, tiles[i].item);
-    w.rect = {x, y, x + TILE_W, y + TILE_H};
+    w.rect = {x, y, x + tile_w, y + TILE_H};
     w.icon = tiles[i].icon;
     w.label = tiles[i].label;
     w.active = tiles[i].active;
@@ -215,8 +226,8 @@ void AddMain(Builder* builder, const MenuState& state)
   MenuWidget& flat = builder->Add(Kind::Button, MenuItem::SwitchToFlat);
   flat.rect = {LEFT, BOTTOM - 56.0f, RIGHT, BOTTOM};
   flat.icon = Icon::kTv;
-  flat.label = "Switch to Flat";
-  flat.disabled = wiiu;
+  // Without save states it starts over.
+  flat.label = wiiu ? "Restart in Flat" : "Switch to Flat";
 }
 
 // Save State and Load State: the slots in two columns, over them in Load State the autosaves' card
@@ -605,7 +616,9 @@ void AddRomM(Builder* builder, const MenuState& state, float y)
   {
     w->value = romm.signed_in ? "Browse" : "Sign In";
     w->disabled = romm.server.empty();
-    w->tooltip = romm.server.empty() ? "Add a server first." : ROMM_CONSOLES.size() > 2 ? "Your server's GameCube, Wii and N64 games." :
+    w->tooltip = romm.server.empty() ? "Add a server first." :
+                 ROMM_CONSOLES.size() > 3 ? "Your server's GameCube, Wii, Wii U and N64 games." :
+                 ROMM_CONSOLES.size() > 2 ? "Your server's GameCube, Wii and N64 games." :
                                                             "Your server's GameCube and Wii games.";
   }
 }
@@ -962,8 +975,8 @@ void AddControls(Builder* builder, const MenuState& state)
   {
     builder->Text("Quick Save", "View, then Right Bumper");
     builder->Text("Quick Load", "View, then Hold Left Bumper");
-    builder->Text("Fast Forward", "View, then Right Trigger");
   }
+  builder->Text("Fast Forward", "View, then Right Trigger");
   builder->Text("Reset Position or View", "Hold R3 for 1 Second");
   if (state.settings.l3_switches_display)
     builder->Text("Immersive Mode On or Off", "Hold L3 for 1 Second");

@@ -57,6 +57,20 @@ inline bool Request(Mode mode)
   return true;
 }
 
+inline std::function<void()>& GetRestartHandler()
+{
+  static std::function<void()> s_handler;
+  return s_handler;
+}
+
+// Host thread. For a console without a reset button (a Wii U): the running game from its beginning, in
+// the mode it is in.
+inline void Restart()
+{
+  if (GetRestartHandler())
+    GetRestartHandler()();
+}
+
 // The modes in the settings: the display of every game, and the VR one to go back to
 // (Vulkan: none, the player chose Flat in the settings or never left VR).
 struct Displays

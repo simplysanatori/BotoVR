@@ -13,6 +13,7 @@
 #include "Common/VR/PadFilter.h"
 #include "Core/HW/WiiUPad.h"
 #include "VideoCommon/VR/FrameUI/SecondScreen.h"
+#include "VideoCommon/VR/FrameUI/wrist_screen.h"
 #include "VideoCommon/WiiUPicture.h"
 
 using namespace VR::UI;
@@ -160,6 +161,83 @@ TEST(WiiUPad, TheHandsMotionIsTheGamePads)
   EXPECT_NEAR(now->accel[1], 2.0f, 1e-3f);
   // The same sample again.
   EXPECT_NEAR(motion.Update(hand, 30'000'000)->accel[1], 2.0f, 1e-3f);
+}
+
+TEST(WiiUPad, TheHeadsMotionIsTheGamePads)
+{
+  Common::VR::OpenXRPoseState head;
+  WiiUPadHandMotion motion;
+  EXPECT_FALSE(motion.UpdateHead(head, 1));
+
+  head.valid = true;
+  head.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+  ASSERT_TRUE(motion.UpdateHead(head, 10'000'000));
+  // Two degrees to the left in 10 ms, and the same rest whichever sign the quaternion has.
+  for (const float sign : {1.0f, -1.0f})
+  {
+    WiiUPadHandMotion again = motion;
+    head.orientation = {0.0f, sign * std::sin(DEG), 0.0f, sign * std::cos(DEG)};
+    const auto now = again.UpdateHead(head, 20'000'000);
+    EXPECT_NEAR(now->gyro[0], 0.0f, 1e-3f);
+    EXPECT_NEAR(now->gyro[1], 200.0f * DEG, 1e-3f);
+    EXPECT_NEAR(now->gyro[2], 0.0f, 1e-3f);
+    EXPECT_NEAR(now->accel[1], 1.0f, 1e-5f);
+  }
+  // Looking up: the weight goes to the lower edge.
+  head.orientation = {std::sin(15.0f * DEG), 0.0f, 0.0f, std::cos(15.0f * DEG)};
+  EXPECT_NEAR(motion.UpdateHead(head, 20'000'000)->accel[2], -0.5f, 1e-5f);
+}
+
+namespace Vis = FrameXr::Vis;
+
+// The panel's front, top and reading direction for a hand held at `aim`.
+TEST(VRSecondScreen, OnTheWristItFacesOutAndReadsUpright)
+{
+  constexpr float WIDTH = 0.16f;
+  for (const Vis::WristHand hand : {Vis::WristHand::Left, Vis::WristHand::Right})
+  {
+    const bool left = hand == Vis::WristHand::Left;
+    const float out = left ? -1.0f : 1.0f;
+    // The back of the wrist, its outer side.
+    const Posef back = Vis::WristScreenLocalPose(hand, false, WIDTH, {0.0f, -12});
+    EXPECT_GT(Rotate(back.orientation, {0, 0, 1}).x * out, 0.95f);
+    // Half way round it is the inside.
+    const Posef inside = Vis::WristScreenLocalPose(hand, false, WIDTH, {180.0f, -12});
+    EXPECT_LT(Rotate(inside.orientation, {0, 0, 1}).x * out, -0.95f);
+    // Arm Position goes along the forearm, toward the hand as it gets larger: 24 cm from end to end.
+    const Posef hand_side = Vis::WristScreenLocalPose(hand, false, WIDTH, {0.0f, 12});
+    EXPECT_NEAR(Length(hand_side.position - back.position), 0.24f, 1e-4f);
+    EXPECT_LT(hand_side.position.z, back.position.z);
+    // Beside the wrist stats, out of their way.
+    const Posef beside = Vis::WristScreenLocalPose(hand, true, WIDTH, {0.0f, -12});
+    EXPECT_NEAR(Length(beside.position - back.position), 0.5f * Vis::kWristWidth + 0.09f, 1e-4f);
+    EXPECT_GT(beside.position.z, back.position.z);
+  }
+}
+
+TEST(VRSecondScreen, OnTheWristItShowsWhileItFacesTheEyes)
+{
+  Vis::WristScreen screen;
+  const Posef head{Quatf{}, {0.0f, 1.6f, 0.0f}};
+  // Held to play, ahead and below: the back of the left wrist faces away to the left.
+  Posef aim{Quatf{}, {-0.2f, 1.2f, -0.35f}};
+  EXPECT_FALSE(screen.Update(aim, Vis::WristHand::Left, false, 0.16f, {0.0f, 0}, head).shown);
+  // The panel's front turned to the eyes, however the hand has to be held for that.
+  const Posef local = Vis::WristScreenLocalPose(Vis::WristHand::Left, false, 0.16f, {0.0f, 0});
+  const Posef facing{FromBasis({1, 0, 0}, {0, 1, 0}, {0, 0, 1}), {0.0f, 1.55f, -0.4f}};
+  aim.orientation = Multiply(facing.orientation, Conjugate(local.orientation));
+  aim.position = facing.position - Rotate(aim.orientation, local.position);
+  const auto seen = screen.Update(aim, Vis::WristHand::Left, false, 0.16f, {0.0f, 0}, head);
+  EXPECT_TRUE(seen.shown);
+  EXPECT_NEAR(Rotate(seen.pose.orientation, {0, 1, 0}).y, 1.0f, 1e-3f);
+  // The arm the other way round: the picture turns to stay upright.
+  screen.Reset();
+  const Quatf over{0.0f, 0.0f, 1.0f, 0.0f};
+  aim.orientation = Multiply(over, aim.orientation);
+  aim.position = facing.position - Rotate(aim.orientation, local.position);
+  const auto turned = screen.Update(aim, Vis::WristHand::Left, false, 0.16f, {0.0f, 0}, head);
+  EXPECT_TRUE(turned.shown);
+  EXPECT_NEAR(Rotate(turned.pose.orientation, {0, 1, 0}).y, 1.0f, 1e-3f);
 }
 
 TEST(VRSecondScreen, GapZeroJoinsThem)

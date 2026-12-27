@@ -221,6 +221,7 @@ VRModeSwitch::VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_b
     // Out of the host job it comes in: the core dispatches those as it stops.
     QueueOnObject(this, [this, mode] { Request(mode); });
   });
+  ModeSwitch::GetRestartHandler() = [this] { QueueOnObject(this, [this] { Restart(); }); };
   m_core_state_hook =
       Core::AddOnStateChangedCallback([this](Core::State state) { OnCoreState(state); });
   m_config_callback = Config::AddConfigChangedCallback(&VRModeSwitch::OnConfigChanged);
@@ -249,8 +250,13 @@ VRModeSwitch::VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_b
     m_button->setFocusPolicy(Qt::NoFocus);
     m_button->setStyleSheet(ACCENT_STYLE);
     corner_layout->addWidget(m_button);
-    connect(m_button, &QAbstractButton::clicked, this,
-            [this] { Request(GetMode() == Mode::VR ? Mode::Flat : Mode::VR); });
+    connect(m_button, &QAbstractButton::clicked, this, [this] {
+      const Mode mode = GetMode() == Mode::VR ? Mode::Flat : Mode::VR;
+      if (!StartsOver())
+        Request(mode);
+      else if (!IsSwitching() && !m_question)
+        Ask(mode);
+    });
   }
   UpdateButton();
   if (!m_button)
@@ -267,6 +273,7 @@ VRModeSwitch::VRModeSwitch(Core::System& system, QWidget* main, QMenuBar* menu_b
 VRModeSwitch::~VRModeSwitch()
 {
   ModeSwitch::SetHandler(nullptr);
+  ModeSwitch::GetRestartHandler() = nullptr;
   Config::RemoveConfigChangedCallback(m_config_callback);
   Disarm();
 }
@@ -301,6 +308,11 @@ VRModeSwitch::Recipe VRModeSwitch::MakeRecipe(const BootParameters& boot)
   {
     recipe.kind = Recipe::Kind::N64;
     recipe.path = n64->path;
+  }
+  else if (const auto* const wiiu = std::get_if<BootParameters::WiiU>(&boot.parameters))
+  {
+    recipe.kind = Recipe::Kind::WiiU;
+    recipe.path = wiiu->path;
   }
   else if (const auto* const wad = std::get_if<DiscIO::VolumeWAD>(&boot.parameters))
   {
@@ -342,6 +354,7 @@ std::unique_ptr<BootParameters> VRModeSwitch::MakeBoot(const Recipe& recipe)
     return boot;
   }
   case Recipe::Kind::File:
+  case Recipe::Kind::WiiU:
     return File::Exists(recipe.path) ? BootParameters::GenerateFromFile(recipe.path) : nullptr;
   case Recipe::Kind::N64:
   {
@@ -458,9 +471,7 @@ std::string VRModeSwitch::GetRefusal() const
   const Core::State state = Core::GetState(m_system);
   if (state != Core::State::Running && state != Core::State::Paused)
     return "Wait until the game runs.";
-  if (m_system.IsWiiU())
-    return "Not in a Wii U game: it has no save states. Close the game first.";
-  if (AchievementManager::GetInstance().IsHardcoreModeActive())
+  if (!StartsOver() && AchievementManager::GetInstance().IsHardcoreModeActive())
     return "Not in Hardcore Mode: it has no save states. Close the game first.";
   if (NetPlay::IsNetPlayRunning())
     return "Not during NetPlay.";
@@ -543,18 +554,26 @@ void VRModeSwitch::Request(Mode mode)
 
   INFO_LOG_FMT(CORE, "Switching to {}", GetName(mode));
   OSD::AddMessage(fmt::format("Switching to {}", GetName(mode)), MESSAGE_MS);
-  // What the game writes from now on would not be in the state.
-  const bool was_running = Core::GetState(m_system) == Core::State::Running;
-  Core::SetState(m_system, Core::State::Paused, true, true);
-  m_state_path = GetStatePath(recipe.game_id);
-  if (!SaveState())
+  if (StartsOver())
   {
-    ERROR_LOG_FMT(CORE, "Switching to {}: the state was not saved", GetName(mode));
-    if (was_running)
-      Core::SetState(m_system, Core::State::Running, true, true);
-    OSD::AddMessage(fmt::format("Switch to {}: the game's state could not be saved.", GetName(mode)),
-                    MESSAGE_MS);
-    return;
+    m_state_path.clear();
+  }
+  else
+  {
+    // What the game writes from now on would not be in the state.
+    const bool was_running = Core::GetState(m_system) == Core::State::Running;
+    Core::SetState(m_system, Core::State::Paused, true, true);
+    m_state_path = GetStatePath(recipe.game_id);
+    if (!SaveState())
+    {
+      ERROR_LOG_FMT(CORE, "Switching to {}: the state was not saved", GetName(mode));
+      if (was_running)
+        Core::SetState(m_system, Core::State::Running, true, true);
+      OSD::AddMessage(
+          fmt::format("Switch to {}: the game's state could not be saved.", GetName(mode)),
+          MESSAGE_MS);
+      return;
+    }
   }
 
   m_recipe = std::move(recipe);
@@ -569,6 +588,25 @@ void VRModeSwitch::Request(Mode mode)
   UpdateButton();
   // The game is saved. A few switches are not to push out the autosaves.
   Autosave::End();
+  m_actions.stop();
+}
+
+void VRModeSwitch::Restart()
+{
+  if (Core::IsCPUThread())
+  {
+    QTimer::singleShot(POLL_MS, this, [this] { Restart(); });
+    return;
+  }
+  const Core::State state = Core::GetState(m_system);
+  if (IsSwitching() || (state != Core::State::Running && state != Core::State::Paused))
+    return;
+  INFO_LOG_FMT(CORE, "Restarting the game");
+  m_restart = true;
+  m_target = GetMode();
+  m_state_path.clear();
+  m_phase = Phase::Stopping;
+  UpdateButton();
   m_actions.stop();
 }
 
@@ -588,6 +626,19 @@ bool VRModeSwitch::OnStopComplete(bool cancelled)
     // The game ended before its state was seen to be loaded, or the player wants something else.
     Fail(cancelled ? "The switch was stopped." : "The game did not start again.");
     return false;
+  }
+  if (std::exchange(m_restart, false))
+  {
+    // As the player starts a game.
+    m_phase = Phase::Idle;
+    std::unique_ptr<BootParameters> boot = MakeBoot(m_recipe);
+    if (!boot)
+    {
+      Fail("The game's file was not found.");
+      return false;
+    }
+    m_actions.boot(std::move(boot));
+    return true;
   }
   Boot();
   return true;
@@ -710,6 +761,7 @@ void VRModeSwitch::Fail(const std::string& message)
 {
   m_phase = Phase::Idle;
   m_flat_instead = false;
+  m_restart = false;
   UpdateButton();
   CleanStates();
   const std::string text =
@@ -826,7 +878,10 @@ void VRModeSwitch::UpdateButton()
   if (!m_button)
     return;
   m_button->setText(in_vr ? QStringLiteral("FLAT") : QStringLiteral("VR"));
-  m_button->setToolTip(in_vr ? tr("Switch to Flat") : tr("Switch to VR"));
+  if (StartsOver())
+    m_button->setToolTip(in_vr ? tr("Restart in Flat") : tr("Restart in VR"));
+  else
+    m_button->setToolTip(in_vr ? tr("Switch to Flat") : tr("Switch to VR"));
   m_button->setEnabled(!IsSwitching());
   // On a desktop there are the settings, but not while a game runs.
   m_button->setVisible(::Host::IsGameMode() || ModeSwitch::IsFlatForAll(GetDisplays()));
@@ -868,7 +923,10 @@ void VRModeSwitch::Poll()
   {
     INFO_LOG_FMT(CORE, "VR / Flat chord: to VR");
     m_menu_hold.Reset();
-    Request(Mode::VR);
+    if (StartsOver())
+      Ask(Mode::VR);
+    else
+      Request(Mode::VR);
     return;
   }
 
@@ -887,34 +945,48 @@ void VRModeSwitch::Poll()
   }
 
   if (m_menu_hold.Update(buttons.menu, IsOtherWindowOpen(), Now()))
-    Ask();
+    Ask(Mode::VR);
 }
 
-void VRModeSwitch::Ask()
+bool VRModeSwitch::StartsOver() const
 {
+  return !Core::IsUninitialized(m_system) && m_system.IsWiiU();
+}
+
+void VRModeSwitch::Ask(Mode mode)
+{
+  const bool vr = mode == Mode::VR;
+  QString title = vr ? tr("Switch to VR") : tr("Switch to Flat");
+  QString question = vr ? tr("Switch to VR?") : tr("Switch to Flat?");
+  if (StartsOver())
+  {
+    title = vr ? tr("Restart in VR") : tr("Restart in Flat");
+    question = vr ? tr("Restart the game in VR?") : tr("Restart the game in Flat?");
+  }
   const bool pause = Core::GetState(m_system) == Core::State::Running;
   if (pause)
     Core::SetState(m_system, Core::State::Paused);
 
   auto* const box =
-      new QMessageBox(QMessageBox::Question, tr("Switch to VR"), tr("Switch to VR?"),
+      new QMessageBox(QMessageBox::Question, title, question,
                       QMessageBox::Yes | QMessageBox::No, m_main);
-  box->setInformativeText(tr("A: Yes    B: No"));
+  if (vr)
+    box->setInformativeText(tr("A: Yes    B: No"));
   box->setDefaultButton(QMessageBox::Yes);
   box->setEscapeButton(QMessageBox::No);
   box->setAttribute(Qt::WA_DeleteOnClose);
   m_question = box;
   m_answer.Reset();
-  connect(box, &QMessageBox::finished, this, [this, box, pause](int) {
+  connect(box, &QMessageBox::finished, this, [this, box, pause, mode](int) {
     const bool yes = box->clickedButton() == box->button(QMessageBox::Yes);
     m_question = nullptr;
     if (m_main)
       m_main->activateWindow();
-    INFO_LOG_FMT(CORE, "Switch to VR? {}", yes ? "Yes" : "No");
+    INFO_LOG_FMT(CORE, "Switch to {}? {}", GetName(mode), yes ? "Yes" : "No");
     if (pause && Core::GetState(m_system) == Core::State::Paused)
       Core::SetState(m_system, Core::State::Running);
     if (yes)
-      QTimer::singleShot(0, this, [this] { Request(Mode::VR); });  // once the box is gone
+      QTimer::singleShot(0, this, [this, mode] { Request(mode); });  // once the box is gone
   });
   box->open();
 }

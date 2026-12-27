@@ -63,6 +63,7 @@ bool Load(Common::DynamicLibrary* handle, Library* library, std::string* error)
       !handle->GetSymbol("boto_wiiu_info", &library->info) ||
       !handle->GetSymbol("boto_wiiu_open", &library->open) ||
       !handle->GetSymbol("boto_wiiu_pause", &library->pause) ||
+      !handle->GetSymbol("boto_wiiu_speed", &library->speed) ||
       !handle->GetSymbol("boto_wiiu_running", &library->running) ||
       !handle->GetSymbol("boto_wiiu_error", &library->error) ||
       !handle->GetSymbol("boto_wiiu_close", &library->close))

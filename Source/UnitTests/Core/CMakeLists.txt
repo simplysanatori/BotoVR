@@ -8,6 +8,7 @@ add_dolphin_test(GameModsTest GameModsTest.cpp)
 add_dolphin_test(GameModsPacksTest GameModsPacksTest.cpp)
 add_dolphin_test(GameCoversTest GameCoversTest.cpp)
 add_dolphin_test(ModeSwitchTest ModeSwitchTest.cpp)
+add_dolphin_test(WiiUSoundTest WiiUSoundTest.cpp)
 add_dolphin_test(ProblemReportTest ProblemReportTest.cpp)
 # The environment a report names (UICommon): "production" in a release build. CI's versioned PC
 # builds are release builds and run these tests too.

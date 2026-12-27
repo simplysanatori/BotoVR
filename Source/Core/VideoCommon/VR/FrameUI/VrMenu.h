@@ -92,6 +92,7 @@ enum class MenuItem
   QuickLoad,
   FastForward,
   SwapScreens,
+  HideSecondaryScreen,
   Stop,
   SwitchToFlat,
   // A row's setting: the index is its SettingId.

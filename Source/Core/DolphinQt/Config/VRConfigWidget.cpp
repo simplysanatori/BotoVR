@@ -291,8 +291,8 @@ bool HasTab(const QTabWidget* tab, const QString& name)
 }
 }  // namespace
 
-VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision, bool n64,
-                               QWidget* parent)
+VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision,
+                               VRSettingsPage::Console console, QWidget* parent)
     : QWidget(parent), m_game_id(std::move(game_id)), m_revision(revision),
       m_global_layer(std::make_unique<Config::Layer>(
           std::make_unique<VRGameConfigLayerLoader>(m_game_id, m_revision, true)))
@@ -300,7 +300,7 @@ VRConfigWidget::VRConfigWidget(std::string game_id, std::optional<u16> revision,
   auto loader = std::make_unique<VRGameConfigLayerLoader>(m_game_id, m_revision, false);
   m_is_file_changed = [loader = loader.get()] { return loader->IsFileChanged(); };
   m_layer = std::make_unique<Config::Layer>(std::move(loader));
-  CreateWidgets(n64);
+  CreateWidgets(console);
   m_saved_layer_state = GetLayerState();
 
   connect(&Settings::Instance(), &Settings::ConfigChanged, this, [this] { SaveSettings(); });
@@ -317,21 +317,23 @@ VRConfigWidget::~VRConfigWidget()
     SConfig::GetInstance().ReloadGameVRConfigOverrides();
 }
 
-void VRConfigWidget::CreateWidgets(bool n64)
+void VRConfigWidget::CreateWidgets(VRSettingsPage::Console console)
 {
   Config::Layer* const layer = m_layer.get();
 
   auto* settings_page = new QWidget;
   auto* page = new VRSettingsPage(this, new QVBoxLayout(settings_page), layer,
                                   m_global_layer.get());
-  if (n64)
-    page->SetN64();
+  page->SetConsole(console);
   page->AddDisplay();
   page->AddScreen();
-  page->AddImmersive();
+  if (console == VRSettingsPage::Console::WiiU)
+    page->AddWiiUScreens();
+  else
+    page->AddImmersive();
   page->AddHeadset();
   // For the GameCube's graphics.
-  if (!n64)
+  if (console == VRSettingsPage::Console::GameCubeAndWii)
     page->AddAdvanced();
 
   // Immersive VR only changes these two options' defaults (see GetVRExactScreenDepth): when
@@ -360,8 +362,11 @@ void VRConfigWidget::CreateWidgets(bool n64)
       page->m_auto_native_efb_effects->setChecked(true);
     }
   };
-  connect(page->m_immersive_mode, &QComboBox::currentIndexChanged, this,
-          [update_immersive_screen_options](int) { update_immersive_screen_options(); });
+  if (page->m_immersive_mode)
+  {
+    connect(page->m_immersive_mode, &QComboBox::currentIndexChanged, this,
+            [update_immersive_screen_options](int) { update_immersive_screen_options(); });
+  }
   connect(&Settings::Instance(), &Settings::ConfigChanged, this,
           update_immersive_screen_options);
   update_immersive_screen_options();

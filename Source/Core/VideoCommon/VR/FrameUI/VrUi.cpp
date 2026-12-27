@@ -873,6 +873,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateGrips(raw);
   UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
+  UpdateWristScreen(frame, raw);
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
   UpdateTouch(frame, raw);
@@ -957,12 +958,14 @@ void VrUi::HandleEvents(const PadEvents& events)
     QueueSave(State::GetQuickSavePath());
   if (events.quick_load)
     LoadState(State::GetQuickSavePath(), "Quick Save", 0);
-  if (events.fast_forward && !Core::System::GetInstance().IsWiiU())
+  if (events.fast_forward)
     SetFastForward(!m_fast_forward);
   if (events.switch_mode)
     SwitchMode();
   // As the menu's Switch to Flat.
-  if (events.vr_flat)
+  if (events.vr_flat && Core::System::GetInstance().IsWiiU())
+    ShowToast("Restart in Flat Is in the Menu", 3000);  // it would start the game over
+  else if (events.vr_flat)
     Core::QueueHostJob([](Core::System&) { RequestSwitchToFlat(); });
   m_stats_to_place |= events.reset_screen;
   if (events.reset_screen && !m_frame.has_screen)
@@ -1135,12 +1138,14 @@ void VrUi::UpdateGrab(const Frame& frame, const Controllers& controllers, float 
     {
       const Ray ray = RayFromPose(ToPose(c.aim_pose));
       const Aimed aimed = AimAtScreens(ray);
-      if (aimed.at != Aimed::At::Nothing)
+      // On a wrist it is where the arm is.
+      if (aimed.at == Aimed::At::Main ||
+          (aimed.at == Aimed::At::Second && !m_manager->IsSecondScreenOnWrist()))
       {
         m_grab_hand = hand;
         m_grab_second = aimed.at == Aimed::At::Second;
         // Detached: from the first grab on it no longer follows the main one.
-        if (g_ActiveConfig.vr_detach_screens && !m_manager->GetSecondPlace().on_its_own)
+        if (g_ActiveConfig.DetachesScreens() && !m_manager->GetSecondPlace().on_its_own)
         {
           const PanelQuad second = m_manager->GetSecondScreenQuad();
           if (second.visible)
@@ -1272,6 +1277,54 @@ VrUi::Aimed VrUi::AimAtScreens(const Ray& ray) const
     aimed.hit = hit;
   }
   return aimed;
+}
+
+// Azahar VR's (VrUi::PlaceWristScreen).
+void VrUi::UpdateWristScreen(const Frame& frame, const Controllers& controllers)
+{
+  // No tracked hand for this long (a gamepad, or the controller put down): Stacked's place until it is
+  // back.
+  constexpr s64 NO_HAND_NS = 2'000'000'000;
+  constexpr int LAYOUT_WRIST = 2, LEFT_CONTROLLER = 2;
+  if (g_ActiveConfig.vr_screen_layout != LAYOUT_WRIST || !frame.has_screen ||
+      !Core::System::GetInstance().IsWiiU())
+  {
+    m_wrist_screen.Reset();
+    m_wrist_hand_seen_ns = 0;
+    m_manager->SetWristPlace(std::nullopt);
+    return;
+  }
+  // The hand that does not aim.
+  const Vis::WristHand hand = g_ActiveConfig.vr_motion_controls == LEFT_CONTROLLER ?
+                                  Vis::WristHand::Right :
+                                  Vis::WristHand::Left;
+  const auto& c = controllers[hand == Vis::WristHand::Left ? 0 : 1];
+  const bool tracked = c.connected && c.aim_pose.valid && frame.head_valid;
+  if (tracked)
+    m_wrist_hand_seen_ns = frame.time_ns;
+  if (m_wrist_hand_seen_ns == 0 || frame.time_ns - m_wrist_hand_seen_ns >= NO_HAND_NS)
+  {
+    m_wrist_screen.Reset();
+    m_manager->SetWristPlace(std::nullopt);
+    return;
+  }
+  const float width =
+      Vis::kWristScreenWidth * static_cast<float>(g_ActiveConfig.vr_wrist_screen_size) / 100.0f;
+  Vis::WristScreen::Out out;
+  if (tracked)
+  {
+    const bool beside_stats =
+        hand == Vis::WristHand::Left && m_stats_on && m_stats_on_wrist;
+    out = m_wrist_screen.Update(ToPose(c.aim_pose), hand, beside_stats, width,
+                                {static_cast<float>(g_ActiveConfig.vr_wrist_screen_angle),
+                                 g_ActiveConfig.vr_wrist_screen_arm},
+                                frame.head);
+  }
+  else
+  {
+    m_wrist_screen.Reset();
+  }
+  m_manager->SetWristPlace(OpenXRManager::WristPlace{out.shown, out.pose, width});
 }
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
@@ -3234,6 +3287,10 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     events.quick_load = true;
     HandleEvents(events);
     CloseMenu();
+    break;
+  case MenuItem::HideSecondaryScreen:
+    ChangeSetting(SettingId::HideSecondaryScreen,
+                  m_menu.settings.IsOn(SettingId::HideSecondaryScreen) ? 0.0f : 1.0f);
     break;
   case MenuItem::SwapScreens:
     ChangeSetting(SettingId::SwapScreens,

@@ -4,14 +4,18 @@
 #include "Core/HW/WiiUPad.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <mutex>
+#include <utility>
 
 #include <boto/boto_wiiu.h>
 
 #include "Common/Common.h"
 #include "Common/MathUtil.h"
 #include "Common/Matrix.h"
+
+#include "Core/Config/GraphicsSettings.h"
 
 #include "InputCommon/ControllerEmu/ControlGroup/AnalogStick.h"
 #include "InputCommon/ControllerEmu/ControlGroup/Buttons.h"
@@ -140,11 +144,20 @@ WiiUPadStatus WiiUPad::GetInput() const
     return status;
   }
 #ifdef ENABLE_VR
-  // No motion of its own in the mapping: the right controller's, as Azahar VR has it.
+  // No motion of its own in the mapping: Motion Controls', as Azahar VR has it.
+  const int source = Config::Get(Config::GFX_VR_MOTION_CONTROLS);
+  if (source == 0)
+    return status;
   const auto snapshot = Common::VR::OpenXRInputState::GetSnapshot();
   if (!snapshot.runtime_active)
     return status;
-  if (const auto motion = m_hand_motion.Update(snapshot.controllers[1], snapshot.sample_time_ns))
+  if (std::exchange(m_motion_source, source) != source)
+    m_hand_motion = {};
+  const auto motion =
+      source == 3 ?
+          m_hand_motion.UpdateHead(snapshot.head_pose, snapshot.sample_time_ns) :
+          m_hand_motion.Update(snapshot.controllers[source == 2 ? 0 : 1], snapshot.sample_time_ns);
+  if (motion)
   {
     status.has_motion = true;
     status.gyro = motion->gyro;
@@ -188,6 +201,43 @@ WiiUPadHandMotion::Update(const Common::VR::OpenXRControllerState& controller, s
   const Common::Vec3 turn = velocity.angular_valid ? vec(velocity.angular) : Common::Vec3{};
   const Common::Vec3 gyro = to_pad * turn;
   accel = to_pad * accel;
+  m_motion = Motion{.gyro = {gyro.x, gyro.y, gyro.z}, .accel = {accel.x, accel.y, accel.z}};
+  return m_motion;
+}
+
+std::optional<WiiUPadHandMotion::Motion>
+WiiUPadHandMotion::UpdateHead(const Common::VR::OpenXRPoseState& head, s64 time_ns)
+{
+  if (!head.valid)
+  {
+    *this = {};
+    return std::nullopt;
+  }
+  if (m_motion && time_ns != 0 && time_ns == m_time_ns)
+    return m_motion;
+
+  const auto quat = [](const std::array<float, 4>& q) {
+    return Common::Quaternion(q[3], q[0], q[1], q[2]).Normalized();
+  };
+  const Common::Quaternion now = quat(head.orientation);
+  const float seconds = static_cast<float>(time_ns - m_time_ns) * 1e-9f;
+  Common::Vec3 gyro{};
+  if (m_has_head && seconds > 0.001f && seconds < 0.1f)
+  {
+    // The turn in the head's own axes, the short way round.
+    const Common::Quaternion turn = quat(m_head).Conjugate() * now;
+    const float w = turn.data.w < 0.0f ? -turn.data.w : turn.data.w;
+    const float sign = turn.data.w < 0.0f ? -1.0f : 1.0f;
+    const Common::Vec3 axis{turn.data.x * sign, turn.data.y * sign, turn.data.z * sign};
+    const float length = axis.Length();
+    if (length > 1e-6f)
+      gyro = axis * (2.0f * std::atan2(length, w) / (length * seconds));
+  }
+  m_has_head = true;
+  m_head = head.orientation;
+  m_time_ns = time_ns;
+  const Common::Vec3 accel =
+      Common::Matrix33::FromQuaternion(now).Transposed() * Common::Vec3{0.0f, 1.0f, 0.0f};
   m_motion = Motion{.gyro = {gyro.x, gyro.y, gyro.z}, .accel = {accel.x, accel.y, accel.z}};
   return m_motion;
 }

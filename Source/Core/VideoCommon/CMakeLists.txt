@@ -390,6 +390,8 @@ if(ENABLE_VR)
     VR/FrameUI/screen_rig.h
     VR/FrameUI/stats_place.cpp
     VR/FrameUI/stats_place.h
+    VR/FrameUI/wrist_screen.cpp
+    VR/FrameUI/wrist_screen.h
     VR/FrameUI/toast_corner.cpp
     VR/FrameUI/toast_corner.h
     VR/FrameUI/stb_truetype.cpp

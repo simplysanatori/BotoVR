@@ -1124,6 +1124,18 @@ TEST(VRFrameUI, MainPage)
     ASSERT_TRUE(flat != widgets.end() && resume != widgets.end());
     EXPECT_EQ(flat->rect.W(), resume->rect.W());
   }
+
+  // A Wii U game: no save states, two screens.
+  s.settings.wiiu = true;
+  std::vector<MenuItem> tiles;
+  for (const MenuWidget& w : VrMenu::Layout(s))
+  {
+    if (w.kind == MenuWidget::Kind::Tile)
+      tiles.push_back(w.item);
+  }
+  EXPECT_EQ(tiles, (std::vector{MenuItem::FastForward, MenuItem::SwapScreens,
+                                MenuItem::HideSecondaryScreen, MenuItem::Screenshot,
+                                MenuItem::Restart, MenuItem::Stop}));
 }
 
 TEST(VRFrameUI, MenuIsOnThePanelWithoutOverlaps)
@@ -1216,11 +1228,12 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
                                                MenuTab::Settings;
     std::set<int> found;
     // The rows for two screens are there in a Wii U game only, and others are not.
-    for (const bool wiiu : {false, true})
+    for (const float layout : {-1.0f, 0.0f, 2.0f})
     {
       for (float scroll = 0.0f;; scroll += 8.0f)
       {
-        s.settings.wiiu = wiiu;
+        s.settings.wiiu = layout >= 0.0f;
+        s.settings.Set(SettingId::ScreenLayout, std::max(layout, 0.0f));
         const MenuList list = *VrMenu::GetList(s);
         s.scroll[i] = std::min(scroll, list.bar.max_scroll);
         for (const MenuWidget& w : VrMenu::Layout(s))

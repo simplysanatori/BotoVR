@@ -46,6 +46,11 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
   if (game.GetPlatform() == DiscIO::Platform::WiiU)
   {
     AddWrappedPane(info, tr("Info"));
+    const u16 version = game.GetRevision();
+    AddPane(new VRConfigWidget(game.GetGameID(),
+                               version ? std::optional<u16>(version) : std::nullopt,
+                               VRSettingsPage::Console::WiiU),
+            tr("VR Config"));
     OnDoneCreatingPanes();
     return;
   }
@@ -55,7 +60,8 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
     AddWrappedPane(info, tr("Info"));
     const u16 n64_revision = game.GetRevision();
     AddPane(new VRConfigWidget(game.GetGameID(),
-                               n64_revision ? std::optional<u16>(n64_revision) : std::nullopt, true),
+                               n64_revision ? std::optional<u16>(n64_revision) : std::nullopt,
+                               VRSettingsPage::Console::N64),
             tr("VR Config"));
     auto* const cheats = new ARCodeWidget(game.GetGameID(), n64_revision, true, true);
     connect(cheats, &ARCodeWidget::OpenGeneralSettings, this,

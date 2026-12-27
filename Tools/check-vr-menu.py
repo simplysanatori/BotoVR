@@ -47,7 +47,7 @@ SETTINGS_PAGES = {
     "MAIN_USE_GAME_COVERS": ("Interface", "InterfacePane.cpp", "Download Game Covers"),
 }
 # Qt pages that are per game too (a game's Properties, VR): VRSettingsPage's own groups.
-PER_GAME_GROUPS = {"AddDisplay", "AddScreen", "AddImmersive", "AddHeadset", "AddAdvanced"}
+PER_GAME_GROUPS = {"AddDisplay", "AddScreen", "AddWiiUScreens", "AddImmersive", "AddHeadset", "AddAdvanced"}
 QT_DISPLAYS = {
     "ALL": "Any", "HEADSET": "Any", "TWO_EYES": "Any", "Screen3D": "Screen",
     "Immersive": "Immersive", "screen": "Screen",
@@ -222,6 +222,10 @@ def parse_pane():
                 controls[enable.group(1)] = dict(control, kind="AddBool", range=None)
         # Passthrough is there once for each system: the last one is Linux's.
         controls[key.group(1)] = control
+    # AddWiiUScreens' whole numbers.
+    for m in re.finditer(r"\badd_number\(Config::(\w+),([^;]*?),\s*QStringLiteral", text):
+        controls[m.group(1)] = {"kind": "AddSlider", "display": "ALL", "group": "AddWiiUScreens",
+                                "range": [norm(v.strip()) for v in m.group(2).split(",")], "choices": []}
     # Background's list (AddBackground) also writes Passthrough. Linux's is last.
     background = re.search(r"VRSettingsPage::AddBackground\(.*?choices\{(.*?)\};", text, re.S)
     calls = re.findall(r"AddBackground\(layout, (\w+)\)", text)
@@ -266,7 +270,8 @@ def main():
             if label != row["label"] and not row.get("switch_of"):
                 problems.append("%s: called '%s' in the menu and '%s' in Qt" % (key, row["label"], label))
             want = QT_DISPLAYS.get(qt["display"], "?")
-            if want != row["display"]:
+            # A Wii U game is always on the screen.
+            if want != row["display"] and qt["group"] != "AddWiiUScreens":
                 problems.append("%s: for %s in the menu and %s (%s) in Qt" %
                                 (key, row["display"], want, qt["display"]))
             menu_values = [v for _, v in row["choices"]] or row.get("stops") or []

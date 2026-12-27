@@ -15,6 +15,7 @@
 #include "Core/HW/MMIO.h"
 #include "Core/HW/SystemTimers.h"
 #include "Core/IOS/IOS.h"
+#include "Core/ModeSwitch.h"
 #include "Core/IOS/STM/STM.h"
 #include "Core/N64/N64Game.h"
 #include "Core/PowerPC/PowerPC.h"
@@ -296,7 +297,10 @@ void ProcessorInterfaceManager::ResetButton_Tap()
     return;
 
   if (m_system.IsWiiU())
-    return;  // the console has no such button
+  {
+    ModeSwitch::Restart();  // the console has no such button
+    return;
+  }
   if (m_system.IsN64())
   {
     Core::RunOnCPUThread(m_system, [] {

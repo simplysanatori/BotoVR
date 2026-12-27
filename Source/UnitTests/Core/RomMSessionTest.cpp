@@ -24,7 +24,7 @@ using VR::UI::RomMView;
 
 TEST(RomMSession, WhatCanBePlayed)
 {
-  for (const char* const name : {"a.rvz", "A (USA).ISO", "b.wbfs", "c.gcz", "d.wad", "e.z64", "f.N64", "g.v64"})
+  for (const char* const name : {"a.rvz", "A (USA).ISO", "b.wbfs", "c.gcz", "d.wad", "e.z64", "f.N64", "g.v64", "h.wua"})
     EXPECT_TRUE(RomM::IsPlayableFile(name)) << name;
   for (const char* const name : {"a.zip", "a.7z", "rvz", "", "folder", "a.rvz.part"})
     EXPECT_FALSE(RomM::IsPlayableFile(name)) << name;

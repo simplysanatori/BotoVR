@@ -36,6 +36,7 @@
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
 #include "VideoCommon/VR/FrameUI/toast_fit.h"
 #include "VideoCommon/VR/FrameUI/ui_canvas.h"
+#include "VideoCommon/VR/FrameUI/wrist_screen.h"
 
 namespace VR
 {
@@ -244,6 +245,7 @@ private:
     FrameXr::Input::QuadHit hit;
   };
   Aimed AimAtScreens(const FrameXr::Input::Ray& ray) const;
+  void UpdateWristScreen(const Frame& frame, const Controllers& controllers);
   void UpdateTouch(const Frame& frame, const Controllers& controllers);
 
   FrameXr::Input::PanelQuad GetMenuQuad() const;
@@ -290,6 +292,9 @@ private:
   // Moving the screen.
   int m_grab_hand = -1;
   bool m_grab_second = false;
+  // Screen Layout: Wrist.
+  FrameXr::Vis::WristScreen m_wrist_screen;
+  s64 m_wrist_hand_seen_ns = 0;
   // The Secondary Screen's place or size, since they were saved.
   bool m_second_changed = false;
   // The hand whose trigger touches the Secondary Screen, or is being pulled for it.

@@ -224,12 +224,21 @@ extern const Info<float> GFX_VR_SCREEN_PITCH;
 extern const Info<bool> GFX_VR_LOCK_SCREEN;
 // Degrees the screen is bent round you: 0 (flat), 15, 30, 45, 60, 75 or 90.
 extern const Info<int> GFX_VR_SCREEN_CURVE;
-// The Secondary Screen, a Wii U game's GamePad (VR::UI::PlaceSecondScreen). 0 Stacked, 1 Side by Side.
+// The Secondary Screen, a Wii U game's GamePad (VR::UI::PlaceSecondScreen). 0 Stacked, 1 Side by Side,
+// 2 Wrist (Stacked where there is no headset or no hand to put it on).
 extern const Info<int> GFX_VR_SCREEN_LAYOUT;
 // 0 (joined) to 20; 4 is the layout's own place.
 extern const Info<int> GFX_VR_SCREEN_GAP;
 // Percent, 25 to 1000.
 extern const Info<int> GFX_VR_SECONDARY_SCREEN_SIZE;
+// Wrist: percent, degrees round the wrist from its back, and Arm Position in centimetres
+// (wrist_screen.h).
+extern const Info<int> GFX_VR_WRIST_SCREEN_SIZE;
+extern const Info<int> GFX_VR_WRIST_SCREEN_ANGLE;
+extern const Info<int> GFX_VR_WRIST_SCREEN_ARM;
+// What moves a Wii U GamePad without motion controls of its own in the mapping: 0 nothing, 1 the right
+// controller, 2 the left one, 3 the headset. The hand that isn't it has the Wrist screen.
+extern const Info<int> GFX_VR_MOTION_CONTROLS;
 extern const Info<bool> GFX_VR_DETACH_SCREENS;
 extern const Info<bool> GFX_VR_SWAP_SCREENS;
 extern const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN;
@@ -446,6 +455,10 @@ static constexpr float GFX_VR_SCREEN_SIZE_MIN = 0.5f;
 static constexpr float GFX_VR_SCREEN_SIZE_MAX = 5.0f;
 static constexpr float GFX_VR_SCREEN_SIZE_STEP = 0.1f;
 static constexpr int GFX_VR_SCREEN_GAP_MAX = 20;
+static constexpr int GFX_VR_WRIST_SCREEN_SIZE_MIN = 50;
+static constexpr int GFX_VR_WRIST_SCREEN_SIZE_MAX = 200;
+static constexpr int GFX_VR_WRIST_SCREEN_ANGLE_MAX = 360;
+static constexpr int GFX_VR_WRIST_SCREEN_ARM_MAX = 12;
 static constexpr int GFX_VR_SECONDARY_SCREEN_SIZE_MIN = 25;
 static constexpr int GFX_VR_SECONDARY_SCREEN_SIZE_MAX = 1000;
 static constexpr float GFX_VR_HEAD_LOCKED_CURVATURE_MIN = 0.0f;

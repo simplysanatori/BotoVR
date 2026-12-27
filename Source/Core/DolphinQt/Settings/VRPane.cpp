@@ -152,6 +152,15 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Screen Gap"), tr("How far apart the two screens are.")}},
       {Config::GFX_VR_SECONDARY_SCREEN_SIZE.GetLocation(),
        {tr("Secondary Screen Size"), tr("How large the Secondary Screen is.")}},
+      {Config::GFX_VR_WRIST_SCREEN_SIZE.GetLocation(),
+       {tr("Secondary Screen Size"), tr("How big it is on your wrist.")}},
+      {Config::GFX_VR_WRIST_SCREEN_ANGLE.GetLocation(),
+       {tr("Wrist Angle"), tr("0\u00b0 is the back of your wrist, 180\u00b0 the inside.")}},
+      {Config::GFX_VR_WRIST_SCREEN_ARM.GetLocation(),
+       {tr("Arm Position"), tr("Higher moves it toward your hand.")}},
+      {Config::GFX_VR_MOTION_CONTROLS.GetLocation(),
+       {tr("Motion Controls"),
+        tr("The controller or headset that acts as the GamePad's gyroscope.")}},
       {Config::GFX_VR_DETACH_SCREENS.GetLocation(),
        {tr("Detach Screens"), tr("The Secondary Screen moves on its own.")}},
       {Config::GFX_VR_SWAP_SCREENS.GetLocation(),
@@ -511,11 +520,11 @@ void VRSettingsPage::AddRow(QGridLayout* layout, unsigned displays, QWidget* lab
   }
 }
 
-// RT64 draws an N64 game: these are for the GameCube's graphics, the VR game patches and the Wii
+// RT64 draws an N64 game and Cemu a Wii U one: these are for the GameCube's graphics, the VR game patches and the Wii
 // Remote (as MenuSettings.cpp has them for the VR menu).
 unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& location) const
 {
-  if (!m_n64)
+  if (m_console == Console::GameCubeAndWii)
     return displays;
   const std::array<const Config::Location*, 12> gamecube{
       &Config::GFX_VR_LAYER_SEPARATION.GetLocation(),
@@ -531,9 +540,13 @@ unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& loc
       &Config::GFX_VR_WIIMOTE_MOTION_MODEL.GetLocation(),
       &Config::GFX_VR_WIIMOTE_MOTION_PITCH.GetLocation(),
   };
-  const bool left_out = std::ranges::any_of(
-      gamecube, [&location](const Config::Location* other) { return *other == location; });
-  return left_out ? 0 : displays;
+  const auto is_location = [&location](const Config::Location* other) { return *other == location; };
+  if (std::ranges::any_of(gamecube, is_location))
+    return 0;
+  // Its pictures come once.
+  if (m_console == Console::WiiU && location == Config::GFX_VR_SCREEN_DEPTH.GetLocation())
+    return 0;
+  return displays;
 }
 
 ConfigBool* VRSettingsPage::AddBool(QGridLayout* layout, unsigned displays,
@@ -636,6 +649,13 @@ void VRSettingsPage::OnDisplayChosen()
 // As VideoConfig::Refresh resolves it.
 VRSettingsPage::Display VRSettingsPage::GetDisplay() const
 {
+  const Display display = GetChosenDisplay();
+  // VideoConfig: a Wii U game in the headset is always on the screen.
+  return m_console == Console::WiiU && display != Flat ? Screen3D : display;
+}
+
+VRSettingsPage::Display VRSettingsPage::GetChosenDisplay() const
+{
   switch (Read(Config::GFX_VR_PRESENTATION_MODE))
   {
   case OpenXRPresentationMode::Vulkan:
@@ -662,9 +682,9 @@ void VRSettingsPage::UpdateDisplay()
   // An old config can hold OpenXRPresentationMode::Legacy, which is not a choice here. Immersive
   // Mode shows the display it gives, and only a choice replaces it.
   int index = -1;
-  if (display == Screen3D)
+  if (const Display chosen = GetChosenDisplay(); chosen == Screen3D)
     index = 0;
-  else if (display == Immersive)
+  else if (chosen == Immersive)
     index = 1;
   if (index >= 0)
   {
@@ -684,6 +704,9 @@ void VRSettingsPage::UpdateDisplay()
 
   for (const auto& [displays, widget] : m_widgets)
     widget->setVisible((displays & display) != 0);
+  const bool wrist = display != Flat && Read(Config::GFX_VR_SCREEN_LAYOUT) == 2;
+  for (const auto& [for_wrist, widget] : m_for_wrist)
+    widget->setVisible(for_wrist == wrist);
 
   // 3D Depth Off is plain 2D: the rows of the rest of Stereoscopic 3D do nothing (as the VR menu).
   const bool depth_on = !Config::IsVRScreenDepthOff(Read(Config::GFX_VR_SCREEN_DEPTH));
@@ -765,16 +788,31 @@ void VRSettingsPage::AddWiiUScreens()
 {
   auto* const layout = AddGroup(tr("Wii U Screens"), ALL);
   AddChoice<int>(layout, ALL, Config::GFX_VR_SCREEN_LAYOUT,
-                 {{tr("Stacked"), 0}, {tr("Side by Side"), 1}});
+                 {{tr("Stacked"), 0}, {tr("Side by Side"), 1}, {tr("Wrist"), 2}});
   const auto add_number = [this, layout](const Config::Info<int>& setting, int minimum, int maximum,
-                                         int step, const QString& unit) {
+                                         int step, const QString& unit, bool for_wrist) {
     auto* const number = Prepare(new ConfigInteger(minimum, maximum, setting, m_layer, step));
     number->setSuffix(unit);
-    AddRow(layout, ALL, MakeLabel(setting.GetLocation()), number);
+    QLabel* const label = MakeLabel(setting.GetLocation());
+    AddRow(layout, ALL, label, number);
+    m_for_wrist.emplace_back(for_wrist, label);
+    m_for_wrist.emplace_back(for_wrist, number);
   };
-  add_number(Config::GFX_VR_SCREEN_GAP, 0, Config::GFX_VR_SCREEN_GAP_MAX, 1, QStringLiteral("°"));
+  add_number(Config::GFX_VR_SCREEN_GAP, 0, Config::GFX_VR_SCREEN_GAP_MAX, 1, QStringLiteral("°"),
+             false);
   add_number(Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN,
-             Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX, 5, QStringLiteral("%"));
+             Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX, 5, QStringLiteral("%"), false);
+  add_number(Config::GFX_VR_WRIST_SCREEN_SIZE, Config::GFX_VR_WRIST_SCREEN_SIZE_MIN,
+             Config::GFX_VR_WRIST_SCREEN_SIZE_MAX, 5, QStringLiteral("%"), true);
+  add_number(Config::GFX_VR_WRIST_SCREEN_ANGLE, 0, Config::GFX_VR_WRIST_SCREEN_ANGLE_MAX, 5,
+             QStringLiteral("°"), true);
+  add_number(Config::GFX_VR_WRIST_SCREEN_ARM, -Config::GFX_VR_WRIST_SCREEN_ARM_MAX,
+             Config::GFX_VR_WRIST_SCREEN_ARM_MAX, 1, QStringLiteral(" cm"), true);
+  AddChoice<int>(layout, HEADSET, Config::GFX_VR_MOTION_CONTROLS,
+                 {{tr("Off"), 0},
+                  {tr("Right Controller"), 1},
+                  {tr("Left Controller"), 2},
+                  {tr("Headset"), 3}});
   AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -1521,7 +1559,9 @@ void VRPane::ResetSettings()
 
   // Two screens
   reset(Config::GFX_VR_SCREEN_LAYOUT, Config::GFX_VR_SCREEN_GAP,
-        Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_DETACH_SCREENS,
+        Config::GFX_VR_SECONDARY_SCREEN_SIZE, Config::GFX_VR_WRIST_SCREEN_SIZE,
+        Config::GFX_VR_WRIST_SCREEN_ANGLE, Config::GFX_VR_WRIST_SCREEN_ARM,
+        Config::GFX_VR_MOTION_CONTROLS, Config::GFX_VR_DETACH_SCREENS,
         Config::GFX_VR_SWAP_SCREENS, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
         Config::GFX_VR_SECONDARY_SCREEN_PLACED, Config::GFX_VR_SECONDARY_SCREEN_DISTANCE,
         Config::GFX_VR_SECONDARY_SCREEN_YAW, Config::GFX_VR_SECONDARY_SCREEN_PITCH);

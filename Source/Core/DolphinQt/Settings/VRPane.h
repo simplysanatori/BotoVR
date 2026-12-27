@@ -64,8 +64,14 @@ public:
   VRSettingsPage(QWidget* parent, QBoxLayout* layout, Config::Layer* layer = nullptr,
                  Config::Layer* global_layer = nullptr);
 
-  // Before the rows: those that do nothing in an N64 game are left out.
-  void SetN64() { m_n64 = true; }
+  // Before the rows: those that do nothing in the console's games are left out.
+  enum class Console
+  {
+    GameCubeAndWii,
+    N64,
+    WiiU,
+  };
+  void SetConsole(Console console) { m_console = console; }
   void AddDisplay();
   QGridLayout* AddScreen();
   void AddImmersive();
@@ -156,6 +162,7 @@ private:
 
   unsigned LeaveOut(unsigned displays, const Config::Location& location) const;
   Display GetDisplay() const;
+  Display GetChosenDisplay() const;
   void OnDisplayChosen();
   void OnFlatToggled(bool flat);
   void UpdateDisplay();
@@ -164,11 +171,13 @@ private:
   QBoxLayout* m_layout;
   Config::Layer* m_layer;
   Config::Layer* m_global_layer;
-  bool m_n64 = false;
+  Console m_console = Console::GameCubeAndWii;
   // What Flat goes back to: Immersive Mode's last choice on this page.
   OpenXRPresentationMode m_headset_display;
   std::vector<std::pair<unsigned, QWidget*>> m_widgets;
   std::vector<QWidget*> m_needs_depth;
+  // Of the Wii U screens: for the Wrist layout, or for the others.
+  std::vector<std::pair<bool, QWidget*>> m_for_wrist;
 };
 
 class VRPane final : public QWidget

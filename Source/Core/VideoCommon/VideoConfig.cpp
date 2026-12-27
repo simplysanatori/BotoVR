@@ -311,11 +311,20 @@ void VideoConfig::Refresh()
   vr_lock_screen = Config::Get(Config::GFX_VR_LOCK_SCREEN);
   vr_controllers = Config::VR_CONTROLLERS_CAN_BE_CHOSEN ? Config::Get(Config::GFX_VR_CONTROLLERS) : 0;
   vr_screen_curve = Config::Get(Config::GFX_VR_SCREEN_CURVE);
-  vr_screen_layout = std::clamp(Config::Get(Config::GFX_VR_SCREEN_LAYOUT), 0, 1);
+  vr_screen_layout = std::clamp(Config::Get(Config::GFX_VR_SCREEN_LAYOUT), 0, 2);
   vr_screen_gap = std::clamp(Config::Get(Config::GFX_VR_SCREEN_GAP), 0, Config::GFX_VR_SCREEN_GAP_MAX);
   vr_secondary_screen_size = std::clamp(Config::Get(Config::GFX_VR_SECONDARY_SCREEN_SIZE),
                                         Config::GFX_VR_SECONDARY_SCREEN_SIZE_MIN,
                                         Config::GFX_VR_SECONDARY_SCREEN_SIZE_MAX);
+  vr_wrist_screen_size = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_SIZE),
+                                    Config::GFX_VR_WRIST_SCREEN_SIZE_MIN,
+                                    Config::GFX_VR_WRIST_SCREEN_SIZE_MAX);
+  vr_wrist_screen_angle = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_ANGLE), 0,
+                                     Config::GFX_VR_WRIST_SCREEN_ANGLE_MAX);
+  vr_wrist_screen_arm = std::clamp(Config::Get(Config::GFX_VR_WRIST_SCREEN_ARM),
+                                   -Config::GFX_VR_WRIST_SCREEN_ARM_MAX,
+                                   Config::GFX_VR_WRIST_SCREEN_ARM_MAX);
+  vr_motion_controls = Config::Get(Config::GFX_VR_MOTION_CONTROLS);
   vr_detach_screens = Config::Get(Config::GFX_VR_DETACH_SCREENS);
   vr_swap_screens = Config::Get(Config::GFX_VR_SWAP_SCREENS);
   vr_hide_secondary_screen = Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN);

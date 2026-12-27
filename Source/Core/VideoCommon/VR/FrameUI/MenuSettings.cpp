@@ -93,6 +93,11 @@ std::string FormatWholeDegrees(float value)
   return fmt::format("{:.0f}\u00b0", value);
 }
 
+std::string FormatCentimetres(float value)
+{
+  return fmt::format("{:.0f} cm", value);
+}
+
 std::string FormatWorldScale(float value)
 {
   return fmt::format("{:.4g}", value);
@@ -254,7 +259,27 @@ std::vector<SettingRow> MakeScreenRows()
            SettingStore::Global, RowDisplay::Screen),
       // Azahar VR's, for its second screen.
       With(MakeChoice(ScreenLayout, SECTION, RowKind::Segmented, "Screen Layout",
-                      "Where the Secondary Screen sits.", {{"Stacked", 0}, {"Side by Side", 1}}),
+                      "Where the Secondary Screen sits.",
+                      {{"Stacked", 0.0f, "Below the Primary Screen."},
+                       {"Side by Side", 1.0f, "To the right of the Primary Screen."},
+                       {"Wrist", 2.0f, "On the wrist of the hand you don't aim with."}}),
+           SettingStore::VRFile, RowDisplay::Screen),
+      // Wrist's own, in the others' place.
+      With(MakeSlider(WristScreenSize, SECTION, "Secondary Screen Size",
+                      "How big it is on your wrist.",
+                      {ToNumber(Config::GFX_VR_WRIST_SCREEN_SIZE_MIN),
+                       ToNumber(Config::GFX_VR_WRIST_SCREEN_SIZE_MAX), 5.0f},
+                      FormatPercent),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(WristScreenAngle, SECTION, "Wrist Angle",
+                      "0\u00b0 is the back of your wrist, 180\u00b0 the inside.",
+                      {0.0f, ToNumber(Config::GFX_VR_WRIST_SCREEN_ANGLE_MAX), 5.0f},
+                      FormatWholeDegrees),
+           SettingStore::VRFile, RowDisplay::Screen),
+      With(MakeSlider(WristScreenArm, SECTION, "Arm Position", "Higher moves it toward your hand.",
+                      {-ToNumber(Config::GFX_VR_WRIST_SCREEN_ARM_MAX),
+                       ToNumber(Config::GFX_VR_WRIST_SCREEN_ARM_MAX), 1.0f},
+                      FormatCentimetres),
            SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(ScreenGap, SECTION, "Screen Gap", "How far apart the two screens are.",
                       {0.0f, ToNumber(Config::GFX_VR_SCREEN_GAP_MAX), 1.0f}, FormatWholeDegrees),
@@ -349,6 +374,15 @@ std::vector<SettingRow> MakeGeneralRows()
                       FormatNumber),
            SettingStore::LocalGame),
   };
+  // Azahar VR's, for a Wii U game's GamePad.
+  rows.insert(rows.begin() + 2,
+              With(MakeChoice(MotionControls, SECTION, RowKind::Dropdown, "Motion Controls",
+                              "The controller or headset that acts as the GamePad's gyroscope.",
+                              {{"Off", 0.0f},
+                               {"Right Controller", 1.0f},
+                               {"Left Controller", 2.0f},
+                               {"Headset", 3.0f}}),
+                   SettingStore::VRFile));
   // The controls, after Background and Key Color (and Controllers, below).
   rows.insert(rows.begin() + 2,
               MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Immersive Mode",
@@ -1026,6 +1060,10 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::LockScreen, Config::GFX_VR_LOCK_SCREEN),
       Bind(SettingId::ScreenLayout, Config::GFX_VR_SCREEN_LAYOUT),
       Bind(SettingId::ScreenGap, Config::GFX_VR_SCREEN_GAP),
+      Bind(SettingId::WristScreenSize, Config::GFX_VR_WRIST_SCREEN_SIZE),
+      Bind(SettingId::WristScreenAngle, Config::GFX_VR_WRIST_SCREEN_ANGLE),
+      Bind(SettingId::WristScreenArm, Config::GFX_VR_WRIST_SCREEN_ARM),
+      Bind(SettingId::MotionControls, Config::GFX_VR_MOTION_CONTROLS),
       Bind(SettingId::SecondaryScreenSize, Config::GFX_VR_SECONDARY_SCREEN_SIZE),
       Bind(SettingId::DetachScreens, Config::GFX_VR_DETACH_SCREENS),
       Bind(SettingId::SwapScreens, Config::GFX_VR_SWAP_SCREENS),
@@ -1254,8 +1292,6 @@ static bool DoesNothingInWiiU(const SettingRow& row)
   case SettingId::Convergence:
   case SettingId::FoveatedRendering:
   case SettingId::VulkanRecordingWorker:
-  case SettingId::FastForwardSpeed:
-  case SettingId::FastForwardAudio:
   case SettingId::Autosave:
   case SettingId::AutosaveEvery:
   case SettingId::AutosaveKeep:
@@ -1276,12 +1312,18 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   {
   // Only a Wii U game has two screens.
   case SettingId::ScreenLayout:
+  case SettingId::SwapScreens:
+  case SettingId::HideSecondaryScreen:
+  case SettingId::MotionControls:
+    return state.wiiu;
   case SettingId::ScreenGap:
   case SettingId::SecondaryScreenSize:
   case SettingId::DetachScreens:
-  case SettingId::SwapScreens:
-  case SettingId::HideSecondaryScreen:
-    return state.wiiu;
+    return state.wiiu && state.Get(SettingId::ScreenLayout) != 2.0f;
+  case SettingId::WristScreenSize:
+  case SettingId::WristScreenAngle:
+  case SettingId::WristScreenArm:
+    return state.wiiu && state.Get(SettingId::ScreenLayout) == 2.0f;
   // The rings, while Foveated Rendering is on and follows the eyes (as Azahar VR's, under it).
   case SettingId::FoveationInnerRing:
   case SettingId::FoveationMiddleRing:

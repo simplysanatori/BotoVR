@@ -43,7 +43,7 @@ struct Folders
 Folders GetFolders();
 
 // A game in the library, in place of the PowerPC (as the FIFO player is). Opened, run and closed on
-// the CPU thread, but it runs by itself, on the library's threads and at the console's speed: Run()
+// the CPU thread, but it runs by itself, on the library's threads: Run()
 // only looks after it.
 class Game final : public CPUCoreBase
 {
@@ -75,6 +75,7 @@ private:
 
   void ReadPads();
   void ApplyRumble();
+  void ApplySpeed();
   void OnStopped();
 
   static void OnLog(void* user, int level, const char* text);
@@ -97,6 +98,8 @@ private:
   std::mutex m_pads_lock;
   std::array<Pad, WiiUPads::COUNT> m_pads;
   std::array<bool, WiiUPads::COUNT> m_rumbles{};  // as the motors are
+
+  int m_speed = 100;  // percent, as the library has it
 
   bool m_stopped = false;
   std::string m_error;

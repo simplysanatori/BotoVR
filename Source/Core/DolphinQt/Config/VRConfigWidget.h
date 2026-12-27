@@ -12,6 +12,8 @@
 
 #include "Common/CommonTypes.h"
 
+#include "DolphinQt/Settings/VRPane.h"
+
 class QTabWidget;
 
 namespace Config
@@ -25,11 +27,12 @@ class VRConfigWidget final : public QWidget
 
 public:
   explicit VRConfigWidget(std::string game_id, std::optional<u16> revision = std::nullopt,
-                          bool n64 = false, QWidget* parent = nullptr);
+                          VRSettingsPage::Console console = VRSettingsPage::Console::GameCubeAndWii,
+                          QWidget* parent = nullptr);
   ~VRConfigWidget() override;
 
 private:
-  void CreateWidgets(bool n64);
+  void CreateWidgets(VRSettingsPage::Console console);
   void SaveSettings();
   void ReloadSettings();
   void RefreshEditorTabs();

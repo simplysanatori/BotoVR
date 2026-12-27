@@ -383,6 +383,16 @@ public:
   // Any thread, as GetScreenQuad. Not visible when there is none, or it is hidden.
   FrameXr::Input::PanelQuad GetSecondScreenQuad() const;
   UI::SecondPlace GetSecondPlace() const;
+  // On a wrist instead (Screen Layout: Wrist), for this display frame: null where there is no hand for
+  // it, and then it is where Stacked has it.
+  struct WristPlace
+  {
+    bool shown = false;
+    FrameXr::Input::Posef pose;
+    float width = 0.0f;
+  };
+  void SetWristPlace(const std::optional<WristPlace>& place);
+  bool IsSecondScreenOnWrist() const;
   // As SetScreenPlacement.
   void SetSecondPlace(const UI::SecondPlace& place);
   // Video thread. What it shows, from now on; null: nothing.
@@ -1038,6 +1048,7 @@ private:
     XrExtent2Di pixels{};
   };
   SecondScreenImage m_second_screen;  // m_flat_screen_pose_mutex
+  std::optional<WristPlace> m_wrist_place;  // m_flat_screen_pose_mutex
   struct SecondScreenLayer
   {
     XrCompositionLayerQuad quad{XR_TYPE_COMPOSITION_LAYER_QUAD};

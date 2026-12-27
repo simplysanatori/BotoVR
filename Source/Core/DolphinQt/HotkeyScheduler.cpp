@@ -612,7 +612,11 @@ void HotkeyScheduler::Run()
         const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
         const bool switchable = mode == OpenXRPresentationMode::Immersive ||
                                 mode == OpenXRPresentationMode::StereoScreen;
-        if (!VR::g_openxr || !VR::g_openxr->GetSwapchain() || !switchable)
+        if (system.IsWiiU())
+        {
+          OSD::AddMessage("Immersive Mode: not in a Wii U game");
+        }
+        else if (!VR::g_openxr || !VR::g_openxr->GetSwapchain() || !switchable)
         {
           OSD::AddMessage("Immersive Mode: only while a game runs in the headset");
         }
@@ -633,6 +637,19 @@ void HotkeyScheduler::Run()
         }
       }
 #endif
+
+      // A Wii U game's two screens. Saved, as the menu's.
+      const auto toggle_screens = [&system](Hotkey key, const Config::Info<bool>& setting,
+                                            const char* name) {
+        if (!IsHotkey(key) || !system.IsWiiU())
+          return;
+        const bool on = !Config::Get(setting);
+        Config::SetBaseOrCurrent(setting, on);
+        OSD::AddMessage(fmt::format("{}: {}", name, on ? "On" : "Off"));
+      };
+      toggle_screens(HK_VR_SWAP_SCREENS, Config::GFX_VR_SWAP_SCREENS, "Swap Screens");
+      toggle_screens(HK_VR_HIDE_SECONDARY_SCREEN, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
+                     "Hide Secondary Screen");
 
       if (IsHotkey(HK_VR_RESET_POSITION))
       {

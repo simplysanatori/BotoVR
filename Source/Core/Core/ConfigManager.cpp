@@ -225,6 +225,10 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("ScreenLayout", Config::GFX_VR_SCREEN_LAYOUT);
   ClearAppliedVRSetting("ScreenGap", Config::GFX_VR_SCREEN_GAP);
   ClearAppliedVRSetting("SecondaryScreenSize", Config::GFX_VR_SECONDARY_SCREEN_SIZE);
+  ClearAppliedVRSetting("WristScreenSize", Config::GFX_VR_WRIST_SCREEN_SIZE);
+  ClearAppliedVRSetting("WristScreenAngle", Config::GFX_VR_WRIST_SCREEN_ANGLE);
+  ClearAppliedVRSetting("WristScreenArm", Config::GFX_VR_WRIST_SCREEN_ARM);
+  ClearAppliedVRSetting("MotionControls", Config::GFX_VR_MOTION_CONTROLS);
   ClearAppliedVRSetting("DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ClearAppliedVRSetting("SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ClearAppliedVRSetting("HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -353,6 +357,10 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "ScreenLayout", Config::GFX_VR_SCREEN_LAYOUT);
   ApplyVRSetting(values, "ScreenGap", Config::GFX_VR_SCREEN_GAP);
   ApplyVRSetting(values, "SecondaryScreenSize", Config::GFX_VR_SECONDARY_SCREEN_SIZE);
+  ApplyVRSetting(values, "WristScreenSize", Config::GFX_VR_WRIST_SCREEN_SIZE);
+  ApplyVRSetting(values, "WristScreenAngle", Config::GFX_VR_WRIST_SCREEN_ANGLE);
+  ApplyVRSetting(values, "WristScreenArm", Config::GFX_VR_WRIST_SCREEN_ARM);
+  ApplyVRSetting(values, "MotionControls", Config::GFX_VR_MOTION_CONTROLS);
   ApplyVRSetting(values, "DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ApplyVRSetting(values, "SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ApplyVRSetting(values, "HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);

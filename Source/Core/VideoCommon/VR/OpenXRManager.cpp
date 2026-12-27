@@ -4171,7 +4171,7 @@ UI::SecondPlace OpenXRManager::GetSecondPlace() const
 {
   std::lock_guard lock(m_flat_screen_pose_mutex);
   const UI::SecondPlace config{
-      g_ActiveConfig.vr_detach_screens && g_ActiveConfig.vr_secondary_screen_placed,
+      g_ActiveConfig.DetachesScreens() && g_ActiveConfig.vr_secondary_screen_placed,
       g_ActiveConfig.vr_secondary_screen_distance, g_ActiveConfig.vr_secondary_screen_yaw,
       g_ActiveConfig.vr_secondary_screen_pitch, g_ActiveConfig.vr_secondary_screen_size / 100.0f};
   if (config != m_second_place_config)
@@ -4188,6 +4188,18 @@ void OpenXRManager::SetSecondPlace(const UI::SecondPlace& place)
   m_second_place = place;
 }
 
+void OpenXRManager::SetWristPlace(const std::optional<WristPlace>& place)
+{
+  std::lock_guard lock(m_flat_screen_pose_mutex);
+  m_wrist_place = place;
+}
+
+bool OpenXRManager::IsSecondScreenOnWrist() const
+{
+  std::lock_guard lock(m_flat_screen_pose_mutex);
+  return m_wrist_place.has_value();
+}
+
 void OpenXRManager::SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels)
 {
   std::lock_guard lock(m_flat_screen_pose_mutex);
@@ -4197,14 +4209,26 @@ void OpenXRManager::SetSecondScreen(XrSwapchain swapchain, XrExtent2Di pixels)
 FrameXr::Input::PanelQuad OpenXRManager::GetSecondScreenQuad() const
 {
   SecondScreenImage image;
+  std::optional<WristPlace> wrist;
   {
     std::lock_guard lock(m_flat_screen_pose_mutex);
     image = m_second_screen;
+    wrist = m_wrist_place;
   }
   if (image.swapchain == XR_NULL_HANDLE || image.pixels.height <= 0 ||
       g_ActiveConfig.vr_hide_secondary_screen)
   {
     return {};
+  }
+  if (wrist)
+  {
+    FrameXr::Input::PanelQuad quad;
+    quad.pose = wrist->pose;
+    quad.width_m = wrist->width;
+    quad.height_m = wrist->width * static_cast<float>(image.pixels.height) /
+                    static_cast<float>(image.pixels.width);
+    quad.visible = wrist->shown && GetScreenQuad().visible;
+    return quad;
   }
   return UI::PlaceSecondScreen(GetScreenAnchor(), GetScreenQuad(),
                                {static_cast<u32>(g_ActiveConfig.vr_screen_layout),

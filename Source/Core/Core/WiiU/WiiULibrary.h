@@ -16,6 +16,7 @@ struct Library
   decltype(&boto_wiiu_info) info = nullptr;
   decltype(&boto_wiiu_open) open = nullptr;
   decltype(&boto_wiiu_pause) pause = nullptr;
+  decltype(&boto_wiiu_speed) speed = nullptr;
   decltype(&boto_wiiu_running) running = nullptr;
   decltype(&boto_wiiu_error) error = nullptr;
   decltype(&boto_wiiu_close) close = nullptr;

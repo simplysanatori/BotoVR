@@ -530,7 +530,7 @@ bool IsPlayableFile(std::string_view file_name)
 {
   static constexpr auto EXTENSIONS = std::to_array<std::string_view>(
       {".gcm", ".tgc", ".iso", ".ciso", ".gcz", ".wbfs", ".wia", ".rvz", ".wad", ".dol", ".elf",
-       ".z64", ".n64", ".v64"});
+       ".z64", ".n64", ".v64", ".wua"});
   const std::size_t dot = file_name.rfind('.');
   if (dot == std::string_view::npos)
     return false;

@@ -59,10 +59,14 @@ public:
   };
   // Each sample once; the same time again is the same motion.
   std::optional<Motion> Update(const Common::VR::OpenXRControllerState& controller, s64 time_ns);
+  // The headset instead, which has no velocities: its turn since the last sample.
+  std::optional<Motion> UpdateHead(const Common::VR::OpenXRPoseState& head, s64 time_ns);
 
 private:
   std::optional<Motion> m_motion;
   std::array<float, 3> m_velocity{};
+  std::array<float, 4> m_head{};
+  bool m_has_head = false;
   s64 m_time_ns = 0;
   bool m_has_velocity = false;
 };
@@ -95,6 +99,7 @@ private:
 
 #ifdef ENABLE_VR
   mutable WiiUPadHandMotion m_hand_motion;
+  mutable int m_motion_source = 0;  // GFX_VR_MOTION_CONTROLS
 #endif
 
   const unsigned int m_index;
