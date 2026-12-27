@@ -16,6 +16,8 @@
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
  *   --sound PATH        what is heard, as raw 16 bit stereo: PATHN_tv.raw and PATHN_gamepad.raw
  *   --pro               a Pro Controller too, which holds what the GamePad holds
+ *   --packs TITLE       lists the graphic packs for a title ID, after --data, --user and --cache; no game is needed
+ *   --set-pack TITLE ID on|off, or TITLE ID CHOICE=OPTION   switches one
  *   --log               all of Cemu's log
  *   boto-wiiu-test --info GAME ...   says what they are; ICONS=DIR in the environment: with their icons
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
@@ -288,6 +290,7 @@ int main(int argc, char** argv)
   BotoWiiUFolders folders{};
   std::vector<std::pair<std::string, double>> games;
   double pause_at = 0.0;
+  bool packs = false;
   for (int i = 1; i < argc; ++i)
   {
     const std::string option = argv[i];
@@ -296,7 +299,35 @@ int main(int argc, char** argv)
         std::exit((std::fprintf(stderr, "%s needs a value\n", option.c_str()), 2));
       return argv[++i];
     };
-    if (option == "--data")
+    if (option == "--packs" || option == "--set-pack")
+    {
+      packs = true;
+      const uint64_t title = std::strtoull(next(), nullptr, 16);
+      if (option == "--packs")
+      {
+        const auto start = std::chrono::steady_clock::now();
+        boto_wiiu_packs(&folders, title, nullptr, [](void*, const BotoWiiUPack* pack) {
+          std::printf("%s %s | %s | %s\n", pack->on ? "[x]" : "[ ]", pack->id, pack->path, pack->name);
+          for (int i = 0; i < pack->choice_count; ++i)
+          {
+            const BotoWiiUPackChoice& choice = pack->choices[i];
+            std::printf("      %s = %s (of %d)\n", choice.name, choice.options[choice.chosen],
+                        choice.option_count);
+          }
+        });
+        std::printf("read in %.0f ms\n",
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+        continue;
+      }
+      const std::string id = next(), change = next();
+      const size_t equals = change.find('=');
+      const int done = equals == std::string::npos ?
+                           boto_wiiu_set_pack(&folders, title, id.c_str(), change == "on", nullptr, nullptr) :
+                           boto_wiiu_set_pack(&folders, title, id.c_str(), 0, change.substr(0, equals).c_str(),
+                                              change.substr(equals + 1).c_str());
+      std::printf("set %s %s: %d\n", id.c_str(), change.c_str(), done);
+    }
+    else if (option == "--data")
       folders.data = next();
     else if (option == "--user")
       folders.user = next();
@@ -361,8 +392,10 @@ int main(int argc, char** argv)
                          timed ? std::atof(option.c_str() + colon + 1) : 30.0);
     }
   }
-  if (!folders.data || !folders.user || !folders.cache || games.empty())
+  if (!folders.data || !folders.user || !folders.cache || (games.empty() && !packs))
     return std::fprintf(stderr, "See the top of test_driver.cpp\n"), 2;
+  if (packs && games.empty())
+    std::exit(0);
   std::sort(s_pictures.begin(), s_pictures.end(),
             [](const Picture& a, const Picture& b) { return a.at < b.at; });
 

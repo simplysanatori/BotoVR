@@ -1018,10 +1018,12 @@ struct ModRow
   {
     Card,
     Edition,
+    Choice,
     Link,
   };
   int item;
   Part part;
+  int choice = 0;
 };
 
 std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
@@ -1033,6 +1035,11 @@ std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
     rows.push_back({i, ModRow::Part::Card});
     if (item.editions.size() > 1 || item.add_file)
       rows.push_back({i, ModRow::Part::Edition});
+    for (int choice = 0; choice < static_cast<int>(item.choices.size()); ++choice)
+    {
+      if (item.state == GameMods::State::On)
+        rows.push_back({i, ModRow::Part::Choice, choice});
+    }
     if (!item.link.empty())
       rows.push_back({i, ModRow::Part::Link});
   }
@@ -1041,9 +1048,9 @@ std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
 
 void AddMods(Builder* builder, const MenuState& state)
 {
-  // An N64 game has one list: its mods, then the player's own cheats.
+  // An N64 game has one list: its mods, then the player's own cheats. A Wii U game has its packs.
   const bool n64 = state.settings.n64;
-  if (!n64)
+  if (!n64 && !state.settings.wiiu)
   {
     MenuWidget& list = builder->Add(Kind::Segmented, MenuItem::ModsList);
     list.rect = {LEFT + 56.0f, PANE.y0 + 16.0f, RIGHT - 56.0f, PANE.y0 + 64.0f};
@@ -1070,7 +1077,7 @@ void AddMods(Builder* builder, const MenuState& state)
   const int pages = (count + MODS_PER_PAGE - 1) / MODS_PER_PAGE;
   const int page = std::clamp(state.mods_page, 0, pages - 1);
   const bool busy = IsInstalling(state.mods_progress);
-  std::optional<Rect> edition_menu;
+  std::optional<Rect> edition_menu, choice_menu;
   for (int row = 0; row < MODS_PER_PAGE; ++row)
   {
     const int at = page * MODS_PER_PAGE + row;
@@ -1091,6 +1098,25 @@ void AddMods(Builder* builder, const MenuState& state)
         link.icon = Icon::kOpenInNew;
         link.label = item.link_label.empty() ? "Open the Download Page" : item.link_label;
         link.tooltip = item.link;
+        continue;
+      }
+      if (rows[static_cast<std::size_t>(at)].part == ModRow::Part::Choice)
+      {
+        const GameMods::Choice& of =
+            item.choices[static_cast<std::size_t>(rows[static_cast<std::size_t>(at)].choice)];
+        MenuWidget& label = builder->Add(Kind::Text, MenuItem::None);
+        label.rect = {rect.x0, rect.y0, rect.x1 - DROPDOWN_W - 16.0f, rect.y1};
+        label.control = label.rect;  // the names can be long
+        label.label = of.name.empty() ? "Value" : of.name;
+        MenuWidget& choice = builder->Add(Kind::Dropdown, MenuItem::ModChoice);
+        choice.index = at;
+        choice.rect = {rect.x1 - DROPDOWN_W, rect.Cy() - 24.0f, rect.x1, rect.Cy() + 24.0f};
+        choice.control = choice.rect;
+        const auto chosen = static_cast<std::size_t>(std::max(of.chosen, 0));
+        choice.value = chosen < of.options.size() ? of.options[chosen] : "";
+        choice.active = state.open_mod_choice == at;
+        if (choice.active)
+          choice_menu = choice.rect;
         continue;
       }
       MenuWidget& label = builder->Add(Kind::Text, MenuItem::None);
@@ -1218,6 +1244,16 @@ void AddMods(Builder* builder, const MenuState& state)
       tooltips.push_back(e.tooltip);
     }
     AddMenu(builder, *edition_menu, 300.0f, std::move(names), item.edition, tooltips);
+  }
+  if (choice_menu)
+  {
+    const ModChoicePlace place = *GetModChoice(state.mods, state.open_mod_choice);
+    const GameMods::Choice& choice = state.mods[static_cast<std::size_t>(place.item)]
+                                         .choices[static_cast<std::size_t>(place.choice)];
+    std::vector<std::string> options = GetModChoiceOptions(choice, state.mod_choice_page);
+    const bool paged = options.size() < choice.options.size();
+    AddMenu(builder, *choice_menu, 400.0f, std::move(options),
+            choice.chosen - (paged ? state.mod_choice_page * MOD_OPTIONS_PER_PAGE : 0));
   }
   if (state.mods_changed)
   {
@@ -1979,6 +2015,29 @@ std::vector<std::string> GetPadProfileOptions(const MenuState& state)
   return page;
 }
 
+std::optional<ModChoicePlace> GetModChoice(const std::vector<GameMods::Item>& mods, int index)
+{
+  const std::vector<ModRow> rows = GetModRows(mods);
+  const auto at = static_cast<std::size_t>(index);
+  if (index < 0 || at >= rows.size() || rows[at].part != ModRow::Part::Choice)
+    return std::nullopt;
+  return ModChoicePlace{rows[at].item, rows[at].choice};
+}
+
+std::vector<std::string> GetModChoiceOptions(const GameMods::Choice& choice, int page)
+{
+  const auto count = static_cast<int>(choice.options.size());
+  // One more fits in More's place.
+  if (count <= MOD_OPTIONS_PER_PAGE + 1)
+    return choice.options;
+  const int first = std::clamp(page * MOD_OPTIONS_PER_PAGE, 0, count - 1);
+  std::vector<std::string> options(choice.options.begin() + first,
+                                   choice.options.begin() +
+                                       std::min(first + MOD_OPTIONS_PER_PAGE, count));
+  options.push_back(MORE_MOD_OPTIONS);
+  return options;
+}
+
 PadKind GetControllerPad(int controller)
 {
   // In the order of VRWiiController::Choice.
@@ -2345,7 +2404,8 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
                    kit->Fit(Type::Headline, w.label, w.rect.W()));
       break;
     case Kind::Text:
-      kit->TextMid(w.rect.x0, w.rect.Cy(), Type::Body, Tok::kOnSurface, w.label);
+      kit->TextMid(w.rect.x0, w.rect.Cy(), Type::Body, Tok::kOnSurface,
+                   w.control.W() > 0.0f ? kit->Fit(Type::Body, w.label, w.control.W()) : w.label);
       if (!w.value.empty())
       {
         kit->TextMid(w.rect.x1, w.rect.Cy(), Type::Body, Tok::kOnSurfaceVariant, w.value, 2);

@@ -48,6 +48,16 @@ struct Edition
   bool operator==(const Edition&) const = default;
 };
 
+// What an item that is On can be set to: a graphic pack has one or several, each of its own.
+struct Choice
+{
+  std::string name;  // may be empty
+  std::vector<std::string> options;
+  int chosen = 0;
+
+  bool operator==(const Choice&) const = default;
+};
+
 struct Item
 {
   std::string id;
@@ -66,6 +76,7 @@ struct Item
   // A pack (Packs.h): its editions, the chosen one, which the rest of the item describes.
   std::vector<Edition> editions;
   int edition = 0;
+  std::vector<Choice> choices;
   std::string link;        // a page for what cannot be downloaded here
   std::string link_label;  // its button
   bool add_file = false;   // the player's own zip can be added
@@ -77,6 +88,9 @@ struct Item
 
   bool operator==(const Item&) const = default;
 };
+
+// `game_id` here and below: a disc's, an N64 game's, or WiiU::GetModsID's. The mods of a Wii U game are
+// Cemu's graphic packs, and before them their download while it is not here.
 
 // What the list holds for a game, best first: recommended, verified, then by name. Entries for other
 // revisions of the disc are left out.
@@ -92,6 +106,9 @@ struct Result
 // Load/Textures, Riivolution mods to Load/Riivolution. Switching off undoes exactly that: anything
 // the player set themselves is put back as it was. All of it is for the game's next start.
 Result SetEnabled(List list, const std::string& game_id, const std::string& id, bool enabled);
+// One of Item::choices, for the game's next start.
+Result SetChoice(const std::string& game_id, const std::string& id, const std::string& choice,
+                 const std::string& option);
 // Off, and its files gone.
 Result Remove(List list, const std::string& game_id, const std::string& id);
 

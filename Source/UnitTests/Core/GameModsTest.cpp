@@ -4,11 +4,15 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <iostream>
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -25,6 +29,8 @@
 #include "Core/GameMods/RomPatch.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/PatchEngine.h"
+#include "Core/WiiU/WiiUGameInfo.h"
+#include "Core/WiiU/WiiUPacks.h"
 #include "DiscIO/GameModDescriptor.h"
 #include "DiscIO/RiivolutionParser.h"
 
@@ -657,6 +663,81 @@ TEST_F(GameModsTest, BuiltInPatchesAreListed)
   EXPECT_EQ(state(), GameMods::State::On);
   EXPECT_TRUE(boots_with_it());
   EXPECT_FALSE(GameMods::SetEnabled(GameMods::List::Mods, game, "patch-none", true).ok);
+}
+
+// Cemu's packs: one download for all Wii U games, and gone from the list once it is here.
+TEST_F(GameModsTest, WiiUGraphicPacks)
+{
+  const std::string game = WiiU::GetModsID(0x0005000010145c00);
+  EXPECT_EQ(game, "0005000010145c00");
+  EXPECT_EQ(WiiU::ParseModsID(game), 0x0005000010145c00);
+  for (const char* const other : {"", "RMCE01", "NSME", "WUP-ARDE", "0001000010145c00", "0005000010145c0x"})
+    EXPECT_FALSE(WiiU::ParseModsID(other)) << other;
+
+  const Internal::Entry& entry = Internal::GetGraphicPacksEntry();
+  EXPECT_TRUE(entry.Downloads());
+  EXPECT_FALSE(entry.LinkOnly());
+  EXPECT_FALSE(Internal::HasGraphicPacks());
+  auto items = GameMods::GetItems(GameMods::List::Mods, game, 0);
+  ASSERT_EQ(items.size(), 1u);
+  EXPECT_EQ(items[0].id, entry.id);
+  EXPECT_EQ(items[0].state, GameMods::State::Available);
+  EXPECT_TRUE(items[0].downloads);
+  EXPECT_TRUE(GameMods::GetItems(GameMods::List::Textures, game, 0).empty());
+
+  const std::string unpacked = m_dir + "/unpacked";
+  File::CreateFullPath(unpacked + "/Game/Graphics/");
+  EXPECT_NE(Internal::FinishGraphicPacks(unpacked, entry), "");
+  EXPECT_FALSE(Internal::HasGraphicPacks());
+  ASSERT_TRUE(File::WriteStringToFile(unpacked + "/Game/Graphics/rules.txt", "[Definition]\n"));
+  ASSERT_EQ(Internal::FinishGraphicPacks(unpacked, entry), "");
+  EXPECT_TRUE(Internal::HasGraphicPacks());
+  EXPECT_TRUE(File::Exists(WiiU::GetDownloadedPacksDir() + "/Game/Graphics/rules.txt"));
+  EXPECT_TRUE(GameMods::GetItems(GameMods::List::Mods, game, 0).empty());
+  // Of an older version of Boto.
+  ASSERT_TRUE(File::WriteStringToFile(WiiU::GetDownloadedPacksDir() + "/version.txt", "1"));
+  EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, game, 0).size(), 1u);
+}
+
+// The real download, and Cemu's reading of it where libboto-wiiu is beside this program. On its
+// own: Cemu keeps the first folder it is given.
+TEST_F(GameModsTest, WiiUGraphicPacksForReal)
+{
+  if (!std::getenv("BOTOVR_GRAPHIC_PACKS_TEST"))
+    GTEST_SKIP() << "BOTOVR_GRAPHIC_PACKS_TEST is not set";
+  const std::string game = WiiU::GetModsID(0x0005000010145c00);
+  const auto get = [&] { return GameMods::GetItems(GameMods::List::Mods, game, 0); };
+  ASSERT_TRUE(GameMods::StartInstall(GameMods::List::Mods, game, get()[0].id));
+  using Phase = GameMods::Progress::Phase;
+  GameMods::Progress progress;
+  int last = 0;
+  do
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    progress = GameMods::GetProgress();
+    if (progress.Percent() != std::exchange(last, progress.Percent()))
+      std::cout << static_cast<int>(progress.phase) << ": " << last << "%\n";
+  } while (progress.phase == Phase::Downloading || progress.phase == Phase::Unpacking);
+  Internal::StopWorkers();
+  ASSERT_EQ(progress.phase, Phase::Done) << progress.error;
+  if (!WiiU::GetLibraryError().empty())
+    GTEST_SKIP() << WiiU::GetLibraryError();
+
+  auto items = get();
+  ASSERT_EQ(items.size(), 8u);
+  EXPECT_EQ(items[0].name, "Resolution");
+  EXPECT_EQ(items[0].state, GameMods::State::Off);
+  ASSERT_EQ(items[0].choices.size(), 1u);
+  EXPECT_TRUE(GameMods::SetEnabled(GameMods::List::Mods, game, items[0].id, true).ok);
+  EXPECT_TRUE(GameMods::SetChoice(game, items[0].id, "", "2560x1440").ok);
+  EXPECT_FALSE(GameMods::SetChoice(game, items[0].id, "", "None").ok);
+  EXPECT_FALSE(GameMods::SetEnabled(GameMods::List::Mods, game, "none", true).ok);
+  items = get();
+  EXPECT_EQ(items[0].state, GameMods::State::On);
+  EXPECT_EQ(items[0].choices[0].options[static_cast<size_t>(items[0].choices[0].chosen)],
+            "2560x1440");
+  for (const GameMods::Item& item : items)
+    std::cout << item.name << " | " << item.notes << "\n";
 }
 
 // Built-in codes of the shipped catalogue against the real Sys INIs, read back the way a boot does.

@@ -78,6 +78,9 @@ std::optional<std::vector<Entry>> ParseN64Catalog(std::string_view json);
 // The shipped catalogue, or the cached one when it parses and is not older. The N64 mods are with
 // the others: no ID of an N64 game is one of a disc.
 std::vector<Entry> LoadEntries(List list);
+// The release of github.com/cemu-project/cemu_graphic_packs (CC0) that this version of Boto takes.
+const Entry& GetGraphicPacksEntry();
+bool HasGraphicPacks();
 void ResetCatalogCache();
 std::string CatalogCachePath(List list);
 
@@ -101,6 +104,7 @@ std::string MergeParts(const std::vector<std::string>& dirs, const std::string& 
 std::string FinishTexturePack(const std::string& unpacked, const Entry& entry);
 std::string FinishRiivolution(const std::string& unpacked, const Entry& entry);
 std::string FinishRomPatch(const std::string& unpacked, const Entry& entry);
+std::string FinishGraphicPacks(const std::string& unpacked, const Entry& entry);
 
 std::string TextureDir(const std::string& id);
 std::string RiivolutionDir(const std::string& id);

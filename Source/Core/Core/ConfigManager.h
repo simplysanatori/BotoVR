@@ -89,6 +89,8 @@ struct SConfig
   void SetRunningGameMetadata(const std::string& game_id);
   void SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view file_name);
   void SetRunningGameMetadata(const WiiU::GameInfo& info);
+  // The running game as GameMods knows it.
+  std::string GetModsID() const;
 
   void SetElfDolID(const std::string& game_id);
 
@@ -165,6 +167,7 @@ private:
   std::string m_title_name;
   std::string m_title_description;
   u64 m_title_id;
+  u64 m_wiiu_title_id = 0;  // of the last Wii U game
   u16 m_revision;
   // Memory size requested by game's header.
   u32 m_simulated_memory_size;

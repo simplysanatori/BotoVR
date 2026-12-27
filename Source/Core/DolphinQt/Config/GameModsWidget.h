@@ -21,8 +21,8 @@ class QVBoxLayout;
 class GameModsWidget final : public QWidget
 {
 public:
-  // `n64`: only mods, no textures and nothing to refresh.
-  GameModsWidget(const std::string& game_id, u16 revision, bool n64 = false);
+  // `game_id`: as GameMods::GetItems. `only_mods`: no textures and nothing to refresh.
+  GameModsWidget(const std::string& game_id, u16 revision, bool only_mods = false);
 
 protected:
   void showEvent(QShowEvent* event) override;
@@ -34,6 +34,7 @@ private:
   void AddRow(const GameMods::Item& item);
   // A pack's: its edition, Add from File, where to get it.
   void AddPackControls(const GameMods::Item& item, QVBoxLayout* text);
+  void AddChoices(const GameMods::Item& item, QVBoxLayout* text);
   void OnTimer();
   void ShowError(const QString& text);
   void MarkChanged();

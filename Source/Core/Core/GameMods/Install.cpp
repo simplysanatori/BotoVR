@@ -716,6 +716,7 @@ std::string Install(const Entry& entry, const std::string&)
     return error;
   return entry.list == List::Textures ? FinishTexturePack(merged, entry) :
          entry.kind == "rom_patch"    ? FinishRomPatch(merged, entry) :
+         entry.kind == "graphic_packs" ? FinishGraphicPacks(merged, entry) :
                                         FinishRiivolution(merged, entry);
 }
 
@@ -895,6 +896,9 @@ std::string InstallFile(const Job& job)
 // an update keeps what the game had.
 std::string Finish(const Job& job)
 {
+  // The packs of all games: each is switched on by itself.
+  if (job.entry.kind == "graphic_packs")
+    return {};
   std::lock_guard lock{StateMutex()};
   RecordPackInstall(job);
   if (job.kind == Job::Kind::Update)
@@ -1255,6 +1259,22 @@ std::string FinishRomPatch(const std::string& unpacked, const Entry& entry)
   std::error_code ec;
   if (!fs::is_regular_file(unpacked + "/" + entry.file, ec))
     return "The download has no patch that the list expects.";
+  return MoveInto(unpacked, ModDir(entry));
+}
+
+std::string FinishGraphicPacks(const std::string& unpacked, const Entry& entry)
+{
+  std::error_code ec;
+  const bool has_packs = std::ranges::any_of(Children(unpacked), [&](const fs::path& game) {
+    const auto it = fs::recursive_directory_iterator(game, ec);
+    return !ec && std::any_of(begin(it), end(it), [](const fs::directory_entry& file) {
+      return file.path().filename() == "rules.txt";
+    });
+  });
+  if (!has_packs)
+    return "The download has no graphic packs.";
+  if (!File::WriteStringToFile(unpacked + "/version.txt", entry.version))
+    return "The files could not be put in place.";
   return MoveInto(unpacked, ModDir(entry));
 }
 

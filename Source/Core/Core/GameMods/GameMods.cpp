@@ -29,6 +29,7 @@
 #include "Core/GameMods/Packs.h"
 #include "Core/GeckoCodeConfig.h"
 #include "Core/PatchEngine.h"
+#include "Core/WiiU/WiiUPacks.h"
 #include "DiscIO/GameModDescriptor.h"
 
 namespace fs = std::filesystem;
@@ -1042,7 +1043,8 @@ bool Source::Downloadable() const
 
 bool Entry::Downloads() const
 {
-  return list == List::Textures || kind == "riivolution" || kind == "rom_patch";
+  return list == List::Textures || kind == "riivolution" || kind == "rom_patch" ||
+         kind == "graphic_packs";
 }
 
 bool Entry::LinkOnly() const
@@ -1063,8 +1065,38 @@ std::string RiivolutionDir(const std::string& id)
 
 std::string ModDir(const Entry& entry)
 {
-  return entry.kind == "rom_patch" ? File::GetUserPath(D_LOAD_IDX) + "N64Patches/" + entry.id :
-                                     RiivolutionDir(entry.id);
+  return entry.kind == "rom_patch"     ? File::GetUserPath(D_LOAD_IDX) + "N64Patches/" + entry.id :
+         entry.kind == "graphic_packs" ? WiiU::GetDownloadedPacksDir() :
+                                         RiivolutionDir(entry.id);
+}
+
+const Entry& GetGraphicPacksEntry()
+{
+  static const Entry s_entry = [] {
+    Entry e;
+    e.id = "cemu-graphic-packs";
+    e.name = "Cemu Graphic Packs";
+    e.kind = "graphic_packs";
+    e.notes = "Resolutions, 60 FPS, fixes and mods for Wii U games, by Cemu's community.";
+    e.homepage = "https://github.com/cemu-project/cemu_graphic_packs";
+    e.version = "991";
+    Source source;
+    source.type = "https";
+    source.url = e.homepage + "/releases/download/Github" + e.version + "/graphicPacks" +
+                 e.version + ".zip";
+    e.parts.push_back(std::move(source));
+    e.size = 3017030;
+    e.sha256 = "c672f055263b4488112ca47618d1cf4d2105fd7f5f77035c5de6440286f53aca";
+    return e;
+  }();
+  return s_entry;
+}
+
+bool HasGraphicPacks()
+{
+  std::string version;
+  return File::ReadFileToString(ModDir(GetGraphicPacksEntry()) + "/version.txt", version) &&
+         version == GetGraphicPacksEntry().version;
 }
 
 std::string WorkDir(List, const std::string& id)
@@ -1460,6 +1492,24 @@ static std::vector<Entry> GetBuiltInPatches(const std::string& game_id,
 std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
 {
   std::vector<Item> items;
+  if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
+  {
+    if (list != List::Mods)
+      return items;
+    items = WiiU::GetGraphicPacks(*title_id);
+    if (!HasGraphicPacks())
+    {
+      const Entry& e = GetGraphicPacksEntry();
+      items.insert(items.begin(), Item{.id = e.id,
+                                       .name = e.name,
+                                       .notes = e.notes,
+                                       .homepage = e.homepage,
+                                       .version = e.version,
+                                       .size = e.size,
+                                       .downloads = true});
+    }
+    return items;
+  }
   if (!GameIdOk(game_id))
     return items;
   const std::vector<Entry> entries = LoadEntries(list);
@@ -1558,6 +1608,8 @@ static std::optional<Entry> FindEntry(List list, const std::string& game_id, con
 
 Result SetEnabled(List list, const std::string& game_id, const std::string& id, bool enabled)
 {
+  if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
+    return WiiU::SetGraphicPack(*title_id, id, enabled);
   if (list == List::Mods && GameIdOk(game_id))
   {
     const std::vector<Pack> packs = LoadPacks();
@@ -1573,6 +1625,14 @@ Result SetEnabled(List list, const std::string& game_id, const std::string& id, 
     return {false, "That item is not in the list for this game."};
   std::lock_guard lock{StateMutex()};
   return SetEnabledLocked(list, game_id, *entry, enabled);
+}
+
+Result SetChoice(const std::string& game_id, const std::string& id, const std::string& choice,
+                 const std::string& option)
+{
+  if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
+    return WiiU::SetGraphicPackChoice(*title_id, id, choice, option);
+  return {false, "That item is not in the list for this game."};
 }
 
 Result Remove(List list, const std::string& game_id, const std::string& id)
@@ -1606,6 +1666,8 @@ Result Remove(List list, const std::string& game_id, const std::string& id)
 
 bool StartInstall(List list, const std::string& game_id, const std::string& id)
 {
+  if (WiiU::ParseModsID(game_id))
+    return id == GetGraphicPacksEntry().id && StartWorker(GetGraphicPacksEntry(), game_id);
   if (list == List::Mods && GameIdOk(game_id))
   {
     const std::vector<Pack> packs = LoadPacks();

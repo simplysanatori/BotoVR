@@ -170,11 +170,17 @@ public:
 
 	// static methods
 	static void LoadAll();
+#ifdef BOTO_HOST
+	// The packs for a title, in the order of their names, with the player's choices. The list of a running game stays as it is.
+	static std::vector<std::shared_ptr<GraphicPack2>> ReadFor(uint64 titleId);
+	static void SetGraphicPacks(std::vector<std::shared_ptr<GraphicPack2>> packs); // while no game runs
+	bool IsForRenderer(RendererAPI api) const { return !m_renderer_api.has_value() || *m_renderer_api == api; }
+#endif
 
 	static const std::vector<std::shared_ptr<GraphicPack2>>& GetGraphicPacks() { return s_graphic_packs; }
 	static const std::vector<std::shared_ptr<GraphicPack2>>& GetActiveGraphicPacks() { return s_active_graphic_packs; }
-	static void LoadGraphicPack(fs::path graphicPackPath);
-	static bool LoadGraphicPack(const fs::path& rulesPath, class IniParser& rules);
+	static void LoadGraphicPack(fs::path graphicPackPath, std::vector<std::shared_ptr<GraphicPack2>>& packs = s_graphic_packs);
+	static bool LoadGraphicPack(const fs::path& rulesPath, class IniParser& rules, std::vector<std::shared_ptr<GraphicPack2>>& packs = s_graphic_packs);
 	static bool ActivateGraphicPack(const std::shared_ptr<GraphicPack2>& graphic_pack);
 	static bool DeactivateGraphicPack(const std::shared_ptr<GraphicPack2>& graphic_pack);
 	static void ClearGraphicPacks();

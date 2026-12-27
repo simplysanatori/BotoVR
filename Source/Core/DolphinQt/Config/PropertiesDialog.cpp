@@ -10,6 +10,9 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "Core/WiiU/WiiUGameInfo.h"
+#include "Core/WiiU/WiiUPacks.h"
+
 #include "DiscIO/Enums.h"
 #include "DiscIO/Volume.h"
 
@@ -51,6 +54,8 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
                                version ? std::optional<u16>(version) : std::nullopt,
                                VRSettingsPage::Console::WiiU),
             tr("VR Config"));
+    if (const auto wiiu = WiiU::ReadGameInfo(game.GetFilePath()))
+      AddPane(new GameModsWidget(WiiU::GetModsID(wiiu->title_id), version, true), tr("Mods"));
     OnDoneCreatingPanes();
     return;
   }

@@ -1,6 +1,8 @@
 {
   global:
     boto_wiiu_info;
+    boto_wiiu_packs;
+    boto_wiiu_set_pack;
     boto_wiiu_open;
     boto_wiiu_pause;
     boto_wiiu_speed;

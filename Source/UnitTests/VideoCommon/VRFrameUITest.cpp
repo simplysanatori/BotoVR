@@ -1688,6 +1688,70 @@ TEST(VRFrameUI, N64CheatRows)
   EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModGet, &MenuWidget::item), 1);
 }
 
+// Cemu's graphic packs: one list, and a row for each choice of a pack that is on.
+TEST(VRFrameUI, WiiUPackRows)
+{
+  MenuState s;
+  s.tab = MenuTab::Mods;
+  s.settings.wiiu = true;
+  s.mods.resize(3);
+  s.mods[0].downloads = true;
+  s.mods[0].size = 3017030;
+  s.mods[1].state = GameMods::State::On;
+  s.mods[1].choices.resize(2);
+  s.mods[1].choices[0].options = {"One", "Two"};
+  s.mods[1].choices[0].chosen = 1;
+  s.mods[1].choices[1].name = "Resolution";
+  for (int i = 0; i < 20; ++i)
+    s.mods[1].choices[1].options.push_back("Option " + std::to_string(i));
+  s.mods[1].choices[1].chosen = 17;
+  s.mods[2].state = GameMods::State::Off;
+  s.mods[2].choices = s.mods[1].choices;
+  auto widgets = VrMenu::Layout(s);
+  const auto count = [&](MenuItem item) {
+    return std::ranges::count(widgets, item, &MenuWidget::item);
+  };
+  EXPECT_EQ(count(MenuItem::ModsList), 0);
+  EXPECT_EQ(count(MenuItem::ModGet), 1);
+  EXPECT_EQ(count(MenuItem::ModSwitch), 2);
+  EXPECT_EQ(count(MenuItem::ModRemove), 0);
+  ASSERT_EQ(count(MenuItem::ModChoice), 2);
+  EXPECT_EQ(std::ranges::count(widgets, "Value", &MenuWidget::label), 1);
+  EXPECT_EQ(std::ranges::count(widgets, "Two", &MenuWidget::value), 1);
+  const auto second = std::ranges::find(widgets, "Option 17", &MenuWidget::value);
+  ASSERT_NE(second, widgets.end());
+  const auto place = GetModChoice(s.mods, second->index);
+  ASSERT_TRUE(place);
+  EXPECT_EQ(place->item, 1);
+  EXPECT_EQ(place->choice, 1);
+  EXPECT_FALSE(GetModChoice(s.mods, 0));
+  EXPECT_FALSE(GetModChoice(s.mods, 100));
+
+  // Its drop-down has pages, which fit, and what is chosen is marked on its own.
+  s.open_mod_choice = second->index;
+  for (const int page : {0, 1, 2})
+  {
+    s.mod_choice_page = page;
+    widgets = VrMenu::Layout(s);
+    const auto menu = std::ranges::find(widgets, MenuItem::Popup, &MenuWidget::item);
+    ASSERT_NE(menu, widgets.end());
+    EXPECT_EQ(menu->options.size(), page == 2 ? 5u : 9u);
+    EXPECT_EQ(menu->options.back(), MORE_MOD_OPTIONS);
+    EXPECT_EQ(menu->selected == 1, page == 2);
+    EXPECT_GE(menu->rect.y0, 0.0f);
+    EXPECT_LE(menu->rect.y1, VrMenu::HEIGHT);
+  }
+  // Nine fit without a page.
+  s.mods[1].choices[1].options.resize(9);
+  s.mods[1].choices[1].chosen = 8;
+  s.mod_choice_page = 1;
+  widgets = VrMenu::Layout(s);
+  const auto menu = std::ranges::find(widgets, MenuItem::Popup, &MenuWidget::item);
+  ASSERT_NE(menu, widgets.end());
+  EXPECT_EQ(menu->options.size(), 9u);
+  EXPECT_EQ(menu->selected, 8);
+}
+
 TEST(VRFrameUI, PackRows)
 {
   MenuState s;

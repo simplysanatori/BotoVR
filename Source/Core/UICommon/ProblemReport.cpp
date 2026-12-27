@@ -1162,7 +1162,11 @@ static Context MakeContext(const CrashRecord::Game& game)
   context.os = GetOSText();
   context.settings = GetSettings();
   if (!game.id.empty())
-    context.mods = GetMods(game.id, game.revision);
+  {
+    const SConfig& config = SConfig::GetInstance();
+    context.mods =
+        GetMods(game.id == config.GetGameID() ? config.GetModsID() : game.id, game.revision);
+  }
   context.scrub = Scrubber::ForThisMachine();
   return context;
 }

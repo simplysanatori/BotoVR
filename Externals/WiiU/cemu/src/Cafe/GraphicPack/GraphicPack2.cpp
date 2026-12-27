@@ -52,7 +52,7 @@ std::vector<T> ParseList(const ExpressionParser& parser, IniParser& iniParser, c
 	return result;
 }
 
-void GraphicPack2::LoadGraphicPack(fs::path graphicPackPath)
+void GraphicPack2::LoadGraphicPack(fs::path graphicPackPath, std::vector<GraphicPackPtr>& packs)
 {
 	fs::path rulesPath = graphicPackPath;
 	rulesPath.append("rules.txt");
@@ -86,7 +86,7 @@ void GraphicPack2::LoadGraphicPack(fs::path graphicPackPath)
 		}
 		if (versionNum > GP_LEGACY_VERSION)
 		{
-			GraphicPack2::LoadGraphicPack(rulesPath, iniParser);
+			GraphicPack2::LoadGraphicPack(rulesPath, iniParser, packs);
 			return;
 		}
 	}
@@ -111,7 +111,33 @@ void GraphicPack2::LoadAll()
 	}
 }
 
-bool GraphicPack2::LoadGraphicPack(const fs::path& rulesPath, IniParser& rules)
+#ifdef BOTO_HOST
+std::vector<GraphicPackPtr> GraphicPack2::ReadFor(uint64 titleId)
+{
+	std::vector<GraphicPackPtr> packs;
+	std::error_code ec;
+	for (fs::recursive_directory_iterator it(ActiveSettings::GetUserDataPath("graphicPacks"), ec); it != end(it); it.increment(ec))
+	{
+		if (!it->is_directory(ec) || !fs::exists(it->path() / "rules.txt", ec))
+			continue;
+		LoadGraphicPack(it->path(), packs);
+		it.disable_recursion_pending();
+	}
+	std::erase_if(packs, [titleId](const GraphicPackPtr& gp) { return !gp->ContainsTitleId(titleId); });
+	std::stable_sort(packs.begin(), packs.end(), [](const GraphicPackPtr& a, const GraphicPackPtr& b) {
+		return a->GetVirtualPath() < b->GetVirtualPath();
+	});
+	return packs;
+}
+
+void GraphicPack2::SetGraphicPacks(std::vector<GraphicPackPtr> packs)
+{
+	s_active_graphic_packs.clear();
+	s_graphic_packs = std::move(packs);
+}
+#endif
+
+bool GraphicPack2::LoadGraphicPack(const fs::path& rulesPath, IniParser& rules, std::vector<GraphicPackPtr>& packs)
 {
 	try
 	{
@@ -149,7 +175,7 @@ bool GraphicPack2::LoadGraphicPack(const fs::path& rulesPath, IniParser& rules)
 		gp->UpdatePresetVisibility();
 		gp->ValidatePresetSelections();
 
-		s_graphic_packs.emplace_back(gp);
+		packs.emplace_back(gp);
 		return true;
 	}
 	catch (const std::exception&)

@@ -61,6 +61,8 @@ bool Load(Common::DynamicLibrary* handle, Library* library, std::string* error)
   decltype(&boto_wiiu_api) api = nullptr;
   if (!handle->GetSymbol("boto_wiiu_api", &api) || api() != BOTO_WIIU_API ||
       !handle->GetSymbol("boto_wiiu_info", &library->info) ||
+      !handle->GetSymbol("boto_wiiu_packs", &library->packs) ||
+      !handle->GetSymbol("boto_wiiu_set_pack", &library->set_pack) ||
       !handle->GetSymbol("boto_wiiu_open", &library->open) ||
       !handle->GetSymbol("boto_wiiu_pause", &library->pause) ||
       !handle->GetSymbol("boto_wiiu_speed", &library->speed) ||

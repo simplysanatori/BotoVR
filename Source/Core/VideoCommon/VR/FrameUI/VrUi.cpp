@@ -2126,7 +2126,7 @@ bool VrUi::HasPopup() const
 {
   return m_menu.open_setting != SettingId::None || m_menu.open_scope || m_menu.open_pad_scope ||
          m_menu.open_pad_profile || m_menu.games.popup != MenuGames::Popup::None ||
-         m_menu.open_mod_edition >= 0;
+         m_menu.open_mod_edition >= 0 || m_menu.open_mod_choice >= 0;
 }
 
 void VrUi::ClosePopup()
@@ -2137,6 +2137,7 @@ void VrUi::ClosePopup()
   m_menu.open_pad_profile = false;
   m_menu.games.popup = MenuGames::Popup::None;
   m_menu.open_mod_edition = -1;
+  m_menu.open_mod_choice = -1;
 }
 
 void VrUi::ChoosePadProfile(int option)
@@ -2593,13 +2594,49 @@ void VrUi::ChooseEdition(int pack, int option)
   });
 }
 
+void VrUi::ChooseModOption(int row, int option)
+{
+  const std::optional<ModChoicePlace> place = GetModChoice(m_menu.mods, row);
+  if (!place)
+    return;
+  const GameMods::Item& item = m_menu.mods[static_cast<std::size_t>(place->item)];
+  GameMods::Choice& choice = m_menu.mods[static_cast<std::size_t>(place->item)]
+                                 .choices[static_cast<std::size_t>(place->choice)];
+  const std::vector<std::string> shown = GetModChoiceOptions(choice, m_menu.mod_choice_page);
+  if (option < 0 || option >= static_cast<int>(shown.size()))
+    return;
+  const auto count = static_cast<int>(choice.options.size());
+  if (shown.size() < choice.options.size() && option + 1 == static_cast<int>(shown.size()))
+  {
+    // More: the next page, and the first after the last.
+    const int pages = (count + MOD_OPTIONS_PER_PAGE - 1) / MOD_OPTIONS_PER_PAGE;
+    m_menu.mod_choice_page = (m_menu.mod_choice_page + 1) % pages;
+    m_menu.open_mod_choice = row;
+    return;
+  }
+  const int chosen = shown.size() < choice.options.size() ?
+                         m_menu.mod_choice_page * MOD_OPTIONS_PER_PAGE + option :
+                         option;
+  if (chosen >= count || chosen == choice.chosen)
+    return;
+  choice.chosen = chosen;
+  m_menu.mods_changed = true;
+  // The others may depend on it, so the list is read again.
+  QueueJob([game = SConfig::GetInstance().GetModsID(), id = item.id, name = choice.name,
+            value = choice.options[static_cast<std::size_t>(chosen)]](Core::System&) {
+    if (const GameMods::Result result = GameMods::SetChoice(game, id, name, value); !result.ok)
+      VrUi::PostToast(result.error, 5000);
+    ++s_mods_changed;
+  });
+}
+
 void VrUi::ChangeMod(const MenuWidget& widget)
 {
   const auto index = static_cast<std::size_t>(widget.index);
   if (index >= m_menu.mods.size())
     return;
   GameMods::Item& item = m_menu.mods[index];
-  const std::string& game = SConfig::GetInstance().GetGameID();
+  const std::string game = SConfig::GetInstance().GetModsID();
   // The mods of an N64 game's list are downloads, the cheats are not.
   if (m_menu.settings.n64 && !item.downloads)
   {
@@ -3197,7 +3234,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     m_menu.tab = MenuTab::Mods;
     m_menu.page = MenuPage::Main;
     // Retro Rewind's newest version too, once in a while and only when it is installed.
-    if (!m_menu.settings.n64)
+    if (!m_menu.settings.n64 && !m_menu.settings.wiiu)
     {
       QueueJob([](Core::System&) {
         GameMods::RefreshCatalogAsync();
@@ -3247,6 +3284,16 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     break;
   case MenuItem::ModEdition:
     m_menu.open_mod_edition = m_menu.open_mod_edition == widget.index ? -1 : widget.index;
+    break;
+  case MenuItem::ModChoice:
+    m_menu.open_mod_choice = m_menu.open_mod_choice == widget.index ? -1 : widget.index;
+    // At what is chosen.
+    if (const auto place = GetModChoice(m_menu.mods, widget.index))
+    {
+      const GameMods::Choice& choice = m_menu.mods[static_cast<std::size_t>(place->item)]
+                                           .choices[static_cast<std::size_t>(place->choice)];
+      m_menu.mod_choice_page = std::max(choice.chosen, 0) / MOD_OPTIONS_PER_PAGE;
+    }
     break;
   case MenuItem::ModAddFile:
     if (const auto at = static_cast<std::size_t>(widget.index); at < m_menu.mods.size())
@@ -3551,6 +3598,8 @@ void VrUi::Activate(const MenuWidget& widget, int option)
       ChoosePadProfile(widget.index);
     else if (const int pack = std::exchange(m_menu.open_mod_edition, -1); pack >= 0)
       ChooseEdition(pack, widget.index);
+    else if (const int row = std::exchange(m_menu.open_mod_choice, -1); row >= 0)
+      ChooseModOption(row, widget.index);
     else if (const auto popup = std::exchange(m_menu.games.popup, MenuGames::Popup::None);
              popup != MenuGames::Popup::None)
     {
@@ -4170,7 +4219,11 @@ void VrUi::DrawThread()
       lock.unlock();
       const SConfig& config = SConfig::GetInstance();
       std::vector<GameMods::Item> items;
-      if (Core::System::GetInstance().IsN64())
+      if (Core::System::GetInstance().IsWiiU())
+      {
+        items = GameMods::GetItems(GameMods::List::Mods, config.GetModsID(), config.GetRevision());
+      }
+      else if (Core::System::GetInstance().IsN64())
       {
         items = GameMods::GetItems(GameMods::List::Mods, config.GetGameID(), config.GetRevision());
         std::vector<GameMods::Item> cheats =

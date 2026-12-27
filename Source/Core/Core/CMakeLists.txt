@@ -623,6 +623,8 @@ add_library(core
   WiiU/WiiUGameInfo.h
   WiiU/WiiULibrary.cpp
   WiiU/WiiULibrary.h
+  WiiU/WiiUPacks.cpp
+  WiiU/WiiUPacks.h
   WiiU/WiiUSound.cpp
   WiiU/WiiUSound.h
 )

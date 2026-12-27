@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -314,12 +315,16 @@ void MakeFolders()
   }
 }
 
-void InitOnce(const BotoWiiUFolders& folders)
+/* Around Cemu's settings: the packs are read and switched while a game runs. */
+std::mutex s_settings;
+
+/* The folders and Cemu's settings: all that the packs need. */
+void InitFolders(const BotoWiiUFolders& folders)
 {
   static bool done = false;
+  std::lock_guard guard(s_settings);
   if (done)
     return;
-  done = true;
 
   std::set<fs::path> not_writable;
   const fs::path data = folders.data, user = folders.user, cache = folders.cache;
@@ -327,6 +332,18 @@ void InitOnce(const BotoWiiUFolders& folders)
   if (!not_writable.empty())
     throw std::runtime_error("Can't write to " + not_writable.begin()->string());
   GetConfigHandle().SetFilename(ActiveSettings::GetConfigPath("settings.xml").generic_wstring());
+  GetConfigHandle().Load();
+  done = true;
+}
+
+void InitOnce(const BotoWiiUFolders& folders)
+{
+  InitFolders(folders);
+  static bool done = false;
+  if (done)
+    return;
+  done = true;
+
   MakeFolders();
   NetworkConfig::LoadOnce();
   ActiveSettings::Init();
@@ -335,7 +352,6 @@ void InitOnce(const BotoWiiUFolders& folders)
   /* CemuCommonInit, without the crash handler: the process is Boto's. */
   AES128_init();
   PPCTimer_init();
-  GetConfigHandle().Load();
   CemuConfig& config = GetConfig();
   config.graphic_api = kVulkan;
   config.vsync = 0; /* the picture goes to Boto's screens, which have a pace of their own */
@@ -345,7 +361,6 @@ void InitOnce(const BotoWiiUFolders& folders)
   config.overlay.position = ScreenPosition::kDisabled;
   IAudioAPI::InitializeStatic();
   IAudioInputAPI::InitializeStatic();
-  GraphicPack2::LoadAll();
   CafeSystem::Initialize();
   CafeSystem::SetImplementation(&s_console);
   CafeTitleList::Initialize(ActiveSettings::GetUserDataPath("title_list_cache.xml"));
@@ -370,6 +385,10 @@ void MakeRenderer()
 /* The title is mounted already. */
 void Start(const BotoWiiU& game)
 {
+  {
+    std::lock_guard guard(s_settings);
+    GraphicPack2::SetGraphicPacks(GraphicPack2::ReadFor(CafeSystem::GetForegroundTitleId()));
+  }
   MakeRenderer();
   MakeSound(game.host);
   g_isGPUInitFinished = false; /* only ever set by Cemu, which would not wait the second time */
@@ -452,6 +471,93 @@ void BotoHost::TitleExited(int32_t status)
 }
 
 /* The interface */
+
+void boto_wiiu_packs(const BotoWiiUFolders* folders, uint64_t title_id, void* user,
+                     void (*pack)(void* user, const BotoWiiUPack* pack))
+try
+{
+  InitFolders(*folders);
+  std::unique_lock guard(s_settings);
+  const auto packs = GraphicPack2::ReadFor(title_id);
+  guard.unlock();
+  for (const auto& gp : packs)
+  {
+    if (!gp->IsForRenderer(RendererAPI::Vulkan))
+      continue;
+    std::vector<std::string> order;
+    const auto presets = gp->GetCategorizedPresets(order);
+    std::deque<std::vector<const char*>> options;
+    std::vector<BotoWiiUPackChoice> choices;
+    for (const std::string& category : order)
+    {
+      std::vector<const char*>& names = options.emplace_back();
+      int chosen = 0;
+      for (const auto& preset : presets.at(category))
+      {
+        if (!preset->visible)
+          continue;
+        if (preset->active)
+          chosen = static_cast<int>(names.size());
+        names.push_back(preset->name.c_str());
+      }
+      if (!names.empty())
+        choices.push_back({category.c_str(), names.data(), static_cast<int>(names.size()), chosen});
+    }
+    const std::string id = gp->GetNormalizedPathString();
+    const BotoWiiUPack found{id.c_str(),
+                             gp->GetVirtualPath().c_str(),
+                             gp->GetName().c_str(),
+                             gp->GetDescription().c_str(),
+                             gp->IsEnabled(),
+                             choices.data(),
+                             static_cast<int>(choices.size())};
+    pack(user, &found);
+  }
+}
+catch (const std::exception& ex)
+{
+  cemuLog_log(LogType::Force, "The graphic packs can't be read: {}", ex.what());
+}
+
+int boto_wiiu_set_pack(const BotoWiiUFolders* folders, uint64_t title_id, const char* id, int on,
+                       const char* choice, const char* option)
+try
+{
+  InitFolders(*folders);
+  std::lock_guard guard(s_settings);
+  const auto packs = GraphicPack2::ReadFor(title_id);
+  const auto found = std::ranges::find_if(
+      packs, [id](const auto& gp) { return gp->GetNormalizedPathString() == id; });
+  if (found == packs.end())
+    return 0;
+  GraphicPack2& gp = **found;
+  if (!choice)
+    gp.SetEnabled(on != 0);
+  else if (!gp.SetActivePreset(choice, option))
+    return 0;
+
+  /* As Cemu's own window saves them. */
+  auto& entries = GetConfig().graphic_pack_entries;
+  const fs::path key = _utf8ToPath(id);
+  entries.erase(key);
+  if (gp.IsEnabled())
+  {
+    auto& entry = entries[key];
+    for (const auto& preset : gp.GetActivePresets())
+      entry.try_emplace(preset->category, preset->name);
+  }
+  else if (gp.IsDefaultEnabled())
+  {
+    entries[key].try_emplace("_disabled", "false");
+  }
+  GetConfigHandle().Save();
+  return 1;
+}
+catch (const std::exception& ex)
+{
+  cemuLog_log(LogType::Force, "The graphic pack can't be changed: {}", ex.what());
+  return 0;
+}
 
 BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
                          const BotoWiiUVideo* video, const BotoWiiUFolders* folders, const char* path,

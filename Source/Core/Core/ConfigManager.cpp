@@ -59,6 +59,7 @@
 #include "Core/WC24PatchEngine.h"
 #include "Core/WiiU/WiiULibrary.h"
 #include "Core/WiiU/WiiUGameInfo.h"
+#include "Core/WiiU/WiiUPacks.h"
 
 #include "VideoCommon/HiresTextures.h"
 #include "VideoCommon/VR/eye_foveation.h"
@@ -716,12 +717,19 @@ void SConfig::SetRunningGameMetadata(const WiiU::GameInfo& info)
 {
   std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
   const std::string game_id = info.GetGameID();
+  m_wiiu_title_id = info.title_id;
   // Not its title ID: that is looked up as one of the Wii's.
   SetRunningGameMetadata(game_id, info.GetGameTDBID(), 0, static_cast<u16>(info.version),
                          info.region, 0);
   m_title_name = info.name;
   m_title_description = fmt::format("{} ({})", m_title_name, game_id);
   Host_TitleChanged();
+}
+
+std::string SConfig::GetModsID() const
+{
+  std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
+  return Core::System::GetInstance().IsWiiU() ? WiiU::GetModsID(m_wiiu_title_id) : m_game_id;
 }
 
 void SConfig::SetRunningGameMetadata(const std::string& game_id, const std::string& gametdb_id,

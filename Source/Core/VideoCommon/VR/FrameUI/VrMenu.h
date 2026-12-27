@@ -81,6 +81,7 @@ enum class MenuItem
   ModRemove,
   ModUpdate,
   ModEdition,   // a pack's drop-down
+  ModChoice,    // one of a Wii U graphic pack's: the index is the row's, for GetModChoice
   ModAddFile,   // its Add from File
   ModLink,      // where to get it
   ModAddFolder,  // a disc image edition: Games > Add Folder
@@ -304,6 +305,8 @@ struct MenuState
   bool open_pad_profile = false;
   int pad_profile_page = 0;
   int open_mod_edition = -1;  // the pack, in mods
+  int open_mod_choice = -1;   // as ModChoice's index
+  int mod_choice_page = 0;
 
   MenuItem hover = MenuItem::None;
   MenuItem pressed = MenuItem::None;
@@ -398,6 +401,18 @@ constexpr const char* NO_PAD_PROFILE = "Default";
 constexpr const char* MORE_PAD_PROFILES = "More Profiles";
 constexpr std::size_t MAX_PAD_PROFILES = 9;
 std::vector<std::string> GetPadProfileOptions(const MenuState& state);
+
+// The item and which of its choices a ModChoice is of.
+struct ModChoicePlace
+{
+  int item = 0;
+  int choice = 0;
+};
+std::optional<ModChoicePlace> GetModChoice(const std::vector<GameMods::Item>& mods, int index);
+constexpr const char* MORE_MOD_OPTIONS = "More";
+constexpr int MOD_OPTIONS_PER_PAGE = 8;
+// What its drop-down shows. A page of a long list ends in More.
+std::vector<std::string> GetModChoiceOptions(const GameMods::Choice& choice, int page);
 
 // The update's line on the Games tab and its button ("": none), or nothing when it is not shown.
 struct UpdateLine

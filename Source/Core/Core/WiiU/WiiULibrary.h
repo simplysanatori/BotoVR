@@ -14,6 +14,8 @@ namespace WiiU
 struct Library
 {
   decltype(&boto_wiiu_info) info = nullptr;
+  decltype(&boto_wiiu_packs) packs = nullptr;
+  decltype(&boto_wiiu_set_pack) set_pack = nullptr;
   decltype(&boto_wiiu_open) open = nullptr;
   decltype(&boto_wiiu_pause) pause = nullptr;
   decltype(&boto_wiiu_speed) speed = nullptr;

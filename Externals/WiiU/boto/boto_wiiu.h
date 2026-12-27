@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BOTO_WIIU_API 3
+#define BOTO_WIIU_API 4
 
 /* The two screens. */
 enum
@@ -122,10 +122,41 @@ typedef struct
 
 typedef struct BotoWiiU BotoWiiU;
 
+/* A graphic pack of Cemu, from the graphicPacks folder in the user folder: a resolution, 60 pictures a
+ * second, a fix. Everything is UTF-8 and valid until the callback returns. */
+typedef struct
+{
+  const char* name; /* "Resolution"; "" where the pack has one list without a name */
+  const char* const* options;
+  int option_count;
+  int chosen;
+} BotoWiiUPackChoice;
+
+typedef struct
+{
+  const char* id; /* for boto_wiiu_set_pack */
+  const char* path; /* "Mario Kart 8/Graphics" */
+  const char* name;
+  const char* description; /* several lines */
+  int on;
+  /* What can be chosen now. It depends on the other choices. */
+  const BotoWiiUPackChoice* choices;
+  int choice_count;
+} BotoWiiUPack;
+
 #pragma GCC visibility push(default)
 
 /* Of a .wua. Any thread, also while a game runs. 0: it is none, or no game is in it. */
 int boto_wiiu_info(const char* path, BotoWiiUInfo* info);
+
+/* The packs for a title, by their path. Any thread, also while a game runs. `folders` counts as in
+ * boto_wiiu_open. */
+void boto_wiiu_packs(const BotoWiiUFolders* folders, uint64_t title_id, void* user,
+                     void (*pack)(void* user, const BotoWiiUPack* pack));
+/* For the title's next start, and saved. `choice` null: on or off. Otherwise `option` of that list. 0: no such
+ * pack or option. */
+int boto_wiiu_set_pack(const BotoWiiUFolders* folders, uint64_t title_id, const char* id, int on,
+                       const char* choice, const char* option);
 
 /* One game at a time. path: a .wua, .wud, .wux, .rpx or a game's folder. The game then runs by itself, at
  * its own speed. Null: `error` says why. */

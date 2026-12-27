@@ -224,6 +224,7 @@ private:
   void OpenFiles(FilePurpose purpose, std::string game);
   // A pack's edition drop-down: option of the item at pack.
   void ChooseEdition(int pack, int option);
+  void ChooseModOption(int row, int option);
   void RequestFiles(std::string path);
   void ChooseGamesOption(MenuGames::Popup popup, int option);
   // Says when a download is done, the menu open or not.
