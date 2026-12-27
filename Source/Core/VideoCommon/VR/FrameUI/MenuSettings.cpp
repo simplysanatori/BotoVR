@@ -415,9 +415,10 @@ std::vector<SettingRow> MakeGeneralRows()
                         "Press the pad to touch the Secondary Screen. Hold it down to drag."}}),
            SettingStore::VRFile),
       With(MakeChoice(PointerDot, SECTION, RowKind::Dropdown, "Pointer Dot",
-                      "The dot where a touchpad points on the Secondary Screen.",
+                      "The dot where a touchpad or the mouse points on the Secondary Screen.",
                       {{"Off", 0.0f, "No dot."},
-                       {"While Touching", 1.0f, "Shows while your finger is on the pad."},
+                       {"While Touching", 1.0f, "Shows while your finger is on the pad, and for 2 seconds after the mouse "
+                        "moves."},
                        {"Always", 2.0f, "Stays where you last pointed."}}),
            SettingStore::VRFile)};
   rows.insert(rows.begin() + 3, touchpad.begin(), touchpad.end());

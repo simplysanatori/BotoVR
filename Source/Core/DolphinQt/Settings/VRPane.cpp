@@ -172,7 +172,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_TOUCHPAD_TOUCH_LEFT.GetLocation(),
        {tr("Left Touchpad"), tr("How the left touchpad touches the Secondary Screen.")}},
       {Config::GFX_VR_POINTER_DOT.GetLocation(),
-       {tr("Pointer Dot"), tr("The dot where a touchpad points on the Secondary Screen.")}},
+       {tr("Pointer Dot"), tr("The dot where a touchpad or the mouse points on the Secondary "
+                              "Screen.")}},
       {Config::GFX_VR_DETACH_SCREENS.GetLocation(),
        {tr("Detach Screens"), tr("The Secondary Screen moves on its own.")}},
       {Config::GFX_VR_SWAP_SCREENS.GetLocation(),

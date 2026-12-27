@@ -562,7 +562,8 @@ void RenderWidget::PassEventToPresenter(const QEvent* event)
     float x = static_cast<const QMouseEvent*>(event)->pos().x() * scale;
     float y = static_cast<const QMouseEvent*>(event)->pos().y() * scale;
 
-    g_presenter->SetMousePos(x, y);
+    g_presenter->SetMousePos(x, y, static_cast<int>(width() * scale),
+                             static_cast<int>(height() * scale));
   }
   break;
 

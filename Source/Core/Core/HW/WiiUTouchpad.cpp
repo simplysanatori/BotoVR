@@ -51,7 +51,8 @@ void Touchpads::Update(const std::vector<Touchpad::Sample>& samples, bool screen
   }
 }
 
-std::optional<TouchPoint> Touchpads::GetDot(std::optional<Index> owner, PointerDot dot)
+std::optional<TouchPoint> Touchpads::GetDot(std::optional<Index> owner,
+                                            const std::optional<Mouse>& mouse, PointerDot dot)
 {
   std::optional<Index> at = owner;
   if (!at && m_pads[m_recent].IsPointing())
@@ -61,12 +62,22 @@ std::optional<TouchPoint> Touchpads::GetDot(std::optional<Index> owner, PointerD
     if (!at && m_pads[index].IsPointing())
       at = index;
   }
+  if (!at && mouse && mouse->moved)
+    at = MOUSE;
+
   if (at)
+  {
     m_last_dot = at;
-  else if (dot == PointerDot::Always && m_last_dot && m_pads[*m_last_dot].IsThere())
-    at = m_last_dot;
-  if (!at || dot == PointerDot::Off)
+  }
+  else if (dot == PointerDot::Always)
+  {
+    if (m_last_dot && *m_last_dot != MOUSE && m_pads[*m_last_dot].IsThere())
+      at = m_last_dot;
+    else if (mouse)
+      at = MOUSE;
+  }
+  if (!at || dot == PointerDot::Off || (at == MOUSE && !mouse))
     return std::nullopt;
-  return m_pads[*at].GetPoint();
+  return at == MOUSE ? mouse->point : m_pads[*at].GetPoint();
 }
 }  // namespace WiiUPads

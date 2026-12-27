@@ -1596,7 +1596,8 @@ void Presenter::Present(PresentInfo* present_info)
       m_post_processor->BlitFromTexture(m_second_rectangle, m_second_picture->GetRect(),
                                         m_second_picture.get(), 0);
     }
-    WiiUVideo::SetWindowPlaces(m_target_rectangle, m_second_rectangle);
+    if (!g_ActiveConfig.VRSessionActive())
+      WiiUVideo::SetWindowPlaces(m_target_rectangle, m_second_rectangle);
   }
 #ifdef ENABLE_VR
   else if (openxr_direct_to_hmd && vr_frame_started && m_xfb_entry && !IsOpenXRFlat() &&
@@ -1724,9 +1725,9 @@ void Presenter::SetKey(u32 key, bool is_down, const char* chars)
     m_onscreen_ui->SetKey(key, is_down, chars);
 }
 
-void Presenter::SetMousePos(float x, float y)
+void Presenter::SetMousePos(float x, float y, int window_width, int window_height)
 {
-  WiiUVideo::OnMouseMove(x, y);
+  WiiUVideo::OnMouseMove(x, y, window_width, window_height);
   if (m_onscreen_ui)
     m_onscreen_ui->SetMousePos(x, y);
 }

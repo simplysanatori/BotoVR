@@ -77,19 +77,35 @@ TEST(WiiUTouchpad, TheDot)
   Touchpads pads;
   const Touchpads::Settings settings{.side = TouchpadSide::Both};
   pads.Update({AWAY, AWAY}, true, settings);
-  EXPECT_FALSE(pads.GetDot({}, PointerDot::Always));
+  EXPECT_FALSE(pads.GetDot({}, {}, PointerDot::Always));
   pads.Update({AWAY, FINGER}, true, settings);
-  EXPECT_EQ(pads.GetDot({}, PointerDot::WhileTouching), (TouchPoint{0.25f, 0.75f}));
-  EXPECT_FALSE(pads.GetDot({}, PointerDot::Off));
+  EXPECT_EQ(pads.GetDot({}, {}, PointerDot::WhileTouching), (TouchPoint{0.25f, 0.75f}));
+  EXPECT_FALSE(pads.GetDot({}, {}, PointerDot::Off));
   // The one touched last.
   pads.Update({PRESSED, FINGER}, true, settings);
-  EXPECT_EQ(pads.GetDot({}, PointerDot::WhileTouching), (TouchPoint{0.5f, 0.1f}));
+  EXPECT_EQ(pads.GetDot({}, {}, PointerDot::WhileTouching), (TouchPoint{0.5f, 0.1f}));
   pads.Update({AWAY, AWAY}, true, settings);
-  EXPECT_FALSE(pads.GetDot({}, PointerDot::WhileTouching));
-  EXPECT_EQ(pads.GetDot({}, PointerDot::Always), (TouchPoint{0.5f, 0.1f}));
+  EXPECT_FALSE(pads.GetDot({}, {}, PointerDot::WhileTouching));
+  EXPECT_EQ(pads.GetDot({}, {}, PointerDot::Always), (TouchPoint{0.5f, 0.1f}));
   // Not on a hidden screen.
   pads.Update({AWAY, AWAY}, false, settings);
-  EXPECT_FALSE(pads.GetDot({}, PointerDot::Always));
+  EXPECT_FALSE(pads.GetDot({}, {}, PointerDot::Always));
+}
+
+TEST(WiiUTouchpad, TheMousesDot)
+{
+  Touchpads pads;
+  using Mouse = Touchpads::Mouse;
+  const Mouse moved{{0.1f, 0.2f}, true}, still{{0.1f, 0.2f}, false};
+  EXPECT_EQ(pads.GetDot({}, moved, PointerDot::WhileTouching), moved.point);
+  EXPECT_FALSE(pads.GetDot({}, still, PointerDot::WhileTouching));
+  EXPECT_EQ(pads.GetDot({}, still, PointerDot::Always), still.point);
+  EXPECT_FALSE(pads.GetDot({}, moved, PointerDot::Off));
+  // Held where it is.
+  EXPECT_EQ(pads.GetDot(Touchpads::MOUSE, still, PointerDot::WhileTouching), still.point);
+  // A finger goes first.
+  pads.Update({FINGER}, true, {});
+  EXPECT_EQ(pads.GetDot({}, moved, PointerDot::WhileTouching), (TouchPoint{0.25f, 0.75f}));
 }
 
 TEST(WiiUTouchpad, TheLastToBeginTouches)

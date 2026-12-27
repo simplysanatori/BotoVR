@@ -438,11 +438,23 @@ std::optional<TouchpadDot> GetTouchpadDot()
                      std::max(3.0f, area.GetHeight() * 0.015f)};
 }
 
-void OnMouseMove(float x, float y)
+void OnMouseMove(float x, float y, int width, int height)
 {
   const std::lock_guard lock(s_mouse_mutex);
   s_mouse.x = x;
   s_mouse.y = y;
+  if (g_ActiveConfig.VRSessionActive())
+  {
+    const bool shown = IsRunning() && (Config::Get(Config::GFX_VR_SWAP_SCREENS) ||
+                                       !Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN));
+    s_mouse.gamepad = shown ? MathUtil::Rectangle<int>(0, 0, width, height) :
+                              MathUtil::Rectangle<int>{};
+    const bool inside = shown && x >= 0 && x < width && y >= 0 && y < height;
+    WiiUPads::SetMousePoint(inside ? std::optional(std::array{x / width, y / height}) :
+                                     std::nullopt);
+    if (!shown && std::exchange(s_mouse.touching, false))
+      UpdateTouch();
+  }
   if (s_mouse.touching)
     UpdateTouch();
 }

@@ -4186,7 +4186,10 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
       AddQuad(Group::Top, *m_art, pose, size, size, {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
     }
     // A gamepad's touchpad on a Wii U GamePad's screen.
-    if (const auto point = WiiUPads::GetTouchpadDot(); point && m_frame.has_screen && !m_menu_open)
+    const auto point = Core::System::GetInstance().IsWiiU() && m_frame.has_screen && !m_menu_open ?
+                           WiiUPads::GetTouchpadDot() :
+                           std::nullopt;
+    if (point)
     {
       const PanelQuad screen = g_ActiveConfig.vr_swap_screens ? m_manager->GetScreenQuad() :
                                                                 m_manager->GetSecondScreenQuad();

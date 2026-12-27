@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <mutex>
@@ -51,6 +52,8 @@ WiiUPad* GetPad(int player)
 std::mutex s_touch_mutex;
 WiiUPads::TouchOwner<static_cast<size_t>(WiiUPads::TouchFrom::Count)> s_touches;
 std::optional<WiiUPads::TouchPoint> s_touchpad_dot;
+std::optional<WiiUPads::TouchPoint> s_mouse_point;
+std::chrono::steady_clock::time_point s_mouse_moved{};
 std::atomic<bool> s_has_two_touchpads = false;
 // The CPU thread's.
 WiiUPads::Touchpads s_touchpads;
@@ -405,14 +408,24 @@ void UpdateTouchpads()
   constexpr auto left = static_cast<size_t>(TouchFrom::LeftTouchpad);
   s_touches.Set(right, s_touchpads.Get(Touchpads::RIGHT).GetTouch());
   s_touches.Set(left, s_touchpads.Get(Touchpads::LEFT).GetTouch());
+  if (!shown)
+    s_touches.Set(static_cast<size_t>(TouchFrom::Mouse), std::nullopt);
   std::optional<Touchpads::Index> owner;
   if (s_touches.Owns(right))
     owner = Touchpads::RIGHT;
   else if (s_touches.Owns(left))
     owner = Touchpads::LEFT;
-  // The beam has a dot of its own, and the mouse its pointer.
+  else if (s_touches.Owns(static_cast<size_t>(TouchFrom::Mouse)))
+    owner = Touchpads::MOUSE;
+  std::optional<Touchpads::Mouse> mouse;
+  if (s_mouse_point && shown)
+  {
+    mouse = {*s_mouse_point,
+             std::chrono::steady_clock::now() - s_mouse_moved < std::chrono::seconds(2)};
+  }
+  // A beam has a dot of its own.
   s_touchpad_dot =
-      s_touches.Get() && !owner ? std::nullopt : s_touchpads.GetDot(owner, settings.dot);
+      s_touches.Get() && !owner ? std::nullopt : s_touchpads.GetDot(owner, mouse, settings.dot);
 }
 
 void ResetTouchpads()
@@ -424,6 +437,16 @@ void ResetTouchpads()
   s_touches.Set(static_cast<size_t>(TouchFrom::Touchpad), std::nullopt);
   s_touches.Set(static_cast<size_t>(TouchFrom::LeftTouchpad), std::nullopt);
   s_touchpad_dot.reset();
+  s_mouse_point.reset();
+}
+
+void SetMousePoint(const std::optional<std::array<float, 2>>& point)
+{
+  const std::lock_guard lock(s_touch_mutex);
+  // The first time is not a move.
+  if (point && s_mouse_point && *point != *s_mouse_point)
+    s_mouse_moved = std::chrono::steady_clock::now();
+  s_mouse_point = point;
 }
 
 std::optional<std::array<float, 2>> GetTouchpadDot()

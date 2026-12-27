@@ -118,7 +118,7 @@ public:
   void SetKeyMap(const DolphinKeyMap& key_map);
 
   void SetKey(u32 key, bool is_down, const char* chars);
-  void SetMousePos(float x, float y);
+  void SetMousePos(float x, float y, int window_width, int window_height);
   void SetMousePress(u32 button_mask);
 
   int FrameCount() const { return m_frame_count; }

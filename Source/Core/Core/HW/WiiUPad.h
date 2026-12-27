@@ -130,10 +130,13 @@ enum class TouchFrom
 };
 void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point);
 
+// Where the mouse points on it, in VR, where it has no pointer of its own. Any thread.
+void SetMousePoint(const std::optional<std::array<float, 2>>& point);
+
 // The gamepads' touchpads, after the input was updated. CPU thread.
 void UpdateTouchpads();
 void ResetTouchpads();
-// Where one points on the GamePad's screen, if that is to be shown. Any thread.
+// Where one of them or the mouse points on the GamePad's screen, if that is to be shown. Any thread.
 std::optional<std::array<float, 2>> GetTouchpadDot();
 // The gamepad in use has a left and a right one. Any thread.
 bool HasTwoTouchpads();

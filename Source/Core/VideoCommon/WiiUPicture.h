@@ -68,6 +68,8 @@ struct TouchpadDot
 };
 std::optional<TouchpadDot> GetTouchpadDot();
 // The window's thread. The left button on the GamePad's picture is a touch.
-void OnMouseMove(float x, float y);
+// width, height: the window's. In VR all of it is the GamePad's screen, for the mouse or for a
+// touchpad that Steam Input turns into one (as Azahar VR's).
+void OnMouseMove(float x, float y, int width, int height);
 void OnMouseButtons(u32 buttons);
 }  // namespace WiiUVideo

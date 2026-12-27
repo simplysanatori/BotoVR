@@ -83,7 +83,7 @@ private:
   bool m_down = true;  // it has to let go first
 };
 
-// The touchpads of one gamepad.
+// The touchpads of one gamepad, and the dot.
 class Touchpads
 {
 public:
@@ -91,6 +91,12 @@ public:
   {
     LEFT,
     RIGHT,  // or the only one
+    MOUSE,  // in VR, for the dot only
+  };
+  struct Mouse
+  {
+    TouchPoint point{};
+    bool moved = false;  // not long ago
   };
   struct Settings
   {
@@ -102,8 +108,9 @@ public:
   void Update(const std::vector<Touchpad::Sample>& samples, bool screen_shown,
               const Settings& settings);
   const Touchpad& Get(Index index) const { return m_pads[index]; }
-  // The dot, when nothing else touches. owner: the pad that does.
-  std::optional<TouchPoint> GetDot(std::optional<Index> owner, PointerDot dot);
+  // The dot, when no beam touches. owner: which of these does.
+  std::optional<TouchPoint> GetDot(std::optional<Index> owner, const std::optional<Mouse>& mouse,
+                                   PointerDot dot);
 
 private:
   std::array<Touchpad, 2> m_pads;
