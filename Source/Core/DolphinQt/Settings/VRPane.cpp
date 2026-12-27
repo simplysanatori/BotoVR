@@ -164,6 +164,15 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_MOTION_CONTROLS.GetLocation(),
        {tr("Motion Controls"),
         tr("The controller or headset that acts as the GamePad's gyroscope.")}},
+      {Config::GFX_VR_TOUCHPAD_TOUCH.GetLocation(),
+       {tr("Touchpad"), tr("How a gamepad's touchpad touches the Secondary Screen.")}},
+      {Config::GFX_VR_TOUCHPAD_SIDE.GetLocation(),
+       {tr("Touchpad Side"), tr("Which touchpad touches the Secondary Screen; with Both, the last "
+                                "one you touched does.")}},
+      {Config::GFX_VR_TOUCHPAD_TOUCH_LEFT.GetLocation(),
+       {tr("Left Touchpad"), tr("How the left touchpad touches the Secondary Screen.")}},
+      {Config::GFX_VR_POINTER_DOT.GetLocation(),
+       {tr("Pointer Dot"), tr("The dot where a touchpad points on the Secondary Screen.")}},
       {Config::GFX_VR_DETACH_SCREENS.GetLocation(),
        {tr("Detach Screens"), tr("The Secondary Screen moves on its own.")}},
       {Config::GFX_VR_SWAP_SCREENS.GetLocation(),
@@ -827,6 +836,14 @@ void VRSettingsPage::AddWiiUScreens()
                   {tr("Right Controller"), 1},
                   {tr("Left Controller"), 2},
                   {tr("Headset"), 3}});
+  AddChoice<int>(layout, ALL, Config::GFX_VR_TOUCHPAD_TOUCH,
+                 {{tr("Tap for Input"), 0}, {tr("Click for Input"), 1}});
+  AddChoice<int>(layout, ALL, Config::GFX_VR_TOUCHPAD_SIDE,
+                 {{tr("Left"), 0}, {tr("Right"), 1}, {tr("Both"), 2}});
+  AddChoice<int>(layout, ALL, Config::GFX_VR_TOUCHPAD_TOUCH_LEFT,
+                 {{tr("Tap for Input"), 0}, {tr("Click for Input"), 1}});
+  AddChoice<int>(layout, ALL, Config::GFX_VR_POINTER_DOT,
+                 {{tr("Off"), 0}, {tr("While Touching"), 1}, {tr("Always"), 2}});
   AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -1579,7 +1596,9 @@ void VRPane::ResetSettings()
         Config::GFX_VR_WRIST_SCREEN_OPACITY, Config::GFX_VR_WRIST_SCREEN_ANGLE,
         Config::GFX_VR_WRIST_SCREEN_ARM, Config::GFX_VR_GAZE_DIM_SECONDARY,
         Config::GFX_VR_GAZE_DIM_AMOUNT,
-        Config::GFX_VR_MOTION_CONTROLS, Config::GFX_VR_DETACH_SCREENS,
+        Config::GFX_VR_MOTION_CONTROLS, Config::GFX_VR_TOUCHPAD_TOUCH,
+        Config::GFX_VR_TOUCHPAD_SIDE, Config::GFX_VR_TOUCHPAD_TOUCH_LEFT,
+        Config::GFX_VR_POINTER_DOT, Config::GFX_VR_DETACH_SCREENS,
         Config::GFX_VR_SWAP_SCREENS, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
         Config::GFX_VR_SECONDARY_SCREEN_PLACED, Config::GFX_VR_SECONDARY_SCREEN_DISTANCE,
         Config::GFX_VR_SECONDARY_SCREEN_YAW, Config::GFX_VR_SECONDARY_SCREEN_PITCH);

@@ -74,6 +74,9 @@ struct QuadHit {
 /// misses that half gets the flat plane's answer, so a drag or a touch carries on off the edge.
 QuadHit IntersectQuad(const Ray& ray, const PanelQuad& quad);
 
+/// The point (u, v) on it, 0 to 1 from the upper left, turned as the quad is there.
+Posef PoseOnQuad(const PanelQuad& quad, float u, float v);
+
 // ---- AzaharFrame curve: Screen Curve ------------------------------------------------------
 
 /// Never bent further than this (a value typed into the config).

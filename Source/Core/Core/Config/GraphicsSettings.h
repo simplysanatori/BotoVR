@@ -240,6 +240,12 @@ extern const Info<int> GFX_VR_WRIST_SCREEN_ARM;
 // What moves a Wii U GamePad without motion controls of its own in the mapping: 0 nothing, 1 the right
 // controller, 2 the left one, 3 the headset. The hand that isn't it has the Wrist screen.
 extern const Info<int> GFX_VR_MOTION_CONTROLS;
+// A gamepad's touchpad on the GamePad's screen: WiiUTouchpad.h's TouchpadMode, TouchpadSide and
+// PointerDot.
+extern const Info<int> GFX_VR_TOUCHPAD_TOUCH;
+extern const Info<int> GFX_VR_TOUCHPAD_SIDE;
+extern const Info<int> GFX_VR_TOUCHPAD_TOUCH_LEFT;
+extern const Info<int> GFX_VR_POINTER_DOT;
 extern const Info<bool> GFX_VR_DETACH_SCREENS;
 extern const Info<bool> GFX_VR_SWAP_SCREENS;
 extern const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN;

@@ -49,6 +49,8 @@ public:
   void DrawImGui();
   // Under the messages and windows, from Finalize() on. Pixels of the backbuffer.
   void DrawPicture(const AbstractTexture* texture, const MathUtil::Rectangle<int>& rect);
+  // A white dot with a dark rim, in it too.
+  void DrawDot(float x, float y, float radius);
 
   // Recompiles ImGui pipeline - call when stereo mode changes.
   bool RecompileImGuiPipeline();

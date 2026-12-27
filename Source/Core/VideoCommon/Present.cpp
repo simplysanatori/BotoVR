@@ -1616,6 +1616,11 @@ void Presenter::Present(PresentInfo* present_info)
   {
     if (m_n64_hud && backbuffer_bound)
       DrawN64Hud();
+    if (backbuffer_bound && !g_ActiveConfig.VRSessionActive())
+    {
+      if (const auto dot = WiiUVideo::GetTouchpadDot())
+        m_onscreen_ui->DrawDot(dot->x, dot->y, dot->radius);
+    }
     m_onscreen_ui->Finalize();
     if (backbuffer_bound)
       m_onscreen_ui->DrawImGui();

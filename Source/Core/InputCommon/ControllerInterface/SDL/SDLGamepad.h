@@ -48,6 +48,7 @@ struct TouchpadState
   float x = 0.f;
   float y = 0.f;
   float pressure = 0.f;
+  bool contact = false;
 };
 
 class Gamepad : public Core::Device
@@ -330,6 +331,7 @@ public:
   std::string GetName() const override;
   std::string GetSource() const override;
   std::optional<HardwareId> GetHardwareId() const override;
+  std::vector<Touchpad> GetTouchpads() const override;
   SDL_JoystickID GetSDLInstanceID() const;
   Core::DeviceRemoval UpdateInput() override
   {
@@ -342,8 +344,8 @@ public:
       if (SDL_GetNumGamepadTouchpadFingers(m_gamepad, t) <= finger_index)
         continue;
 
-      SDL_GetGamepadTouchpadFinger(m_gamepad, t, finger_index, nullptr, &m_touchpads[t].x,
-                                   &m_touchpads[t].y, &m_touchpads[t].pressure);
+      SDL_GetGamepadTouchpadFinger(m_gamepad, t, finger_index, &m_touchpads[t].contact,
+                                   &m_touchpads[t].x, &m_touchpads[t].y, &m_touchpads[t].pressure);
       m_touchpads[t].x = m_touchpads[t].x * 2 - 1;
       m_touchpads[t].y = m_touchpads[t].y * 2 - 1;
     }

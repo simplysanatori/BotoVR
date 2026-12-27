@@ -119,11 +119,22 @@ void SetRumble(int player, bool on);
 ControllerEmu::ControlGroup* GetGroup(int player, WiiUPadGroup group);
 
 // Where the GamePad's screen is touched, from a controller's beam or from the mouse. Any thread; it
-// stays until the next call. The beam goes first.
+// stays until the next call. The last one to begin goes first (WiiUTouchpad.h).
 enum class TouchFrom
 {
   Beam,
   Mouse,
+  Touchpad,
+  LeftTouchpad,
+  Count,
 };
 void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point);
+
+// The gamepads' touchpads, after the input was updated. CPU thread.
+void UpdateTouchpads();
+void ResetTouchpads();
+// Where one points on the GamePad's screen, if that is to be shown. Any thread.
+std::optional<std::array<float, 2>> GetTouchpadDot();
+// The gamepad in use has a left and a right one. Any thread.
+bool HasTwoTouchpads();
 }  // namespace WiiUPads

@@ -4,6 +4,7 @@
 #include "Core/HW/WiiUPad.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <memory>
 #include <mutex>
@@ -14,24 +15,28 @@
 #include "Common/Common.h"
 #include "Common/MathUtil.h"
 #include "Common/Matrix.h"
+#include "Common/VR/GamepadMerge.h"
 
 #include "Core/Config/GraphicsSettings.h"
+#include "Core/HW/WiiUTouchpad.h"
 
+#include "InputCommon/ControlReference/ControlReference.h"
 #include "InputCommon/ControllerEmu/ControlGroup/AnalogStick.h"
 #include "InputCommon/ControllerEmu/ControlGroup/Buttons.h"
 #include "InputCommon/ControllerEmu/ControlGroup/ControlGroup.h"
 #include "InputCommon/ControllerEmu/ControlGroup/IMUAccelerometer.h"
 #include "InputCommon/ControllerEmu/ControlGroup/IMUGyroscope.h"
 #include "InputCommon/ControllerEmu/StickGate.h"
+#include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/InputConfig.h"
 
 namespace
 {
-constexpr std::array<const char*, 13> BUTTON_NAMES{"A",  "B", "X", "Y",    "L",  "R",  "ZL",
+constexpr std::array<const char*, 13> BUTTON_NAMES{"A",  "B", "X", "Y",    "L",  "R", "ZL",
                                                    "ZR", "+", "-", "HOME", "L3", "R3"};
 constexpr std::array<u32, 13> BUTTON_BITS{
-    BOTO_WIIU_A,    BOTO_WIIU_B,    BOTO_WIIU_X,       BOTO_WIIU_Y,      BOTO_WIIU_L,
-    BOTO_WIIU_R,    BOTO_WIIU_ZL,   BOTO_WIIU_ZR,      BOTO_WIIU_PLUS,   BOTO_WIIU_MINUS,
+    BOTO_WIIU_A,    BOTO_WIIU_B,       BOTO_WIIU_X,      BOTO_WIIU_Y,    BOTO_WIIU_L,
+    BOTO_WIIU_R,    BOTO_WIIU_ZL,      BOTO_WIIU_ZR,     BOTO_WIIU_PLUS, BOTO_WIIU_MINUS,
     BOTO_WIIU_HOME, BOTO_WIIU_STICK_L, BOTO_WIIU_STICK_R};
 constexpr std::array<u32, 4> DPAD_BITS{BOTO_WIIU_UP, BOTO_WIIU_DOWN, BOTO_WIIU_LEFT,
                                        BOTO_WIIU_RIGHT};
@@ -44,7 +49,12 @@ WiiUPad* GetPad(int player)
 }
 
 std::mutex s_touch_mutex;
-std::array<std::optional<std::array<float, 2>>, 2> s_touches;
+WiiUPads::TouchOwner<static_cast<size_t>(WiiUPads::TouchFrom::Count)> s_touches;
+std::optional<WiiUPads::TouchPoint> s_touchpad_dot;
+std::atomic<bool> s_has_two_touchpads = false;
+// The CPU thread's.
+WiiUPads::Touchpads s_touchpads;
+int s_touchpad_device = -1;  // the last one touched
 }  // namespace
 
 WiiUPad::WiiUPad(const unsigned int index) : m_index(index)
@@ -56,10 +66,12 @@ WiiUPad::WiiUPad(const unsigned int index) : m_index(index)
     m_buttons->AddInput(Translatability::DoNotTranslate, name);
 
   // The sticks go round: no notches.
-  groups.emplace_back(m_left_stick = new ControllerEmu::AnalogStick(
-                          _trans("Left Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
-  groups.emplace_back(m_right_stick = new ControllerEmu::AnalogStick(
-                          _trans("Right Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
+  groups.emplace_back(
+      m_left_stick = new ControllerEmu::AnalogStick(
+          _trans("Left Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
+  groups.emplace_back(
+      m_right_stick = new ControllerEmu::AnalogStick(
+          _trans("Right Stick"), std::make_unique<ControllerEmu::RoundStickGate>(1.0)));
 
   groups.emplace_back(m_dpad = new ControllerEmu::Buttons(_trans("D-Pad")));
   for (const char* const name : named_directions)
@@ -69,8 +81,8 @@ WiiUPad::WiiUPad(const unsigned int index) : m_index(index)
   {
     groups.emplace_back(m_accelerometer = new ControllerEmu::IMUAccelerometer(
                             "IMUAccelerometer", _trans("Accelerometer")));
-    groups.emplace_back(
-        m_gyroscope = new ControllerEmu::IMUGyroscope("IMUGyroscope", _trans("Gyroscope")));
+    groups.emplace_back(m_gyroscope =
+                            new ControllerEmu::IMUGyroscope("IMUGyroscope", _trans("Gyroscope")));
   }
 
   groups.emplace_back(m_rumble = new ControllerEmu::ControlGroup(_trans("Rumble")));
@@ -325,14 +337,7 @@ WiiUPadStatus GetStatus(int player)
   if (player == 0)
   {
     const std::lock_guard lock(s_touch_mutex);
-    for (const auto& touch : s_touches)
-    {
-      if (touch)
-      {
-        status.touch = touch;
-        break;
-      }
-    }
+    status.touch = s_touches.Get();
   }
   return status;
 }
@@ -340,7 +345,96 @@ WiiUPadStatus GetStatus(int player)
 void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point)
 {
   const std::lock_guard lock(s_touch_mutex);
-  s_touches[static_cast<size_t>(from)] = point;
+  s_touches.Set(static_cast<size_t>(from), point);
+}
+
+// The gamepad whose touchpads are used: one that is touched now, else the last one that was, else
+// the first (Azahar VR's rule).
+static std::vector<Touchpad::Sample> PickTouchpads()
+{
+  std::vector<Touchpad::Sample> last, first;
+  for (const auto& device : g_controller_interface.GetAllDevices())
+  {
+    std::vector<Touchpad::Sample> samples = device->GetTouchpads();
+    if (samples.empty())
+      continue;
+    const auto hardware = device->GetHardwareId();
+    const int id = hardware ? hardware->id : -1;
+#ifdef ENABLE_VR
+    if (hardware && Common::VR::ClassifyGamepad({.id = id,
+                                                 .name = device->GetName(),
+                                                 .vendor = hardware->vendor,
+                                                 .product = hardware->product,
+                                                 .steam_virtual = hardware->steam_virtual}) ==
+                        Common::VR::GamepadKind::OwnControllers)
+    {
+      continue;
+    }
+#endif
+    if (std::ranges::any_of(samples, [](const auto& s) { return s.contact || s.click; }))
+    {
+      s_touchpad_device = id;
+      return samples;
+    }
+    if (id == s_touchpad_device)
+      last = std::move(samples);
+    else if (first.empty())
+      first = std::move(samples);
+  }
+  return last.empty() ? first : last;
+}
+
+void UpdateTouchpads()
+{
+  std::vector<Touchpad::Sample> samples = PickTouchpads();
+  s_has_two_touchpads = samples.size() > 1;
+  if (!ControlReference::GetInputGate())
+    samples.clear();
+  const Touchpads::Settings settings{
+      .mode = static_cast<TouchpadMode>(Config::Get(Config::GFX_VR_TOUCHPAD_TOUCH)),
+      .left_mode = static_cast<TouchpadMode>(Config::Get(Config::GFX_VR_TOUCHPAD_TOUCH_LEFT)),
+      .side = static_cast<TouchpadSide>(Config::Get(Config::GFX_VR_TOUCHPAD_SIDE)),
+      .dot = static_cast<PointerDot>(Config::Get(Config::GFX_VR_POINTER_DOT))};
+  // Swapped, the GamePad's is the Primary Screen, which is always shown.
+  const bool shown = !Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN) ||
+                     Config::Get(Config::GFX_VR_SWAP_SCREENS);
+  s_touchpads.Update(samples, shown, settings);
+
+  const std::lock_guard lock(s_touch_mutex);
+  constexpr auto right = static_cast<size_t>(TouchFrom::Touchpad);
+  constexpr auto left = static_cast<size_t>(TouchFrom::LeftTouchpad);
+  s_touches.Set(right, s_touchpads.Get(Touchpads::RIGHT).GetTouch());
+  s_touches.Set(left, s_touchpads.Get(Touchpads::LEFT).GetTouch());
+  std::optional<Touchpads::Index> owner;
+  if (s_touches.Owns(right))
+    owner = Touchpads::RIGHT;
+  else if (s_touches.Owns(left))
+    owner = Touchpads::LEFT;
+  // The beam has a dot of its own, and the mouse its pointer.
+  s_touchpad_dot =
+      s_touches.Get() && !owner ? std::nullopt : s_touchpads.GetDot(owner, settings.dot);
+}
+
+void ResetTouchpads()
+{
+  s_touchpads = {};
+  s_touchpad_device = -1;
+  s_has_two_touchpads = false;
+  const std::lock_guard lock(s_touch_mutex);
+  s_touches.Set(static_cast<size_t>(TouchFrom::Touchpad), std::nullopt);
+  s_touches.Set(static_cast<size_t>(TouchFrom::LeftTouchpad), std::nullopt);
+  s_touchpad_dot.reset();
+}
+
+std::optional<std::array<float, 2>> GetTouchpadDot()
+{
+  const std::lock_guard lock(s_touch_mutex);
+  return s_touchpad_dot;
+}
+
+bool HasTwoTouchpads()
+{
+  return s_has_two_touchpads;
 }
 
 void SetRumble(int player, bool on)

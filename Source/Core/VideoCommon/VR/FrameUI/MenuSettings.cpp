@@ -396,6 +396,31 @@ std::vector<SettingRow> MakeGeneralRows()
                                {"Left Controller", 2.0f},
                                {"Headset", 3.0f}}),
                    SettingStore::VRFile));
+  const std::array<SettingRow, 4> touchpad{
+      With(MakeChoice(TouchpadTouch, SECTION, RowKind::Dropdown, "Touchpad",
+                      "How a gamepad's touchpad touches the Secondary Screen.",
+                      {{"Tap for Input", 0.0f, "Your finger on the pad touches the Secondary Screen."},
+                       {"Click for Input", 1.0f,
+                        "Press the pad to touch the Secondary Screen. Hold it down to drag."}}),
+           SettingStore::VRFile),
+      With(MakeChoice(TouchpadSide, SECTION, RowKind::Dropdown, "Touchpad Side",
+                      "Which touchpad touches the Secondary Screen; with Both, the last one you "
+                      "touched does.",
+                      {{"Left", 0.0f}, {"Right", 1.0f}, {"Both", 2.0f}}),
+           SettingStore::VRFile),
+      With(MakeChoice(TouchpadTouchLeft, SECTION, RowKind::Dropdown, "Left Touchpad",
+                      "How the left touchpad touches the Secondary Screen.",
+                      {{"Tap for Input", 0.0f, "Your finger on the pad touches the Secondary Screen."},
+                       {"Click for Input", 1.0f,
+                        "Press the pad to touch the Secondary Screen. Hold it down to drag."}}),
+           SettingStore::VRFile),
+      With(MakeChoice(PointerDot, SECTION, RowKind::Dropdown, "Pointer Dot",
+                      "The dot where a touchpad points on the Secondary Screen.",
+                      {{"Off", 0.0f, "No dot."},
+                       {"While Touching", 1.0f, "Shows while your finger is on the pad."},
+                       {"Always", 2.0f, "Stays where you last pointed."}}),
+           SettingStore::VRFile)};
+  rows.insert(rows.begin() + 3, touchpad.begin(), touchpad.end());
   // The controls, after Background and Key Color (and Controllers, below).
   rows.insert(rows.begin() + 2,
               MakeRow(L3SwitchesDisplay, SECTION, RowKind::Switch, "L3 Switches Immersive Mode",
@@ -1078,6 +1103,10 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::WristScreenAngle, Config::GFX_VR_WRIST_SCREEN_ANGLE),
       Bind(SettingId::WristScreenArm, Config::GFX_VR_WRIST_SCREEN_ARM),
       Bind(SettingId::MotionControls, Config::GFX_VR_MOTION_CONTROLS),
+      Bind(SettingId::TouchpadTouch, Config::GFX_VR_TOUCHPAD_TOUCH),
+      Bind(SettingId::TouchpadSide, Config::GFX_VR_TOUCHPAD_SIDE),
+      Bind(SettingId::TouchpadTouchLeft, Config::GFX_VR_TOUCHPAD_TOUCH_LEFT),
+      Bind(SettingId::PointerDot, Config::GFX_VR_POINTER_DOT),
       Bind(SettingId::SecondaryScreenSize, Config::GFX_VR_SECONDARY_SCREEN_SIZE),
       Bind(SettingId::DetachScreens, Config::GFX_VR_DETACH_SCREENS),
       Bind(SettingId::SwapScreens, Config::GFX_VR_SWAP_SCREENS),
@@ -1330,7 +1359,13 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   case SettingId::SwapScreens:
   case SettingId::HideSecondaryScreen:
   case SettingId::MotionControls:
+  case SettingId::TouchpadTouch:
+  case SettingId::PointerDot:
     return state.wiiu;
+  case SettingId::TouchpadSide:
+    return state.wiiu && state.has_two_touchpads;
+  case SettingId::TouchpadTouchLeft:
+    return state.wiiu && state.has_two_touchpads && state.Get(SettingId::TouchpadSide) == 2.0f;
   case SettingId::ScreenGap:
   case SettingId::SecondaryScreenSize:
   case SettingId::DetachScreens:

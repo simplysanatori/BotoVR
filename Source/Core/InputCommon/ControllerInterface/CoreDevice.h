@@ -154,6 +154,16 @@ public:
   };
   virtual std::optional<HardwareId> GetHardwareId() const { return std::nullopt; }
 
+  // As of the last UpdateInput(), 0 to 1 from the upper left. The left one first of two.
+  struct Touchpad
+  {
+    bool contact = false;  // a finger is on it
+    bool click = false;
+    float x = 0;
+    float y = 0;
+  };
+  virtual std::vector<Touchpad> GetTouchpads() const { return {}; }
+
   // (e.g. Xbox 360 controllers have controller number LEDs which should match the ID we use.)
   virtual std::optional<int> GetPreferredId() const;
 

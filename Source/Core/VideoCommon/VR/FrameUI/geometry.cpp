@@ -117,6 +117,23 @@ Ray RayFromPose(const Posef& aim) {
     return {aim.position, Normalized(Rotate(aim.orientation, Vec3f{0.0f, 0.0f, -1.0f}))};
 }
 
+// AzaharFrame touchpad (DotOnQuad)
+Posef PoseOnQuad(const PanelQuad& quad, float u, float v) {
+    float lx = (u - 0.5f) * quad.width_m;
+    float lz = 0.0f;
+    Quatf turn;
+    if (quad.curve_radius > 0.0f) {
+        // The quad bent about the line x = 0, z = R (IntersectQuad).
+        const float r = quad.curve_radius;
+        const float angle = lx / r;
+        lx = r * std::sin(angle);
+        lz = r * (1.0f - std::cos(angle));
+        turn = {0.0f, std::sin(-angle * 0.5f), 0.0f, std::cos(-angle * 0.5f)};
+    }
+    return {Normalized(Multiply(quad.pose.orientation, turn)),
+            Transform(quad.pose, {lx, (0.5f - v) * quad.height_m, lz})};
+}
+
 QuadHit IntersectQuad(const Ray& ray, const PanelQuad& quad) {
     QuadHit hit;
     if (!quad.visible || quad.width_m <= 0.0f || quad.height_m <= 0.0f) {

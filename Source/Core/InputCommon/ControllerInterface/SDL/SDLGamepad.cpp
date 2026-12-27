@@ -273,6 +273,24 @@ std::string Gamepad::GetSource() const
   return "SDL";
 }
 
+std::vector<Gamepad::Touchpad> Gamepad::GetTouchpads() const
+{
+  std::vector<Touchpad> touchpads;
+  for (const TouchpadState& state : m_touchpads)
+    touchpads.push_back({state.contact, false, (state.x + 1) / 2, (state.y + 1) / 2});
+  if (touchpads.empty())
+    return touchpads;
+
+  // SDL has one touchpad button. On Valve's controllers with two it is the left one's, and the right
+  // one's is Misc 2 (SDL_gamepad.c); on others it is for both.
+  const bool click = SDL_GetGamepadButton(m_gamepad, SDL_GAMEPAD_BUTTON_TOUCHPAD);
+  for (Touchpad& touchpad : touchpads)
+    touchpad.click = click;
+  if (touchpads.size() > 1 && SDL_GetGamepadVendor(m_gamepad) == 0x28de)
+    touchpads[1].click = SDL_GetGamepadButton(m_gamepad, SDL_GAMEPAD_BUTTON_MISC2);
+  return touchpads;
+}
+
 std::optional<Gamepad::HardwareId> Gamepad::GetHardwareId() const
 {
   HardwareId id;

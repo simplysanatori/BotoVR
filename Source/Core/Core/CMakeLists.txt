@@ -337,6 +337,8 @@ add_library(core
   HW/Wiimote.h
   HW/WiiUPad.cpp
   HW/WiiUPad.h
+  HW/WiiUTouchpad.cpp
+  HW/WiiUTouchpad.h
   HW/WiimoteCommon/DataReport.cpp
   HW/WiimoteCommon/DataReport.h
   HW/WiimoteCommon/WiimoteConstants.h

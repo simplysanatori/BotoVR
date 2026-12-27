@@ -61,6 +61,12 @@ PicturePlaces PlaceInPicture(int main_width, int main_height, float second_aspec
                              int gap, float scale);
 // Video thread: where they are shown (empty: not at all).
 void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Rectangle<int>& second);
+// Where a gamepad's touchpad points in the window.
+struct TouchpadDot
+{
+  float x = 0, y = 0, radius = 0;
+};
+std::optional<TouchpadDot> GetTouchpadDot();
 // The window's thread. The left button on the GamePad's picture is a touch.
 void OnMouseMove(float x, float y);
 void OnMouseButtons(u32 buttons);

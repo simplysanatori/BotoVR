@@ -1982,6 +1982,7 @@ void VrUi::RefreshMenuState()
   settings.can_curve = m_manager->CanCurveScreen();
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   settings.has_eye_gaze = m_manager->HasEyeGaze();
+  settings.has_two_touchpads = WiiUPads::HasTwoTouchpads();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();
@@ -4183,6 +4184,18 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
       const float size = 0.01f + 0.003f * distance;
       const Posef pose{FaceViewer(beam.end, m_frame.head.position, {0.0f, 1.0f, 0.0f}), beam.end};
       AddQuad(Group::Top, *m_art, pose, size, size, {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
+    }
+    // A gamepad's touchpad on a Wii U GamePad's screen.
+    if (const auto point = WiiUPads::GetTouchpadDot(); point && m_frame.has_screen && !m_menu_open)
+    {
+      const PanelQuad screen = g_ActiveConfig.vr_swap_screens ? m_manager->GetScreenQuad() :
+                                                                m_manager->GetSecondScreenQuad();
+      if (screen.visible)
+      {
+        const Posef pose = PoseOnQuad(screen, (*point)[0], (*point)[1]);
+        const float size = 0.01f + 0.003f * Length(pose.position - m_frame.head.position);
+        AddQuad(Group::Top, *m_art, pose, size, size, {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
+      }
     }
   }
 

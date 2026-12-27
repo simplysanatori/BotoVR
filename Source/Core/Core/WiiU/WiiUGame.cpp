@@ -66,6 +66,7 @@ BotoWiiUPad ConvertPad(const WiiUPadStatus& status)
 
 Devices GetDevices(Core::System& system)
 {
+  WiiUPads::ResetTouchpads();
   Devices devices;
   devices.update_input = [] {
     // As the video and serial interfaces do for a GameCube game.
@@ -73,6 +74,7 @@ Devices GetDevices(Core::System& system)
                           Config::Get(Config::MAIN_LOCK_CURSOR));
     g_controller_interface.SetCurrentInputChannel(ciface::InputChannel::SerialInterface);
     g_controller_interface.UpdateInput();
+    WiiUPads::UpdateTouchpads();
   };
   devices.read_pad = WiiUPads::GetStatus;
   devices.rumble = WiiUPads::SetRumble;

@@ -1234,6 +1234,8 @@ TEST(VRFrameUI, EveryRowCanBeScrolledTo)
       {
         s.settings.wiiu = layout >= 0.0f;
         s.settings.has_eye_gaze = true;
+        s.settings.has_two_touchpads = true;
+        s.settings.Set(SettingId::TouchpadSide, 2.0f);
         s.settings.Set(SettingId::GazeDimSecondary, 1.0f);
         s.settings.Set(SettingId::ScreenLayout, std::max(layout, 0.0f));
         const MenuList list = *VrMenu::GetList(s);

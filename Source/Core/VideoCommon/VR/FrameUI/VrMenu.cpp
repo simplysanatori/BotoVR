@@ -391,7 +391,10 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
   MenuWidget& w = builder->Add(KINDS[static_cast<std::size_t>(row.kind)], MenuItem::Setting);
   w.index = static_cast<int>(row.id);
   w.rect = {LEFT - 12.0f, y, RIGHT, y + ROW_H - 4.0f};
-  w.label = row.label;
+  // With both in use it is the right one's, as Azahar VR's.
+  const bool both = row.id == SettingId::TouchpadTouch && settings.has_two_touchpads &&
+                    settings.Get(SettingId::TouchpadSide) == 2.0f;
+  w.label = both ? "Right Touchpad" : row.label;
   w.note = GetNote(row.applies);
   SetLock(&w, row, settings);
   const float value = settings.Get(row.id);

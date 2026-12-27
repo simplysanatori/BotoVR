@@ -231,6 +231,10 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("WristScreenAngle", Config::GFX_VR_WRIST_SCREEN_ANGLE);
   ClearAppliedVRSetting("WristScreenArm", Config::GFX_VR_WRIST_SCREEN_ARM);
   ClearAppliedVRSetting("MotionControls", Config::GFX_VR_MOTION_CONTROLS);
+  ClearAppliedVRSetting("TouchpadTouch", Config::GFX_VR_TOUCHPAD_TOUCH);
+  ClearAppliedVRSetting("TouchpadSide", Config::GFX_VR_TOUCHPAD_SIDE);
+  ClearAppliedVRSetting("TouchpadTouchLeft", Config::GFX_VR_TOUCHPAD_TOUCH_LEFT);
+  ClearAppliedVRSetting("PointerDot", Config::GFX_VR_POINTER_DOT);
   ClearAppliedVRSetting("DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ClearAppliedVRSetting("SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ClearAppliedVRSetting("HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -366,6 +370,10 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "WristScreenAngle", Config::GFX_VR_WRIST_SCREEN_ANGLE);
   ApplyVRSetting(values, "WristScreenArm", Config::GFX_VR_WRIST_SCREEN_ARM);
   ApplyVRSetting(values, "MotionControls", Config::GFX_VR_MOTION_CONTROLS);
+  ApplyVRSetting(values, "TouchpadTouch", Config::GFX_VR_TOUCHPAD_TOUCH);
+  ApplyVRSetting(values, "TouchpadSide", Config::GFX_VR_TOUCHPAD_SIDE);
+  ApplyVRSetting(values, "TouchpadTouchLeft", Config::GFX_VR_TOUCHPAD_TOUCH_LEFT);
+  ApplyVRSetting(values, "PointerDot", Config::GFX_VR_POINTER_DOT);
   ApplyVRSetting(values, "DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ApplyVRSetting(values, "SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ApplyVRSetting(values, "HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);

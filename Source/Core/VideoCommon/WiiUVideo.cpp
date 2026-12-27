@@ -424,6 +424,20 @@ void SetWindowPlaces(const MathUtil::Rectangle<int>& main, const MathUtil::Recta
   }
 }
 
+std::optional<TouchpadDot> GetTouchpadDot()
+{
+  const auto point = WiiUPads::GetTouchpadDot();
+  if (!point || !IsRunning())
+    return std::nullopt;
+  const std::lock_guard lock(s_mouse_mutex);
+  const MathUtil::Rectangle<int>& area = s_mouse.gamepad;
+  if (area.GetWidth() <= 0)
+    return std::nullopt;
+  return TouchpadDot{area.left + (*point)[0] * area.GetWidth(),
+                     area.top + (*point)[1] * area.GetHeight(),
+                     std::max(3.0f, area.GetHeight() * 0.015f)};
+}
+
 void OnMouseMove(float x, float y)
 {
   const std::lock_guard lock(s_mouse_mutex);

@@ -224,6 +224,14 @@ void OnScreenUI::DrawPicture(const AbstractTexture* texture, const MathUtil::Rec
       ImVec2(static_cast<float>(rect.right), static_cast<float>(rect.bottom)));
 }
 
+void OnScreenUI::DrawDot(float x, float y, float radius)
+{
+  const auto lock = GetImGuiLock();
+  ImDrawList* const list = ImGui::GetBackgroundDrawList();
+  list->AddCircleFilled(ImVec2(x, y), radius, IM_COL32(20, 20, 20, 220));
+  list->AddCircleFilled(ImVec2(x, y), radius * 0.75f, IM_COL32_WHITE);
+}
+
 void OnScreenUI::DrawImGui()
 {
   ImDrawData* draw_data = ImGui::GetDrawData();

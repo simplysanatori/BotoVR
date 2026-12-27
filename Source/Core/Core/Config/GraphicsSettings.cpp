@@ -238,6 +238,10 @@ const Info<int> GFX_VR_WRIST_SCREEN_OPACITY{{System::GFX, "VR", "WristScreenOpac
 const Info<int> GFX_VR_WRIST_SCREEN_ANGLE{{System::GFX, "VR", "WristScreenAngle"}, 100};
 const Info<int> GFX_VR_WRIST_SCREEN_ARM{{System::GFX, "VR", "WristScreenArm"}, 0};
 const Info<int> GFX_VR_MOTION_CONTROLS{{System::GFX, "VR", "MotionControls"}, 1};
+const Info<int> GFX_VR_TOUCHPAD_TOUCH{{System::GFX, "VR", "TouchpadTouch"}, 0};
+const Info<int> GFX_VR_TOUCHPAD_SIDE{{System::GFX, "VR", "TouchpadSide"}, 1};
+const Info<int> GFX_VR_TOUCHPAD_TOUCH_LEFT{{System::GFX, "VR", "TouchpadTouchLeft"}, 0};
+const Info<int> GFX_VR_POINTER_DOT{{System::GFX, "VR", "PointerDot"}, 1};
 const Info<bool> GFX_VR_DETACH_SCREENS{{System::GFX, "VR", "DetachScreens"}, false};
 const Info<bool> GFX_VR_SWAP_SCREENS{{System::GFX, "VR", "SwapScreens"}, false};
 const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN{{System::GFX, "VR", "HideSecondaryScreen"}, false};
