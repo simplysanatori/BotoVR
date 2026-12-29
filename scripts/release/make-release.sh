@@ -12,7 +12,8 @@
 # (portrait, wide, hero, logo, icon, icon-64/128/256) from scripts/release/art/, or the folder BOTOVR_VR_ART names; it is required.
 #   scripts/release/make-release.sh VERSION [stage [out-dir]]      (for example 0.9.0)
 # The N64 library (scripts/build-n64.sh aarch64) goes into lib/botovr: the file BOTO_N64_LIB names, else
-# the one already in the stage.  Without either it refuses, unless BOTO_NO_N64=1.
+# the one already in the stage.  Without either it refuses, unless BOTO_NO_N64=1.  The Wii U library
+# (Externals/WiiU/README.md) goes in the same way: BOTO_WIIU_LIB, BOTO_NO_WIIU=1.
 # The stage defaults to <repo>/state/stage-games/home/steamos/botovr (built with INSTALL_PREFIX=/home/steamos/botovr
 # by scripts/compile-cross-sdk.sh).  The output folder defaults to ~/Documents/Projects/BotoVR/builds/release-out
 # (BOTOVR_OUT names it as well) and must not be inside the repository.
@@ -53,6 +54,16 @@ if [ -n "$N64" ]; then
 else
   n64_missing "this package" || exit 1
 fi
+WIIU=${BOTO_WIIU_LIB:-}
+[ -n "$WIIU" ] || { [ ! -f "$STAGE_IN/lib/botovr/libboto-wiiu.so" ] || WIIU=$STAGE_IN/lib/botovr/libboto-wiiu.so; }
+if [ -n "$WIIU" ]; then
+  wiiu_check "$WIIU" aarch64 || { echo "refusing to package $STAGE_IN with this Wii U library" >&2; exit 1; }
+  for f in gameProfiles resources; do
+    [ -d "$STAGE_IN/share/botovr/Sys/WiiU/$f" ] || { echo "the stage has no share/botovr/Sys/WiiU/$f, which the Wii U library needs" >&2; exit 1; }
+  done
+else
+  wiiu_missing "this package" || exit 1
+fi
 # A program that names a home folder other than the Frame's holds the builder's paths.
 BAD=
 for p in "$STAGE_IN"/bin/*; do
@@ -79,6 +90,7 @@ for p in "$T"/bin/*; do
 done
 [ -n "$STRIP" ] || echo "warning: no aarch64 strip found; the programs are packaged as they are" >&2
 [ -z "$N64" ] || n64_take "$N64" "$T/lib/botovr" aarch64
+[ -z "$WIIU" ] || wiiu_take "$WIIU" "$T/lib/botovr" aarch64
 cp "$HERE/install.sh" "$HERE/uninstall.sh" "$HERE/steam-entry.py" "$T/"
 mkdir -p "$T/art"
 for f in portrait wide hero logo icon icon-64 icon-128 icon-256; do cp "$ART/$f.png" "$T/art/"; done
