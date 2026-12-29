@@ -254,6 +254,7 @@ private:
   void UpdateWristScreen(const Frame& frame, const Controllers& controllers);
   void UpdateGazeDim(const Frame& frame, float dt);
   void UpdateTouch(const Frame& frame, const Controllers& controllers);
+  void EndTouch();
 
   FrameXr::Input::PanelQuad GetMenuQuad() const;
   FrameXr::Input::Posef PlaceAhead(float distance, float drop) const;
@@ -305,11 +306,11 @@ private:
   s64 m_wrist_hand_seen_ns = 0;
   // The Secondary Screen's place or size, since they were saved.
   bool m_second_changed = false;
-  int m_seen_layout = 0;
-  bool m_seen_a_layout = false;
-  bool m_linking = false;
+  // Screen Layout, and Detach Screens is on.
+  std::optional<std::pair<int, bool>> m_seen_layout;
   // The hand whose trigger touches the Secondary Screen, or is being pulled for it.
   int m_touch_hand = -1;
+  Aimed::At m_touched_screen = Aimed::At::Nothing;
   bool m_touching = false;
   std::array<bool, 2> m_trigger_down{};
   std::array<bool, 2> m_grip_down{};

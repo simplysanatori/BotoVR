@@ -30,6 +30,7 @@
 #include "Core/Core.h"
 #include "Core/FastForward.h"
 #include "Core/FreeLookManager.h"
+#include "Core/GameSettingScope.h"
 #include "Core/HotkeyManager.h"
 #include "Core/IOS/IOS.h"
 #include "Core/State.h"
@@ -159,7 +160,9 @@ static void HandleFrameStepHotkeys()
 static void ToggleScreens(const Config::Info<bool>& setting, const char* name)
 {
   const bool on = !Config::Get(setting);
-  Config::SetBaseOrCurrent(setting, on);
+  Core::QueueHostJob([&setting, on](Core::System&) {
+    GameSettingScope::SetWhereItIs(setting, on, GameSettingScope::Store::VRFile);
+  });
   OSD::AddMessage(fmt::format("{}: {}", name, on ? "On" : "Off"));
 }
 

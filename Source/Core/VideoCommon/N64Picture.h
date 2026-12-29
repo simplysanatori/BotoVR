@@ -37,4 +37,7 @@ bool WantsEveryRefresh();
 void OnRefresh();
 // The GPU loop.
 void RunOnVideoThread();
+
+// CPU thread, with each frame. Without a new picture the menus and messages are still drawn.
+void OnFrame();
 }  // namespace N64Video

@@ -88,17 +88,20 @@ void WakeVideoThread()
   Core::System::GetInstance().GetFifo().WakeGpuLoop();
 }
 
+bool IsPresentDue()
+{
+  return Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >=
+         IDLE_PRESENT_US;
+}
+
 int BeginFrame(void*, BotoN64View* view)
 {
   std::unique_lock lock(s_mutex);
   if (s_view.stereo != BOTO_N64_EYES)
   {
     // RT64 waits for the game by itself.
-    if (Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >=
-        IDLE_PRESENT_US)
-    {
+    if (IsPresentDue())
       WakeVideoThread();
-    }
   }
   else if (!s_changed.wait_for(lock, REFRESH_TIMEOUT, [] {
              return !s_running.load(std::memory_order_acquire) || s_view_serial != s_view_taken;
@@ -337,6 +340,12 @@ void OnRefresh()
   WakeVideoThread();
 }
 
+void OnFrame()
+{
+  if (IsRunning() && IsPresentDue())
+    WakeVideoThread();
+}
+
 void RunOnVideoThread()
 {
   if (!IsRunning())
@@ -371,8 +380,7 @@ void RunOnVideoThread()
     g_presenter->ShowLibraryPicture(s_shown.picture, hud ? s_shown.hud : nullptr, NATIVE_WIDTH,
                                     NATIVE_HEIGHT);
   }
-  else if (Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >=
-           IDLE_PRESENT_US)
+  else if (IsPresentDue())
   {
     g_presenter->ShowLibraryPicture(nullptr, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
   }

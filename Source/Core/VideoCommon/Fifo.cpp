@@ -311,6 +311,10 @@ void FifoManager::RunGpuLoop()
         // Run events from the CPU thread.
         AsyncRequests::GetInstance()->PullEvents();
 
+        // All there is to do for these games wakes this thread, so it need not look for it.
+        if (N64Video::IsRunning() || WiiUVideo::IsRunning())
+          m_gpu_mainloop.AllowSleep();
+
         // Do nothing while paused
         if (!m_emu_running_state.IsSet())
           return;

@@ -346,14 +346,15 @@ double SoundMix::GetAlike(int lag, size_t frames) const
   const s16* const tv = m_past_tv.data() + m_past_tv.size() - (frames + std::max(lag, 0)) * 2;
   const s16* const gamepad =
       m_past_gamepad.data() + m_past_gamepad.size() - (frames + std::max(-lag, 0)) * 2;
-  double a = 0.0, b = 0.0, both = 0.0;
-  for (size_t i = 0; i < frames * 2; ++i)
-  {
-    a += static_cast<double>(tv[i]) * tv[i];
-    b += static_cast<double>(gamepad[i]) * gamepad[i];
-    both += static_cast<double>(tv[i]) * gamepad[i];
-  }
-  return both / std::sqrt(a * b + 1.0);
+  // Whole numbers, which the compiler does several at a time: Refine() does this 17 times over
+  // 0.75 s of sound in one go.
+  const auto multiply = [frames](const s16* x, const s16* y) {
+    s64 sum = 0;
+    for (size_t i = 0; i < frames * 2; ++i)
+      sum += static_cast<s32>(x[i]) * y[i];
+    return static_cast<double>(sum);
+  };
+  return multiply(tv, gamepad) / std::sqrt(multiply(tv, tv) * multiply(gamepad, gamepad) + 1.0);
 }
 
 int SoundMix::Refine(int lag) const

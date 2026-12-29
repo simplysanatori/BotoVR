@@ -434,8 +434,8 @@ void Presenter::ProcessFrameDumping(u64 ticks) const
       const int second_height = static_cast<int>(m_second_picture->GetHeight());
       if (height < second_height)
       {
-        width = width * second_height / height;
         height = second_height;
+        width = static_cast<int>(std::lround(height * CalculateDrawAspectRatio(false)));
       }
       both = WiiUVideo::PlaceInPicture(
           width, height, static_cast<float>(m_second_picture->GetWidth()) / second_height,
@@ -659,7 +659,14 @@ float Presenter::CalculateDrawAspectRatio(bool allow_stretch) const
   else
   {
     // The actual aspect ratio of the XFB texture is irrelevant, the VI one is the one that matters
-    const float source_aspect_ratio = AdjustAspectRatioForCustomCrop(GetSourceAspectRatio());
+    float source_aspect_ratio = AdjustAspectRatioForCustomCrop(GetSourceAspectRatio());
+    // A Wii U game's is wide as it is. The choices below are made of the picture squeezed to 4:3.
+    if (m_shows_library_picture && m_last_xfb_width * 3 > m_last_xfb_height * 4)
+    {
+      if (aspect_mode == AspectMode::Auto)
+        aspect_mode = AspectMode::ForceWide;
+      source_aspect_ratio *= 0.75f;
+    }
 
     // This will scale up the source ~4:3 resolution to its equivalent ~16:9 resolution
     if (aspect_mode == AspectMode::ForceWide ||

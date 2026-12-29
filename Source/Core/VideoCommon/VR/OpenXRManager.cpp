@@ -4345,12 +4345,47 @@ FrameXr::Input::PanelQuad OpenXRManager::GetSecondScreenQuad() const
     quad.visible = wrist->shown && GetScreenQuad().visible;
     return quad;
   }
-  return UI::PlaceSecondScreen(GetScreenAnchor(), GetScreenQuad(),
-                               {static_cast<u32>(g_ActiveConfig.vr_screen_layout),
-                                static_cast<float>(g_ActiveConfig.vr_screen_gap)},
-                               GetSecondPlace(),
-                               static_cast<float>(image.pixels.width) /
-                                   static_cast<float>(image.pixels.height));
+  const UI::ScreenAnchor anchor = GetScreenAnchor();
+  const FrameXr::Input::PanelQuad main = GetScreenQuad();
+  const UI::SecondLayout layout{static_cast<u32>(g_ActiveConfig.vr_screen_layout),
+                                static_cast<float>(g_ActiveConfig.vr_screen_gap)};
+  const UI::SecondPlace place = GetSecondPlace();
+  const float aspect =
+      static_cast<float>(image.pixels.width) / static_cast<float>(image.pixels.height);
+  const FrameXr::Input::Vec3f& position = main.pose.position;
+  const FrameXr::Input::Quatf& orientation = main.pose.orientation;
+  const std::array<float, 22> from{anchor.position.x,
+                                   anchor.position.y,
+                                   anchor.position.z,
+                                   anchor.yaw,
+                                   position.x,
+                                   position.y,
+                                   position.z,
+                                   orientation.x,
+                                   orientation.y,
+                                   orientation.z,
+                                   orientation.w,
+                                   main.width_m,
+                                   main.height_m,
+                                   main.visible ? main.curve_radius : -1.0f,
+                                   static_cast<float>(layout.layout),
+                                   layout.gap,
+                                   place.on_its_own ? 1.0f : 0.0f,
+                                   place.distance,
+                                   place.yaw_deg,
+                                   place.pitch_deg,
+                                   place.scale,
+                                   aspect};
+  {
+    std::lock_guard lock(m_second_quad_mutex);
+    if (m_second_quad && m_second_quad->from == from)
+      return m_second_quad->quad;
+  }
+  const FrameXr::Input::PanelQuad quad =
+      UI::PlaceSecondScreen(anchor, main, layout, place, aspect);
+  std::lock_guard lock(m_second_quad_mutex);
+  m_second_quad = SecondQuad{from, quad};
+  return quad;
 }
 
 void OpenXRManager::AddSecondScreenLayer(SecondScreenLayer* layer,

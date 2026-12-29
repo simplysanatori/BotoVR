@@ -1336,6 +1336,10 @@ static bool DoesNothingInWiiU(const SettingRow& row)
   case SettingId::ScreenDepth:
   case SettingId::Convergence:
   case SettingId::FoveatedRendering:
+  case SettingId::FoveationInnerRing:
+  case SettingId::FoveationMiddleRing:
+  case SettingId::FoveationMiddleRate:
+  case SettingId::FoveationOuterRate:
   case SettingId::VulkanRecordingWorker:
   case SettingId::Autosave:
   case SettingId::AutosaveEvery:

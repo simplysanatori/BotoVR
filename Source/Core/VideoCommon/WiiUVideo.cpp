@@ -79,9 +79,10 @@ struct Shown
 };
 std::array<Shown, 2> s_shown;
 bool s_swapped = false;  // the GamePad's is the main one
-bool s_second_waits = false;
 bool s_panel_waits = false;
-u64 s_last_present_us = 0;
+// These two the CPU thread reads as well.
+std::atomic<bool> s_second_waits{false};
+std::atomic<u64> s_last_present_us{0};
 
 // The window's mouse.
 struct Mouse
@@ -110,6 +111,14 @@ void UpdateTouch()
 void WakeVideoThread()
 {
   Core::System::GetInstance().GetFifo().WakeGpuLoop();
+}
+
+// There is something to draw without a new picture on the main screen.
+bool IsPresentDue()
+{
+  const u64 waits = s_second_waits.load(std::memory_order_relaxed) ? SECOND_PRESENT_US :
+                                                                     IDLE_PRESENT_US;
+  return Common::Timer::NowUs() - s_last_present_us.load(std::memory_order_relaxed) >= waits;
 }
 
 void OnPicture(void*, const BotoWiiUPicture* picture)
@@ -152,6 +161,13 @@ void TakePictures()
   bool any = false;
   for (int i = 0; i < 2; ++i)
   {
+    // Nobody sees a hidden one: its newest stays with the library until it is shown.
+    const int second = s_swapped ? BOTO_WIIU_TV : BOTO_WIIU_GAMEPAD;
+    if (i == second && s_shown[i].picture && g_ActiveConfig.vr_hide_secondary_screen &&
+        g_ActiveConfig.vr_swap_screens == s_swapped)
+    {
+      continue;
+    }
     const std::optional<BotoWiiUPicture> picture = Take(i);
     if (!picture)
       continue;
@@ -182,8 +198,8 @@ void TakePictures()
 }
 
 #ifdef ENABLE_VR
-// What Gaze-Dim Secondary Screen and Secondary Screen Opacity do to a picture. No runtime is sure to
-// do either to a layer (SteamVR has no colour scale).
+// What Gaze-Dim Secondary Screen, Secondary Screen Opacity and Gamma do to a picture. No runtime is
+// sure to do them to a layer (SteamVR has no colour scale).
 class Shade
 {
 public:
@@ -191,6 +207,7 @@ public:
   {
     float brightness = 1.0f;
     float alpha = 1.0f;
+    float power = 1.0f;
     bool operator==(const Look&) const = default;
   };
 
@@ -213,7 +230,8 @@ public:
       return nullptr;
 
     g_gfx->BeginUtilityDrawing();
-    const std::array<float, 8> uniforms{0.0f, 0.0f, 1.0f, 1.0f, look.brightness, look.alpha};
+    const std::array<float, 8> uniforms{0.0f,           0.0f,       1.0f,      1.0f,
+                                        look.brightness, look.alpha, look.power};
     g_vertex_manager->UploadUtilityUniforms(&uniforms, sizeof(uniforms));
     g_gfx->SetAndDiscardFramebuffer(m_framebuffer.get());
     g_gfx->SetViewportAndScissor(m_framebuffer->GetRect());
@@ -255,12 +273,16 @@ private:
   std::unique_ptr<AbstractFramebuffer> m_framebuffer;
 };
 std::unique_ptr<Shade> s_shade;
-Shade::Look s_shown_look;
+Shade::Look s_shown_look;  // as it was asked for
+bool s_see_through = false;
 
 Shade::Look GetLook()
 {
   // In steps, so that a fade ends.
-  Shade::Look look{std::round(VR::g_openxr->GetSecondBrightness() * 100.0f) / 100.0f, 1.0f};
+  Shade::Look look{.brightness = std::round(VR::g_openxr->GetSecondBrightness() * 100.0f) / 100.0f};
+  // As the main one (Presenter::RenderXFBToOpenXR).
+  if (g_ActiveConfig.vr_gamma > 1.01f)
+    look.power = g_ActiveConfig.color_correction.fGameGamma / g_ActiveConfig.vr_gamma;
   if (VR::g_openxr->IsSecondScreenOnWrist())
     look.alpha = static_cast<float>(g_ActiveConfig.vr_wrist_screen_opacity) / 100.0f;
   return look;
@@ -279,29 +301,40 @@ void ShowOnPanel(int index, bool is_new)
     s_panel_waits = true;
     return;
   }
-  Shade::Look look = GetLook();
+  const Shade::Look look = GetLook();
   if (!is_new && !s_panel_waits && look == s_shown_look)
     return;
+  // Nobody sees it while the headset is off.
+  if (!VR::g_openxr->IsSessionRunning() || !VR::g_openxr->ShouldRender())
+  {
+    s_panel_waits = true;
+    return;
+  }
   const auto panel = index == BOTO_WIIU_TV ? VR::IOpenXRSwapchain::Panel::Tv :
                                              VR::IOpenXRSwapchain::Panel::GamePad;
   VR::IOpenXRSwapchain* const swapchain = VR::g_openxr->GetSwapchain();
   AbstractTexture* picture = texture;
+  bool see_through = false;
   if (look != Shade::Look{})
   {
     if (!s_shade)
       s_shade = std::make_unique<Shade>();
     if (AbstractTexture* const shaded = s_shade->Draw(texture, look))
+    {
       picture = shaded;
-    else
-      look.alpha = 1.0f;
+      see_through = look.alpha < 1.0f;
+    }
   }
   s_panel_waits = !swapchain->CopyToPanel(panel, picture);
   if (!s_panel_waits)
+  {
     s_shown_look = look;
+    s_see_through = see_through;
+  }
   VR::g_openxr->SetSecondScreen(
       swapchain->GetPanelSwapchain(panel),
       {static_cast<int32_t>(texture->GetWidth()), static_cast<int32_t>(texture->GetHeight())},
-      s_shown_look.alpha < 1.0f);
+      s_see_through);
 }
 #endif
 }  // namespace
@@ -309,6 +342,12 @@ void ShowOnPanel(int index, bool is_new)
 bool IsRunning()
 {
   return s_running.load(std::memory_order_acquire);
+}
+
+void OnTick()
+{
+  if (IsRunning() && IsPresentDue())
+    WakeVideoThread();
 }
 
 void RunOnVideoThread()
@@ -333,17 +372,18 @@ void RunOnVideoThread()
   g_presenter->SetSecondPicture(
       show_second ? std::shared_ptr<AbstractTexture>(second.picture, second.picture->texture.get()) :
                     nullptr);
-  s_second_waits |= second_is_new && show_second;
+  // In the headset it has a swapchain of its own, and the window shows the main one.
+  if (second_is_new && show_second && !g_ActiveConfig.VRSessionActive())
+    s_second_waits.store(true, std::memory_order_relaxed);
 
-  const u64 waited_us = Common::Timer::NowUs() - s_last_present_us;
   if (main_is_new)
     g_presenter->ShowLibraryPicture(main.picture, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
-  else if (waited_us >= (s_second_waits ? SECOND_PRESENT_US : IDLE_PRESENT_US))
+  else if (IsPresentDue())
     g_presenter->ShowLibraryPicture(nullptr, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
   else
     return;
-  s_second_waits = false;
-  s_last_present_us = Common::Timer::NowUs();
+  s_second_waits.store(false, std::memory_order_relaxed);
+  s_last_present_us.store(Common::Timer::NowUs(), std::memory_order_relaxed);
 
   // The end of a frame, which a GameCube game's command stream says.
   CheckForConfigChanges();
@@ -509,6 +549,7 @@ void Disconnect()
 #ifdef ENABLE_VR
       s_shade.reset();
       s_shown_look = {};
+      s_see_through = false;
       if (VR::g_openxr)
         VR::g_openxr->SetSecondScreen(XR_NULL_HANDLE);
 #endif

@@ -1068,8 +1068,11 @@ bool VulkanOpenXR::CopyToPanel(Panel panel_id, AbstractTexture* texture)
     // How the runtime wants a colour image back.
     image->TransitionToLayout(g_command_buffer_mgr->GetCurrentCommandBuffer(),
                               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-    // The runtime reads it only after this in the queue.
-    VKGfx::GetInstance()->ExecuteCommandBuffer(false);
+    // The runtime reads it only after this in the queue; without timeline semaphores some don't wait
+    // (ReleaseEyeTexture).
+    VKGfx::GetInstance()->ExecuteCommandBuffer(
+        false, !g_vulkan_context->SupportsTimelineSemaphores() && VR::g_openxr &&
+                   VR::g_openxr->IsQuestOrVirtualDesktopRuntime());
   }
 
   XrSwapchainImageReleaseInfo release_info{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};

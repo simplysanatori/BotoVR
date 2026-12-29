@@ -30,6 +30,7 @@
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 
 #include "VideoCommon/PerformanceMetrics.h"
+#include "VideoCommon/WiiUPicture.h"
 
 namespace WiiU
 {
@@ -176,6 +177,7 @@ void Game::Run()
       break;
     }
 
+    WiiUVideo::OnTick();
     std::this_thread::sleep_for(INPUT_INTERVAL);
     // Boto counts time in the GameCube's cycles.
     const Clock::time_point now = Clock::now();

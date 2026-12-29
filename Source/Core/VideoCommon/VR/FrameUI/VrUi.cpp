@@ -939,6 +939,7 @@ void VrUi::OnFocusLost()
   }
   m_stats_hand = -1;
   m_stats_wrist = false;
+  EndTouch();
   EndDrag();
   m_press_down = false;
   m_press_item = MenuItem::None;
@@ -1133,14 +1134,14 @@ void VrUi::SaveScreenPlacement()
 // As Azahar VR: with a new Screen Layout, or Detach Screens off, it is beside the main one again.
 void VrUi::UpdateDetached()
 {
-  const int layout = g_ActiveConfig.vr_screen_layout;
-  const bool again = std::exchange(m_seen_layout, layout) != layout || !g_ActiveConfig.vr_detach_screens;
-  if (!std::exchange(m_seen_a_layout, true) || !again)
-  {
-    m_linking = false;
+  if (!Core::System::GetInstance().IsWiiU())
     return;
-  }
-  if (!g_ActiveConfig.vr_secondary_screen_placed || std::exchange(m_linking, true))
+  const std::pair now(g_ActiveConfig.vr_screen_layout, g_ActiveConfig.vr_detach_screens);
+  // Only what is changed now: a game can have its own values from the start.
+  const auto before = std::exchange(m_seen_layout, now);
+  if (!before || (before->first == now.first && (now.second || !before->second)))
+    return;
+  if (!g_ActiveConfig.vr_secondary_screen_placed)
     return;
   QueueConfig([] { Config::SetBaseOrCurrent(Config::GFX_VR_SECONDARY_SCREEN_PLACED, false); });
 }
@@ -1385,10 +1386,19 @@ void VrUi::UpdateGazeDim(const Frame& frame, float dt)
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
 // anywhere else it is the game's (Azahar VR's rule).
+void VrUi::EndTouch()
+{
+  m_touch_hand = -1;
+  m_touching = false;
+  WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
+}
+
 void VrUi::UpdateTouch(const Frame& frame, const Controllers& controllers)
 {
-  const bool can = Core::System::GetInstance().IsWiiU() && frame.has_screen && !m_menu_open;
   const auto gamepad = g_ActiveConfig.vr_swap_screens ? Aimed::At::Main : Aimed::At::Second;
+  const bool can =
+      Core::System::GetInstance().IsWiiU() && frame.has_screen && !m_menu_open &&
+      (gamepad == Aimed::At::Main || !g_ActiveConfig.vr_hide_secondary_screen);
   for (int hand = 0; hand < 2; ++hand)
   {
     const auto i = static_cast<std::size_t>(hand);
@@ -1396,7 +1406,8 @@ void VrUi::UpdateTouch(const Frame& frame, const Controllers& controllers)
     const bool down = c.trigger_button || c.trigger_value > TOUCH_PULL;
     const bool pressed = down && !m_trigger_down[i];
     m_trigger_down[i] = down;
-    if (m_touch_hand == hand && (!down || !can))
+    // The screens were swapped: the beam is no longer on the GamePad's.
+    if (m_touch_hand == hand && (!down || !can || m_touched_screen != gamepad))
       m_touch_hand = -1;
     if (m_touch_hand >= 0 || !pressed || !can || m_grab_hand == hand || m_stats_hand == hand ||
         !c.aim_pose.valid || controllers[0].view_button || controllers[1].view_button)
@@ -1410,14 +1421,14 @@ void VrUi::UpdateTouch(const Frame& frame, const Controllers& controllers)
     if (AimAtScreens(ray).at == gamepad)
     {
       m_touch_hand = hand;
+      m_touched_screen = gamepad;
       m_touching = false;
     }
   }
 
   if (m_touch_hand < 0)
   {
-    m_touching = false;
-    WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
+    EndTouch();
     return;
   }
   const auto& c = controllers[static_cast<std::size_t>(m_touch_hand)];
@@ -3395,12 +3406,15 @@ void VrUi::Activate(const MenuWidget& widget, int option)
     CloseMenu();
     break;
   case MenuItem::HideSecondaryScreen:
-    ChangeSetting(SettingId::HideSecondaryScreen,
-                  m_menu.settings.IsOn(SettingId::HideSecondaryScreen) ? 0.0f : 1.0f);
+    SetFromShortcut(Config::GFX_VR_HIDE_SECONDARY_SCREEN,
+                    !m_menu.settings.IsOn(SettingId::HideSecondaryScreen));
+    m_menu.settings.Set(SettingId::HideSecondaryScreen,
+                        m_menu.settings.IsOn(SettingId::HideSecondaryScreen) ? 0.0f : 1.0f);
     break;
   case MenuItem::SwapScreens:
-    ChangeSetting(SettingId::SwapScreens,
-                  m_menu.settings.IsOn(SettingId::SwapScreens) ? 0.0f : 1.0f);
+    SetFromShortcut(Config::GFX_VR_SWAP_SCREENS, !m_menu.settings.IsOn(SettingId::SwapScreens));
+    m_menu.settings.Set(SettingId::SwapScreens,
+                        m_menu.settings.IsOn(SettingId::SwapScreens) ? 0.0f : 1.0f);
     break;
   case MenuItem::FastForward:
     SetFastForward(!m_fast_forward);

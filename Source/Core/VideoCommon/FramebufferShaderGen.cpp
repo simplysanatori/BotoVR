@@ -341,13 +341,17 @@ std::string GenerateShadedCopyPixelShader()
              "  float2 src_size;\n"
              "  float brightness;\n"
              "  float alpha;\n"
+             "  float power;\n"
              "}};\n\n");
   EmitSamplerDeclarations(code, 0, 1, false);
   EmitPixelMainDeclaration(code, 1, 0);
   code.Write("{{\n"
-             "  ocol0 = float4(");
+             "  float3 colour = ");
   EmitSampleTexture(code, 0, "v_tex0");
-  code.Write(".rgb * brightness, alpha);\n"
+  code.Write(".rgb;\n"
+             "  if (power != 1.0)\n"
+             "    colour = pow(colour, float3(power, power, power));\n"
+             "  ocol0 = float4(colour * brightness, alpha);\n"
              "}}\n");
   return code.GetBuffer();
 }

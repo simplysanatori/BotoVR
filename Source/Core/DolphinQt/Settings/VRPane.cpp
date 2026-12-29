@@ -724,7 +724,10 @@ void VRSettingsPage::UpdateDisplay()
     widget->setVisible((displays & display) != 0);
   const bool wrist = display != Flat && Read(Config::GFX_VR_SCREEN_LAYOUT) == 2;
   for (const auto& [for_wrist, widget] : m_for_wrist)
-    widget->setVisible(for_wrist == wrist);
+  {
+    if (for_wrist != wrist)
+      widget->setVisible(false);
+  }
 
   // 3D Depth Off is plain 2D: the rows of the rest of Stereoscopic 3D do nothing (as the VR menu).
   const bool depth_on = !Config::IsVRScreenDepthOff(Read(Config::GFX_VR_SCREEN_DEPTH));
@@ -809,11 +812,11 @@ void VRSettingsPage::AddWiiUScreens()
                  {{tr("Stacked"), 0}, {tr("Side by Side"), 1}, {tr("Wrist"), 2}});
   const auto add_number = [this, layout](const Config::Info<int>& setting, int minimum, int maximum,
                                          int step, const QString& unit,
-                                         std::optional<bool> for_wrist) {
+                                         std::optional<bool> for_wrist, unsigned displays = ALL) {
     auto* const number = Prepare(new ConfigInteger(minimum, maximum, setting, m_layer, step));
     number->setSuffix(unit);
     QLabel* const label = MakeLabel(setting.GetLocation());
-    AddRow(layout, ALL, label, number);
+    AddRow(layout, displays, label, number);
     if (for_wrist)
     {
       m_for_wrist.emplace_back(*for_wrist, label);
@@ -845,11 +848,12 @@ void VRSettingsPage::AddWiiUScreens()
                  {{tr("Tap for Input"), 0}, {tr("Click for Input"), 1}});
   AddChoice<int>(layout, ALL, Config::GFX_VR_POINTER_DOT,
                  {{tr("Off"), 0}, {tr("While Touching"), 1}, {tr("Always"), 2}});
-  AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS);
+  m_for_wrist.emplace_back(false, AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS));
   AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
   AddBool(layout, HEADSET, Config::GFX_VR_GAZE_DIM_SECONDARY);
-  add_number(Config::GFX_VR_GAZE_DIM_AMOUNT, 0, 100, 10, QStringLiteral("%"), std::nullopt);
+  add_number(Config::GFX_VR_GAZE_DIM_AMOUNT, 0, 100, 10, QStringLiteral("%"), std::nullopt,
+             HEADSET);
 }
 
 void VRSettingsPage::AddImmersive()

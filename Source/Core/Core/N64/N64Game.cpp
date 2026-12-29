@@ -447,6 +447,7 @@ void Game::RunFrame()
   auto& core_timing = m_system.GetCoreTiming();
   core_timing.AdvanceWithoutEvents(cycles);
   m_system.GetPerfMetrics().CountVBlank();
+  N64Video::OnFrame();
   core_timing.Throttle(core_timing.GetTicks());
 
   Core::Callback_N64Frame(m_system);

@@ -1063,6 +1063,15 @@ private:
   std::atomic<float> m_eye_distance{FrameXr::Ipd::kFallbackM};
   std::atomic<bool> m_flat_screen_reanchor_pending{false};
   mutable std::mutex m_flat_screen_pose_mutex;
+  // What GetSecondScreenQuad() last worked out: a bent screen's takes a while, and it is asked for
+  // several times a frame.
+  struct SecondQuad
+  {
+    std::array<float, 22> from{};
+    FrameXr::Input::PanelQuad quad;
+  };
+  mutable std::mutex m_second_quad_mutex;
+  mutable std::optional<SecondQuad> m_second_quad;
   bool m_screen_anchor_valid = false;
   UI::ScreenAnchor m_screen_anchor;
   // Follows the settings when they change, and a grip in between.

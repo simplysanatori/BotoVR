@@ -39,6 +39,9 @@ bool IsRunning();
 // The GPU loop.
 void RunOnVideoThread();
 
+// CPU thread, all the time. Without a new picture the menus and messages are still drawn.
+void OnTick();
+
 // ---- In the window ----
 
 struct WindowPlaces

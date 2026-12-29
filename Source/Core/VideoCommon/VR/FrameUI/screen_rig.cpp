@@ -78,7 +78,9 @@ Posef SecondFromMain(const Posef& main, float main_width, float second_width, ui
     }
     const float horizontal = std::max(std::hypot(main.position.x, main.position.z), 0.1f);
     // The arc between the two middles, on the circle at the main screen's horizontal distance.
-    const float angle = (main_width * 0.5f + kSideGap + second_width * 0.5f) / horizontal + gap;
+    // Boto VR: a very large pair of screens doesn't go round to the back.
+    const float angle =
+        std::min((main_width * 0.5f + kSideGap + second_width * 0.5f) / horizontal + gap, 2.6f);
     // Turned to the right about +Y: a negative angle (right-handed, Y up, -Z ahead).
     const Quatf turn{0.0f, std::sin(-angle / 2), 0.0f, std::cos(-angle / 2)};
     Posef s;
