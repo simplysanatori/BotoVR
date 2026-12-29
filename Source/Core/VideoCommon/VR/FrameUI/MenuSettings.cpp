@@ -1557,6 +1557,12 @@ std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState&
     }
     return options;
   }
+  if (row.id == SettingId::Background && !state.can_passthrough)
+  {
+    std::vector<SettingOption> options = row.options;
+    std::erase_if(options, [](const SettingOption& option) { return option.value == 1.0f; });
+    return options;
+  }
   if (row.id != SettingId::AntiAliasing)
     return row.options;
   std::vector<SettingOption> options;

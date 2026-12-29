@@ -430,6 +430,9 @@ public:
   XrSession GetSession() const { return m_session; }
   XrSpace GetReferenceSpace() const { return m_reference_space; }
   uint32_t GetMaxLayerCount() const { return m_max_layer_count; }
+  // The layers a frame can have now: fewer with the XR Elite's passthrough.
+  uint32_t GetFrameLayerLimit() const;
+  const std::string& GetRuntimeName() const { return m_runtime_name; }
   // The VR home (VRHome.cpp): its menu, not the manager's, is open the whole time.
   void SetMenuAlwaysOpen(bool open) { m_menu_always_open = open; }
 
@@ -671,10 +674,17 @@ private:
 
   // XR_FB_passthrough: usable when the extension loaded and the system reports support.
   bool IsFBPassthroughUsable() const;
+  // XR_HTC_passthrough: the VIVE XR Elite's own.
+  bool IsHTCPassthroughUsable() const;
   // Create/start or pause the FB passthrough feed to match the Passthrough setting.
   // Requires an XrSession; called once per submitted frame from EndFrameDetached.
   void UpdateFBPassthrough(bool enable);
   void DestroyFBPassthrough();
+  // The same for XR_HTC_passthrough. lock_queue: the caller doesn't hold the graphics queue.
+  void UpdateHTCPassthrough(bool enable, bool lock_queue);
+  void DestroyHTCPassthrough(bool lock_queue);
+  // The Background goes back to Black, in the settings too.
+  static void TurnPassthroughOff();
 
   bool InitializeInputActions();
   void DestroyInputActions();
@@ -785,6 +795,8 @@ private:
   PFN_xrDestroyPassthroughLayerFB m_xrDestroyPassthroughLayerFB = nullptr;
   PFN_xrPassthroughLayerPauseFB m_xrPassthroughLayerPauseFB = nullptr;
   PFN_xrPassthroughLayerResumeFB m_xrPassthroughLayerResumeFB = nullptr;
+  PFN_xrCreatePassthroughHTC m_xrCreatePassthroughHTC = nullptr;
+  PFN_xrDestroyPassthroughHTC m_xrDestroyPassthroughHTC = nullptr;
 
   // Camera anchor state (video thread only; game units, game view space).
   // pending: raw capture from this frame's anchor draw. target: latched value the
@@ -846,6 +858,15 @@ private:
   bool m_fb_passthrough_create_failed = false;
   XrCompositionLayerPassthroughFB m_fb_passthrough_composition_layer{
       XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_FB};
+  // XR_HTC_passthrough: as FB's above. m_htc_passthrough is written by the thread that ends the
+  // frames; the VR UI's reads m_htc_passthrough_on.
+  XrPassthroughHTC m_htc_passthrough = XR_NULL_HANDLE;
+  std::atomic<bool> m_htc_passthrough_on = false;
+  std::atomic<bool> m_htc_passthrough_failed = false;
+  bool m_htc_saved_checked = false;
+  uint32_t m_htc_wanted_frames = 0;
+  XrCompositionLayerPassthroughHTC m_htc_passthrough_composition_layer{
+      XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC};
 
   PFN_xrVoidFunction m_xrPerfSettingsSetPerformanceLevelEXT = nullptr;
 #if defined(ANDROID)

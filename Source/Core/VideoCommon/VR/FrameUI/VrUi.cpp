@@ -1983,6 +1983,7 @@ void VrUi::RefreshMenuState()
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   settings.has_eye_gaze = m_manager->HasEyeGaze();
   settings.has_two_touchpads = WiiUPads::HasTwoTouchpads();
+  settings.can_passthrough = m_manager->SupportsPassthrough();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();
@@ -4076,6 +4077,7 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
   UploadPopUp();
 
   // ---- Quads, in drawing order ----
+  m_slots.SetKeepAbsent(FrameXr::LayerSlots::KeepAbsentSlotsFor(m_manager->GetRuntimeName()));
   m_slots.Begin(static_cast<u32>(game_layers) * 2 + (MenuShown() ? 1 : 0));
 
   if (MirrorOn())
@@ -4202,7 +4204,8 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     }
   }
 
-  const std::size_t room = m_max_layers > game_layers + 1 ? m_max_layers - game_layers - 1 : 0;
+  const std::size_t limit = std::min<std::size_t>(m_max_layers, m_manager->GetFrameLayerLimit());
+  const std::size_t room = limit > game_layers + 1 ? limit - game_layers - 1 : 0;
   m_slots.End(room, m_slot_layers, [](SlotQuad& quad) {
     quad.layer.size.width *= FrameXr::LayerSlots::kCollapse;
     quad.layer.size.height *= FrameXr::LayerSlots::kCollapse;

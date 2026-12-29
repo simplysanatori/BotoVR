@@ -39,6 +39,7 @@
 #include <ranges>
 #include <string>
 #include <thread>
+#include <utility>
 #if defined(ANDROID)
 #include <android/log.h>
 #include <mutex>
@@ -70,6 +71,7 @@
 #include "VideoCommon/VR/CameraPitch.h"
 #include "VideoCommon/VR/eye_foveation.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
+#include "VideoCommon/VR/FrameUI/layer_slots.h"
 #include "VideoCommon/VR/FrameUI/VrUi.h"
 #include "VideoCommon/VR/FrameGen.h"
 #include "VideoCommon/VR/FrameUI/motion_clarity.h"
@@ -594,6 +596,11 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
   if (is_vulkan_binding && runtime_has(XR_FB_PASSTHROUGH_EXTENSION_NAME))
     enabled_extensions.push_back(XR_FB_PASSTHROUGH_EXTENSION_NAME);
 #endif
+#if !defined(_WIN32)
+  // The VIVE XR Elite's own. Not on Windows: Virtual Desktop lists it and can't start it.
+  if (runtime_has(XR_HTC_PASSTHROUGH_EXTENSION_NAME))
+    enabled_extensions.push_back(XR_HTC_PASSTHROUGH_EXTENSION_NAME);
+#endif
 
   // Time-domain conversion: lets input sampling locate controller poses at measured "now"
   // instead of the predicted display time. Prediction extrapolates fast-moving controllers
@@ -823,6 +830,16 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
     }
   }
 #endif
+
+  if (IsExtensionEnabled(XR_HTC_PASSTHROUGH_EXTENSION_NAME))
+  {
+    xrGetInstanceProcAddr(m_instance, "xrCreatePassthroughHTC",
+                          reinterpret_cast<PFN_xrVoidFunction*>(&m_xrCreatePassthroughHTC));
+    xrGetInstanceProcAddr(m_instance, "xrDestroyPassthroughHTC",
+                          reinterpret_cast<PFN_xrVoidFunction*>(&m_xrDestroyPassthroughHTC));
+    INFO_LOG_FMT(OPENXR, "OpenXR: XR_HTC_passthrough {}.",
+                 IsHTCPassthroughUsable() ? "enabled" : "listed, but its functions are missing");
+  }
 
 #if defined(ANDROID)
   if (IsExtensionEnabled(XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME))
@@ -1201,6 +1218,8 @@ void OpenXRManager::SetSession(XrSession session)
 {
   // Passthrough objects are children of the previous session; drop them before switching.
   DestroyFBPassthrough();
+  DestroyHTCPassthrough(true);
+  m_htc_saved_checked = false;
 
   m_session = session;
 
@@ -1339,6 +1358,9 @@ void OpenXRManager::DestroySession()
   DestroyInputActions();
   ResetInputActionsState();
   DestroyFBPassthrough();
+  DestroyHTCPassthrough(true);
+  m_htc_passthrough_failed.store(false, std::memory_order_relaxed);
+  m_htc_saved_checked = false;
 
   if (m_view_space != XR_NULL_HANDLE)
   {
@@ -3486,6 +3508,8 @@ void OpenXRManager::HandleSessionStateChange(XrSessionState new_state)
 
   case XR_SESSION_STATE_STOPPING:
   {
+    // The XR Elite's goes stale over a sleep; made again after it.
+    DestroyHTCPassthrough(true);
     const XrResult end_result = xrEndSession(m_session);
     if (XR_FAILED(end_result))
     {
@@ -3589,17 +3613,29 @@ bool OpenXRManager::IsFBPassthroughUsable() const
   return m_xrCreatePassthroughFB != nullptr && m_system_supports_fb_passthrough;
 }
 
+bool OpenXRManager::IsHTCPassthroughUsable() const
+{
+  return m_xrCreatePassthroughHTC != nullptr && m_xrDestroyPassthroughHTC != nullptr &&
+         !m_htc_passthrough_failed.load(std::memory_order_relaxed);
+}
+
+uint32_t OpenXRManager::GetFrameLayerLimit() const
+{
+  return static_cast<uint32_t>(FrameXr::LayerSlots::PassthroughLayerLimitFor(
+      m_runtime_name, m_htc_passthrough_on.load(std::memory_order_relaxed), m_max_layer_count));
+}
+
 bool OpenXRManager::SupportsPassthrough() const
 {
-  return IsFBPassthroughUsable() || SupportsAlphaBlend();
+  return IsFBPassthroughUsable() || IsHTCPassthroughUsable() || SupportsAlphaBlend();
 }
 
 XrEnvironmentBlendMode OpenXRManager::GetActiveBlendMode() const
 {
-  // XR_FB_passthrough composites its own layer behind an OPAQUE projection layer, so
-  // ALPHA_BLEND is only the fallback for runtimes without the extension.
+  // XR_FB_passthrough and XR_HTC_passthrough composite their own layer behind an OPAQUE
+  // projection layer, so ALPHA_BLEND is only the fallback for runtimes without them.
   if (g_ActiveConfig.VRPassthroughBackgroundEnabled() && !IsFBPassthroughUsable() &&
-      SupportsAlphaBlend())
+      !IsHTCPassthroughUsable() && SupportsAlphaBlend())
     return XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND;
   return XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
 }
@@ -3614,6 +3650,13 @@ XrCompositionLayerFlags OpenXRManager::GetProjectionLayerExtraFlags() const
            XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
   }
   return 0;
+}
+
+void OpenXRManager::TurnPassthroughOff()
+{
+  Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
+  Config::SetBaseOrCurrent(Config::GFX_VR_BACKGROUND, 0);
+  g_ActiveConfig.vr_passthrough = false;
 }
 
 void OpenXRManager::UpdateFBPassthrough(bool enable)
@@ -3640,8 +3683,7 @@ void OpenXRManager::UpdateFBPassthrough(bool enable)
       m_fb_passthrough_create_failed = true;
       OSD::AddMessage("Passthrough disabled: the OpenXR runtime rejected passthrough creation.",
                       OSD::Duration::VERY_LONG);
-      Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
-      g_ActiveConfig.vr_passthrough = false;
+      TurnPassthroughOff();
       return;
     }
 
@@ -3660,8 +3702,7 @@ void OpenXRManager::UpdateFBPassthrough(bool enable)
       m_fb_passthrough_create_failed = true;
       OSD::AddMessage("Passthrough disabled: the OpenXR runtime rejected the passthrough layer.",
                       OSD::Duration::VERY_LONG);
-      Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
-      g_ActiveConfig.vr_passthrough = false;
+      TurnPassthroughOff();
       return;
     }
 
@@ -3691,8 +3732,7 @@ void OpenXRManager::UpdateFBPassthrough(bool enable)
         m_fb_passthrough_create_failed = true;
         OSD::AddMessage("Passthrough disabled: the OpenXR runtime stopped passthrough support.",
                         OSD::Duration::VERY_LONG);
-        Config::SetBaseOrCurrent(Config::GFX_VR_PASSTHROUGH, false);
-        g_ActiveConfig.vr_passthrough = false;
+        TurnPassthroughOff();
       }
     }
   }
@@ -3717,6 +3757,65 @@ void OpenXRManager::DestroyFBPassthrough()
 
   m_fb_passthrough_running = false;
   m_fb_passthrough_create_failed = false;
+}
+
+// As Azahar VR has it, from what the XR Elite did there: never started from a saved setting (it has
+// stopped the GPU at the start, and would at every start after that), not in the first second, and
+// with the queue held.
+void OpenXRManager::UpdateHTCPassthrough(bool enable, bool lock_queue)
+{
+  if (IsFBPassthroughUsable() || !IsHTCPassthroughUsable() || m_session == XR_NULL_HANDLE)
+    return;
+
+  if (!std::exchange(m_htc_saved_checked, true) && g_ActiveConfig.vr_passthrough)
+  {
+    WARN_LOG_FMT(OPENXR, "OpenXR: XR_HTC_passthrough only starts when it is picked: Background is "
+                         "Black.");
+    TurnPassthroughOff();
+    return;
+  }
+  if (!enable)
+  {
+    DestroyHTCPassthrough(lock_queue);
+    return;
+  }
+  constexpr uint32_t SETTLE_FRAMES = 90;
+  if (m_htc_passthrough != XR_NULL_HANDLE || ++m_htc_wanted_frames < SETTLE_FRAMES)
+    return;
+
+  std::unique_lock<std::mutex> queue_lock;
+  if (lock_queue && m_swapchain)
+    queue_lock = m_swapchain->AcquireGraphicsQueueLock();
+  XrPassthroughCreateInfoHTC create_info{XR_TYPE_PASSTHROUGH_CREATE_INFO_HTC};
+  create_info.form = XR_PASSTHROUGH_FORM_PLANAR_HTC;
+  const XrResult result = m_xrCreatePassthroughHTC(m_session, &create_info, &m_htc_passthrough);
+  if (XR_FAILED(result))
+  {
+    ERROR_LOG_FMT(OPENXR, "OpenXR: xrCreatePassthroughHTC failed ({}).", static_cast<int>(result));
+    // A failed one may leave the handle set.
+    m_htc_passthrough = XR_NULL_HANDLE;
+    m_htc_passthrough_failed.store(true, std::memory_order_relaxed);
+    OSD::AddMessage("Passthrough disabled: the OpenXR runtime rejected passthrough creation.",
+                    OSD::Duration::VERY_LONG);
+    TurnPassthroughOff();
+    return;
+  }
+  m_htc_passthrough_on.store(true, std::memory_order_relaxed);
+  INFO_LOG_FMT(OPENXR, "OpenXR: XR_HTC_passthrough started.");
+}
+
+void OpenXRManager::DestroyHTCPassthrough(bool lock_queue)
+{
+  m_htc_wanted_frames = 0;
+  m_htc_passthrough_on.store(false, std::memory_order_relaxed);
+  const XrPassthroughHTC passthrough = std::exchange(m_htc_passthrough, XR_NULL_HANDLE);
+  if (passthrough == XR_NULL_HANDLE || m_xrDestroyPassthroughHTC == nullptr)
+    return;
+  std::unique_lock<std::mutex> queue_lock;
+  if (lock_queue && m_swapchain)
+    queue_lock = m_swapchain->AcquireGraphicsQueueLock();
+  m_xrDestroyPassthroughHTC(passthrough);
+  INFO_LOG_FMT(OPENXR, "OpenXR: XR_HTC_passthrough stopped.");
 }
 
 bool OpenXRManager::BeginStopConfirmation(std::string_view text)
@@ -3838,6 +3937,8 @@ bool OpenXRManager::EndFrameDetached(XrTime display_time,
   // Keep the FB passthrough feed in sync with the Passthrough setting. Gated on a
   // registered swapchain so the controller-binding utility session never starts it.
   UpdateFBPassthrough(passthrough_requested);
+  if (m_swapchain != nullptr)
+    UpdateHTCPassthrough(passthrough_requested, lock_graphics_queue);
 
   // The passthrough layer composites first (behind the projection layer), replacing the
   // black void with the camera feed wherever the projection layer's alpha is 0.
@@ -3851,6 +3952,16 @@ bool OpenXRManager::EndFrameDetached(XrTime display_time,
     m_fb_passthrough_composition_layer.layerHandle = m_fb_passthrough_layer;
     submit_layers.push_back(
         reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_fb_passthrough_composition_layer));
+  }
+  else if (can_submit_layers && m_htc_passthrough != XR_NULL_HANDLE)
+  {
+    // No flags: with the alpha bit the XR Elite's GPU stopped after a second.
+    m_htc_passthrough_composition_layer = {XR_TYPE_COMPOSITION_LAYER_PASSTHROUGH_HTC};
+    m_htc_passthrough_composition_layer.space = XR_NULL_HANDLE;
+    m_htc_passthrough_composition_layer.passthrough = m_htc_passthrough;
+    m_htc_passthrough_composition_layer.color = {XR_TYPE_PASSTHROUGH_COLOR_HTC, nullptr, 1.0f};
+    submit_layers.push_back(
+        reinterpret_cast<XrCompositionLayerBaseHeader*>(&m_htc_passthrough_composition_layer));
   }
   if (can_submit_layers)
     submit_layers.insert(submit_layers.end(), layers.begin(), layers.end());

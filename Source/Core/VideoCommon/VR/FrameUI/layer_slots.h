@@ -34,8 +34,37 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <string_view>
 
 namespace FrameXr::LayerSlots {
+/// AzaharVR: the layers a frame the runtime really takes. Meta's Quest runtime reports 32 but
+/// fails xrEndFrame (XR_ERROR_LAYER_LIMIT_EXCEEDED, the whole frame dropped) above 16.
+inline std::size_t LayerLimitFor(std::string_view system_name, std::size_t reported) {
+    const bool meta = system_name.find("Oculus") != std::string_view::npos ||
+                      system_name.find("Meta") != std::string_view::npos ||
+                      system_name.find("Quest") != std::string_view::npos;
+    return meta && reported > 16 ? 16 : reported;
+}
+
+/// AzaharVR xrept: VIVE WAVE compiles one monolithic GLES compositor shader for every layer in
+/// xrEndFrame (and has no OpenVR overlay-index race). Keeping absent slots as 1e-5-sized quads
+/// both inflates the layer count past WAVE's passthrough limit (9+ layers hangs the GPU, issue
+/// #9) and feeds sub-micrometre quads whose 1/size overflows FP16 (giant cursor/beam, issue #7).
+inline bool KeepAbsentSlotsFor(std::string_view runtime_name) {
+    return runtime_name.find("VIVE WAVE") == std::string_view::npos;
+}
+
+/// AzaharVR xrept: VIVE WAVE's GLES compositor (RENDER_RMGL) compiles and runs cleanly up to 8
+/// layers with XR_HTC_passthrough (b + 7 quads) and hangs the GPU at 9+ layers (b11111111, issue
+/// #9). Cap the frame at 8 total layers while HTC passthrough is active on VIVE WAVE.
+inline std::size_t PassthroughLayerLimitFor(std::string_view runtime_name, bool htc_passthrough,
+                                            std::size_t limit) {
+    if (htc_passthrough && runtime_name.find("VIVE WAVE") != std::string_view::npos && limit > 8) {
+        return 8;
+    }
+    return limit;
+}
+
 
 /// The groups, in drawing order (lower first). Screens are not slotted here (app.cpp puts them
 /// first, in a fixed order).
@@ -84,6 +113,20 @@ public:
         bool present = false; ///< false: a collapsed placeholder
     };
 
+    /// AzaharVR xrept: when false (VIVE WAVE), only this frame's present quads are emitted: no
+    /// reserved HUD placeholders and no 1e-5 collapsed quads are sent to xrEndFrame.
+    void SetKeepAbsent(bool keep) {
+        if (keep_absent_ == keep) {
+            return;
+        }
+        keep_absent_ = keep;
+        if (!keep_absent_) {
+            slots_.clear();
+            unreserved_.clear();
+            last_index_ = -1;
+        }
+    }
+
     /// Starts a frame. A different `context` (or the first frame) forgets every slot.
     void Begin(uint32_t context) {
         if (!started_ || context != context_) {
@@ -92,6 +135,8 @@ public:
             context_ = context;
             started_ = true;
             resets_++;
+        } else if (!keep_absent_) {
+            slots_.clear();
         }
         frame_++;
         counts_.clear();
@@ -108,6 +153,9 @@ public:
     /// limit in this list.
     void Reserve(Group group, uint64_t swapchain, int32_t width, int32_t height,
                  const Quad& placeholder) {
+        if (!keep_absent_) {
+            return;
+        }
         const Key key{group, swapchain, width, height, 0};
         for (const Slot& s : slots_) {
             if (s.key == key) {
@@ -159,7 +207,9 @@ public:
             }
             slots_.insert(slots_.begin() + static_cast<std::ptrdiff_t>(at), Slot{key, quad});
             found = static_cast<int>(at);
-            added_++;
+            if (keep_absent_) {
+                added_++;
+            }
         }
         Slot& s = slots_[static_cast<std::size_t>(found)];
         s.quad = quad;
@@ -206,7 +256,25 @@ public:
                 }
             }
             if (victim == slots_.size()) {
-                break; // only present quads left: the caller's limit cuts the rest
+                if (!keep_absent_) {
+                    // Over the tight limit (e.g. VIVE WAVE passthrough 8-layer cap) with only
+                    // present quads left: shed transient HUD quads before UI or pointer layers.
+                    for (const Group g : {Group::Badge, Group::Label, Group::Hint, Group::Toast,
+                                          Group::Extra}) {
+                        for (std::size_t i = slots_.size(); i-- > 0;) {
+                            if (slots_[i].key.group == g) {
+                                victim = i;
+                                break;
+                            }
+                        }
+                        if (victim < slots_.size()) {
+                            break;
+                        }
+                    }
+                }
+                if (victim == slots_.size()) {
+                    break; // only essential UI/Top quads left: the caller's limit cuts the rest
+                }
             }
             if (slots_[victim].reserved) {
                 unreserved_.push_back(slots_[victim].key);
@@ -234,6 +302,16 @@ public:
     std::size_t SizeBefore(Group group) const {
         return static_cast<std::size_t>(std::count_if(
             slots_.begin(), slots_.end(), [group](const Slot& s) { return s.key.group < group; }));
+    }
+    /// AzaharVR xrept: slots before `group` that will not be shed by End() when !keep_absent_
+    /// (so transient HUD toasts/badges never starve the pointer dot in Visuals::TopLayers).
+    std::size_t EssentialBefore(Group group) const {
+        if (keep_absent_) {
+            return SizeBefore(group);
+        }
+        return static_cast<std::size_t>(std::count_if(slots_.begin(), slots_.end(), [group](const Slot& s) {
+            return s.key.group < group && s.key.group == Group::Ui;
+        }));
     }
     /// Totals since the start, for the log: slots made, dropped over the limit, context resets.
     uint64_t Added() const {
@@ -273,6 +351,7 @@ private:
     std::vector<Key> unreserved_; ///< integ13: reserved keys dropped over the limit, this list
     uint32_t context_ = 0;
     bool started_ = false;
+    bool keep_absent_ = true;
     uint64_t frame_ = 0;
     int last_index_ = -1;
     Group last_group_ = Group::Extra;

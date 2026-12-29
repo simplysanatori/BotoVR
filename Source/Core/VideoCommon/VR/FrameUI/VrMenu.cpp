@@ -412,7 +412,11 @@ void AddRow(Builder* builder, const MenuState& state, const SettingRow& row, flo
     for (const SettingOption& option : options)
       w.options.push_back(option.label);
     w.option_tooltips = ChoiceTooltips(options);
-    w.selected = FindOption(options, value);
+    // Passthrough where there is none shows black.
+    w.selected = FindOption(
+        options, row.id == SettingId::Background && value == 1.0f && !settings.can_passthrough ?
+                     0.0f :
+                     value);
     break;
   }
   case RowKind::Dropdown:

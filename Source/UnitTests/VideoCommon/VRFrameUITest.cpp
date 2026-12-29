@@ -1527,9 +1527,20 @@ TEST(VRFrameUI, BackgroundIsAChoice)
   EXPECT_EQ(row.options[2].label, "Chroma Key");
   EXPECT_EQ(row.options[2].value, 2.0f);
   for (const SettingOption& option : row.options)
+  EXPECT_EQ(row.options[2].label, "Chroma Key");
+  EXPECT_EQ(row.options[2].value, 2.0f);
+  for (const SettingOption& option : row.options)
     EXPECT_FALSE(option.tooltip.empty()) << option.label;
-}
 
+  // Only where the runtime has a passthrough.
+  SettingState state;
+  EXPECT_EQ(GetOptions(row, state).size(), 3u);
+  state.can_passthrough = false;
+  const std::vector<SettingOption> options = GetOptions(row, state);
+  ASSERT_EQ(options.size(), 2u);
+  EXPECT_EQ(options[1].label, "Chroma Key");
+  EXPECT_EQ(options[1].value, 2.0f);
+}
 TEST(VRFrameUI, SliderWithStops)
 {
   const SettingRow& every = GetSettingRow(SettingId::AutosaveEvery);
