@@ -196,5 +196,9 @@ void LatteRenderTarget_updateViewport();
 // Latte emulation control
 void Latte_Start();
 void Latte_Stop();
+#ifdef BOTO_HOST
+void Latte_SignalStop(); // Latte_GetStopSignal is true from now on, until Latte_Stop
+void Latte_DropRenderer(); // one whose thread never ran, or failed
+#endif
 bool Latte_GetStopSignal(); // returns true if stop was requested or if in stopped state
 void LatteThread_Exit();

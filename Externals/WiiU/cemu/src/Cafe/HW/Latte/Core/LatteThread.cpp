@@ -112,6 +112,11 @@ void LatteThread_HandleOSScreen()
 		g_renderer->SwapBuffers(swapTV, swapDRC);
 }
 
+#ifdef BOTO_HOST
+#include "host.h"
+static std::atomic<bool> sLatteStopSignal{false};
+#endif
+
 int Latte_ThreadEntry()
 {
 	SetThreadName("LatteThread");
@@ -215,6 +220,40 @@ int Latte_ThreadEntry()
 std::thread sLatteThread;
 std::mutex sLatteThreadStateMutex;
 
+#ifdef BOTO_HOST
+static void Latte_GuardedThreadEntry()
+{
+	try
+	{
+		Latte_ThreadEntry();
+	}
+	catch (const std::exception& ex)
+	{
+		BotoHost::Failed(ex.what());
+		const bool hasInitialized = sLatteThreadFinishedInit.exchange(true);
+		while (!Latte_GetStopSignal())
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		if (hasInitialized)
+			LatteThread_Exit();
+	}
+}
+
+void Latte_SignalStop()
+{
+	sLatteStopSignal = true;
+}
+
+void Latte_DropRenderer()
+{
+	if (!g_renderer)
+		return;
+	g_renderer->Shutdown();
+	GraphicPack2::DropOutputShaders();
+	delete g_renderer.get(); // it has to be valid until its destructor is over
+	g_renderer.release();
+}
+#endif
+
 // initializes GPU thread which in turn also activates graphic packs
 // does not return until the thread finished initialization
 void Latte_Start()
@@ -223,7 +262,11 @@ void Latte_Start()
 	cemu_assert_debug(!sLatteThreadRunning);
 	sLatteThreadRunning = true;
 	sLatteThreadFinishedInit = false;
+#ifdef BOTO_HOST
+	sLatteThread = std::thread(Latte_GuardedThreadEntry);
+#else
 	sLatteThread = std::thread(Latte_ThreadEntry);
+#endif
 	// wait until initialized
 	while (!sLatteThreadFinishedInit)
 	{
@@ -235,14 +278,26 @@ void Latte_Stop()
 {
 	std::unique_lock _lock(sLatteThreadStateMutex);
 	if (!sLatteThreadRunning)
+	{
+#ifdef BOTO_HOST
+		sLatteStopSignal = false;
+#endif
 		return;
+	}
 	sLatteThreadRunning = false;
 	_lock.unlock();
 	sLatteThread.join();
+#ifdef BOTO_HOST
+	sLatteStopSignal = false;
+#endif
 }
 
 bool Latte_GetStopSignal()
 {
+#ifdef BOTO_HOST
+	if (sLatteStopSignal)
+		return true;
+#endif
 	return !sLatteThreadRunning;
 }
 
@@ -259,6 +314,9 @@ void LatteThread_Exit()
     // close disk cache
     LatteShaderCache_Close();
 	RendererOutputShader::ShutdownStatic();
+#ifdef BOTO_HOST
+	GraphicPack2::DropOutputShaders();
+#endif
     // destroy renderer but make sure that g_renderer remains valid until the destructor has finished
 	if (g_renderer)
 	{

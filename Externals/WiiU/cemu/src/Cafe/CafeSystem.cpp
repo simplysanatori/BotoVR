@@ -148,6 +148,9 @@ void LoadMainExecutable()
 		if (!ScanForRPX())
 		{
 			cemuLog_log(LogType::Force, "Unable to find RPX executable");
+#ifdef BOTO_HOST
+			BotoHost::GameFailed("The game's program is missing.");
+#endif
 			cemuLog_waitForFlush();
 			cemu_assert(false);
 		}
@@ -158,6 +161,9 @@ void LoadMainExecutable()
 	if (rpxData == nullptr)
 	{
 		cemuLog_log(LogType::Force, "Failed to load \"{}\"", _pathToExecutable);
+#ifdef BOTO_HOST
+		BotoHost::GameFailed("The game's program can't be read.");
+#endif
 		cemuLog_waitForFlush();
 		cemu_assert(false);
 	}
@@ -436,7 +442,16 @@ void cemu_initForGame()
 	// everything initialized
 	cemuLog_log(LogType::Force, "------- Run title -------");
 	// wait till GPU thread is initialized
+#ifdef BOTO_HOST // it may be stopped while its shaders load
+	while (g_isGPUInitFinished == false)
+	{
+		if (Latte_GetStopSignal())
+			return;
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+#else
 	while (g_isGPUInitFinished == false) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+#endif
 	// run coreinit rpl_entry
 	RPLLoader_CallCoreinitEntrypoint();
 	// init AX and start AX I/O thread
@@ -991,20 +1006,42 @@ namespace CafeSystem
 		return PREPARE_STATUS_CODE::SUCCESS;
 	}
 
+#ifdef BOTO_HOST
+	static std::thread s_launchThread;
+	// between the thread that starts a title and those that pause or stop it
+	static std::mutex s_launchMutex;
+	static std::condition_variable s_launchCondition;
+	static bool s_isLaunchStopped = false; // the title ends before its first step
+	static bool s_isSchedulerRunning = false;
+#endif
+
 	void _LaunchTitleThread()
+#ifdef BOTO_HOST
+	try
+#endif
 	{
 		for(auto& module : s_iosuModules)
 			module->TitleStart();
 		cemu_initForGame();
+#ifdef BOTO_HOST
+		// a title that is paused already has no threads yet that could be suspended, it takes its first step later
+		std::unique_lock _lock(s_launchMutex);
+		s_launchCondition.wait(_lock, [] { return s_isLaunchStopped || !sTitlePaused; });
+		if (s_isLaunchStopped)
+			return;
+		s_isSchedulerRunning = true;
+#endif
 		// enter scheduler
 		if ((ActiveSettings::GetCPUMode() == CPUMode::MulticoreRecompiler || LaunchSettings::ForceMultiCoreInterpreter()) && !LaunchSettings::ForceInterpreter())
 			coreinit::OSSchedulerBegin(3);
 		else
 			coreinit::OSSchedulerBegin(1);
 	}
-
 #ifdef BOTO_HOST
-	static std::thread s_launchThread;
+	catch (const std::exception& ex)
+	{
+		BotoHost::Failed(ex.what());
+	}
 #endif
 
 	void LaunchForegroundTitle()
@@ -1014,6 +1051,7 @@ namespace CafeSystem
 		sSystemRunning = true;
 		WindowSystem::NotifyGameLoaded();
 #ifdef BOTO_HOST // it has to be over before the game can be stopped
+		s_isLaunchStopped = s_isSchedulerRunning = sTitlePaused = false;
 		s_launchThread = std::thread(_LaunchTitleThread);
 #else
 		std::thread t(_LaunchTitleThread);
@@ -1026,26 +1064,50 @@ namespace CafeSystem
 		return sSystemRunning;
 	}
 
+#ifdef BOTO_HOST
+	bool IsTitlePaused()
+	{
+		return sTitlePaused;
+	}
+#endif
+
 	void PauseTitle()
 	{
+#ifdef BOTO_HOST
+		std::lock_guard _lock(s_launchMutex);
+#endif
 		if (!sSystemRunning || sTitlePaused)
 		{
 			return;
 		}
 
 		sTitlePaused = true;
+#ifdef BOTO_HOST
+		if (!s_isSchedulerRunning)
+			return;
+#endif
 
 		coreinit::SuspendActiveThreads();
 	}
 
 	void ResumeTitle()
 	{
+#ifdef BOTO_HOST
+		std::lock_guard _lock(s_launchMutex);
+#endif
 		if (!sSystemRunning || !sTitlePaused)
 		{
 			return;
 		}
 
 		sTitlePaused = false;
+#ifdef BOTO_HOST
+		if (!s_isSchedulerRunning)
+		{
+			s_launchCondition.notify_all();
+			return;
+		}
+#endif
 
 		coreinit::ResumeActiveThreads();
 	}
@@ -1184,14 +1246,46 @@ namespace CafeSystem
 	void UnmountCurrentTitle()
 	{
         UnmountForegroundTitle();
+        if (sLaunchModeIsStandalone)
+            fsc_unmount("/vol/content", FSC_PRIORITY_BASE);
         fsc_unmount("/internal/code/", FSC_PRIORITY_BASE);
 	}
+
+#ifdef BOTO_HOST
+	void AbandonTitle()
+	{
+		if (sSystemRunning)
+			return;
+		PPCRecompiler_Shutdown();
+		GraphicPack2::Reset();
+		sGameInfo_ForegroundTitle.GetBase().UnmountAll();
+		sGameInfo_ForegroundTitle.GetUpdate().UnmountAll();
+		for (TitleInfo& titleAOC : sGameInfo_ForegroundTitle.GetAOC())
+			titleAOC.UnmountAll();
+		if (sLaunchModeIsStandalone)
+			fsc_unmount("/vol/content", FSC_PRIORITY_BASE);
+		fsc_unmount("/internal/code/", FSC_PRIORITY_BASE);
+		UnmountExtras();
+		MlcStorageUnmountAllTitles();
+		UnmountBaseDirectories();
+		DestroyMemorySpace();
+		LaunchSettings::ClearCosArgstr();
+		s_foregroundTitleCompatibility = TitleCompatibility::Default;
+	}
+#endif
 
 	void ShutdownTitle()
 	{
 		if(!sSystemRunning)
 			return;
 #ifdef BOTO_HOST
+		{
+			std::lock_guard _lock(s_launchMutex);
+			s_isLaunchStopped = true;
+			if (!s_isSchedulerRunning) // later the title's threads need the GPU until they end
+				Latte_SignalStop();
+		}
+		s_launchCondition.notify_all();
 		if (s_launchThread.joinable())
 			s_launchThread.join();
 #endif

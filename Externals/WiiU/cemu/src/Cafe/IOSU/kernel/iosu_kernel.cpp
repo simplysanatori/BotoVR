@@ -643,7 +643,7 @@ namespace iosu
 			if (numVec <= 8)
 			{
 				std::copy(vec, vec + numVec, dispatchCmd->vecCopy);
-				dispatchCmd->body.args[3] = MEMPTR<IPCIoctlVector>(vec).GetMPTR();
+				dispatchCmd->body.args[3] = MEMPTR<IPCIoctlVector>(dispatchCmd->vecCopy).GetMPTR();
 			}
 			else
 			{

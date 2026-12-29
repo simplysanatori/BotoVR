@@ -434,7 +434,11 @@ bool TitleInfo::Mount(std::string_view virtualPath, std::string_view subfolder, 
 		if (!r)
 		{
 			cemuLog_log(LogType::Force, "Failed to mount {} to {}", virtualPath, subfolder);
-			delete m_wudVolume;
+			if (m_mountpoints.empty()) // otherwise the others still use it
+			{
+				delete m_wudVolume;
+				m_wudVolume = nullptr;
+			}
 			return false;
 		}
 	}
@@ -450,7 +454,11 @@ bool TitleInfo::Mount(std::string_view virtualPath, std::string_view subfolder, 
 		if (!r)
 		{
 			cemuLog_log(LogType::Force, "Failed to mount {} to {}", virtualPath, subfolder);
-			_ZArchivePool_ReleaseInstance(m_fullPath, m_zarchive);
+			if (m_mountpoints.empty()) // otherwise the others still use it
+			{
+				_ZArchivePool_ReleaseInstance(m_fullPath, m_zarchive);
+				m_zarchive = nullptr;
+			}
 			return false;
 		}
 	}
@@ -466,8 +474,11 @@ bool TitleInfo::Mount(std::string_view virtualPath, std::string_view subfolder, 
 		if (!r)
 		{
 			cemuLog_log(LogType::Force, "Failed to mount {} to {}", virtualPath, subfolder);
-			delete m_wuhbreader;
-			m_wuhbreader = nullptr;
+			if (m_mountpoints.empty()) // otherwise the others still use it
+			{
+				delete m_wuhbreader;
+				m_wuhbreader = nullptr;
+			}
 			return false;
 		}
 	}
@@ -638,15 +649,15 @@ bool TitleInfo::ParseAppXml(std::vector<uint8>& appXmlData)
 	{
 		std::string_view name = child.name();
 		if (name == "title_version")
-			m_parsedAppXml->title_version = (uint16)std::stoull(child.text().as_string(), nullptr, 16);
+			m_parsedAppXml->title_version = (uint16)std::strtoull(child.text().as_string(), nullptr, 16);
 		else if (name == "title_id")
-			m_parsedAppXml->title_id = std::stoull(child.text().as_string(), nullptr, 16);
+			m_parsedAppXml->title_id = std::strtoull(child.text().as_string(), nullptr, 16);
 		else if (name == "app_type")
-			m_parsedAppXml->app_type = (uint32)std::stoull(child.text().as_string(), nullptr, 16);
+			m_parsedAppXml->app_type = (uint32)std::strtoull(child.text().as_string(), nullptr, 16);
 		else if (name == "group_id")
-			m_parsedAppXml->group_id = (uint32)std::stoull(child.text().as_string(), nullptr, 16);
+			m_parsedAppXml->group_id = (uint32)std::strtoull(child.text().as_string(), nullptr, 16);
 		else if (name == "sdk_version")
-			m_parsedAppXml->sdk_version = (uint32)std::stoull(child.text().as_string(), nullptr, 10);
+			m_parsedAppXml->sdk_version = (uint32)std::strtoull(child.text().as_string(), nullptr, 10);
 	}
 	return true;
 }

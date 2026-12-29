@@ -923,13 +923,17 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 
 VulkanRenderer::~VulkanRenderer()
 {
-	SubmitCommandBuffer();
-	WaitDeviceIdle();
-	WaitCommandBufferFinished(GetCurrentCommandBufferId());
+	if (m_isInitialized)
+	{
+		SubmitCommandBuffer();
+		WaitDeviceIdle();
+		WaitCommandBufferFinished(GetCurrentCommandBufferId());
+	}
 	// shut down pipeline save thread
 	m_destructionRequested = true;
 	m_pipeline_cache_semaphore.notify();
-	m_pipeline_cache_save_thread.join();
+	if (m_pipeline_cache_save_thread.joinable())
+		m_pipeline_cache_save_thread.join();
 
 	vkDestroyPipelineCache(m_logicalDevice, m_pipeline_cache, nullptr);
 
@@ -959,11 +963,14 @@ VulkanRenderer::~VulkanRenderer()
 
 	vkDestroyDescriptorSetLayout(m_logicalDevice, m_swapchainDescriptorSetLayout, nullptr);
 
-	// shut down imgui
-	ImGui_ImplVulkan_Shutdown();
+	if (m_isInitialized)
+	{
+		// shut down imgui
+		ImGui_ImplVulkan_Shutdown();
 
-	// delete null objects
-	DeleteNullObjects();
+		// delete null objects
+		DeleteNullObjects();
+	}
 
 	// delete buffers
 	memoryManager->DeleteBuffer(m_uniformVarBuffer, m_uniformVarBufferMemory);
@@ -1978,15 +1985,19 @@ void VulkanRenderer::Initialize()
 	CreatePipelineCache();
 	ImguiInit();
 	CreateNullObjects();
+	m_isInitialized = true;
 }
 
 void VulkanRenderer::Shutdown()
 {
-	SubmitCommandBuffer();
+	if (m_isInitialized)
+		SubmitCommandBuffer();
 	WaitDeviceIdle();
 	// stop compilation threads
 	RendererShaderVk::Shutdown();
 	PipelineCompiler::CompileThreadPool_Stop();
+	if (!m_isInitialized)
+		return;
 
 	DeleteFontTextures();
 	Renderer::Shutdown();

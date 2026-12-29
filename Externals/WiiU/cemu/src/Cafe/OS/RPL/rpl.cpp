@@ -217,7 +217,8 @@ bool RPLLoader_ProcessHeaders(std::string_view moduleName, uint8* rplData, uint3
 	rplLoaderContext->RPLRawData = std::span<uint8>(rplData, rplSize);
 	rplLoaderContext->heapTrampolineArea.setBaseAllocator(&rplLoaderHeap_lowerAreaCodeMem2);
 	// load section table
-	cemu_assert(rplHeader->sectionTableEntrySize == sizeof(RPLFileSectionEntry)); // unsupported entry size
+	if (rplHeader->sectionTableEntrySize != sizeof(RPLFileSectionEntry)) // unsupported entry size
+		return false;
 	sint32 sectionCount = (sint32)rplHeader->sectionTableEntryCount;
 	cemu_assert(sectionCount >= 0);
 	sint32 sectionTableSize = (sint32)rplHeader->sectionTableEntrySize * sectionCount;
@@ -1689,7 +1690,7 @@ void RPLLoader_LinkSingleModule(RPLModule* rplLoaderContext, bool resolveOnlyExp
 {
 	// setup shared import tracking
 	std::vector<RPLSharedImportTracking> sharedImportTracking;
-	sharedImportTracking.resize(rplLoaderContext->sectionTable.size() - 2);
+	sharedImportTracking.resize(rplLoaderContext->sectionTable.size());
 	memset(sharedImportTracking.data(), 0, sizeof(RPLSharedImportTracking) * sharedImportTracking.size());
 
 	for (size_t i = 0; i < rplLoaderContext->sectionTable.size(); i++)

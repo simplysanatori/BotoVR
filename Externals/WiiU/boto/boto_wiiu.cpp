@@ -78,16 +78,27 @@ void SetError(BotoWiiU* game, std::string_view text)
 class LogTarget final : public LoggingCallbacks
 {
 public:
-  void Log(std::string_view, std::string_view text) override
-  {
-    if (const BotoWiiU* const game = m_target)
-      game->host.log(game->host.user, 3, std::string(text).c_str());
-  }
+  void Log(std::string_view, std::string_view text) override { Send(3, text); }
   void Log(std::string_view filter, std::wstring_view text) override
   {
     Log(filter, boost::nowide::narrow(std::wstring(text)));
   }
-  std::atomic<const BotoWiiU*> m_target{nullptr};
+  /* Threads of the library go on without a game: once this returns, none of them uses the last one. */
+  void SetTarget(const BotoWiiU* game)
+  {
+    std::lock_guard guard(m_lock);
+    m_target = game;
+  }
+  void Send(int level, std::string_view text)
+  {
+    std::lock_guard guard(m_lock);
+    if (m_target)
+      m_target->host.log(m_target->host.user, level, std::string(text).c_str());
+  }
+
+private:
+  std::mutex m_lock;
+  const BotoWiiU* m_target = nullptr;
 };
 LogTarget s_log;
 
@@ -336,14 +347,35 @@ void InitFolders(const BotoWiiUFolders& folders)
   done = true;
 }
 
+void InitCemu();
+
 void InitOnce(const BotoWiiUFolders& folders)
 {
   InitFolders(folders);
-  static bool done = false;
-  if (done)
+  /* Cemu can't do this twice, not even after half of it. */
+  static bool started = false;
+  static std::string failure = "The Wii U library did not start.";
+  if (started)
+  {
+    if (!failure.empty())
+      throw std::runtime_error(failure);
     return;
-  done = true;
+  }
+  started = true;
+  try
+  {
+    InitCemu();
+    failure.clear();
+  }
+  catch (const std::exception& ex)
+  {
+    failure = ex.what();
+    throw;
+  }
+}
 
+void InitCemu()
+{
   MakeFolders();
   NetworkConfig::LoadOnce();
   ActiveSettings::Init();
@@ -365,7 +397,6 @@ void InitOnce(const BotoWiiUFolders& folders)
   CafeSystem::SetImplementation(&s_console);
   CafeTitleList::Initialize(ActiveSettings::GetUserDataPath("title_list_cache.xml"));
   CafeTitleList::SetMLCPath(ActiveSettings::GetMlcPath());
-  CafeTitleList::Refresh();
   CafeSaveList::Initialize();
   CafeSaveList::SetMLCPath(ActiveSettings::GetMlcPath());
   CafeSaveList::Refresh();
@@ -382,20 +413,45 @@ void MakeRenderer()
                                                    false);
 }
 
+void ReadPacks(TitleId title_id)
+{
+  std::lock_guard guard(s_settings);
+  GraphicPack2::SetGraphicPacks(GraphicPack2::ReadFor(title_id));
+}
+
+/* The packs come first: one can ask for more memory, and that is made here. */
+void Prepare(TitleId title_id, const char* failure)
+{
+  ReadPacks(title_id);
+  if (CafeSystem::PrepareForegroundTitle(title_id) != CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
+    throw std::runtime_error(failure);
+}
+
 /* The title is mounted already. */
 void Start(const BotoWiiU& game)
 {
-  {
-    std::lock_guard guard(s_settings);
-    GraphicPack2::SetGraphicPacks(GraphicPack2::ReadFor(CafeSystem::GetForegroundTitleId()));
-  }
   MakeRenderer();
   MakeSound(game.host);
   g_isGPUInitFinished = false; /* only ever set by Cemu, which would not wait the second time */
   CafeSystem::LaunchForegroundTitle();
 }
 
-TitleId Mount(const fs::path& path)
+/* The other way round. */
+void End()
+{
+  CafeSystem::ResumeTitle(); /* its threads have to see that they are to end */
+  CafeSystem::ShutdownTitle();
+  Latte_DropRenderer();
+}
+
+/* What a game that didn't get as far as running leaves. */
+void Abandon()
+{
+  CafeSystem::AbandonTitle();
+  Latte_DropRenderer();
+}
+
+void Mount(const fs::path& path)
 {
   TitleInfo title{path};
   if (!title.IsValid())
@@ -406,7 +462,8 @@ TitleId Mount(const fs::path& path)
       if (CafeSystem::PrepareForegroundTitleFromStandaloneRPX(path) !=
           CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
         throw std::runtime_error("This program can't be started.");
-      return CafeSystem::GetForegroundTitleId();
+      ReadPacks(CafeSystem::GetForegroundTitleId());
+      return;
     }
     switch (title.GetInvalidReason())
     {
@@ -418,25 +475,33 @@ TitleId Mount(const fs::path& path)
       throw std::runtime_error("This is not a Wii U game, or it is damaged.");
     }
   }
+  /* The list starts over with what is installed: an update may be new, or gone, and another copy of this
+   * game that ran before would win over this one with a higher version. */
+  CafeTitleList::Refresh();
+  while (CafeTitleList::IsScanning())
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   CafeTitleList::AddTitleFromPath(path);
   TitleId base;
   if (!CafeTitleList::FindBaseTitleId(title.GetAppTitleId(), base))
     throw std::runtime_error("This is an update or extra content. Its game is missing.");
-  if (CafeSystem::PrepareForegroundTitle(base) != CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
-    throw std::runtime_error("The game's files can't be read.");
-  return base;
+  Prepare(base, "The game's files can't be read.");
 }
 }  // namespace
 
 /* What Cemu's own files call */
 
-void BotoHost::GameFailed(const char* why)
+void BotoHost::Failed(const char* why)
 {
   if (BotoWiiU* const game = s_game)
   {
     SetError(game, why);
     game->running = false;
   }
+}
+
+void BotoHost::GameFailed(const char* why)
+{
+  Failed(why);
   pthread_exit(nullptr); /* the thread that started the game; the rest goes in boto_wiiu_close */
 }
 
@@ -445,15 +510,18 @@ void BotoHost::RelaunchTitle(uint64_t title_id)
   std::lock_guard guard(s_life);
   if (!s_game || !CafeSystem::IsTitleRunning())
     return; /* closed in the meantime */
-  CafeSystem::ShutdownTitle();
+  const bool paused = CafeSystem::IsTitlePaused();
+  End();
   try
   {
-    if (CafeSystem::PrepareForegroundTitle(title_id) != CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
-      throw std::runtime_error("The game asked for another one, which isn't there.");
+    Prepare(title_id, "The game asked for another one, which isn't there.");
     Start(*s_game);
+    if (paused)
+      CafeSystem::PauseTitle();
   }
   catch (const std::exception& ex)
   {
+    Abandon();
     SetError(s_game, ex.what());
     s_game->running = false;
   }
@@ -464,7 +532,7 @@ void BotoHost::TitleExited(int32_t status)
   std::lock_guard guard(s_life);
   if (!s_game || !CafeSystem::IsTitleRunning())
     return;
-  CafeSystem::ShutdownTitle();
+  End();
   if (status != 0)
     SetError(s_game, fmt::format("The game ended with error {}.", status));
   s_game->running = false;
@@ -571,7 +639,7 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
       throw std::runtime_error("A game is running already.");
     ActiveSettings::SetSpeedPercent(100);
     game->host = *host;
-    s_log.m_target = game.get();
+    s_log.SetTarget(game.get());
     cemuLog_setCallbacks(&s_log);
     InitOnce(*folders);
 
@@ -596,10 +664,11 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
       std::snprintf(error, error_size, "%s", ex.what());
     if (s_game == game.get())
     {
+      Abandon();
       s_game = nullptr;
       DropPads();
     }
-    s_log.m_target = nullptr;
+    s_log.SetTarget(s_game);
     return nullptr;
   }
 }
@@ -635,11 +704,10 @@ void boto_wiiu_close(BotoWiiU* wiiu)
   if (!wiiu)
     return;
   std::lock_guard guard(s_life);
-  CafeSystem::ResumeTitle(); /* its threads have to see that they are to end */
-  CafeSystem::ShutdownTitle();
+  End();
   DropPads();
   s_game = nullptr;
-  s_log.m_target = nullptr;
+  s_log.SetTarget(nullptr);
   delete wiiu;
 }
 
@@ -660,8 +728,7 @@ namespace WindowSystem
 void ShowErrorDialog(std::string_view message, std::string_view title, std::optional<ErrorCategory>)
 {
   cemuLog_log(LogType::Force, "{}: {}", title.empty() ? "Error" : title, message);
-  if (const BotoWiiU* const game = s_log.m_target)
-    game->host.log(game->host.user, 1, std::string(message).c_str());
+  s_log.Send(1, message);
 }
 void Create() {}
 WindowInfo& GetWindowInfo()

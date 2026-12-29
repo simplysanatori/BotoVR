@@ -173,6 +173,8 @@ public:
 #ifdef BOTO_HOST
 	// The packs for a title, in the order of their names, with the player's choices. The list of a running game stays as it is.
 	static std::vector<std::shared_ptr<GraphicPack2>> ReadFor(uint64 titleId);
+	/* Their own shaders go with the renderer. */
+	static void DropOutputShaders();
 	static void SetGraphicPacks(std::vector<std::shared_ptr<GraphicPack2>> packs); // while no game runs
 	bool IsForRenderer(RendererAPI api) const { return !m_renderer_api.has_value() || *m_renderer_api == api; }
 #endif

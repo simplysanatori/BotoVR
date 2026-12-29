@@ -57,6 +57,10 @@ namespace CafeSystem
 	void LaunchForegroundTitle();
 	bool IsTitleRunning();
 
+#ifdef BOTO_HOST
+	void AbandonTitle(); // one that was prepared, or half of it, and is not launched
+	bool IsTitlePaused();
+#endif
 	void PauseTitle();
 	void ResumeTitle();
 

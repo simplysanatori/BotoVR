@@ -84,7 +84,7 @@ struct ParsedMetaXml
 			else if (name == "content_platform")
 				parsedMetaXml->m_content_platform = child.text().as_string();
 			else if (name == "title_id")
-				parsedMetaXml->m_title_id = std::stoull(child.text().as_string(), nullptr, 16);
+				parsedMetaXml->m_title_id = std::strtoull(child.text().as_string(), nullptr, 16);
 			else if (name == "region")
 				parsedMetaXml->m_region = (CafeConsoleRegion)child.text().as_uint();
 			else if (boost::starts_with(name, "longname_"))

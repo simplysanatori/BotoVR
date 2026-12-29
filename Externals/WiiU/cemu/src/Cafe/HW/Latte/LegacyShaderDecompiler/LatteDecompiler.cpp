@@ -1027,6 +1027,8 @@ void _LatteDecompiler_GenerateDataForFastAccess(LatteDecompilerShader* shader)
 {
 	if (shader->hasError)
 		return;
+	if (shader->uniformMode != LATTE_DECOMPILER_UNIFORM_MODE_REMAPPED)
+		return;
 	for (size_t i = 0; i < shader->list_remappedUniformEntries.size(); i++)
 	{
 		LatteDecompilerRemappedUniformEntry_t* entry = shader->list_remappedUniformEntries.data() + i;

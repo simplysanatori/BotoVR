@@ -151,7 +151,7 @@ public:
 		UNKNOWN_FORMAT = 2,
 		NO_DISC_KEY = 3,
 		NO_TITLE_TIK = 4,
-		MISSING_XML_FILES = 4,
+		MISSING_XML_FILES = 5,
 	};
 
 	struct CachedInfo

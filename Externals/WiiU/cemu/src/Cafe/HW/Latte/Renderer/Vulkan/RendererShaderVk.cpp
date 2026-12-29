@@ -147,6 +147,9 @@ public:
 		for (auto& it : s_threads)
 			it.join();
 		s_threads.clear();
+		// their shaders are deleted next
+		std::lock_guard _lock(s_compilationQueueMutex);
+		s_compilationQueue.clear();
 	}
 
 	~_ShaderVkThreadPool()

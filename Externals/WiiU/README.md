@@ -11,6 +11,7 @@ Built as one library, `libboto-wiiu`, with the interface in `boto/boto_wiiu.h`.
 | cemu/dependencies/ZArchive | the same | MIT-0 |
 | cemu/src/resource/fontawesome-webfont.ttf | the same | OFL-1.1 |
 | ../../Data/Sys/WiiU/resources/sharedFonts | the same | OFL-1.1 |
+| ports/openssl | [vcpkg](https://github.com/microsoft/vcpkg) 9849e070ad; my change is at "Boto VR" in `portfile.cmake` | MIT |
 
 Left out: the windows (wxWidgets, Android), OpenGL, Metal, the Vulkan headers (N64's are used), the empty
 library packages for vcpkg, icons and tests.
@@ -20,7 +21,8 @@ library packages for vcpkg, icons and tests.
 The other libraries it needs are in `vcpkg.json`, linked statically. With vcpkg at 9849e070ad:
 
 ```
-vcpkg install --x-manifest-root=Externals/WiiU --x-install-root=LIBS --triplet=x64-linux
+vcpkg install --x-manifest-root=Externals/WiiU --x-install-root=LIBS --triplet=x64-linux \
+      --overlay-ports=Externals/WiiU/ports
 cmake -S Externals/WiiU -B build-wiiu -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DCMAKE_LINKER_TYPE=LLD -DCMAKE_BUILD_TYPE=Release -DBOTO_WIIU_LIBS=LIBS/x64-linux
 ninja -C build-wiiu
@@ -28,6 +30,9 @@ ninja -C build-wiiu
 
 For the Steam Frame, add `-DCMAKE_TOOLCHAIN_FILE=Externals/WiiU/toolchain-aarch64.cmake` and
 `-DBOTO_WIIU_SYSROOT=` with an arm64 Linux in it. The libraries have to be arm64 too.
+
+The OpenSSL in `ports` leaves out the paths of the computer that builds it. A package refuses a library
+with such paths: `BOTO_WIIU_LIB=build-wiiu/libboto-wiiu.so scripts/release/make-release.sh ...`.
 
 It needs `Data/Sys/WiiU` (upstream's `bin/gameProfiles` and `bin/resources`) as its data folder.
 
@@ -48,3 +53,7 @@ All of it is under `BOTO_HOST`:
 - A game that starts another one, or ends, goes through `boto/boto_wiiu.cpp`, which may be stopping it.
 - A game's memory is given back when it ends.
 - The workaround for Breath of the Wild that starts the program a second time is off.
+
+Fixes from Cemu's own main that WatermelonU doesn't have yet, not under `BOTO_HOST`: 6a77a87e, 2a7f632d,
+fa7a265e, f1e764ea, and 25525e42 without its new `cemu_assert`s. Those stop the program, and here that
+is all of Boto VR.

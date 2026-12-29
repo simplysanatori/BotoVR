@@ -130,6 +130,16 @@ std::vector<GraphicPackPtr> GraphicPack2::ReadFor(uint64 titleId)
 	return packs;
 }
 
+void GraphicPack2::DropOutputShaders()
+{
+	for (const GraphicPackPtr& gp : s_graphic_packs)
+	{
+		for (auto* shader : {&gp->m_output_shader, &gp->m_upscaling_shader, &gp->m_downscaling_shader,
+							 &gp->m_output_shader_ud, &gp->m_upscaling_shader_ud, &gp->m_downscaling_shader_ud})
+			shader->reset();
+	}
+}
+
 void GraphicPack2::SetGraphicPacks(std::vector<GraphicPackPtr> packs)
 {
 	s_active_graphic_packs.clear();
@@ -262,6 +272,10 @@ void GraphicPack2::Reset()
 {
 	s_active_graphic_packs.clear();
 	s_isReady = false;
+#ifdef BOTO_HOST // the next title has its own
+	fscDeviceRedirect_clear();
+	LatteTiming_disableCustomVsyncFrequency();
+#endif
 }
 
 void GraphicPack2::ClearGraphicPacks()
@@ -926,11 +940,14 @@ void GraphicPack2::_iterateReplacedFiles(const fs::path& currentPath, bool isAOC
 {
 	uint64 currentTitleId = CafeSystem::GetForegroundTitleId();
 	uint64 aocTitleId = (currentTitleId & 0xFFFFFFFFull) | 0x0005000c00000000ull;
-	for (auto& it : fs::recursive_directory_iterator(currentPath))
+	std::error_code ec; // a folder that can't be read is left out
+	for (fs::recursive_directory_iterator itr(currentPath, fs::directory_options::skip_permission_denied, ec); itr != end(itr); itr.increment(ec))
 	{
-		if (fs::is_regular_file(it))
+		const fs::directory_entry& it = *itr;
+		std::error_code fileError;
+		if (const uint64 fileSize = it.is_regular_file(fileError) ? it.file_size(fileError) : 0; !fileError && it.is_regular_file(fileError))
 		{
-			fs::path virtualMountPath = fs::relative(it.path(), currentPath);
+			fs::path virtualMountPath = it.path().lexically_relative(currentPath);
 			if (isAOC)
 			{
 				virtualMountPath = fs::path(fmt::format("/vol/aoc{:016x}/", aocTitleId)) / virtualMountPath;
@@ -939,7 +956,7 @@ void GraphicPack2::_iterateReplacedFiles(const fs::path& currentPath, bool isAOC
 			{
 				virtualMountPath = fs::path(virtualMountBase) / virtualMountPath;
 			}
-			fscDeviceRedirect_add(virtualMountPath.generic_string(), it.file_size(), it.path().generic_string(), m_fs_priority);
+			fscDeviceRedirect_add(virtualMountPath.generic_string(), fileSize, it.path().generic_string(), m_fs_priority);
 		}
 	}
 }

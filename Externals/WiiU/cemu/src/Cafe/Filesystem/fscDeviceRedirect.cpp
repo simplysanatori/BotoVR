@@ -34,7 +34,7 @@ class fscDeviceTypeRedirect : public fscDeviceC
 		RedirectEntry* redirectionEntry;
 
 		if (HAS_FLAG(accessFlags, FSC_ACCESS_FLAG::OPEN_FILE) && redirectTree.getFile(path, redirectionEntry))
-			return FSCVirtualFile_Host::OpenFile(redirectionEntry->dstPath, accessFlags, *fscStatus);
+			return FSCVirtualFile_Host::OpenFile(redirectionEntry->dstPath, accessFlags & (FSC_ACCESS_FLAG::READ_PERMISSION | FSC_ACCESS_FLAG::OPEN_FILE | FSC_ACCESS_FLAG::OPEN_DIR), *fscStatus);
 
 		FSCVirtualFile* dirIterator;
 
@@ -60,4 +60,10 @@ void fscDeviceRedirect_map()
 		return;
 	fsc_mount("/", "/", &fscDeviceTypeRedirect::instance(), nullptr, FSC_PRIORITY_REDIRECT);
 	_redirectMapped = true;
+}
+
+// the files belong to the graphic packs of the title that ends
+void fscDeviceRedirect_clear()
+{
+	redirectTree.clear();
 }
