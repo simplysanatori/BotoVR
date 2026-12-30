@@ -437,7 +437,11 @@ bool RendererShaderVk::IsCompiled()
 bool RendererShaderVk::WaitForCompiled()
 {
 	m_compilationState.waitUntilValue(COMPILATION_STATE::DONE);
+#ifdef BOTO_HOST
+	return m_shader_module != VK_NULL_HANDLE;
+#else
 	return true;
+#endif
 }
 
 void RendererShaderVk::ShaderCacheLoading_begin(uint64 cacheTitleId)

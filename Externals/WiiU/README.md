@@ -53,6 +53,7 @@ All of it is under `BOTO_HOST`:
 - A game that starts another one, or ends, goes through `boto/boto_wiiu.cpp`, which may be stopping it.
 - A game's memory is given back when it ends.
 - The workaround for Breath of the Wild that starts the program a second time is off.
+- An output shader of a graphic pack gets Vulkan's vertex shader, not OpenGL's; one that doesn't compile is left out.
 
 Fixes from Cemu's own main that WatermelonU doesn't have yet, not under `BOTO_HOST`: 6a77a87e, 2a7f632d,
 fa7a265e, f1e764ea, and 25525e42 without its new `cemu_assert`s. Those stop the program, and here that

@@ -1217,6 +1217,24 @@ bool GraphicPack2::HasShaders() const
 	|| !m_output_shader_source.empty() || !m_upscaling_shader_source.empty() || !m_downscaling_shader_source.empty();
 }
 
+static std::unique_ptr<RendererOutputShader> MakeOutputShader(bool render_upside_down, std::string& source)
+{
+#ifdef BOTO_HOST // Vulkan's own vertex shader; one that doesn't compile is left out instead of drawn with
+	try
+	{
+		return std::make_unique<RendererOutputShader>(RendererOutputShader::GetVulkanVertexSource(render_upside_down), source);
+	}
+	catch (const std::exception&)
+	{
+		cemuLog_log(LogType::Force, "The output shader of a graphic pack doesn't compile and is not used");
+		source.clear();
+		return nullptr;
+	}
+#else
+	return std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), source);
+#endif
+}
+
 RendererOutputShader* GraphicPack2::GetOuputShader(bool render_upside_down)
 {
 	if(render_upside_down)
@@ -1225,7 +1243,7 @@ RendererOutputShader* GraphicPack2::GetOuputShader(bool render_upside_down)
 			return m_output_shader_ud.get();
 
 		if (!m_output_shader_source.empty())
-			m_output_shader_ud = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_output_shader_source);
+			m_output_shader_ud = MakeOutputShader(render_upside_down, m_output_shader_source);
 
 		return m_output_shader_ud.get();
 	}
@@ -1235,7 +1253,7 @@ RendererOutputShader* GraphicPack2::GetOuputShader(bool render_upside_down)
 			return m_output_shader.get();
 
 		if (!m_output_shader_source.empty())
-			m_output_shader = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_output_shader_source);
+			m_output_shader = MakeOutputShader(render_upside_down, m_output_shader_source);
 
 		return m_output_shader.get();
 	}
@@ -1249,7 +1267,7 @@ RendererOutputShader* GraphicPack2::GetUpscalingShader(bool render_upside_down)
 			return m_upscaling_shader_ud.get();
 
 		if (!m_upscaling_shader_source.empty())
-			m_upscaling_shader_ud = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_upscaling_shader_source);
+			m_upscaling_shader_ud = MakeOutputShader(render_upside_down, m_upscaling_shader_source);
 
 		return m_upscaling_shader_ud.get();
 	}
@@ -1259,7 +1277,7 @@ RendererOutputShader* GraphicPack2::GetUpscalingShader(bool render_upside_down)
 			return m_upscaling_shader.get();
 
 		if (!m_upscaling_shader_source.empty())
-			m_upscaling_shader = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_upscaling_shader_source);
+			m_upscaling_shader = MakeOutputShader(render_upside_down, m_upscaling_shader_source);
 
 		return m_upscaling_shader.get();
 	}
@@ -1273,7 +1291,7 @@ RendererOutputShader* GraphicPack2::GetDownscalingShader(bool render_upside_down
 			return m_downscaling_shader_ud.get();
 
 		if (!m_downscaling_shader_source.empty())
-			m_downscaling_shader_ud = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_downscaling_shader_source);
+			m_downscaling_shader_ud = MakeOutputShader(render_upside_down, m_downscaling_shader_source);
 
 		return m_downscaling_shader_ud.get();
 	}
@@ -1283,7 +1301,7 @@ RendererOutputShader* GraphicPack2::GetDownscalingShader(bool render_upside_down
 			return m_downscaling_shader.get();
 
 		if (!m_downscaling_shader_source.empty())
-			m_downscaling_shader = std::make_unique<RendererOutputShader>(RendererOutputShader::GetOpenGlVertexSource(render_upside_down), m_downscaling_shader_source);
+			m_downscaling_shader = MakeOutputShader(render_upside_down, m_downscaling_shader_source);
 
 		return m_downscaling_shader.get();
 	}
