@@ -52,6 +52,68 @@ TEST(WiiUTouchpad, APressTouches)
   EXPECT_FALSE(pad.GetTouch());
 }
 
+// A drag that reaches the edge lifts for a moment and goes on from the middle.
+TEST(WiiUTouchpad, ADragGoesOnFromTheMiddle)
+{
+  const auto finger = [](float x) { return Sample{.contact = true, .x = x, .y = 0.5f}; };
+  Touchpad pad;
+  pad.Update(AWAY, TouchpadMode::Tap, true, 0);
+  // One that begins at the edge stays.
+  pad.Update(finger(1.0f), TouchpadMode::Tap, true, 0);
+  EXPECT_EQ(pad.GetTouch(), (TouchPoint{1.0f, 0.5f}));
+  pad.Update(finger(0.75f), TouchpadMode::Tap, true, 0);
+  pad.Update(finger(1.0f), TouchpadMode::Tap, true, 0);
+  EXPECT_FALSE(pad.GetTouch());
+  EXPECT_EQ(pad.GetPoint(), (TouchPoint{0.5f, 0.5f}));
+  pad.Update(finger(0.75f), TouchpadMode::Tap, true, RECENTRE_GAP_NS);
+  EXPECT_EQ(pad.GetTouch(), (TouchPoint{0.25f, 0.5f}));
+  // The next finger is where it is.
+  pad.Update(AWAY, TouchpadMode::Tap, true, RECENTRE_GAP_NS);
+  pad.Update(finger(0.75f), TouchpadMode::Tap, true, RECENTRE_GAP_NS);
+  EXPECT_EQ(pad.GetTouch(), (TouchPoint{0.75f, 0.5f}));
+  // Off: held at the edge.
+  pad.Update(finger(1.0f), TouchpadMode::Tap, false, RECENTRE_GAP_NS);
+  EXPECT_EQ(pad.GetTouch(), (TouchPoint{1.0f, 0.5f}));
+}
+
+TEST(WiiUTouchpad, TheMousesCursor)
+{
+  MouseCursor cursor;
+  MouseCursor::Input input{.on = true, .down = true, .recentre = true};
+  // Held from the start: it has to let go first.
+  cursor.Update(input, 0);
+  EXPECT_FALSE(cursor.GetTouch());
+  input.down = false;
+  input.motion = {0.25f, -0.25f};
+  cursor.Update(input, 0);
+  EXPECT_FALSE(cursor.GetTouch());
+  EXPECT_EQ(cursor.GetPoint(), (TouchPoint{0.75f, 0.25f}));
+  // It stays on the screen.
+  cursor.Update(input, 0);
+  cursor.Update(input, 0);
+  EXPECT_EQ(cursor.GetPoint(), (TouchPoint{1.0f, 0.0f}));
+  // A click at the edge touches there, and a drag past it goes on from the middle.
+  input.down = true;
+  input.motion = {};
+  cursor.Update(input, 0);
+  EXPECT_EQ(cursor.GetTouch(), (TouchPoint{1.0f, 0.0f}));
+  input.motion = {0.25f, 0.0f};
+  cursor.Update(input, 0);
+  EXPECT_FALSE(cursor.GetTouch());
+  input.motion = {};
+  cursor.Update(input, RECENTRE_GAP_NS);
+  EXPECT_EQ(cursor.GetTouch(), (TouchPoint{0.5f, 0.5f}));
+  // Without Recentre at Edge it is held there.
+  input.recentre = false;
+  input.motion = {0.75f, 0.0f};
+  cursor.Update(input, RECENTRE_GAP_NS);
+  EXPECT_EQ(cursor.GetTouch(), (TouchPoint{1.0f, 0.5f}));
+  // The screen is hidden.
+  input.on = false;
+  cursor.Update(input, RECENTRE_GAP_NS);
+  EXPECT_FALSE(cursor.GetTouch());
+}
+
 TEST(WiiUTouchpad, TheSideThatWasChosen)
 {
   using Pads = Touchpads;

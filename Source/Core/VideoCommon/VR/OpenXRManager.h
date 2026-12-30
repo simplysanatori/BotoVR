@@ -736,6 +736,8 @@ private:
   // renderer uses to place that screen.
   void ComputeVirtualScreenHit(const Common::VR::OpenXRPoseState& aim,
                                Common::VR::OpenXRScreenHit* out_hit) const;
+  // What follows from a controller's aim_pose and pointer_pose.
+  void ComputeAim(Common::VR::OpenXRControllerState* controller) const;
   // XrTime of "now" via the platform time-conversion extension; falls back to the
   // predicted display time when unavailable. Input wants measured poses — locating at the
   // predicted display time extrapolates fast controller motion several frames ahead.

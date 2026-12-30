@@ -3095,16 +3095,6 @@ void OpenXRManager::UpdateInputActions()
     locate_space_state(m_grip_spaces[hand], input_time, &controller.grip_pose,
                        &controller.grip_velocity);
 
-    // For VR game patches: the display-time aim seen from the game camera, like the Controller
-    // Anchor (a patch writes game memory that is rendered at about that time).
-    ComputeViewPose(controller.aim_pose, &controller.view_pose);
-    ComputeRigPose(controller.aim_pose, &controller.rig_pose);
-    controller.screen_pitch = m_game_camera_pitch.load(std::memory_order_relaxed);
-    if (controller.screen_pitch != 0.0f)
-      ComputeViewPose(controller.aim_pose, &controller.level_view_pose, false);
-    else
-      controller.level_view_pose = controller.view_pose;
-
     // Absolute pointing target for the emulated Wii Remote IR: where the aim ray meets
     // the virtual screen the renderer is actually displaying. Uses a dedicated measured
     // "now" locate of the aim pose — the display-time aim above stays reserved for the
@@ -3112,8 +3102,7 @@ void OpenXRManager::UpdateInputActions()
     Common::VR::OpenXRPoseState input_aim;
     locate_space_state(m_aim_spaces[hand], input_time, &input_aim, nullptr);
     controller.pointer_pose = input_aim;
-    ComputeVirtualScreenHit(input_aim.valid ? input_aim : controller.aim_pose,
-                            &controller.screen_hit);
+    ComputeAim(&controller);
 
     controller.trigger_button = trigger_click || controller.trigger_value > 0.5f;
     controller.squeeze_button =
@@ -3244,6 +3233,22 @@ void OpenXRManager::UpdateInputActions()
   UpdateHaptics();
 }
 
+void OpenXRManager::ComputeAim(Common::VR::OpenXRControllerState* controller) const
+{
+  // For VR game patches: the display-time aim seen from the game camera, like the Controller
+  // Anchor (a patch writes game memory that is rendered at about that time).
+  ComputeViewPose(controller->aim_pose, &controller->view_pose);
+  ComputeRigPose(controller->aim_pose, &controller->rig_pose);
+  controller->screen_pitch = m_game_camera_pitch.load(std::memory_order_relaxed);
+  if (controller->screen_pitch != 0.0f)
+    ComputeViewPose(controller->aim_pose, &controller->level_view_pose, false);
+  else
+    controller->level_view_pose = controller->view_pose;
+  ComputeVirtualScreenHit(controller->pointer_pose.valid ? controller->pointer_pose :
+                                                           controller->aim_pose,
+                          &controller->screen_hit);
+}
+
 void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* controllers)
 {
   if (!m_ui || !m_swapchain ||
@@ -3272,6 +3277,33 @@ void OpenXRManager::UpdateUI(std::array<Common::VR::OpenXRControllerState, 2>* c
 
   m_ui->SetMenuChords(m_active_scheme != ControllerScheme::Frame);
   m_ui->SetVrFlatChord(m_active_scheme == ControllerScheme::Frame);
+  if (const auto ray = m_ui->UpdateMouse(frame, *controllers))
+  {
+    // The aim, the trigger and the grip are the mouse's. The rest, if the controller is in a hand,
+    // stays its own.
+    auto& controller = (*controllers)[static_cast<std::size_t>(ray->hand)];
+    if (!controller.connected)
+      controller = {};
+    controller.connected = controller.is_mouse = true;
+    const auto& [orientation, position] = ray->aim;
+    controller.aim_pose = {true,
+                           {position.x, position.y, position.z},
+                           {orientation.x, orientation.y, orientation.z, orientation.w}};
+    controller.pointer_pose = controller.aim_pose;
+    controller.trigger_button = ray->trigger;
+    controller.trigger_value = ray->trigger ? 1.0f : 0.0f;
+    if (ray->grip)
+    {
+      controller.squeeze_button = true;
+      controller.squeeze_value = 1.0f;
+    }
+    if (ray->stick_y != 0.0f)
+    {
+      controller.thumbstick_x = 0.0f;
+      controller.thumbstick_y = ray->stick_y;
+    }
+    ComputeAim(&controller);
+  }
   m_ui->Update(frame, controllers);
 }
 

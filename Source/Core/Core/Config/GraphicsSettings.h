@@ -246,6 +246,15 @@ extern const Info<int> GFX_VR_TOUCHPAD_TOUCH;
 extern const Info<int> GFX_VR_TOUCHPAD_SIDE;
 extern const Info<int> GFX_VR_TOUCHPAD_TOUCH_LEFT;
 extern const Info<int> GFX_VR_POINTER_DOT;
+// A drag that runs into an edge of the GamePad's screen lifts and touches again at the middle: a
+// touchpad's (Azahar VR has it off), the mouse's (on).
+extern const Info<bool> GFX_VR_TOUCHPAD_RECENTRE;
+extern const Info<bool> GFX_VR_MOUSE_RECENTRE;
+// The mouse in the headset (FrameUI/mouse.h): 0 a cursor on the GamePad's screen, 1 a pointer as a
+// controller's. Its speed: 0 to 4, 2 is normal.
+extern const Info<int> GFX_VR_MOUSE_MODE;
+extern const Info<int> GFX_VR_CURSOR_SPEED;
+extern const Info<bool> GFX_VR_MOUSE_HINT_SHOWN;
 extern const Info<bool> GFX_VR_DETACH_SCREENS;
 extern const Info<bool> GFX_VR_SWAP_SCREENS;
 extern const Info<bool> GFX_VR_HIDE_SECONDARY_SCREEN;

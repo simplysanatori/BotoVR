@@ -132,6 +132,10 @@ void SetTouch(TouchFrom from, const std::optional<std::array<float, 2>>& point);
 
 // Where the mouse points on it, in VR, where it has no pointer of its own. Any thread.
 void SetMousePoint(const std::optional<std::array<float, 2>>& point);
+// The headset reads the mouse itself (FrameUI/mouse_feed.h), so the window's is not for the game. Any
+// thread.
+void SetMouseOwned(bool owned);
+bool IsMouseOwned();
 
 // The gamepads' touchpads, after the input was updated. CPU thread.
 void UpdateTouchpads();

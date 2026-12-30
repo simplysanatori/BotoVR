@@ -9,7 +9,9 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
+#include "Common/CommonTypes.h"
 #include "InputCommon/ControllerInterface/CoreDevice.h"
 
 namespace WiiUPads
@@ -58,17 +60,51 @@ private:
   size_t m_owner = N;
 };
 
+// Recentre at Edge: a drag that runs into an edge lifts for this long, and touches again at the middle.
+constexpr s64 RECENTRE_GAP_NS = 50'000'000;
+// A finger this near a touchpad's edge is at it.
+constexpr float TOUCHPAD_EDGE = 0.02f;
+
+// The mouse in the headset, Mouse Mode: Secondary Screen. Its counts move a cursor that stays on the
+// GamePad's screen, and Left Click touches there.
+class MouseCursor
+{
+public:
+  struct Input
+  {
+    bool on = false;      // there is a mouse, and the screen is shown
+    TouchPoint motion{};  // since the last time, in screens
+    bool down = false;
+    bool recentre = false;
+  };
+  void Update(const Input& input, s64 now_ns);
+
+  std::optional<TouchPoint> GetTouch() const
+  {
+    return m_held && !m_gap ? std::optional(m_point) : std::nullopt;
+  }
+  const TouchPoint& GetPoint() const { return m_point; }
+
+private:
+  TouchPoint m_point{0.5f, 0.5f};
+  bool m_down = true;  // it has to let go first
+  bool m_held = false;
+  bool m_gap = false;
+  s64 m_gap_until_ns = 0;
+};
+
 // One touchpad.
 class Touchpad
 {
 public:
   using Sample = ciface::Core::Device::Touchpad;
   // No sample: there is none, or the GamePad's screen is hidden.
-  void Update(const std::optional<Sample>& sample, TouchpadMode mode);
+  void Update(const std::optional<Sample>& sample, TouchpadMode mode, bool recentre = false,
+              s64 now_ns = 0);
 
   std::optional<TouchPoint> GetTouch() const
   {
-    return m_touching ? std::optional(m_point) : std::nullopt;
+    return m_held && !m_gap ? std::optional(m_point) : std::nullopt;
   }
   // A finger is on it, or it is pressed.
   bool IsPointing() const { return m_pointing; }
@@ -79,8 +115,13 @@ private:
   TouchPoint m_point{0.5f, 0.5f};
   bool m_there = false;
   bool m_pointing = false;
-  bool m_touching = false;
-  bool m_down = true;  // it has to let go first
+  bool m_held = false;  // it touches, but for a gap
+  bool m_down = true;   // it has to let go first
+  bool m_at_edge = false;
+  bool m_gap = false;
+  s64 m_gap_until_ns = 0;
+  // From the finger to the point, after the first time at an edge.
+  TouchPoint m_offset{};
 };
 
 // The touchpads of one gamepad, and the dot.
@@ -104,9 +145,10 @@ public:
     TouchpadMode left_mode = TouchpadMode::Tap;  // with Both
     TouchpadSide side = TouchpadSide::Right;
     PointerDot dot = PointerDot::WhileTouching;
+    bool recentre = false;
   };
   void Update(const std::vector<Touchpad::Sample>& samples, bool screen_shown,
-              const Settings& settings);
+              const Settings& settings, s64 now_ns = 0);
   const Touchpad& Get(Index index) const { return m_pads[index]; }
   // The dot, when no beam touches. owner: which of these does.
   std::optional<TouchPoint> GetDot(std::optional<Index> owner, const std::optional<Mouse>& mouse,

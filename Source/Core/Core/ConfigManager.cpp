@@ -235,6 +235,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("TouchpadSide", Config::GFX_VR_TOUCHPAD_SIDE);
   ClearAppliedVRSetting("TouchpadTouchLeft", Config::GFX_VR_TOUCHPAD_TOUCH_LEFT);
   ClearAppliedVRSetting("PointerDot", Config::GFX_VR_POINTER_DOT);
+  ClearAppliedVRSetting("TouchpadRecentreAtEdge", Config::GFX_VR_TOUCHPAD_RECENTRE);
   ClearAppliedVRSetting("DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ClearAppliedVRSetting("SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ClearAppliedVRSetting("HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -374,6 +375,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "TouchpadSide", Config::GFX_VR_TOUCHPAD_SIDE);
   ApplyVRSetting(values, "TouchpadTouchLeft", Config::GFX_VR_TOUCHPAD_TOUCH_LEFT);
   ApplyVRSetting(values, "PointerDot", Config::GFX_VR_POINTER_DOT);
+  ApplyVRSetting(values, "TouchpadRecentreAtEdge", Config::GFX_VR_TOUCHPAD_RECENTRE);
   ApplyVRSetting(values, "DetachScreens", Config::GFX_VR_DETACH_SCREENS);
   ApplyVRSetting(values, "SwapScreens", Config::GFX_VR_SWAP_SCREENS);
   ApplyVRSetting(values, "HideSecondaryScreen", Config::GFX_VR_HIDE_SECONDARY_SCREEN);

@@ -162,6 +162,8 @@ def parse_menu():
     for sid, values in (("ScreenCurve", re.search(r"SCREEN_CURVES\{([^}]*)\}", text).group(1)),
                         ("AutosaveEvery", re.search(r"minutes : \{([^}]*)\}", text).group(1))):
         rows[sid]["stops"] = [v.strip() for v in values.split(",")]
+    speeds = re.search(r"SPEEDS\{([^}]*)\}", text).group(1)
+    rows["CursorSpeed"]["choices"] = [(v.strip().strip('"'), str(i)) for i, v in enumerate(speeds.split(","))]
     # The switch of a slider has its store and display.
     for on, slider in re.findall(r"AddOptionalSlider\(\s*&rows, (\w+),\s*With\(MakeSlider\((\w+),", text):
         rows[on] = dict(rows[slider], id=on, maker="MakeRow", range=None, switch_of=slider)

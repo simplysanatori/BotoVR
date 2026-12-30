@@ -23,6 +23,7 @@
 #include "VideoCommon/VR/FrameUI/AchievementPopUp.h"
 #include "VideoCommon/VR/FrameUI/Overlay.h"
 #include "Common/VR/PadFilter.h"
+#include "Core/HW/WiiUTouchpad.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/Stats.h"
 #include "VideoCommon/VR/FrameUI/VrMenu.h"
@@ -33,6 +34,8 @@
 #include "VideoCommon/VR/FrameUI/home_mirror.h"
 #include "VideoCommon/VR/FrameUI/layer_slots.h"
 #include "VideoCommon/VR/FrameUI/list_scroll.h"
+#include "VideoCommon/VR/FrameUI/mouse.h"
+#include "VideoCommon/VR/FrameUI/mouse_pointer.h"
 #include "VideoCommon/VR/FrameUI/toast_corner.h"
 #include "VideoCommon/VR/FrameUI/toast_fit.h"
 #include "VideoCommon/VR/FrameUI/ui_canvas.h"
@@ -80,6 +83,18 @@ public:
   // No game (the VR home of a standalone headset): the menu stays open on the Games tab, and the
   // other tabs are not there. While the pacing thread is not running.
   void SetHome(bool home);
+
+  // The mouse (mouse.h), before Update() and with the controllers as read: the ray that goes in the
+  // place of a controller's.
+  struct MouseRay
+  {
+    int hand = 1;
+    FrameXr::Input::Posef aim;
+    bool trigger = false;
+    bool grip = false;
+    float stick_y = 0.0f;
+  };
+  std::optional<MouseRay> UpdateMouse(const Frame& frame, const Controllers& controllers);
 
   // Once a frame with the controllers as read; leaves them as the game may see them.
   void Update(const Frame& frame, Controllers* controllers);
@@ -255,6 +270,7 @@ private:
   void UpdateGazeDim(const Frame& frame, float dt);
   void UpdateTouch(const Frame& frame, const Controllers& controllers);
   void EndTouch();
+  void UpdateMouseDot(const Frame& frame, const Controllers& controllers);
 
   FrameXr::Input::PanelQuad GetMenuQuad() const;
   FrameXr::Input::Posef PlaceAhead(float distance, float drop) const;
@@ -313,6 +329,19 @@ private:
   Aimed::At m_touched_screen = Aimed::At::Nothing;
   bool m_touching = false;
   std::array<bool, 2> m_trigger_down{};
+
+  // The mouse.
+  FrameXr::Input::MouseLogic m_mouse_logic;
+  FrameXr::Input::MousePointer m_mouse_pointer;
+  FrameXr::Input::MouseFrame m_mouse;
+  WiiUPads::MouseCursor m_mouse_cursor;
+  bool m_mouse_seen = false;
+  bool m_mouse_owned = false;
+  int m_mouse_hand = -1;  // the one whose place its ray has
+  FrameXr::Input::MousePointer::Dot m_mouse_dot;
+  Controllers m_own_controllers{};  // as read, without the ray
+  std::unique_ptr<Overlay> m_mouse_ring;
+  bool m_mouse_ring_failed = false;
   std::array<bool, 2> m_grip_down{};
   std::array<bool, 2> m_grip_pressed{};  // since the last frame
   int m_nudge = 0;

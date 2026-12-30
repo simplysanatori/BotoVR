@@ -380,6 +380,14 @@ if(ENABLE_VR)
     VR/FrameUI/list_scroll.h
     VR/FrameUI/md3.cpp
     VR/FrameUI/motion_clarity.h
+    VR/FrameUI/mouse.cpp
+    VR/FrameUI/mouse.h
+    VR/FrameUI/mouse_devices.cpp
+    VR/FrameUI/mouse_devices.h
+    VR/FrameUI/mouse_feed.cpp
+    VR/FrameUI/mouse_feed.h
+    VR/FrameUI/mouse_pointer.cpp
+    VR/FrameUI/mouse_pointer.h
     VR/FrameUI/AchievementPopUp.cpp
     VR/FrameUI/AchievementPopUp.h
     VR/FrameUI/UnlockSounds.cpp

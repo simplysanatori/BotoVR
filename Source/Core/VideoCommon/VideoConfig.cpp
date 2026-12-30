@@ -358,6 +358,8 @@ void VideoConfig::Refresh()
     vr_window_parallax = false;
   }
   vr_pointer_beams = Config::Get(Config::GFX_VR_POINTER_BEAMS);
+  vr_mouse_mode = Config::Get(Config::GFX_VR_MOUSE_MODE);
+  vr_cursor_speed = Config::Get(Config::GFX_VR_CURSOR_SPEED);
   vr_toasts = Config::Get(Config::GFX_VR_TOASTS);
   vr_show_stats = Config::Get(Config::GFX_VR_SHOW_STATS);
   vr_stats_position = Config::Get(Config::GFX_VR_STATS_POSITION);

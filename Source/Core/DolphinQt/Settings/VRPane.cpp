@@ -174,6 +174,17 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
       {Config::GFX_VR_POINTER_DOT.GetLocation(),
        {tr("Pointer Dot"), tr("The dot where a touchpad or the mouse points on the Secondary "
                               "Screen.")}},
+      {Config::GFX_VR_TOUCHPAD_RECENTRE.GetLocation(),
+       {tr("Touchpad Recentre at Edge"),
+        tr("A drag that reaches the screen's edge lifts and goes on from the middle.")}},
+      {Config::GFX_VR_MOUSE_RECENTRE.GetLocation(),
+       {tr("Mouse Recentre at Edge"),
+        tr("A drag that reaches the screen's edge lifts and goes on from the middle.")}},
+      {Config::GFX_VR_MOUSE_MODE.GetLocation(),
+       {tr("Mouse Mode"),
+        tr("What the mouse does in the headset; hold both buttons for 3 seconds to switch.")}},
+      {Config::GFX_VR_CURSOR_SPEED.GetLocation(),
+       {tr("Cursor Speed"), tr("How far the mouse moves its cursor.")}},
       {Config::GFX_VR_DETACH_SCREENS.GetLocation(),
        {tr("Detach Screens"), tr("The Secondary Screen moves on its own.")}},
       {Config::GFX_VR_SWAP_SCREENS.GetLocation(),
@@ -848,6 +859,7 @@ void VRSettingsPage::AddWiiUScreens()
                  {{tr("Tap for Input"), 0}, {tr("Click for Input"), 1}});
   AddChoice<int>(layout, ALL, Config::GFX_VR_POINTER_DOT,
                  {{tr("Off"), 0}, {tr("While Touching"), 1}, {tr("Always"), 2}});
+  AddBool(layout, ALL, Config::GFX_VR_TOUCHPAD_RECENTRE);
   m_for_wrist.emplace_back(false, AddBool(layout, HEADSET, Config::GFX_VR_DETACH_SCREENS));
   AddBool(layout, ALL, Config::GFX_VR_SWAP_SCREENS);
   AddBool(layout, ALL, Config::GFX_VR_HIDE_SECONDARY_SCREEN);
@@ -1290,6 +1302,14 @@ void VRPane::AddMenuAndPointers()
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_INTERFACE_WINDOW_SCALE,
                          {{tr("100%"), 100}, {tr("150%"), 150}, {tr("200%"), 200}});
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_POINTER_BEAMS);
+#ifdef __linux__
+  // Where the headset can read it (FrameUI/mouse_feed.h).
+  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_MOUSE_MODE,
+                         {{tr("Secondary Screen"), 0}, {tr("Pointer"), 1}});
+  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::GFX_VR_CURSOR_SPEED,
+                         {{tr("0.5x"), 0}, {tr("0.7x"), 1}, {tr("1x"), 2}, {tr("1.4x"), 3}, {tr("2x"), 4}});
+  m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MOUSE_RECENTRE);
+#endif
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_TOASTS);
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_MENU_SOUNDS);
   m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_FAST_FORWARD_SPEED,
@@ -1603,7 +1623,9 @@ void VRPane::ResetSettings()
         Config::GFX_VR_GAZE_DIM_AMOUNT,
         Config::GFX_VR_MOTION_CONTROLS, Config::GFX_VR_TOUCHPAD_TOUCH,
         Config::GFX_VR_TOUCHPAD_SIDE, Config::GFX_VR_TOUCHPAD_TOUCH_LEFT,
-        Config::GFX_VR_POINTER_DOT, Config::GFX_VR_DETACH_SCREENS,
+        Config::GFX_VR_POINTER_DOT, Config::GFX_VR_TOUCHPAD_RECENTRE,
+        Config::GFX_VR_MOUSE_MODE, Config::GFX_VR_CURSOR_SPEED, Config::GFX_VR_MOUSE_RECENTRE,
+        Config::GFX_VR_DETACH_SCREENS,
         Config::GFX_VR_SWAP_SCREENS, Config::GFX_VR_HIDE_SECONDARY_SCREEN,
         Config::GFX_VR_SECONDARY_SCREEN_PLACED, Config::GFX_VR_SECONDARY_SCREEN_DISTANCE,
         Config::GFX_VR_SECONDARY_SCREEN_YAW, Config::GFX_VR_SECONDARY_SCREEN_PITCH);

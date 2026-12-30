@@ -445,6 +445,8 @@ struct VideoConfig final
   float vr_layer_separation = 0.0f;  // GFX_VR_LAYER_SEPARATION: 0 is off
   bool vr_window_parallax = false;
   bool vr_pointer_beams = true;
+  int vr_mouse_mode = 0;
+  int vr_cursor_speed = 2;
   bool vr_toasts = true;
   bool vr_show_stats = false;
   int vr_stats_position = 0;

@@ -60,6 +60,8 @@ struct OpenXRScreenHit
 struct OpenXRControllerState
 {
   bool connected = false;
+  // Its aim is the mouse's (VideoCommon/VR/FrameUI/mouse.h).
+  bool is_mouse = false;
   bool primary_button = false;
   bool secondary_button = false;
   bool frame_x_button = false;

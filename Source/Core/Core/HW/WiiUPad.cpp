@@ -55,6 +55,7 @@ std::optional<WiiUPads::TouchPoint> s_touchpad_dot;
 std::optional<WiiUPads::TouchPoint> s_mouse_point;
 std::chrono::steady_clock::time_point s_mouse_moved{};
 std::atomic<bool> s_has_two_touchpads = false;
+std::atomic<bool> s_mouse_owned = false;
 // The CPU thread's.
 WiiUPads::Touchpads s_touchpads;
 int s_touchpad_device = -1;  // the last one touched
@@ -168,6 +169,12 @@ WiiUPadStatus WiiUPad::GetInput() const
     return status;
   if (std::exchange(m_motion_source, source) != source)
     m_hand_motion = {};
+  // The mouse's ray in a controller's place does not turn the GamePad.
+  if (source != 3 && snapshot.controllers[source == 2 ? 0 : 1].is_mouse)
+  {
+    m_hand_motion = {};
+    return status;
+  }
   const auto motion =
       source == 3 ?
           m_hand_motion.UpdateHead(snapshot.head_pose, snapshot.sample_time_ns) :
@@ -397,11 +404,14 @@ void UpdateTouchpads()
       .mode = static_cast<TouchpadMode>(Config::Get(Config::GFX_VR_TOUCHPAD_TOUCH)),
       .left_mode = static_cast<TouchpadMode>(Config::Get(Config::GFX_VR_TOUCHPAD_TOUCH_LEFT)),
       .side = static_cast<TouchpadSide>(Config::Get(Config::GFX_VR_TOUCHPAD_SIDE)),
-      .dot = static_cast<PointerDot>(Config::Get(Config::GFX_VR_POINTER_DOT))};
+      .dot = static_cast<PointerDot>(Config::Get(Config::GFX_VR_POINTER_DOT)),
+      .recentre = Config::Get(Config::GFX_VR_TOUCHPAD_RECENTRE)};
   // Swapped, the GamePad's is the Primary Screen, which is always shown.
   const bool shown = !Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN) ||
                      Config::Get(Config::GFX_VR_SWAP_SCREENS);
-  s_touchpads.Update(samples, shown, settings);
+  const auto now = std::chrono::steady_clock::now().time_since_epoch();
+  s_touchpads.Update(samples, shown, settings,
+                     std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 
   const std::lock_guard lock(s_touch_mutex);
   constexpr auto right = static_cast<size_t>(TouchFrom::Touchpad);
@@ -447,6 +457,16 @@ void SetMousePoint(const std::optional<std::array<float, 2>>& point)
   if (point && s_mouse_point && *point != *s_mouse_point)
     s_mouse_moved = std::chrono::steady_clock::now();
   s_mouse_point = point;
+}
+
+void SetMouseOwned(bool owned)
+{
+  s_mouse_owned = owned;
+}
+
+bool IsMouseOwned()
+{
+  return s_mouse_owned;
 }
 
 std::optional<std::array<float, 2>> GetTouchpadDot()

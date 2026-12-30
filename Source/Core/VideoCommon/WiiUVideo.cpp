@@ -485,6 +485,11 @@ void OnMouseMove(float x, float y, int width, int height)
   s_mouse.y = y;
   if (g_ActiveConfig.VRSessionActive())
   {
+    if (WiiUPads::IsMouseOwned())
+    {
+      s_mouse.touching = false;
+      return;
+    }
     const bool shown = IsRunning() && (Config::Get(Config::GFX_VR_SWAP_SCREENS) ||
                                        !Config::Get(Config::GFX_VR_HIDE_SECONDARY_SCREEN));
     s_mouse.gamepad = shown ? MathUtil::Rectangle<int>(0, 0, width, height) :
@@ -505,6 +510,11 @@ void OnMouseButtons(u32 buttons)
   const bool down = (buttons & 1) != 0;
   if (std::exchange(s_mouse.down, down) == down)
     return;
+  if (g_ActiveConfig.VRSessionActive() && WiiUPads::IsMouseOwned())
+  {
+    s_mouse.touching = false;
+    return;
+  }
   const MathUtil::Rectangle<int>& area = s_mouse.gamepad;
   // It goes on past the edge, held there.
   const bool touching = down && s_mouse.x >= area.left && s_mouse.x < area.right &&

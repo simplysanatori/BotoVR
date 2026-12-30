@@ -62,6 +62,7 @@
 #include "VideoCommon/VR/FrameUI/cover_art.h"
 #include "VideoCommon/VR/FrameUI/games_tab.h"
 #include "VideoCommon/VR/FrameUI/grab_rules.h"
+#include "VideoCommon/VR/FrameUI/mouse_feed.h"
 #include "VideoCommon/VR/FrameUI/ui_sound.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/Perf/DynamicResolution.h"
@@ -247,6 +248,46 @@ void DrawDot(std::vector<u8>* pixels)
       p[3] = static_cast<u8>(alpha * 255.0f);
     }
   }
+}
+
+// The ring that fills while Left and Right Click are held (the mouse's mode switch): pictures side by
+// side, the n-th filled (n + 1) / RING_FRAMES of the way round from the top, clockwise (Azahar VR's).
+constexpr int RING_PIXELS = 64;
+constexpr int RING_FRAMES = 16;
+std::vector<u8> MakeMouseRing()
+{
+  constexpr int width = RING_PIXELS * RING_FRAMES;
+  std::vector<u8> pixels(std::size_t{width} * RING_PIXELS * 4, 0);
+  constexpr float c = (RING_PIXELS - 1) / 2.0f;
+  constexpr float outer = RING_PIXELS / 2.0f - 2.0f, inner = outer - 7.0f;
+  for (int frame = 0; frame < RING_FRAMES; ++frame)
+  {
+    const float fill = static_cast<float>(frame + 1) / RING_FRAMES;
+    for (int y = 0; y < RING_PIXELS; ++y)
+    {
+      for (int x = 0; x < RING_PIXELS; ++x)
+      {
+        const float dx = static_cast<float>(x) - c, dy = static_cast<float>(y) - c;
+        const float d = std::hypot(dx, dy);
+        const float rim = std::clamp(outer - d, 0.0f, 1.0f) * std::clamp(d - inner, 0.0f, 1.0f);
+        if (rim <= 0.0f)
+          continue;
+        float turn = std::atan2(dx, -dy) / 6.2831853f;
+        if (turn < 0.0f)
+          turn += 1.0f;
+        // Done: Material's primary on dark. To go: a faint white track.
+        const bool done = turn <= fill;
+        const float alpha = rim * (done ? 1.0f : 0.35f);
+        u8* const p =
+            pixels.data() + (static_cast<std::size_t>(y) * width + frame * RING_PIXELS + x) * 4;
+        p[0] = static_cast<u8>((done ? 168.0f : 255.0f) * alpha);
+        p[1] = static_cast<u8>((done ? 199.0f : 255.0f) * alpha);
+        p[2] = static_cast<u8>((done ? 250.0f : 255.0f) * alpha);
+        p[3] = static_cast<u8>(alpha * 255.0f);
+      }
+    }
+  }
+  return pixels;
 }
 
 std::vector<u8> MakeArt()
@@ -754,6 +795,7 @@ VrUi::VrUi(OpenXRManager* manager, CreateOverlay create_overlay, u32 max_layers)
   Perf::ForgetLastSecond();
   s_game_starts = false;
   m_draw_thread = std::thread(&VrUi::DrawThread, this);
+  FrameXr::Input::MouseFeed::Start();
   QueueJob([](Core::System& system) {
     ReadFlags();
     VRWiiController::OnSessionStarted(system);
@@ -768,11 +810,18 @@ VrUi::~VrUi()
   }
   m_draw_cv.notify_one();
   m_draw_thread.join();
+  FrameXr::Input::MouseFeed::Stop();
   FrameXr::UiSound::Shutdown();
   m_mirror.Hide();
   if (m_home)
     Common::VR::HomePanel::SetShown(false);
   WiiUPads::SetTouch(WiiUPads::TouchFrom::Beam, std::nullopt);
+  if (m_mouse_owned)
+  {
+    WiiUPads::SetMouseOwned(false);
+    WiiUPads::SetTouch(WiiUPads::TouchFrom::Mouse, std::nullopt);
+    WiiUPads::SetMousePoint(std::nullopt);
+  }
 
   // The game must not be left paused, or fast, without a menu to change that.
   QueueJob(ResumeFromMenu);
@@ -844,11 +893,96 @@ void VrUi::PostEmulatorMessage(std::string_view message, u32 ms)
 bool VrUi::IsActive() const
 {
   return m_menu_open || m_grab_hand >= 0 || m_stats_hand >= 0 || m_scale_hand >= 0 || m_stats_wrist || m_hint != Hint::None || m_toast_until_ns != 0 ||
-         m_popup_picture.shown ||
+         m_popup_picture.shown || m_mouse_dot.shown || m_mouse.chord > 0.0f ||
          m_beams[0].visible || m_beams[1].visible;
 }
 
 // ---- Update -------------------------------------------------------------------------------------
+
+// Azahar VR's (VrUi::MouseTick, and TouchpadTouch for the cursor).
+std::optional<VrUi::MouseRay> VrUi::UpdateMouse(const Frame& frame, const Controllers& controllers)
+{
+  using FrameXr::Input::MouseInput;
+  m_frame = frame;
+  m_own_controllers = controllers;
+  m_mouse_hand = -1;
+  m_mouse = m_mouse_logic.Update(FrameXr::Input::MouseFeed::Read(), frame.time_ns);
+  m_mouse.speed = g_ActiveConfig.vr_cursor_speed;
+
+  const bool wiiu = Core::System::GetInstance().IsWiiU();
+  bool pointer = FrameXr::Input::MouseModeFrom(g_ActiveConfig.vr_mouse_mode) ==
+                 FrameXr::Input::MouseMode::Pointer;
+  if (m_mouse.present && !std::exchange(m_mouse_seen, true))
+  {
+    // Once.
+    QueueJob([](Core::System&) {
+      if (Config::Get(Config::GFX_VR_MOUSE_HINT_SHOWN))
+        return;
+      Config::SetBaseOrCurrent(Config::GFX_VR_MOUSE_HINT_SHOWN, true);
+      PostNextToast("Mouse Ready \u00b7 Hold Both Buttons for Pointer", 6000);
+    });
+  }
+  if (m_mouse.switch_mode)
+  {
+    pointer = !pointer;
+    SetFromShortcut(Config::GFX_VR_MOUSE_MODE, pointer ? 1 : 0);
+    ShowToast(pointer ? "Mouse: Pointer" : wiiu ? "Mouse: Secondary Screen" : "Mouse: Off",
+              ToastFit::kShortNs);
+  }
+
+  // In other games than a Wii U's there is no second screen for a cursor.
+  if (m_mouse.open_menu && (pointer || wiiu))
+  {
+    if (m_menu_open)
+      CloseMenu();
+    else
+      OpenMenu(frame);
+  }
+
+  const bool shown = !g_ActiveConfig.vr_hide_secondary_screen || g_ActiveConfig.vr_swap_screens;
+  const bool cursor = m_mouse.present && wiiu && !pointer && !m_menu_open && frame.has_screen && shown;
+  // The GamePad's screen is not square.
+  constexpr float ASPECT = 854.0f / 480.0f;
+  const float gain = FrameXr::Input::MouseScreenGain(m_mouse.speed);
+  m_mouse_cursor.Update({.on = cursor,
+                         .motion = {m_mouse.motion.x * gain, m_mouse.motion.y * gain * ASPECT},
+                         .down = m_mouse.Touch(),
+                         .recentre = Config::Get(Config::GFX_VR_MOUSE_RECENTRE)},
+                        frame.time_ns);
+  const bool owned = m_mouse.present && wiiu;
+  if (owned != m_mouse_owned)
+    WiiUPads::SetMouseOwned(owned);
+  if (owned || m_mouse_owned)
+  {
+    WiiUPads::SetMousePoint(cursor ? std::optional(m_mouse_cursor.GetPoint()) : std::nullopt);
+    WiiUPads::SetTouch(WiiUPads::TouchFrom::Mouse, m_mouse_cursor.GetTouch());
+  }
+  m_mouse_owned = owned;
+
+  const auto is_there = [&](std::size_t hand) {
+    return controllers[hand].connected && controllers[hand].aim_pose.valid;
+  };
+  const int hand = FrameXr::Input::MousePointerHand(is_there(0), is_there(1));
+  const auto i = static_cast<std::size_t>(hand);
+  const auto result = m_mouse_pointer.Update(
+      m_mouse, m_mouse.present && pointer, {is_there(i), ToPose(controllers[i].aim_pose)}, frame.head,
+      frame.head_valid, frame.time_ns);
+  if (!result.active)
+    return std::nullopt;
+  m_mouse_hand = hand;
+  if (result.took)
+    m_menu_hand = hand;
+  // The wheel scrolls the menu's lists, and moves a screen that is held.
+  const bool wheel = MenuShown() || m_grab_hand == hand || m_stats_hand == hand;
+  return MouseRay{.hand = hand,
+                  .aim = result.aim,
+                  .trigger = m_mouse.Touch(),
+                  .grip = m_mouse.Held(MouseInput::RightClick),
+                  .stick_y = !wheel                              ? 0.0f :
+                             m_mouse.Held(MouseInput::WheelUp)   ? 1.0f :
+                             m_mouse.Held(MouseInput::WheelDown) ? -1.0f :
+                                                                   0.0f};
+}
 
 void VrUi::Update(const Frame& frame, Controllers* controllers)
 {
@@ -874,7 +1008,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateMenu(frame, raw, dt);
   UpdateStats(frame, raw, dt);
   UpdateDetached();
-  UpdateWristScreen(frame, raw);
+  UpdateWristScreen(frame, m_own_controllers);
   UpdateGazeDim(frame, dt);
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
@@ -888,6 +1022,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   HandleEvents(events);
 
   UpdateBeams(frame, raw);
+  UpdateMouseDot(frame, raw);
   ApplyOptimize();
   UpdateToasts(frame);
   if (!m_notice_asked && frame.head_valid)
@@ -1535,7 +1670,7 @@ void VrUi::UpdateStats(const Frame& frame, const Controllers& controllers, float
   }
 
   const bool live = on && frame.head_valid && !m_menu_open;
-  const auto& left = controllers[0];
+  const auto& left = m_own_controllers[0];
   // With the menu open, In Front is beside it, as in Azahar VR. Its place in the room stays.
   m_stats_beside = on && !on_wrist && frame.head_valid && MenuShown();
   m_stats_front = (live && !on_wrist) || m_stats_beside;
@@ -1943,6 +2078,8 @@ void VrUi::CloseMenu()
   m_menu_grab_hand = -1;
   EndDrag();
   m_press_item = MenuItem::None;
+  // The click that closed it is not the game's.
+  m_mouse_logic.Release();
   UpdatePause();
 }
 
@@ -1994,6 +2131,7 @@ void VrUi::RefreshMenuState()
   settings.can_eye_track = OpenXRManager::CanOfferEyeTrackedFoveation();
   settings.has_eye_gaze = m_manager->HasEyeGaze();
   settings.has_two_touchpads = WiiUPads::HasTwoTouchpads();
+  settings.has_mouse = m_mouse.present;
   settings.can_passthrough = m_manager->SupportsPassthrough();
   settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
@@ -3703,13 +3841,15 @@ void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
   const bool wii = Core::System::GetInstance().IsWii();
   for (std::size_t hand = 0; hand < 2; ++hand)
   {
-    const auto& c = controllers[hand];
+    const bool is_mouse = m_mouse_hand == static_cast<int>(hand);
+    const auto& c = is_mouse ? m_own_controllers[hand] : controllers[hand];
     Beam& beam = m_beams[hand];
     const Vis::HandInput input{c.aim_pose.valid, ToPose(c.aim_pose)};
     beam.activity.Update(frame.time_ns, input, IsUsed(c));
     beam.visible = false;
     beam.dot = false;
-    if (!beam.activity.Tracked() || !frame.head_valid)
+    // The mouse's has only a dot (UpdateMouseDot).
+    if (is_mouse || !beam.activity.Tracked() || !frame.head_valid)
       continue;
 
     const Posef aim = beam.activity.Pose();
@@ -3755,6 +3895,50 @@ void VrUi::UpdateBeams(const Frame& frame, const Controllers& controllers)
     // A Wii game draws its own pointer where the right controller points.
     beam.dot = hit.in_bounds && !(wii && hand == 1 && !grabbing);
   }
+}
+
+void VrUi::UpdateMouseDot(const Frame& frame, const Controllers& controllers)
+{
+  m_mouse_dot = {};
+  if (m_mouse_hand < 0 || !frame.head_valid)
+    return;
+  const Ray ray =
+      RayFromPose(ToPose(controllers[static_cast<std::size_t>(m_mouse_hand)].aim_pose));
+  float nearest = -1.0f;
+  Vec3f normal{0.0f, 0.0f, 1.0f};
+  bool any = false;
+  const auto look_at = [&](const PanelQuad& quad) {
+    any |= quad.visible;
+    const QuadHit hit = quad.visible ? IntersectQuad(ray, quad) : QuadHit{};
+    if (!hit.in_bounds || (nearest >= 0.0f && hit.t >= nearest))
+      return false;
+    nearest = hit.t;
+    normal = Rotate(quad.pose.orientation, {0.0f, 0.0f, 1.0f});
+    return true;
+  };
+  bool on_main = false;
+  if (MenuShown())
+  {
+    look_at(GetMenuQuad());
+  }
+  else
+  {
+    if (frame.has_screen)
+    {
+      on_main = look_at(m_manager->GetScreenQuad());
+      on_main &= !look_at(m_manager->GetSecondScreenQuad());
+    }
+    // In front of the screens.
+    if (m_stats_shown)
+      on_main &= !look_at(m_stats_window.GetQuad());
+  }
+  // Nothing to point at.
+  if (!any)
+    return;
+  m_mouse_dot = m_mouse_pointer.PlaceDot(nearest, normal, m_mouse.Touch(), frame.head.position);
+  // A Wii game draws its own pointer where the right controller points.
+  if (on_main && m_mouse_hand == 1 && m_grab_hand != 1 && Core::System::GetInstance().IsWii())
+    m_mouse_dot.shown = false;
 }
 
 // ---- Toasts -------------------------------------------------------------------------------------
@@ -4083,6 +4267,15 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
     if (ready)
       m_menu_overlay->Upload(reinterpret_cast<const u8*>(m_menu_upload.data()));
   }
+  if (m_mouse.chord > 0.0f && !m_mouse_ring && !m_mouse_ring_failed)
+  {
+    m_mouse_ring = m_create_overlay(RING_PIXELS * RING_FRAMES, RING_PIXELS);
+    m_mouse_ring_failed = !m_mouse_ring;
+    if (m_mouse_ring)
+      m_mouse_ring->Upload(MakeMouseRing().data());
+  }
+  if (m_mouse_ring)
+    m_mouse_ring->Poll();
   m_art->Poll();
   m_toasts->Poll();
   if (m_menu_overlay)
@@ -4201,6 +4394,18 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
       const Posef pose{FaceViewer(beam.end, m_frame.head.position, {0.0f, 1.0f, 0.0f}), beam.end};
       AddQuad(Group::Top, *m_art, pose, size, size, {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
     }
+    // Of the mouse's ring: round its dot, or ahead.
+    Posef ring{m_frame.head.orientation,
+               m_frame.head.position + Rotate(m_frame.head.orientation, {0.0f, 0.0f, -1.0f})};
+    float ring_size = 0.05f;
+    if (m_mouse_dot.shown)
+    {
+      const Vec3f& at = m_mouse_dot.position;
+      ring = {FaceViewer(at, m_frame.head.position, {0.0f, 1.0f, 0.0f}), at};
+      ring_size = m_mouse_dot.size_m * 3.0f;
+      AddQuad(Group::Top, *m_art, ring, m_mouse_dot.size_m, m_mouse_dot.size_m,
+              {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
+    }
     // A gamepad's touchpad on a Wii U GamePad's screen.
     const auto point = Core::System::GetInstance().IsWiiU() && m_frame.has_screen && !m_menu_open ?
                            WiiUPads::GetTouchpadDot() :
@@ -4214,7 +4419,19 @@ void VrUi::BuildLayers(XrSpace space, std::size_t game_layers,
         const Posef pose = PoseOnQuad(screen, (*point)[0], (*point)[1]);
         const float size = 0.01f + 0.003f * Length(pose.position - m_frame.head.position);
         AddQuad(Group::Top, *m_art, pose, size, size, {{DOT_X, 0}, {DOT_PIXELS, DOT_PIXELS}});
+        if (!m_mouse_dot.shown)
+        {
+          ring = pose;
+          ring_size = size * 3.0f;
+        }
       }
+    }
+    if (m_mouse.chord > 0.0f && m_mouse_ring && m_mouse_ring->HasImage() && m_frame.head_valid)
+    {
+      const int filled =
+          std::min(RING_FRAMES - 1, static_cast<int>(m_mouse.chord * static_cast<float>(RING_FRAMES)));
+      AddQuad(Group::Top, *m_mouse_ring, ring, ring_size, ring_size,
+              {{filled * RING_PIXELS, 0}, {RING_PIXELS, RING_PIXELS}});
     }
   }
 

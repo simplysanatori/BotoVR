@@ -396,7 +396,15 @@ std::vector<SettingRow> MakeGeneralRows()
                                {"Left Controller", 2.0f},
                                {"Headset", 3.0f}}),
                    SettingStore::VRFile));
-  const std::array<SettingRow, 4> touchpad{
+  static constexpr std::array SPEEDS{"0.5x", "0.7x", "1x", "1.4x", "2x"};
+  SettingRow speed = MakeSlider(CursorSpeed, SECTION, "Cursor Speed",
+                                "How far the mouse moves its cursor.", {}, [](float value) {
+                                  return std::string(SPEEDS[static_cast<std::size_t>(
+                                      std::clamp(std::lround(value), 0l, 4l))]);
+                                });
+  for (std::size_t i = 0; i < SPEEDS.size(); ++i)
+    speed.options.push_back({SPEEDS[i], ToNumber(i)});
+  const std::array<SettingRow, 8> touchpad{
       With(MakeChoice(TouchpadTouch, SECTION, RowKind::Dropdown, "Touchpad",
                       "How a gamepad's touchpad touches the Secondary Screen.",
                       {{"Tap for Input", 0.0f, "Your finger on the pad touches the Secondary Screen."},
@@ -420,7 +428,18 @@ std::vector<SettingRow> MakeGeneralRows()
                        {"While Touching", 1.0f, "Shows while your finger is on the pad, and for 2 seconds after the mouse "
                         "moves."},
                        {"Always", 2.0f, "Stays where you last pointed."}}),
-           SettingStore::VRFile)};
+           SettingStore::VRFile),
+      With(MakeRow(TouchpadRecentre, SECTION, RowKind::Switch, "Touchpad Recentre at Edge",
+                   "A drag that reaches the screen's edge lifts and goes on from the middle."),
+           SettingStore::VRFile),
+      MakeChoice(MouseMode, SECTION, RowKind::Dropdown, "Mouse Mode",
+                 "What the mouse does in the headset; hold both buttons for 3 seconds to switch.",
+                 {{"Secondary Screen", 0.0f, "Moves a cursor on the Secondary Screen; Left Click touches."},
+                  {"Pointer", 1.0f,
+                   "Points like a controller: Left Click is its trigger, Right Click its grip."}}),
+      std::move(speed),
+      MakeRow(MouseRecentre, SECTION, RowKind::Switch, "Mouse Recentre at Edge",
+              "A drag that reaches the screen's edge lifts and goes on from the middle.")};
   rows.insert(rows.begin() + 3, touchpad.begin(), touchpad.end());
   // The controls, after Background and Key Color (and Controllers, below).
   rows.insert(rows.begin() + 2,
@@ -1108,6 +1127,10 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::TouchpadSide, Config::GFX_VR_TOUCHPAD_SIDE),
       Bind(SettingId::TouchpadTouchLeft, Config::GFX_VR_TOUCHPAD_TOUCH_LEFT),
       Bind(SettingId::PointerDot, Config::GFX_VR_POINTER_DOT),
+      Bind(SettingId::TouchpadRecentre, Config::GFX_VR_TOUCHPAD_RECENTRE),
+      Bind(SettingId::MouseMode, Config::GFX_VR_MOUSE_MODE),
+      Bind(SettingId::CursorSpeed, Config::GFX_VR_CURSOR_SPEED),
+      Bind(SettingId::MouseRecentre, Config::GFX_VR_MOUSE_RECENTRE),
       Bind(SettingId::SecondaryScreenSize, Config::GFX_VR_SECONDARY_SCREEN_SIZE),
       Bind(SettingId::DetachScreens, Config::GFX_VR_DETACH_SCREENS),
       Bind(SettingId::SwapScreens, Config::GFX_VR_SWAP_SCREENS),
@@ -1366,7 +1389,14 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   case SettingId::MotionControls:
   case SettingId::TouchpadTouch:
   case SettingId::PointerDot:
+  case SettingId::TouchpadRecentre:
     return state.wiiu;
+  case SettingId::MouseMode:
+    return state.has_mouse;
+  case SettingId::CursorSpeed:
+    return state.has_mouse && (state.wiiu || state.Get(SettingId::MouseMode) == 1.0f);
+  case SettingId::MouseRecentre:
+    return state.has_mouse && state.wiiu && state.Get(SettingId::MouseMode) == 0.0f;
   case SettingId::TouchpadSide:
     return state.wiiu && state.has_two_touchpads;
   case SettingId::TouchpadTouchLeft:
@@ -1565,6 +1595,13 @@ std::vector<SettingOption> GetOptions(const SettingRow& row, const SettingState&
   {
     std::vector<SettingOption> options = row.options;
     std::erase_if(options, [](const SettingOption& option) { return option.value == 1.0f; });
+    return options;
+  }
+  // Only a Wii U game has a Secondary Screen.
+  if (row.id == SettingId::MouseMode && !state.wiiu)
+  {
+    std::vector<SettingOption> options = row.options;
+    options[0] = {"Off", 0.0f, "The mouse does nothing in the headset."};
     return options;
   }
   if (row.id != SettingId::AntiAliasing)
