@@ -3779,9 +3779,14 @@ void OpenXRManager::UpdateHTCPassthrough(bool enable, bool lock_queue)
     DestroyHTCPassthrough(lock_queue);
     return;
   }
+  // Also from the settings themselves: what was just turned off can still be on in g_ActiveConfig,
+  // for as long as a game takes to load.
   constexpr uint32_t SETTLE_FRAMES = 90;
-  if (m_htc_passthrough != XR_NULL_HANDLE || ++m_htc_wanted_frames < SETTLE_FRAMES)
+  if (m_htc_passthrough != XR_NULL_HANDLE || !Config::Get(Config::GFX_VR_PASSTHROUGH) ||
+      ++m_htc_wanted_frames < SETTLE_FRAMES)
+  {
     return;
+  }
 
   std::unique_lock<std::mutex> queue_lock;
   if (lock_queue && m_swapchain)
