@@ -1415,6 +1415,49 @@ bool TextureCacheBase::IsBoundEfbCopy(u32 stage, u32* native_width, u32* native_
   return true;
 }
 
+std::optional<MathUtil::Rectangle<int>>
+TextureCacheBase::GetBoundEfbCopyOfThisFrame(u32 stage) const
+{
+  if (stage >= m_bound_textures.size() || !m_bound_textures[stage])
+    return std::nullopt;
+
+  const RcTcacheEntry& entry = m_bound_textures[stage];
+  if (!entry->is_efb_copy || entry->is_xfb_copy || entry->vr_mono_layers ||
+      entry->GetNumLayers() < 2 || entry->vr_copy_xfb_count != m_xfb_copy_count)
+  {
+    return std::nullopt;
+  }
+  return entry->vr_copy_src_rect;
+}
+
+bool TextureCacheBase::IsBoundCopyOf3DRenderTarget(u32 stage) const
+{
+  if (stage >= m_bound_textures.size() || !m_bound_textures[stage])
+    return false;
+
+  const RcTcacheEntry& entry = m_bound_textures[stage];
+  return entry->is_efb_copy && !entry->is_xfb_copy && entry->vr_copy_of_3d_render_target;
+}
+
+bool TextureCacheBase::IsBoundEyeViewCopy(u32 stage) const
+{
+  if (stage >= m_bound_textures.size() || !m_bound_textures[stage])
+    return false;
+
+  const RcTcacheEntry& entry = m_bound_textures[stage];
+  return entry->IsCopy() && entry->GetNumLayers() >= 2 && !entry->vr_mono_layers &&
+         !entry->vr_copy_of_3d_render_target && !entry->vr_copy_of_2d_picture;
+}
+
+bool TextureCacheBase::IsBoundCopyOf2DPicture(u32 stage) const
+{
+  if (stage >= m_bound_textures.size() || !m_bound_textures[stage])
+    return false;
+
+  const RcTcacheEntry& entry = m_bound_textures[stage];
+  return entry->is_efb_copy && !entry->is_xfb_copy && entry->vr_copy_of_2d_picture;
+}
+
 bool TextureCacheBase::ApplyVRPreserveStereoEFBFix(u32 stage)
 {
   if (g_ActiveConfig.stereo_mode != StereoMode::OpenXR || stage >= m_bound_textures.size() ||
@@ -2749,6 +2792,13 @@ bool TextureCacheBase::IsMetroidPrime1ThermalStereoSourceCandidate(u32 width, u3
 
 void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& resolved_data)
 {
+  if (resolved_data.is_xfb)
+    ++m_xfb_copy_count;
+  const bool of_3d_render_target = std::exchange(m_vr_render_target_3d_drawn, false);
+  const bool render_target_2d = std::exchange(m_vr_render_target_2d_drawn, false);
+  const bool render_target_eye_view = std::exchange(m_vr_render_target_eye_view, false);
+  const bool of_2d_picture = render_target_2d && !render_target_eye_view && !of_3d_render_target;
+
   // Emulation methods:
   //
   // - EFB to RAM:
@@ -2860,7 +2910,11 @@ void TextureCacheBase::CopyRenderTargetToTexture(FramebufferCopyResolvedData& re
     entry = SetupCopyEntry(g_framebuffer_manager.get(), resolved_data);
 
     if (entry)
+    {
+      entry->vr_copy_of_3d_render_target = of_3d_render_target && !resolved_data.is_xfb;
+      entry->vr_copy_of_2d_picture = of_2d_picture && !resolved_data.is_xfb;
       CopyRenderTargetToVRam(entry, g_framebuffer_manager.get(), resolved_data);
+    }
   }
 
   if (resolved_data.copy_to_ram)
@@ -4037,6 +4091,8 @@ RcTcacheEntry TextureCacheBase::SetupCopyEntry(FramebufferManager* frame_buffer_
     else
     {
       entry->SetEfbCopy(resolved_data.source_data.dest_stride);
+      entry->vr_copy_src_rect = resolved_data.source_data.src_rect;
+      entry->vr_copy_xfb_count = m_xfb_copy_count;
     }
     entry->may_have_overlapping_textures = false;
     entry->is_custom_tex = false;

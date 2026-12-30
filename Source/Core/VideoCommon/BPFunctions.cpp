@@ -45,6 +45,9 @@ static int s_vr_frame_active_height = 0;
 // expansion below must leave as it is.
 static bool s_vr_exact_scissor = false;
 
+// The projection type SetScissorAndViewport last saw (VRRasterNeedsProjectionUpdate).
+static ProjectionType s_raster_projection_type = ProjectionType::Perspective;
+
 void FlushPipeline()
 {
   g_vertex_manager->Flush();
@@ -202,6 +205,8 @@ void SetScissorAndViewport(FramebufferManager* frame_buffer_manager, ScissorPos 
                            ScissorPos scissor_bottom_right, ScissorOffset scissor_offset,
                            Viewport viewport)
 {
+  s_raster_projection_type = xfmem.projection.type;
+
   // VR: Expand scissor and viewport to full active area for perspective draws.
   // Games like Metroid Prime 3 use a restricted scissor rect during cinematics to create
   // letterbox bars (e.g. Y=33-414 out of 448). Since the bars are just undrawn EFB clear
@@ -474,6 +479,14 @@ void SetScissorAndViewport(FramebufferManager* frame_buffer_manager, ScissorPos 
                                                                  .viewport_height = height,
                                                                  .viewport_near_depth = near_depth,
                                                                  .viewport_far_depth = far_depth});
+}
+
+bool VRRasterNeedsProjectionUpdate()
+{
+  // Part of the dolphinXR rendering fixes.
+  return g_ActiveConfig.stereo_mode == StereoMode::OpenXR &&
+         g_ActiveConfig.vr_dolphinxr_render_fixes &&
+         xfmem.projection.type != s_raster_projection_type;
 }
 
 bool SetVRPaneScreenViewport(FramebufferManager* frame_buffer_manager)

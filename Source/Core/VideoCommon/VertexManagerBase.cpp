@@ -1058,6 +1058,45 @@ static bool DetectVRSkybox(const DrawDepthSource& draw_depth, bool after_sky)
 }
 #endif
 
+// The NDC box {left, right, bottom, top} of the orthographic draw being flushed, from its vertices
+// (a few for such a draw).
+static std::optional<std::array<float, 4>> GetOrthoNdcBox(const DrawDepthSource& draw_depth)
+{
+  const DrawViewBounds& bounds = draw_depth.GetViewBounds();
+  if (!bounds.valid)
+    return std::nullopt;
+  const float* p = xfmem.projection.rawProjection.data();
+  const float x0 = p[0] * bounds.min[0] + p[1];
+  const float x1 = p[0] * bounds.max[0] + p[1];
+  const float y0 = p[2] * bounds.min[1] + p[3];
+  const float y1 = p[2] * bounds.max[1] + p[3];
+  return std::array<float, 4>{std::min(x0, x1), std::max(x0, x1), std::min(y0, y1),
+                              std::max(y0, y1)};
+}
+
+// Whether the orthographic draw being flushed covers the whole displayed frame (VR::CoversVRFrame).
+static bool CoversVRFrameOrtho(const DrawDepthSource& draw_depth)
+{
+  const VR::VRFrameRegion frame = VR::GetVRFrameRegion();
+  if (!frame.valid)
+    return false;
+  const std::optional<std::array<float, 4>> box = GetOrthoNdcBox(draw_depth);
+  return box && VR::CoversVRFrame(*box, xfmem.viewport, bpmem.scissorTL.x, bpmem.scissorTL.y,
+                                  bpmem.scissorBR.x, bpmem.scissorBR.y, bpmem.scissorOffset.x << 1,
+                                  bpmem.scissorOffset.y << 1, frame);
+}
+
+// Whether the orthographic draw being flushed covers exactly the EFB rectangle `rect`
+// (VR::CoversEfbRect).
+static bool CoversEfbRectOrtho(const DrawDepthSource& draw_depth,
+                               const MathUtil::Rectangle<int>& rect)
+{
+  const std::optional<std::array<float, 4>> box = GetOrthoNdcBox(draw_depth);
+  return box && VR::CoversEfbRect(*box, xfmem.viewport, bpmem.scissorTL.x, bpmem.scissorTL.y,
+                                  bpmem.scissorBR.x, bpmem.scissorBR.y, bpmem.scissorOffset.x << 1,
+                                  bpmem.scissorOffset.y << 1, rect);
+}
+
 void VertexManagerBase::Flush()
 {
   if (m_is_flushed)
@@ -2127,6 +2166,72 @@ void VertexManagerBase::Flush()
           }
         }
 
+        // A draw rendered natively in a render target (DetectRenderTargets, GeometryShaderManager):
+        // the next EFB copy of a 3D one is a picture from the game's camera, the next copy of 2D
+        // ones that sample no eye's view a picture the game composed, and one inside the
+        // displayed frame leaves its pixels in the eyes' EFB until the game clears the frame. This
+        // and what uses it below is part of the dolphinXR rendering fixes.
+        if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR && !vr_native_frame &&
+            g_ActiveConfig.vr_dolphinxr_render_fixes && g_ActiveConfig.vr_detect_render_targets &&
+            !hunter_skip && !elements_skip &&
+            !texmgr_skip && std::isnan(geometry_shader_manager.vr_stereo_override))
+        {
+          const VR::VRViewportClass viewport_class =
+              VR::ClassifyVRViewport(xfmem.viewport, VR::GetVRScissor(), bpmem.scissorOffset.x << 1,
+                                     bpmem.scissorOffset.y << 1);
+          if (viewport_class == VR::VRViewportClass::RenderToTexture ||
+              viewport_class == VR::VRViewportClass::Offscreen)
+          {
+            if (xfmem.projection.type == ProjectionType::Perspective)
+            {
+              g_texture_cache->NoteVRRenderTarget3DDraw();
+            }
+            else
+            {
+              bool eye_view = false;
+              for (const u32 i : used_textures)
+                eye_view = eye_view || g_texture_cache->IsBoundEyeViewCopy(i);
+              g_texture_cache->NoteVRRenderTarget2DDraw(eye_view);
+            }
+            if (viewport_class == VR::VRViewportClass::RenderToTexture)
+              m_vr_native_target_frame = g_texture_cache->GetXFBCopyCount();
+          }
+        }
+
+        // An ortho draw that no override routes, for the rules below (dolphinXR rendering fixes).
+        const auto is_free_ortho = [&] {
+          return g_ActiveConfig.stereo_mode == StereoMode::OpenXR && !vr_native_frame &&
+                 g_ActiveConfig.vr_dolphinxr_render_fixes &&
+                 g_ActiveConfig.vr_virtual_screen && !hunter_skip && !elements_skip &&
+                 !texmgr_skip && std::isnan(geometry_shader_manager.vr_stereo_override) &&
+                 xfmem.projection.type != ProjectionType::Perspective;
+        };
+
+        // The game's clear of its frame drawn as a quad, after a render target drawn natively
+        // inside the displayed frame: an untextured, opaque 2D draw over the whole frame that
+        // writes color and depth at the far plane whatever was there. On the virtual screen it
+        // cleared only the screen's rectangle, and the render target's depth stayed in the
+        // eyes' EFB: the world drawn next showed its shape cut out (ATV Quad Power Racing 2
+        // renders its player's ATV in the frame's top-left corner, copies it, and clears the
+        // frame with a quad). Draw it in both eye layers. Without such a render target it stays
+        // on the screen, where its color is the screen's background.
+        if (is_free_ortho() && m_vr_native_target_frame == g_texture_cache->GetXFBCopyCount() &&
+            used_textures.Count() == 0 &&
+            (bpmem.blendmode.color_update || bpmem.blendmode.alpha_update) &&
+            !bpmem.blendmode.blend_enable && !bpmem.blendmode.subtract &&
+            !bpmem.blendmode.logic_op_enable && bpmem.zmode.test_enable &&
+            bpmem.zmode.func == CompareMode::Always && bpmem.zmode.update_enable)
+        {
+          const float* p = xfmem.projection.rawProjection.data();
+          const float zfar = p[4] != 0.0f ? p[5] / p[4] : 0.0f;
+          const DrawDepthRange& depth = draw_depth.GetFew();
+          if (zfar > 0.0f && depth.valid && depth.min >= zfar * 0.999f &&
+              CoversVRFrameOrtho(draw_depth))
+          {
+            geometry_shader_manager.vr_stereo_override = 0.0f;
+          }
+        }
+
         // Auto-detect EFB-copy effects: bloom, motion blur, and post-processing draw as ortho
         // quads sampling textures the game just copied out of the EFB, so the virtual-screen
         // path would capture them and smear a whole-scene effect across the 2D screen. When
@@ -2134,6 +2239,16 @@ void VertexManagerBase::Flush()
         // instead (same as a manual Fullscreen override). Downscaled copies are effect
         // buffers by construction; full-resolution copies qualify only when blended over the
         // scene, so opaque frozen-frame quads (pause-menu backgrounds) stay on the screen.
+        // An opaque copy drawn back over the rectangle it was taken from, in the frame it was
+        // taken in, puts back what was there: natively it is the same picture, while on the
+        // screen it shrank each eye's whole view into the screen (Wii Sports' Mii select screen
+        // takes its panel with a clear and draws it back, for its Miis' depth).
+        // A picture of a 3D render target pasted in a window that does not cover the frame is 2D
+        // content, a portrait or a preview, and stays on the screen (ATV Quad Power Racing 2
+        // renders its rider and machine in a corner of the EFB, copies them small, and blends
+        // them into its menu's window). A picture composed in 2D in a render target, from textures
+        // that hold no eye's view, is 2D content wherever it is pasted (ATV composes its loading
+        // screens in a 512x512 viewport, taller than its frame, and blends them over the frame).
         if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR && !vr_native_frame &&
             g_ActiveConfig.vr_virtual_screen && g_ActiveConfig.vr_auto_native_efb_effects &&
             !hunter_skip && !elements_skip && !texmgr_skip &&
@@ -2147,9 +2262,22 @@ void VertexManagerBase::Flush()
             u32 copy_height = 0;
             if (!g_texture_cache->IsBoundEfbCopy(i, &copy_width, &copy_height))
               continue;
+            if ((g_texture_cache->IsBoundCopyOf3DRenderTarget(i) &&
+                 !CoversVRFrameOrtho(draw_depth)) ||
+                g_texture_cache->IsBoundCopyOf2DPicture(i))
+            {
+              break;
+            }
             const bool downscaled =
                 copy_width * 2 <= EFB_WIDTH && copy_height * 2 <= EFB_HEIGHT;
-            if (downscaled || blend_active)
+            const auto drawn_back = [&] {
+              if (!g_ActiveConfig.vr_dolphinxr_render_fixes)
+                return false;
+              const std::optional<MathUtil::Rectangle<int>> taken =
+                  g_texture_cache->GetBoundEfbCopyOfThisFrame(i);
+              return taken && CoversEfbRectOrtho(draw_depth, *taken);
+            };
+            if (downscaled || blend_active || drawn_back())
             {
               geometry_shader_manager.vr_stereo_override = 0.0f;
               break;
@@ -2163,13 +2291,21 @@ void VertexManagerBase::Flush()
         // before the player's arm). Wii Sports' Boxing takes the depth from a Z texture instead,
         // before the 3D of its "VS" screen. On the virtual screen it would reset only the
         // screen's rectangle, at the screen's depth, and the sky would hide the world around it:
-        // draw it in both eye layers.
+        // draw it in both eye layers. A reset in a small pane is for the 3D pane drawn next, which
+        // goes on the virtual screen (GeometryShaderManager), and stays there with it: ATV Quad
+        // Power Racing 2 resets each record card's box before the card, and in the eye layers the
+        // reset cleared their top-left corner while the cards lost to the menu's depth.
         if (g_ActiveConfig.stereo_mode == StereoMode::OpenXR && !vr_native_frame &&
             g_ActiveConfig.vr_virtual_screen && !hunter_skip && !elements_skip && !texmgr_skip &&
             std::isnan(geometry_shader_manager.vr_stereo_override) &&
             xfmem.projection.type != ProjectionType::Perspective && !bpmem.blendmode.color_update &&
             !bpmem.blendmode.alpha_update && bpmem.zmode.update_enable &&
-            bpmem.zmode.func == CompareMode::Always)
+            bpmem.zmode.func == CompareMode::Always &&
+            !(g_ActiveConfig.vr_dolphinxr_render_fixes && g_ActiveConfig.vr_panes_on_screen &&
+              VR::GetVRFrameRegion().valid &&
+              VR::ClassifyVRViewport(xfmem.viewport, VR::GetVRScissor(), bpmem.scissorOffset.x << 1,
+                                     bpmem.scissorOffset.y << 1) ==
+                  VR::VRViewportClass::HudElement))
         {
           const float* p = xfmem.projection.rawProjection.data();
           const float zfar = p[4] != 0.0f ? p[5] / p[4] : 0.0f;
@@ -2179,6 +2315,24 @@ void VertexManagerBase::Flush()
           {
             geometry_shader_manager.vr_stereo_override = 0.0f;
           }
+        }
+
+        // Destination alpha: an ortho draw over the whole frame that writes alpha and no colour
+        // (an alpha clear, a mask from an EFB copy, a reset of depth and alpha) leaves the alpha
+        // the draws after it blend with. On the virtual screen it set that alpha only inside the
+        // screen's rectangle, and the shading made with it changed at the rectangle's edges
+        // (Scarface: The World Is Yours' shadows and lighting): draw it in both eye layers.
+        // So does a logic op that reads the EFB (And, Or, Xor...): the game masks or sets bits of
+        // its frame for the effects it makes from copies of it (Resident Evil Code: Veronica X's
+        // light cones and blob shadows).
+        if (is_free_ortho())
+        {
+          const bool alpha_only = !bpmem.blendmode.color_update && bpmem.blendmode.alpha_update;
+          const bool in_place = (bpmem.blendmode.color_update || bpmem.blendmode.alpha_update) &&
+                                !bpmem.blendmode.blend_enable && bpmem.blendmode.logic_op_enable &&
+                                VR::LogicOpReadsEfb(bpmem.blendmode.logic_mode);
+          if ((alpha_only || in_place) && CoversVRFrameOrtho(draw_depth))
+            geometry_shader_manager.vr_stereo_override = 0.0f;
         }
 
         // Exact virtual-screen depth: swap in the depth-exporting PS variant for draws that land

@@ -346,6 +346,9 @@ private:
   VRCullStats m_vr_cull_stats;
 
   // CPU access tracking
+  // The texture cache's XFB copy count (the game frame) when a render target was last drawn
+  // natively inside the displayed frame (DetectRenderTargets): its pixels are in the eyes' EFB.
+  u32 m_vr_native_target_frame = 0;
   u32 m_draw_counter = 0;
   u32 m_last_efb_copy_draw_counter = 0;
   // Split GPU Work: the draw counter at the last submit of the frame, the splits in it, and the

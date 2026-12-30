@@ -196,6 +196,16 @@ struct TCacheEntry
   std::unique_ptr<AbstractTexture> vr_per_eye_texture;
   std::unique_ptr<AbstractFramebuffer> vr_per_eye_framebuffer;
   std::optional<std::array<std::array<int, 2>, 2>> vr_eye_offsets;
+  // An EFB copy's source rectangle (native EFB pixels) and the count of XFB copies made before it
+  // (TextureCacheBase::GetBoundEfbCopyOfThisFrame).
+  MathUtil::Rectangle<int> vr_copy_src_rect;
+  u32 vr_copy_xfb_count = 0;
+  // This EFB copy follows 3D draws rendered natively in a render target (DetectRenderTargets): a
+  // picture from the game's camera, such as a portrait or a preview.
+  bool vr_copy_of_3d_render_target = false;
+  // This one follows only 2D draws rendered natively in a render target, from textures that hold no
+  // eye's view: a picture the game composed, such as a loading screen.
+  bool vr_copy_of_2d_picture = false;
   u64 id = 0;
   u32 content_semaphore = 0;  // Counts up
 
@@ -397,6 +407,29 @@ public:
   // Returns true if the texture bound to the given stage is an EFB copy (not an XFB copy),
   // reporting its native dimensions for the VR effect-buffer heuristic.
   bool IsBoundEfbCopy(u32 stage, u32* native_width, u32* native_height) const;
+  // The source rectangle (native EFB pixels) of the texture bound to a stage when it is an EFB copy
+  // the game made since its last XFB copy, with an eye in each layer. Drawn back over that
+  // rectangle, it puts back what was there.
+  std::optional<MathUtil::Rectangle<int>> GetBoundEfbCopyOfThisFrame(u32 stage) const;
+  // XFB copies made so far: one per game frame (see m_xfb_copy_count).
+  u32 GetXFBCopyCount() const { return m_xfb_copy_count; }
+  // VR: a 3D draw was rendered natively in a render target; the next EFB copy is a picture of it.
+  void NoteVRRenderTarget3DDraw() { m_vr_render_target_3d_drawn = true; }
+  // Whether the texture bound to a stage is an EFB copy of such a picture.
+  bool IsBoundCopyOf3DRenderTarget(u32 stage) const;
+  // VR: a 2D draw was rendered natively in a render target. eye_view: it sampled the eyes' views
+  // (a bloom pass), and the next EFB copy is not a flat picture.
+  void NoteVRRenderTarget2DDraw(bool eye_view)
+  {
+    m_vr_render_target_2d_drawn = true;
+    m_vr_render_target_eye_view |= eye_view;
+  }
+  // Whether the texture bound to a stage holds the eyes' views: a copy with an eye in each layer,
+  // not one of a picture rendered natively.
+  bool IsBoundEyeViewCopy(u32 stage) const;
+  // Whether the texture bound to a stage is an EFB copy of a picture composed in 2D in a render
+  // target (NoteVRRenderTarget2DDraw), without 3D draws.
+  bool IsBoundCopyOf2DPicture(u32 stage) const;
   // Fullscreen override opt-in: repair a one-layer texture which was partially updated from a
   // same-address stereo EFB copy, then rebind the promoted texture for the current draw.
   bool ApplyVRPreserveStereoEFBFix(u32 stage);
@@ -669,6 +702,14 @@ private:
   EFBCopyStats m_efb_copy_stats;
   u32 m_efb_copy_frame = 0;
   u32 m_efb_copy_events_logged = 0;
+  // XFB copies made: the game frames, for EFB copies made in the current one. From 1: an entry a
+  // savestate restored has 0.
+  u32 m_xfb_copy_count = 1;
+  // VR: since the last EFB copy a 3D draw, a 2D draw was rendered natively in a render target, and
+  // a 2D one sampled the eyes' views.
+  bool m_vr_render_target_3d_drawn = false;
+  bool m_vr_render_target_2d_drawn = false;
+  bool m_vr_render_target_eye_view = false;
 
   // VR sessions: the game's last XFB copies, for a present that runs after the next frame's
   // first copies (dual core, with the video thread behind the CPU). Kept until the game presents
