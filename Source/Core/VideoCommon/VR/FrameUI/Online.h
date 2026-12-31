@@ -88,10 +88,8 @@ struct RomMConsoleInfo
 constexpr auto ROMM_CONSOLES = std::to_array<RomMConsoleInfo>({
     {"GameCube", "ngc"},
     {"Wii", "wii"},
-#ifndef _WIN32  // which has no N64 and no Wii U library yet
     {"N64", "n64"},
     {"Wii U", "wiiu"},
-#endif
 });
 
 struct RomMView

@@ -31,6 +31,11 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+if (WIN32)
+  # The C++ runtime goes inside, so nothing has to be beside the library.
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+  add_compile_definitions(EXPORT=) # mupen64plus' own word for its interface: boto/exports.def instead
+endif()
 # In every configuration: the asserts of all three stop the whole program at things a game can do.
 add_compile_definitions(NDEBUG)
 
@@ -156,7 +161,7 @@ add_library(n64-rsp STATIC ${RSP}/alist.c ${RSP}/alist_audio.c ${RSP}/alist_naud
   ${RSP}/alist_nead.c ${RSP}/audio.c ${RSP}/cicx105.c ${RSP}/hle.c ${RSP}/hvqm.c ${RSP}/jpeg.c
   ${RSP}/memory.c ${RSP}/mp3.c ${RSP}/musyx.c ${RSP}/plugin.c ${RSP}/re2.c)
 target_include_directories(n64-rsp PRIVATE ${RSP} ${CORE_SRC}/api)
-target_compile_options(n64-rsp PRIVATE -ffast-math)
+target_compile_options(n64-rsp PRIVATE $<IF:$<BOOL:${MSVC}>,/fp:fast,-ffast-math>)
 foreach (name PluginStartup PluginShutdown PluginGetVersion DoRspCycles InitiateRSP RomClosed)
   target_compile_definitions(n64-rsp PRIVATE ${name}=hle_${name})
 endforeach()
@@ -170,8 +175,7 @@ target_include_directories(boto-n64 PRIVATE boto ${VULKAN_HEADERS})
 target_link_libraries(boto-n64 PRIVATE n64-core n64-rsp)
 if (WIN32)
   target_sources(boto-n64 PRIVATE boto/exports.def)
-  # No D3D12: Boto VR's device is Vulkan.
-  set(PLUME_D3D12_ENABLED OFF CACHE BOOL "" FORCE)
+  target_link_options(boto-n64 PRIVATE /OPT:REF /OPT:ICF /INCREMENTAL:NO)
   add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
   # No missing names: one of SDL's would bind to Boto VR's own SDL when the library is loaded.
@@ -204,6 +208,7 @@ if (BOTO_N64_RT64)
   set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
   set(RT64_STATIC ON)
   set(RT64_BUILD_PLUGIN OFF)
+  set(RT64_VULKAN_ONLY ON) # Boto VR's device
   set(RT64_SDL_WINDOW_VULKAN ON)
   set(RT64_VR ON)
   set(RT64_WAVE_OPS ${BOTO_N64_WAVE_OPS})
@@ -235,7 +240,12 @@ if (BOTO_N64_RT64)
   target_include_directories(boto-n64 PRIVATE rt64/src rt64/src/contrib rt64/src/contrib/plume
     rt64/src/contrib/imgui
     rt64/src/contrib/hlslpp/include ${NFD} ${CMAKE_BINARY_DIR}/src)
-  target_compile_definitions(boto-n64 PRIVATE HLSL_CPU FFX_GCC RT64_SDL_WINDOW_VULKAN)
+  target_compile_definitions(boto-n64 PRIVATE HLSL_CPU FFX_GCC)
+  if (WIN32)
+    target_compile_definitions(boto-n64 PRIVATE RT64_BUILD_PLUGIN __PRFCHWINTRIN_H) # as rt64 has them
+  else()
+    target_compile_definitions(boto-n64 PRIVATE RT64_SDL_WINDOW_VULKAN)
+  endif()
   target_link_libraries(boto-n64 PRIVATE rt64 ${CMAKE_DL_LIBS})
 endif()
 

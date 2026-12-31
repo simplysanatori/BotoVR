@@ -614,6 +614,23 @@ TEST(N64Library, MissingAndOtherVersion)
   EXPECT_NE(library.run_frame, nullptr);
 }
 
+TEST(N64Library, FolderWithOtherLetters)
+{
+  const std::string name = Common::DynamicLibrary::GetVersionedFilename("boto-n64");
+  const std::string temporary = File::CreateTempDir();
+  const std::array folder{temporary + DIR_SEP "J\u00f6rg \u00e9 \u65e5\u672c"};
+  ASSERT_TRUE(File::CreateDir(folder[0]));
+  ASSERT_TRUE(File::CopyRegularFile(GetFakeFolder("fake-n64") + DIR_SEP + name,
+                                    folder[0] + DIR_SEP + name));
+  {
+    Common::DynamicLibrary handle;
+    N64::Library library;
+    std::string error;
+    EXPECT_TRUE(N64::LoadLibraryFrom(folder, &handle, &library, &error)) << error;
+  }
+  File::DeleteDirRecursively(temporary);
+}
+
 TEST(N64Pad, Buttons)
 {
   EXPECT_EQ(N64::ConvertPad({}).buttons, 0);

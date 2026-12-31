@@ -48,9 +48,12 @@ public:
   // Returns true if a module is loaded, otherwise false.
   bool IsOpen() const { return m_handle != nullptr; }
 
-  // Loads (or replaces) the handle with the specified library file name.
+  // Loads (or replaces) the handle with the specified library file name, in UTF-8.
   // Returns true if the library was loaded and can be used.
   bool Open(const char* filename);
+
+  // Why Open() just failed on this thread, for the log.
+  static std::string GetOpenError();
 
   // Unloads the library, any function pointers from this library are no longer valid.
   void Close();

@@ -37,8 +37,10 @@ Then `N64_LIB=.../libboto-n64.so Source/Android/build-botovr.sh` puts it in the 
 For packages, `BOTO_N64_DXC=FOLDER scripts/build-n64.sh x86_64 OUT` builds it (`aarch64` with
 `BOTO_N64_SYSROOT`). The packaging scripts take the result in `BOTO_N64_LIB`.
 
-Windows (`scripts/build-n64.sh windows OUT`, clang-cl) doesn't build yet: RT64's Direct3D 12 sources and
-its Dear ImGui Direct3D 12 and Win32 backends aren't in this copy.
+For Windows, `scripts/build-n64.sh windows OUT` builds `boto-n64.dll` with clang-cl and Ninja, as RT64's own
+build does. It wants Git Bash from Visual Studio's x64 prompt, Microsoft's `dxc` for Windows in
+`BOTO_N64_DXC` and the submodule `Externals/zlib-ng/zlib-ng`. Vulkan only: RT64's Direct3D 12 sources and its
+Dear ImGui Win32 backend aren't in this copy.
 
 Out comes `libboto-n64.so`. Boto VR looks for it beside its program, in `../lib/botovr` and in `../lib`.
 It has no data files: the shaders and mupen64plus' table of games are inside. It writes saves, and
@@ -56,7 +58,7 @@ only into the folder it's given.
   built in; the places that called `exit()` end the game instead; the assembly offsets are made in the
   build; its save states also go to and from memory, and a frame ends after the whole interrupt. Cheats
   can't write past the memory, and the old values are put back in the right order, not after a state or a
-  reset.
+  reset. On Windows `EXPORT` can be empty, for `boto/exports.def`.
 - rsp-hle: nothing. Its plugin functions are renamed by CMake.
-- rt64: the VR patches, a Vulkan device from outside, and in CMake the shader compiler's folder and two
-  parts that can come from outside.
+- rt64: the VR patches, a Vulkan device from outside, and in CMake the shader compiler's folder, two
+  parts that can come from outside and `RT64_VULKAN_ONLY`.

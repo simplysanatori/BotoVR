@@ -272,7 +272,11 @@ typedef struct
   void* driverdata;
 } SDL_DisplayMode;
 typedef struct { Uint8 major, minor, patch; } SDL_version;
+#ifdef _WIN32
+typedef struct { SDL_version version; struct { struct { struct HWND__* window; } win; } info; } SDL_SysWMinfo;
+#else
 typedef struct { SDL_version version; } SDL_SysWMinfo;
+#endif
 #define SDL_VERSION(v) ((v)->major = 2, (v)->minor = 0, (v)->patch = 0)
 #define SDL_INIT_VIDEO 0x20u
 #define SDL_WINDOW_VULKAN 0x10000000u

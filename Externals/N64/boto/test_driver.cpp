@@ -30,6 +30,13 @@
  *   --old-gpu       --video, but the device has none of the features RT64 needs
  *   --expect-end    the games have to end by themselves, with a text */
 
+#ifdef _WIN32
+#include <windows.h>
+
+#include <shellapi.h>
+#include <tlhelp32.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -193,10 +200,20 @@ int CountThreads()
 {
   /* One that was just joined can still be in the list. */
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
+#ifdef _WIN32
+  int count = 0;
+  const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  THREADENTRY32 entry{sizeof(entry)};
+  for (BOOL more = Thread32First(all, &entry); more; more = Thread32Next(all, &entry))
+    count += entry.th32OwnerProcessID == GetCurrentProcessId();
+  CloseHandle(all);
+  return count;
+#else
   int count = 0;
   for ([[maybe_unused]] const auto& entry : std::filesystem::directory_iterator("/proc/self/task"))
     ++count;
   return count;
+#endif
 }
 
 void WriteWav(const std::string& path, const Run& run)
@@ -224,6 +241,21 @@ void WriteWav(const std::string& path, const Run& run)
 
 int main(int argc, char** argv)
 {
+#ifdef _WIN32
+  /* In UTF-8, as Boto VR has them. */
+  std::vector<std::string> arguments;
+  std::vector<char*> pointers;
+  wchar_t** const wide = CommandLineToArgvW(GetCommandLineW(), &argc);
+  for (int i = 0; i < argc; ++i)
+  {
+    char text[4096];
+    WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text, sizeof(text), nullptr, nullptr);
+    arguments.emplace_back(text);
+  }
+  for (std::string& argument : arguments)
+    pointers.push_back(argument.data());
+  argv = pointers.data();
+#endif
   std::vector<std::string> games;
   std::vector<Press> presses, presses2;
   std::string saves, wav;
@@ -328,7 +360,8 @@ int main(int argc, char** argv)
   {
     std::string path = game;
     int frames = 600;
-    if (const size_t colon = game.rfind(':'); colon != std::string::npos)
+    if (const size_t colon = game.rfind(':');
+        colon != std::string::npos && game.find_first_not_of("0123456789", colon + 1) == std::string::npos)
     {
       path = game.substr(0, colon);
       frames = std::atoi(game.c_str() + colon + 1);
@@ -462,13 +495,14 @@ int main(int argc, char** argv)
                 (unsigned long long)Hash(run.sound.data(), run.sound.size() * 2), run.rumbles,
                 CountThreads() - threads_before, why.empty() ? "" : ", ended: ", why.c_str(),
                 run.wrong_thread ? ", CALLED ON ANOTHER THREAD" : "");
-    if (std::filesystem::exists(save_dir))
+    const std::filesystem::path save_path(reinterpret_cast<const char8_t*>(save_dir.c_str()));
+    if (std::filesystem::exists(save_path))
     {
-      for (const auto& entry : std::filesystem::directory_iterator(save_dir))
+      for (const auto& entry : std::filesystem::directory_iterator(save_path))
       {
         std::ifstream save(entry.path(), std::ios::binary);
         const std::string bytes((std::istreambuf_iterator<char>(save)), {});
-        std::printf("  %s: %zu bytes, hash %016llx\n", entry.path().filename().c_str(), bytes.size(),
+        std::printf("  %s: %zu bytes, hash %016llx\n", entry.path().filename().string().c_str(), bytes.size(),
                     (unsigned long long)Hash(bytes.data(), bytes.size()));
       }
     }

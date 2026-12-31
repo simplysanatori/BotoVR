@@ -4,7 +4,8 @@
 # TARGET  x86_64   Linux, for the machine that builds
 #         android  arm64-v8a for the standalone headsets; BOTO_N64_NDK names the Android NDK (r28c)
 #         aarch64  the Steam Frame; BOTO_N64_SYSROOT names an arm64 Linux (usr/include, usr/lib)
-#         windows  Windows x64 with clang-cl, from an MSVC prompt
+#         windows  Windows x64 with clang-cl, as RT64's own: Visual Studio's x64 prompt, in Git Bash. Needs the
+#                  submodule Externals/zlib-ng/zlib-ng
 # OUT     gets libboto-n64.so (boto-n64.dll), unstripped; the CMake tree is in OUT/build.
 # FOLDER  is RT64's prebuilt shader compiler, with bin/ and lib/ (Externals/N64/README.md).
 # JOBS (default 4). Downloads nothing. The N64 code and its shader compiler are other people's: on my
@@ -54,7 +55,7 @@ case "$TARGET" in
     ;;
   windows)
     LIBRARY=boto-n64.dll
-    NEEDED=(bin/x64/dxc.exe bin/x64/dxcompiler.dll bin/x64/dxil.dll lib/x64/dxcompiler.lib inc/dxcapi.h)
+    NEEDED=(bin/x64/dxc.exe)
     ARGS+=(-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl)
     ;;
   *) usage ;;
@@ -74,7 +75,8 @@ else
   # Windows has no zlib of its own: Dolphin's zlib-ng, static.
   ZLIB="$OUT/zlib"
   cmake -S "$ROOT/Externals/zlib-ng/zlib-ng" -B "$OUT/zlib-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_C_COMPILER=clang-cl -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DBUILD_SHARED_LIBS=OFF \
+    -DCMAKE_C_COMPILER=clang-cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW \
+    -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DBUILD_SHARED_LIBS=OFF \
     "-DCMAKE_INSTALL_PREFIX=$ZLIB"
   cmake --build "$OUT/zlib-build" -j"${JOBS:-4}"
   cmake --install "$OUT/zlib-build"
@@ -84,8 +86,4 @@ fi
 cmake -S "$SOURCE" -B "$OUT/build" "${ARGS[@]}"
 cmake --build "$OUT/build" --target boto-n64 -j"${JOBS:-4}"
 cp "$OUT/build/$LIBRARY" "$OUT/$LIBRARY"
-if [[ "$TARGET" == windows ]]; then
-  # RT64 looks for its shader compiler beside the library.
-  cp "$DXC/bin/x64/dxcompiler.dll" "$DXC/bin/x64/dxil.dll" "$OUT/"
-fi
 echo "$OUT/$LIBRARY"

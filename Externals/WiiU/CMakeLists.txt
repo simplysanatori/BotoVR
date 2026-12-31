@@ -7,19 +7,25 @@
 #   cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DBOTO_WIIU_LIBS=DIR
 #
 # DIR has the static libraries of vcpkg.json, one triplet of vcpkg's: .../vcpkg_installed/x64-linux.
+# For Windows, as Cemu's own: Visual Studio, and vcpkg's toolchain file (scripts/build-wiiu.sh).
 
 cmake_minimum_required(VERSION 3.25)
-project(boto-wiiu C CXX ASM)
+project(boto-wiiu C CXX)
+if(NOT MSVC)
+  enable_language(ASM)
+endif()
 
 set(BOTO_WIIU_LIBS "" CACHE PATH "The static libraries of vcpkg.json")
-if(NOT EXISTS "${BOTO_WIIU_LIBS}/lib/libfmt.a")
+if(NOT EXISTS "${BOTO_WIIU_LIBS}/include/fmt/base.h")
   message(FATAL_ERROR "BOTO_WIIU_LIBS is needed: the static libraries of vcpkg.json")
 endif()
 list(PREPEND CMAKE_PREFIX_PATH "${BOTO_WIIU_LIBS}")
 list(PREPEND CMAKE_FIND_ROOT_PATH "${BOTO_WIIU_LIBS}")
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cemu/cmake")
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG TRUE)
-set(OPENSSL_USE_STATIC_LIBS TRUE)
+if(NOT VCPKG_TOOLCHAIN) # which finds them without, and nothing with it
+  set(OPENSSL_USE_STATIC_LIBS TRUE)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,8 +34,16 @@ set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(BUILD_SHARED_LIBS OFF)
-add_compile_options(-ffunction-sections -fdata-sections "-ffile-prefix-map=${PROJECT_SOURCE_DIR}=WiiU"
-                    "-ffile-prefix-map=${BOTO_WIIU_LIBS}=libs")
+if(MSVC)
+  # Cemu's, and /bigobj for a build without BOTO_WIIU_LTO. /GT: its fibers go on in another thread.
+  add_compile_options(/EHsc /fp:precise /bigobj "$<$<CONFIG:Release,RelWithDebInfo>:/Oi;/Ot>"
+                      "$<$<CXX_COMPILER_ID:MSVC>:/GT>")
+  # The C++ runtime goes inside, so nothing has to be beside the library.
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+else()
+  add_compile_options(-ffunction-sections -fdata-sections "-ffile-prefix-map=${PROJECT_SOURCE_DIR}=WiiU"
+                      "-ffile-prefix-map=${BOTO_WIIU_LIBS}=libs")
+endif()
 option(BOTO_WIIU_LTO "Link time optimization, as Cemu's own releases have it" OFF)
 if(BOTO_WIIU_LTO)
   set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
@@ -63,8 +77,7 @@ add_compile_definitions(
   BOTO_HOST ENABLE_VULKAN VK_NO_PROTOTYPES EMULATOR_HASH=443dc69 EMULATOR_VERSION_MAJOR=0
   EMULATOR_VERSION_MINOR=0 EMULATOR_VERSION_PATCH=0 "$<$<CONFIG:Debug>:CEMU_DEBUG_ASSERT>")
 if(WIN32)
-  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
-  include(${PROJECT_SOURCE_DIR}/../../CMake/WindowsHeaders.cmake)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN CURL_STATICLIB BOOST_ALL_NO_LIB)
 endif()
 
 add_subdirectory(cemu/dependencies/ih264d EXCLUDE_FROM_ALL)
@@ -73,11 +86,13 @@ if(CEMU_ARCHITECTURE MATCHES "(aarch64)|(AARCH64)|(arm64)|(ARM64)")
 endif()
 add_subdirectory(cemu/dependencies/ZArchive EXCLUDE_FROM_ALL)
 
-add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-Wno-multichar>
-  $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-switch> $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>
-  $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-ignored-attributes>
-  $<$<COMPILE_LANGUAGE:CXX>:-Wno-deprecated-enum-enum-conversion>)
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+if(NOT MSVC)
+  add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-Wno-multichar>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-switch> $<$<COMPILE_LANGUAGE:CXX>:-Wno-invalid-offsetof>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-ignored-attributes>
+    $<$<COMPILE_LANGUAGE:CXX>:-Wno-deprecated-enum-enum-conversion>)
+endif()
+if(NOT MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wno-ambiguous-reversed-operator>)
 endif()
 
@@ -95,9 +110,13 @@ set(CMAKE_INCLUDE_CURRENT_DIR OFF)
 add_library(boto-wiiu SHARED boto/at_exit.cpp boto/boto_wiiu.cpp boto/game_info.cpp boto/vulkan_host.cpp)
 target_include_directories(boto-wiiu PUBLIC boto ${VULKAN_HEADERS})
 cemu_use_precompiled_header(boto-wiiu)
+set(parts CemuAudio CemuCafe CemuCommon CemuComponents CemuConfig CemuInput CemuUtil CemuResource imguiImpl)
+if(NOT MSVC) # its linker needs no order
+  list(JOIN parts , parts)
+  set(parts "$<LINK_GROUP:RESCAN,${parts}>")
+endif()
 target_link_libraries(boto-wiiu PRIVATE
-  "$<LINK_GROUP:RESCAN,CemuAudio,CemuCafe,CemuCommon,CemuComponents,CemuConfig,CemuInput,CemuUtil,CemuResource,imguiImpl>"
-  CemuGui ZArchive::zarchive glm::glm pugixml::pugixml ${CMAKE_DL_LIBS})
+  ${parts} CemuGui ZArchive::zarchive glm::glm pugixml::pugixml ${CMAKE_DL_LIBS})
 if(WIN32)
   # The names of exports.map, in Windows' form.
   file(STRINGS boto/exports.map names REGEX boto_wiiu_)
@@ -106,8 +125,7 @@ if(WIN32)
   file(CONFIGURE OUTPUT exports.def CONTENT "EXPORTS\n  ${names}\n")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS boto/exports.map)
   target_sources(boto-wiiu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/exports.def)
-  target_link_libraries(boto-wiiu PRIVATE ntdll)
-  target_link_options(boto-wiiu PRIVATE -Wl,--entry=BotoWiiUEntry -Wl,--gc-sections)
+  target_link_options(boto-wiiu PRIVATE /ENTRY:BotoWiiUEntry /OPT:REF /OPT:ICF /INCREMENTAL:NO)
   set_target_properties(boto-wiiu PROPERTIES PREFIX "")
 else()
   target_link_options(boto-wiiu PRIVATE

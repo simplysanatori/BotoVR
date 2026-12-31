@@ -3,7 +3,11 @@
 
 #include "test_vulkan.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -49,7 +53,12 @@ public:
 
   bool Open()
   {
-#ifdef __ANDROID__
+#if defined(_WIN32)
+    const HMODULE loader = LoadLibraryW(L"vulkan-1.dll");
+    const auto dlsym = [](HMODULE library, const char* name) {
+      return reinterpret_cast<void*>(GetProcAddress(library, name));
+    };
+#elif defined(__ANDROID__)
     void* const loader = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
 #else
     void* const loader = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
