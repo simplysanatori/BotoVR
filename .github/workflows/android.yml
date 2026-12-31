@@ -28,6 +28,8 @@ jobs:
       # RT64's shader compiler, for the N64 library: the same archive as pcvr.yml's Linux job.
       DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/linux_dxc_2024_07_31.x86_64.tar.gz
       DXC_SHA256: b58725ac191df0686994fb9d54d27ee8dd3f180b023d562733112a499ea1195c
+      # The Wii U library's static libraries: the same vcpkg as on my desktop.
+      VCPKG_COMMIT: 9849e070ad4c3383890fb1c80ae0c54325e2484a
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +62,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ccache ninja-build
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;$NDK_VERSION" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
-      # Before the long build: the APK has N64.
+      # Before the long build: the APK has N64 and Wii U.
       - name: N64 library
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/dxc.tar.gz" "$DXC_URL"
@@ -76,6 +78,30 @@ jobs:
           "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
             -o "$RUNNER_TEMP/libboto-n64.so" "$RUNNER_TEMP/n64/libboto-n64.so"
           echo "N64_LIB=$RUNNER_TEMP/libboto-n64.so" >> "$GITHUB_ENV"
+      - name: Cache the Wii U library's static libraries
+        id: wiiu-libs
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/wiiu-libs
+          key: android-wiiu-libs-${{ env.NDK_VERSION }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('Externals/WiiU/vcpkg.json', 'Externals/WiiU/ports/**', 'Externals/WiiU/triplets/**') }}
+      - name: Wii U library's static libraries
+        if: steps.wiiu-libs.outputs.cache-hit != 'true'
+        run: |
+          # The whole history: vcpkg looks up the versions of its ports in it.
+          git clone --quiet https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$VCPKG_COMMIT"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          VCPKG_ROOT="$RUNNER_TEMP/vcpkg" BOTO_WIIU_NDK="$ANDROID_HOME/ndk/$NDK_VERSION" JOBS="$(nproc)" \
+            scripts/build-wiiu-android.sh libs "$RUNNER_TEMP/wiiu-libs"
+          rm -rf "$RUNNER_TEMP/wiiu-libs/build" "$RUNNER_TEMP/vcpkg"
+      - name: Wii U library
+        run: |
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          BOTO_WIIU_NDK="$NDK" JOBS="$(nproc)" \
+            scripts/build-wiiu-android.sh lib "$RUNNER_TEMP/wiiu-libs" "$RUNNER_TEMP/wiiu"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            -o "$RUNNER_TEMP/libboto-wiiu.so" "$RUNNER_TEMP/wiiu/libboto-wiiu.so"
+          echo "WIIU_LIB=$RUNNER_TEMP/libboto-wiiu.so" >> "$GITHUB_ENV"
       - name: Build
         env:
           NATIVE_JOBS: '4'
@@ -90,6 +116,8 @@ jobs:
           fi
           grep -q 'lib/arm64-v8a/libmain.so' list.txt || { echo "::error ::no libmain.so"; exit 1; }
           grep -q 'lib/arm64-v8a/libboto-n64.so' list.txt || { echo "::error ::no libboto-n64.so"; exit 1; }
+          grep -q 'lib/arm64-v8a/libboto-wiiu.so' list.txt || { echo "::error ::no libboto-wiiu.so"; exit 1; }
+          grep -q 'assets/Sys/WiiU/gameProfiles/' list.txt || { echo "::error ::no Sys/WiiU"; exit 1; }
           rm list.txt
           mkdir -p artifacts
           # Signed and renamed to botovr-<version>-quest.apk for the release (make-sums.sh).
