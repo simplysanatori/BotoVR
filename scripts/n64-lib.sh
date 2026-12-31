@@ -46,6 +46,23 @@ n64_take() { lib_take N64 "$@" libboto-n64.so; }
 wiiu_check() { lib_check "Wii U" "$@"; }
 wiiu_take() { lib_take "Wii U" "$@" libboto-wiiu.so; }
 
+# dll_check NAME FILE MAP: FILE, a DLL for Windows, exports the names of MAP (an exports.map) and nothing else,
+# and needs no DLL that isn't Windows' own. With dumpbin, from Visual Studio's prompt.
+dll_check() {
+  local want has needs
+  [ -f "$2" ] || { echo "$1 library: no file $2" >&2; return 1; }
+  want=$(grep -oE 'boto_[a-z0-9_]+' "$3" | sort)
+  has=$(dumpbin -nologo -exports "$2" | tr -d '\r' |
+    awk '$1 ~ /^[0-9]+$/ && $3 ~ /^[0-9A-F]+$/ && NF >= 4 { print $4 }' | sort)
+  [ "$has" = "$want" ] ||
+    { printf '%s library: %s exports\n%s\n' "$1" "$2" "$has" >&2; return 1; }
+  needs=$(dumpbin -nologo -dependents "$2" | tr -d '\r')
+  if printf '%s\n' "$needs" | grep -iE '(msvcp|vcruntime|concrt|vulkan|api-ms-win-crt|ucrtbase)[^ ]*\.dll' >&2; then
+    echo "$1 library: $2 needs the DLLs above" >&2
+    return 1
+  fi
+}
+
 # wiiu_data SYS: the Sys folder has what the Wii U library reads.
 wiiu_data() {
   local f

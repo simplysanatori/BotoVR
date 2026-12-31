@@ -17,6 +17,14 @@ on:
 permissions:
   contents: read
 
+env:
+  # RT64's shader compiler, for the N64 library: Microsoft's own release, the 1.8 line that the
+  # desktop and Frame builds use.
+  DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/linux_dxc_2024_07_31.x86_64.tar.gz
+  DXC_SHA256: b58725ac191df0686994fb9d54d27ee8dd3f180b023d562733112a499ea1195c
+  # The Wii U library's static libraries: the same vcpkg as on my desktop.
+  VCPKG_COMMIT: 9849e070ad4c3383890fb1c80ae0c54325e2484a
+
 jobs:
   linux-x86_64:
     runs-on: ubuntu-24.04
@@ -27,10 +35,6 @@ jobs:
       CCACHE_SLOPPINESS: time_macros
       CC: gcc-14
       CXX: g++-14
-      # RT64's shader compiler, for the N64 library: Microsoft's own release, the 1.8 line that the
-      # desktop and Frame builds use.
-      DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/linux_dxc_2024_07_31.x86_64.tar.gz
-      DXC_SHA256: b58725ac191df0686994fb9d54d27ee8dd3f180b023d562733112a499ea1195c
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,8 +62,8 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libudev-dev libevdev-dev libbluetooth-dev libasound2-dev libpulse-dev \
             libsystemd-dev libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
-            libswscale-dev libxcb-cursor0 libfuse2 clang zlib1g-dev
-      # Before the long build: every package has N64.
+            libswscale-dev libxcb-cursor0 libfuse2 clang lld zlib1g-dev
+      # Before the long build: every package has N64 and Wii U.
       - name: N64 library
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/dxc.tar.gz" "$DXC_URL"
@@ -72,6 +76,31 @@ jobs:
           cp "$D/raw/lib/libdxcompiler.so" "$D/raw/lib/libdxil.so" "$D/lib/x64/"
           BOTO_N64_DXC="$D" JOBS="$(nproc)" scripts/build-n64.sh x86_64 "$RUNNER_TEMP/n64"
           echo "BOTO_N64_LIB=$RUNNER_TEMP/n64/libboto-n64.so" >> "$GITHUB_ENV"
+      - name: Cached static libraries of the Wii U library
+        id: wiiu-libs
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wiiu-libs
+          key: pcvr-wiiu-libs-x86_64-${{ env.VCPKG_COMMIT }}-${{ hashFiles('Externals/WiiU/vcpkg.json', 'Externals/WiiU/ports/**', 'Externals/WiiU/triplets/**') }}
+      - name: Wii U library's static libraries
+        if: steps.wiiu-libs.outputs.cache-hit != 'true'
+        run: |
+          # The whole history: vcpkg looks up the versions of its ports in it.
+          git clone --quiet https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$VCPKG_COMMIT"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          VCPKG_ROOT="$RUNNER_TEMP/vcpkg" JOBS="$(nproc)" scripts/build-wiiu.sh x86_64 libs "$RUNNER_TEMP/wiiu-libs"
+          rm -rf "$RUNNER_TEMP/wiiu-libs/build" "$RUNNER_TEMP/vcpkg"
+      - name: Cache the Wii U library's static libraries
+        if: steps.wiiu-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wiiu-libs
+          key: ${{ steps.wiiu-libs.outputs.cache-primary-key }}
+      - name: Wii U library
+        run: |
+          JOBS="$(nproc)" scripts/build-wiiu.sh x86_64 lib "$RUNNER_TEMP/wiiu-libs" "$RUNNER_TEMP/wiiu"
+          echo "BOTO_WIIU_LIB=$RUNNER_TEMP/wiiu/libboto-wiiu.so" >> "$GITHUB_ENV"
       # Qt 6.8 LTS from Qt's own archives: Ubuntu 24.04's Qt is 6.4.
       - name: Qt
         uses: jurplel/install-qt-action@v4
@@ -107,12 +136,123 @@ jobs:
             artifacts/botovr-*-linux-x86_64.tar.gz
             artifacts/SHA256SUMS-linux.txt
 
-  windows-x64:
-    runs-on: windows-2025
-    timeout-minutes: 180
+  # The Wii U and N64 libraries for the Windows zip. Their interfaces are plain C and their C++ runtime is
+  # inside, so their compilers needn't be Boto VR's.
+
+  # As Cemu builds for Windows: its runner, Visual Studio 2022 and vcpkg's x64-windows-static.
+  windows-wiiu:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disable line ending translation
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+      - name: Cached static libraries
+        id: wiiu-libs
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wiiu-libs
+          key: pcvr-wiiu-libs-windows-2022-${{ env.VCPKG_COMMIT }}-${{ hashFiles('Externals/WiiU/vcpkg.json') }}
+      - name: vcpkg
+        env:
+          # The whole history to build with: vcpkg looks up the versions of its ports in it.
+          DEPTH: ${{ steps.wiiu-libs.outputs.cache-hit == 'true' && '--depth=1' || '' }}
+        run: |
+          git init --quiet "$RUNNER_TEMP/vcpkg"
+          cd "$RUNNER_TEMP/vcpkg"
+          git fetch --quiet $DEPTH https://github.com/microsoft/vcpkg "$VCPKG_COMMIT"
+          git checkout --quiet FETCH_HEAD
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Static libraries
+        if: steps.wiiu-libs.outputs.cache-hit != 'true'
+        run: |
+          export VCPKG_ROOT="$RUNNER_TEMP/vcpkg"
+          (cd "$VCPKG_ROOT" && ./bootstrap-vcpkg.bat -disableMetrics)
+          JOBS="$NUMBER_OF_PROCESSORS" scripts/build-wiiu.sh windows libs "$RUNNER_TEMP/wiiu-libs"
+          rm -rf "$RUNNER_TEMP/wiiu-libs/build"
+      - name: Cache the static libraries
+        if: steps.wiiu-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wiiu-libs
+          key: ${{ steps.wiiu-libs.outputs.cache-primary-key }}
+      - name: Wii U library
+        run: |
+          VCPKG_ROOT="$RUNNER_TEMP/vcpkg" JOBS="$NUMBER_OF_PROCESSORS" BOTO_WIIU_TEST=ON \
+            scripts/build-wiiu.sh windows lib "$RUNNER_TEMP/wiiu-libs" "$RUNNER_TEMP/wiiu"
+          mkdir library
+          cp "$RUNNER_TEMP/wiiu/boto-wiiu.dll" "$RUNNER_TEMP/wiiu/build/boto-wiiu-test.exe" library/
+      # No GPU here, so no game. A library that doesn't load ends the program with another code than its own.
+      - name: It loads
+        run: |
+          . scripts/n64-lib.sh
+          dll_check "Wii U" library/boto-wiiu.dll Externals/WiiU/boto/exports.map
+          cd library
+          code=0; ./boto-wiiu-test.exe --info missing.wua > "$RUNNER_TEMP/info.txt" || code=$?
+          cat "$RUNNER_TEMP/info.txt"
+          [ "$code" = 1 ] && grep -qF 'NOT A GAME: missing.wua' "$RUNNER_TEMP/info.txt" ||
+            { echo "::error ::boto-wiiu-test --info ended with $code"; exit 1; }
+          code=0; ./boto-wiiu-test.exe || code=$?
+          [ "$code" = 2 ] || { echo "::error ::boto-wiiu-test ended with $code"; exit 1; }
+      # With the test program, for a PC that has a GPU.
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-library-wiiu
+          path: library
+          if-no-files-found: error
+
+  # As RT64 builds for Windows: clang-cl and Ninja.
+  windows-n64:
+    runs-on: windows-2022
+    timeout-minutes: 120
     env:
       DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2407/dxc_2024_07_31.zip
       DXC_SHA256: e2627f004f0f9424d8c71ea1314d04f38c5a5096884ae9217f1f18bd320267b5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Disable line ending translation
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v4
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: N64 library
+        run: |
+          git submodule update --init Externals/zlib-ng/zlib-ng
+          curl -fsSL --retry 3 -o dxc.zip "$DXC_URL"
+          echo "$DXC_SHA256  dxc.zip" | sha256sum -c
+          7z x -odxc dxc.zip > /dev/null
+          BOTO_N64_DXC="$PWD/dxc" JOBS="$NUMBER_OF_PROCESSORS" scripts/build-n64.sh windows n64
+          mkdir library
+          cp n64/boto-n64.dll library/
+          . scripts/n64-lib.sh
+          dll_check N64 library/boto-n64.dll Externals/N64/boto/exports.map
+      - name: It loads
+        shell: pwsh
+        run: '[System.Runtime.InteropServices.NativeLibrary]::Load("$PWD/library/boto-n64.dll")'
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-library-n64
+          path: library
+          if-no-files-found: error
+
+  windows-x64:
+    needs: [windows-wiiu, windows-n64]
+    # Without one of them too: the files go up, and the last step fails the job.
+    if: ${{ !cancelled() }}
+    runs-on: windows-2025
+    timeout-minutes: 180
     defaults:
       run:
         shell: bash
@@ -162,15 +302,12 @@ jobs:
           # Externals/Qt has no offscreen platform, which the window tests run on.
           build/Binaries/Tests/tests.exe --gtest_filter='-VRMirror*:VROffscreen*' ||
             echo "::error ::Some unit tests failed on Windows"
-      # Does not build yet (RT64's Direct3D 12 sources are not in Externals/N64): the zip goes on
-      # without N64 and says so. Take continue-on-error away once it builds.
-      - name: N64 library
-        continue-on-error: true
-        run: |
-          curl -fsSL --retry 3 -o dxc.zip "$DXC_URL"
-          echo "$DXC_SHA256  dxc.zip" | sha256sum -c
-          7z x -odxc dxc.zip > /dev/null
-          BOTO_N64_DXC="$PWD/dxc" JOBS="$NUMBER_OF_PROCESSORS" scripts/build-n64.sh windows n64
+      - name: N64 and Wii U libraries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: windows-library-*
+          merge-multiple: true
+          path: libraries
       - name: Pack
         run: |
           OUT="botovr${RELEASE_VERSION:+-$RELEASE_VERSION}-windows-x64"
@@ -178,11 +315,14 @@ jobs:
           # The program, Qt, Sys, Licenses, COPYING; not the tests or debug files.
           (cd build/Binaries && tar -h --exclude=Tests --exclude='*.pdb' --exclude='*.ilk' --exclude='*.lib' \
              --exclude='*.exp' -cf - .) | tar -C "stage/$OUT" -xf -
-          if [ -f n64/boto-n64.dll ]; then
-            cp n64/boto-n64.dll n64/dxcompiler.dll n64/dxil.dll "stage/$OUT/"
-          else
-            echo "::warning ::The Windows zip has no N64 library"
-          fi
+          for f in boto-wiiu.dll boto-n64.dll; do
+            [ ! -f "libraries/$f" ] || cp "libraries/$f" "stage/$OUT/"
+          done
+          for f in BotoVR.exe boto-wiiu.dll boto-n64.dll Sys/WiiU/gameProfiles Sys/WiiU/resources \
+                   Licenses/N64-libraries.txt Licenses/WiiU-libraries.txt; do
+            [ -e "stage/$OUT/$f" ] ||
+              { echo "::error ::The Windows zip has no $f"; echo "INCOMPLETE=1" >> "$GITHUB_ENV"; }
+          done
           (cd stage && 7z a -tzip "$GITHUB_WORKSPACE/artifacts/$OUT.zip" "$OUT" > /dev/null)
           (cd artifacts && sha256sum "$OUT.zip" > SHA256SUMS-windows.txt)
       - name: Upload
@@ -192,6 +332,6 @@ jobs:
           path: |
             artifacts/botovr-*-windows-x64.zip
             artifacts/SHA256SUMS-windows.txt
-      - name: Tests passed
-        if: steps.tests.outcome != 'success'
+      - name: Tests passed, and the zip is whole
+        if: steps.tests.outcome != 'success' || env.INCOMPLETE
         run: exit 1

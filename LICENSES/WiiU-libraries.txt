@@ -1,4 +1,4 @@
-The libraries inside libboto-wiiu, Boto VR's Wii U part, and their licences.
+The libraries inside libboto-wiiu (boto-wiiu.dll on Windows), Boto VR's Wii U part, and their licences.
 Its own sources and Cemu's are in Externals/WiiU.
 
 ==============================================================================
