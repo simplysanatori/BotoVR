@@ -247,7 +247,7 @@ struct VulkanViewWarp
 		class VKRObjectRenderPass* renderPass{};
 	};
 	std::vector<Carrier> carriers; // of this frame
-	bool isHud{}; // the draw
+	bool isHud{}; // the draw, or it copies a whole picture: nothing in it moves
 	std::unordered_map<VkFormat, Pipeline> pipelines; // by the target's format
 	class RendererShaderVk* vertexShader{};
 	class RendererShaderVk* pixelShader{};

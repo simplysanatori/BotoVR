@@ -192,7 +192,7 @@ void VulkanRenderer::viewWarp_beginFrame()
 
 // Follows the scene through the game's passes, up to the first draw of the HUD. Mode Depth makes the right view's
 // picture there, and returns true if it did
-bool VulkanRenderer::viewWarp_beforeDraw()
+bool VulkanRenderer::viewWarp_beforeDraw(uint32 vertexCount)
 {
 	const bool isDepthMode = LatteView_GetScreen().mode == LatteViewMode::Depth;
 	CachedFBOVk* fbo = m_view.guestFBO;
@@ -245,6 +245,8 @@ bool VulkanRenderer::viewWarp_beforeDraw()
 					viewWarp_findCarrier(target->baseTexture, target->firstSlice, target->firstMip)->isDone = true;
 			}
 		}
+		// A copy of the picture: what's in it has moved already, and the rectangle can have a perspective of its own
+		m_viewWarp.isHud |= vertexCount <= 6;
 		return false; // an effect
 	}
 	// Neither the scene nor an effect: the HUD, if the scene has everything that it had in the last frame

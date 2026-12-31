@@ -1026,7 +1026,7 @@ private:
 
 	VulkanViewWarp::Carrier* viewWarp_findCarrier(LatteTexture* texture, sint32 slice, sint32 mip);
 	void viewWarp_carry(LatteTexture* texture, sint32 slice, sint32 mip, const VulkanViewWarp::Carrier& from);
-	bool viewWarp_beforeDraw();
+	bool viewWarp_beforeDraw(uint32 vertexCount);
 	void viewWarp_finish(LatteTextureView* view);
 	VulkanViewWarp::Pipeline* viewWarp_getPipeline(LatteTextureVk* target);
 	bool viewWarp_draw(const VulkanViewWarp::Carrier& carrier);

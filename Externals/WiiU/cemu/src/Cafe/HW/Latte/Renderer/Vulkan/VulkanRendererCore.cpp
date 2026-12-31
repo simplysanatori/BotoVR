@@ -1978,7 +1978,7 @@ void VulkanRenderer::draw_execute(uint32 baseVertex, uint32 baseInstance, uint32
 	if (m_view.isStereo && !m_state.drawSequenceSkip && m_view.guestFBO)
 	{
 		const bool wasHud = m_viewWarp.isHud;
-		isFirst |= viewWarp_beforeDraw();
+		isFirst |= viewWarp_beforeDraw(count * instanceCount);
 		isFirst |= wasHud != m_viewWarp.isHud; // it has another uf_viewShift
 		if (m_view.isSceneFBO && m_view.guestFBO->depthBuffer.texture)
 			viewDepth_countDraw();
