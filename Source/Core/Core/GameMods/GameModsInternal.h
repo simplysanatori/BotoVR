@@ -88,12 +88,14 @@ bool GlobMatch(std::string_view pattern, std::string_view text);
 // "a/b" from "a\\b/./b"; nullopt for "..", absolute and empty names.
 std::optional<std::string> SafeRelativePath(std::string_view name);
 
+std::string SpaceError(u64 needed);
+
 // Everything below returns "" or a sentence for the player.
 // Unpacks a zip into the empty folder dir. Refuses unsafe names and links. `progress`: bytes
 // written and all of them, now and then.
 std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel,
                        const std::function<void(u64, u64)>& progress = {});
-// zip itself, 7z and rar with bsdtar (no progress for those).
+// zip itself, 7z and rar with bsdtar (no progress for those) or libarchive (Android).
 std::string ExtractArchive(const std::string& archive, const std::string& dir,
                            const std::atomic_bool& cancel,
                            const std::function<void(u64, u64)>& progress = {});

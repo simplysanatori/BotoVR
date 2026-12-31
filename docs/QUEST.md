@@ -43,7 +43,7 @@ update signed with the same key, so every release APK has to be signed with mine
   the way in.
 - Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
   is PNG only here (no JPEG decoder without Qt).
-- 7z and rar mods need bsdtar, which Android lacks: zip only.
+- 7z and rar mods unpack with libarchive, built in (`Externals/libarchive`); a PC has bsdtar.
 - Load/ and Cache/ get a `.nomedia`, so Android's media scanner leaves texture packs alone.
 - Meta's runtime says 32 composition layers and drops frames above 16, so Android caps it at 16.
 - Controllers start with the Frame's profiles (`Data/Sys/Profiles/*/Steam Frame*.ini`): every

@@ -209,6 +209,12 @@ add_library(LibLZMA::LibLZMA ALIAS lzma)
 
 target_compile_definitions(lzma PUBLIC LZMA_API_STATIC)
 
+if(ANDROID)
+  # 7z files with programs in them (Externals/libarchive).
+  target_sources(lzma PRIVATE simple/x86.c)
+  target_compile_definitions(lzma PRIVATE HAVE_DECODER_X86=1)
+endif()
+
 target_include_directories(lzma
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/api

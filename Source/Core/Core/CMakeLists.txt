@@ -944,6 +944,12 @@ set_source_files_properties(SelfUpdate/SelfUpdate.cpp PROPERTIES
 set_source_files_properties(GameMods/Install.cpp PROPERTIES
   COMPILE_DEFINITIONS "BOTOVR_MODS_TEST_HOOKS=${BOTOVR_UPDATE_TEST_HOOKS_VALUE}")
 
+if(TARGET archive)
+  target_sources(core PRIVATE GameMods/Libarchive.cpp GameMods/Libarchive.h)
+  target_link_libraries(core PRIVATE archive)
+  target_compile_definitions(core PRIVATE HAVE_LIBARCHIVE)
+endif()
+
 if(USE_RETRO_ACHIEVEMENTS)
   target_link_libraries(core PUBLIC rcheevos)
   target_compile_definitions(core PUBLIC -DUSE_RETRO_ACHIEVEMENTS)

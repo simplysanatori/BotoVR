@@ -124,7 +124,7 @@ std::string EntryRelease(const Entry& entry);
 // The edition the pack's row acts on: the chosen one, else the first installed, else the first.
 const PackEdition& ChosenEdition(const Pack& pack, const PackRecord& record);
 
-// Add from File takes these here (zip, and 7z and rar where bsdtar unpacks them).
+// Add from File takes these here (zip, and 7z and rar where they can be unpacked).
 bool IsPackArchiveName(std::string_view name);
 
 // The ID of the game running now, "" for none. Tests set their own (nullopt: the real one).
