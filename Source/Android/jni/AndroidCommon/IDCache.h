@@ -18,6 +18,7 @@ jmethodID GetDisplayAlertMsg();
 jmethodID GetUpdateTouchPointer();
 jmethodID GetOnTitleChanged();
 jmethodID GetFinishEmulationActivity();
+jmethodID GetOpenPage();
 
 jclass GetAnalyticsClass();
 jmethodID GetAnalyticsValue();

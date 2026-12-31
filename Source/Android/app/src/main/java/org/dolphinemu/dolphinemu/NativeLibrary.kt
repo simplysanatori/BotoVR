@@ -8,6 +8,7 @@ package org.dolphinemu.dolphinemu
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Resources
+import android.net.Uri
 import android.view.Surface
 import android.widget.Toast
 import androidx.annotation.Keep
@@ -585,6 +586,21 @@ object NativeLibrary {
                 }
                 emulationActivity.finish()
             }
+        }
+    }
+
+    // A web page, in the headset's or phone's browser. False: there is none.
+    @JvmStatic
+    @Keep
+    fun openPage(url: String): Boolean {
+        return try {
+            DolphinApplication.getAppContext().startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            true
+        } catch (e: Exception) {
+            Log.warning("[NativeLibrary] No page was opened: ${e.message}")
+            false
         }
     }
 

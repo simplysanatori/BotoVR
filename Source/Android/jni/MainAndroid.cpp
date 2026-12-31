@@ -31,6 +31,7 @@
 #include "Common/IniFile.h"
 #include "Common/Logging/LogManager.h"
 #include "Common/MsgHandler.h"
+#include "Common/OpenPage.h"
 #include "Common/ScopeGuard.h"
 #include "Common/Version.h"
 #include "Common/WindowSystemInfo.h"
@@ -732,11 +733,22 @@ static void KeepLogs()
 }
 #endif
 
+static bool OpenPage(const std::string& url)
+{
+  JNIEnv* env = IDCache::GetEnvForThread();
+  jstring j_url = ToJString(env, url);
+  const jboolean opened =
+      env->CallStaticBooleanMethod(IDCache::GetNativeLibraryClass(), IDCache::GetOpenPage(), j_url);
+  env->DeleteLocalRef(j_url);
+  return opened != JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(JNIEnv*, jclass)
 {
   UICommon::CreateDirectories();
   Common::RegisterMsgAlertHandler(&MsgAlert);
   DolphinAnalytics::AndroidSetGetValFunc(&GetAnalyticValue);
+  Common::OpenPage::SetAndroidOpener(&OpenPage);
 
   WiimoteReal::InitAdapterClass();
 #ifdef ENABLE_VR

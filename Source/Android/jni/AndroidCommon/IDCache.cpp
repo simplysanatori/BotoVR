@@ -18,6 +18,7 @@ static jmethodID s_display_alert_msg;
 static jmethodID s_update_touch_pointer;
 static jmethodID s_on_title_changed;
 static jmethodID s_finish_emulation_activity;
+static jmethodID s_open_page;
 
 static jclass s_game_file_class;
 static jfieldID s_game_file_pointer;
@@ -222,6 +223,11 @@ jmethodID GetOnTitleChanged()
 jmethodID GetFinishEmulationActivity()
 {
   return s_finish_emulation_activity;
+}
+
+jmethodID GetOpenPage()
+{
+  return s_open_page;
 }
 
 jclass GetAnalyticsClass()
@@ -788,6 +794,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved)
   s_on_title_changed = env->GetStaticMethodID(s_native_library_class, "onTitleChanged", "()V");
   s_finish_emulation_activity =
       env->GetStaticMethodID(s_native_library_class, "finishEmulationActivity", "()V");
+  s_open_page = env->GetStaticMethodID(s_native_library_class, "openPage", "(Ljava/lang/String;)Z");
   env->DeleteLocalRef(native_library_class);
 
   const jclass game_file_class = env->FindClass("org/dolphinemu/dolphinemu/model/GameFile");
