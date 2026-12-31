@@ -205,6 +205,15 @@ android {
     }
 }
 
+// jni/CMakeLists.txt puts Data/Sys in the assets. In a fresh clone the debug APK had none, because
+// they were merged first.
+androidComponents.onVariants { variant ->
+    val name = variant.name.replaceFirstChar { it.uppercase() }
+    tasks.matching { it.name == "merge${name}Assets" }.configureEach {
+        dependsOn("externalNativeBuild$name")
+    }
+}
+
 dependencies {
     baselineProfile(project(":benchmark"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)
