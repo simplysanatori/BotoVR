@@ -44,8 +44,10 @@ PRIVATE
     unix/platform.h
     unix/FileStream_unix.cpp
     unix/FileStream_unix.h
-    ExceptionHandler/ExceptionHandler_posix.cpp
 )
+if(NOT (ANDROID AND BOTO_HOST)) # not used, and Android 10 has no backtrace()
+  target_sources(CemuCommon PRIVATE ExceptionHandler/ExceptionHandler_posix.cpp)
+endif()
 endif()
 
 if(LINUX)
@@ -55,7 +57,7 @@ if(LINUX)
 	)
 endif()
 
-if(ANDROID)
+if(ANDROID AND NOT BOTO_HOST)
   target_sources(CemuCommon PRIVATE
     android/FileStream_android.cpp
     android/FileStream_android.h
@@ -75,7 +77,7 @@ target_link_libraries(CemuCommon PRIVATE
 	glm::glm
 )
 
-if(ANDROID)
+if(ANDROID AND NOT BOTO_HOST)
   target_link_libraries(CemuCommon PRIVATE Boost::iostreams)
 endif()
 

@@ -44,6 +44,17 @@ cmake -S Externals/WiiU -B build-wiiu-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/C
 ninja -C build-wiiu-win
 ```
 
+
+For Android, with the NDK (r28c is what I use) in `BOTO_WIIU_NDK`:
+
+```
+VCPKG_ROOT=VCPKG scripts/build-wiiu-android.sh libs LIBS
+scripts/build-wiiu-android.sh lib LIBS OUT
+```
+
+Then `WIIU_LIB=OUT/libboto-wiiu.so Source/Android/build-botovr.sh` puts it in the APK. It is made for
+Android 10 (API 29): the first with thread-local variables of its own, and what the VIVE XR Elite has.
+
 The OpenSSL in `ports` leaves out the paths of the computer that builds it. A package refuses a library
 with such paths: `BOTO_WIIU_LIB=build-wiiu/libboto-wiiu.so scripts/release/make-release.sh ...`.
 
@@ -66,6 +77,9 @@ All of it is under `BOTO_HOST`:
 - A game that starts another one, or ends, goes through `boto/boto_wiiu.cpp`, which may be stopping it.
 - A game's memory is given back when it ends.
 - The workaround for Breath of the Wild that starts the program a second time is off.
+- On Android it is the Linux version, not Cemu's app: `Common/platform.h` makes `BOOST_PLAT_ANDROID` 0. Only what
+  Android's C library lacks is taken from the app or left out: `ucontext` (Boost's `fcontext` in its place),
+  `backtrace` and `memfd_create`'s name.
 - An output shader of a graphic pack gets Vulkan's vertex shader, not OpenGL's; one that doesn't compile is left out.
 
 What llvm-mingw needs is not all under `BOTO_HOST`: mostly `_MSC_VER` where it said Windows. DirectSound, XAudio,

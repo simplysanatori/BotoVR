@@ -87,7 +87,7 @@ if (HAS_WIIMOTE)
 endif ()
 
 
-if(ANDROID)
+if(ANDROID AND NOT BOTO_HOST)
 	target_sources(CemuInput PRIVATE
 		api/Android/AndroidController.cpp
 		api/Android/AndroidController.h

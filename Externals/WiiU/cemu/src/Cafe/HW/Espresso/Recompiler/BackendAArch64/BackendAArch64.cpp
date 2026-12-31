@@ -11,6 +11,10 @@
 #if defined(__linux__)
 #include <unistd.h>
 #endif
+#if defined(__ANDROID__)
+#include <linux/memfd.h>
+#include <sys/syscall.h>
+#endif
 
 #include "../PPCRecompiler.h"
 #include "Common/precompiled.h"
@@ -136,7 +140,11 @@ class JitCodeArena
 	JitCodeArena()
 	{
 #if defined(__linux__)
+#if defined(__ANDROID__) // its C library has the function from Android 11 on
+		int fd = (int)syscall(__NR_memfd_create, "cemu-jit", MFD_CLOEXEC);
+#else
 		int fd = memfd_create("cemu-jit", MFD_CLOEXEC);
+#endif
 		if (fd >= 0)
 		{
 			if (ftruncate(fd, RESERVE) == 0)

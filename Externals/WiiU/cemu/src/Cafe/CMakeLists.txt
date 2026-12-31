@@ -624,7 +624,7 @@ if(ENABLE_METAL)
     )
 endif()
 
-if(ANDROID)
+if(ANDROID AND NOT BOTO_HOST)
   target_sources(CemuCafe PRIVATE
     Filesystem/fscDeviceAndroidSAF.cpp
     Filesystem/fscDeviceAndroidSAF.h

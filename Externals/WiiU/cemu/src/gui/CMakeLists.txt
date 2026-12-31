@@ -6,7 +6,7 @@ if(ENABLE_WXWIDGETS)
     target_link_libraries(CemuGui INTERFACE CemuWxGui)
 endif()
 
-if(ANDROID)
+if(ANDROID AND NOT BOTO_HOST)
     add_subdirectory(androidgui)
     target_link_libraries(CemuGui INTERFACE CemuAndroidGui)
 endif()
