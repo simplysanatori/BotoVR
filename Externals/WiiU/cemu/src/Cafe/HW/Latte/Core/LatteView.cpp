@@ -45,6 +45,9 @@ void LatteView_BeginFrame()
 	}
 #endif
 	s_frame++;
+#ifdef ENABLE_VULKAN
+	VulkanRenderer::GetInstance()->foveation_beginFrame();
+#endif
 	if (screen.mode == LatteViewMode::Depth)
 		s_siblingEpoch++;
 }

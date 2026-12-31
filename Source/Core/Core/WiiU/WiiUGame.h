@@ -77,7 +77,7 @@ private:
   void ReadPads();
   void ApplyRumble();
   void ApplySpeed();
-  void ApplyStereo();
+  void ApplyView();
   void OnStopped();
 
   static void OnLog(void* user, int level, const char* text);

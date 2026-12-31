@@ -38,6 +38,7 @@
 #include "VideoCommon/GeometryShaderManager.h"
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VR/eye_foveation.h"
 #endif
 
 namespace WiiUVideo
@@ -72,6 +73,7 @@ std::mutex s_mutex;
 std::condition_variable s_changed;
 std::array<Screen, 2> s_screens;
 Stereo s_stereo;
+BotoWiiUFoveation s_foveation;
 
 // The CPU thread's: made by Connect(), used by the video thread until Disconnect().
 std::unique_ptr<Device> s_device;
@@ -570,6 +572,33 @@ Stereo GetStereo()
   return s_stereo;
 }
 
+BotoWiiUFoveation GetFoveation()
+{
+  const std::lock_guard lock(s_mutex);
+  return s_foveation;
+}
+
+void SetGaze([[maybe_unused]] const std::optional<std::array<float, 2>>& point)
+{
+#ifdef ENABLE_VR
+  BotoWiiUFoveation foveation{};
+  if (point && g_ActiveConfig.vr_foveation_level > Config::GFX_VR_FOVEATION_LEVEL_OFF)
+  {
+    const VR::Foveation::Rings rings = VR::Foveation::ClampRings(
+        g_ActiveConfig.vr_foveation_inner_ring, g_ActiveConfig.vr_foveation_middle_ring,
+        g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate);
+    foveation = {.on = 1,
+                 .centre = {(*point)[0], (*point)[1]},
+                 .inner = static_cast<float>(rings.inner_pct) * 0.01f,
+                 .middle = static_cast<float>(std::max(rings.inner_pct, rings.middle_pct)) * 0.01f,
+                 .middle_rate = VR::Foveation::RateByte(rings.middle_rate),
+                 .outer_rate = VR::Foveation::RateByte(rings.outer_rate)};
+  }
+  const std::lock_guard lock(s_mutex);
+  s_foveation = foveation;
+#endif
+}
+
 Connection Connect()
 {
   s_device = g_gfx->CreateWiiUDevice();
@@ -582,12 +611,16 @@ Connection Connect()
 
   s_screens = {};
   s_stereo = {};
+  s_foveation = {};
+  const u32 texel = s_device->GetShadingRateTexelSize();
   s_callbacks = {.user = nullptr,
                  .width = {TV_WIDTH, GAMEPAD_WIDTH},
                  .height = {TV_HEIGHT, GAMEPAD_HEIGHT},
                  .picture = OnPicture,
                  // Its shaders are always made for it, so that 3D goes on and off in the game.
-                 .stereo = {.mode = BOTO_WIIU_3D_GEOMETRY}};
+                 .stereo = {.mode = BOTO_WIIU_3D_GEOMETRY},
+                 .shading_rate_texel = {texel, texel}};
+  INFO_LOG_FMT(VIDEO, "Wii U: shading rate texel {}", texel);
   s_running.store(true, std::memory_order_release);
   WakeVideoThread();
 

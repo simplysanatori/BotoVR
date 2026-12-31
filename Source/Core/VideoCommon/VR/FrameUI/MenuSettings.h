@@ -272,7 +272,7 @@ struct SettingState
   bool has_eye_gaze = false;   // OpenXRManager::HasEyeGaze
   bool has_two_touchpads = false;  // WiiUPads::HasTwoTouchpads
   bool has_mouse = false;          // one the headset reads (mouse_feed.h)
-  bool can_foveate = true;  // OpenXRManager::CanOfferFoveation
+  bool can_foveate = true;  // OpenXRManager::CanOfferFoveation, or for a Wii U game the shading rate image
   bool n64 = false;  // the running game, which RT64 draws
   bool wiiu = false;  // the running game, which Cemu draws
 

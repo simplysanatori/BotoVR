@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BOTO_WIIU_API 5
+#define BOTO_WIIU_API 6
 
 /* The two screens. */
 enum
@@ -103,6 +103,15 @@ typedef struct
   float distance; /* of the screen, in distances to the nearest thing in the picture */
 } BotoWiiU3D;
 
+/* How finely the TV's picture is drawn around the point of it that the player looks at. */
+typedef struct
+{
+  int on;
+  float centre[2]; /* 0 to 1, from the upper left. It can be outside */
+  float inner, middle; /* two rings, in halves of the picture. Full detail up to the inner one */
+  uint8_t middle_rate, outer_rate; /* log2(width) << 2 | log2(height) of the pixels that are drawn as one */
+} BotoWiiUFoveation;
+
 typedef struct
 {
   void* user;
@@ -111,6 +120,9 @@ typedef struct
    * screen's images are about to go, so return once none is in use. */
   void (*picture)(void* user, const BotoWiiUPicture* picture);
   BotoWiiU3D stereo; /* to start with */
+  /* The size of a texel of a shading rate attachment, if boto_wiiu_set_foveation is to do something in this
+   * game: the device has VK_KHR_fragment_shading_rate on, with attachments. Otherwise 0. */
+  uint32_t shading_rate_texel[2];
 } BotoWiiUVideo;
 
 /* Folders. They count from the first boto_wiiu_open on, for as long as the program runs. */
@@ -186,6 +198,8 @@ void boto_wiiu_speed(BotoWiiU* wiiu, int percent);
 /* From the next picture on. Any thread. Only in a game that was started with one of the two:
  * its shaders are made for them. */
 void boto_wiiu_set_3d(BotoWiiU* wiiu, const BotoWiiU3D* stereo);
+/* From the next picture on. Any thread. Until the first one, all of it is in full detail. */
+void boto_wiiu_set_foveation(BotoWiiU* wiiu, const BotoWiiUFoveation* foveation);
 /* 0: the game has ended by itself. */
 int boto_wiiu_running(const BotoWiiU* wiiu);
 /* Why it ended, or null. Stays valid until boto_wiiu_close. */

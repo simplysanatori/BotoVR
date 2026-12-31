@@ -129,6 +129,14 @@ public:
       m_extensions.push_back(VK_EXT_DEPTH_RANGE_UNRESTRICTED_EXTENSION_NAME);
     }
 
+    /* Boto VR has it on where the headset is to have foveation. */
+    if (std::getenv("SHADING_RATE") && has(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME) &&
+        has(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME))
+    {
+      m_extensions.push_back(VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME);
+      m_extensions.push_back(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
+    }
+
     ChooseFeatures();
 
     const float priority = 1.0f;
@@ -169,6 +177,17 @@ public:
     m_video.picture = [](void* user, const BotoWiiUPicture* picture) {
       static_cast<Impl*>(user)->Picture(*picture);
     };
+    if (Has(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME) && m_shading_rate.attachmentFragmentShadingRate)
+    {
+      VkPhysicalDeviceFragmentShadingRatePropertiesKHR rate{
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR};
+      VkPhysicalDeviceProperties2 all{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &rate};
+      Get<PFN_vkGetPhysicalDeviceProperties2>("vkGetPhysicalDeviceProperties2")(m_gpu, &all);
+      m_video.shading_rate_texel[0] = rate.maxFragmentShadingRateAttachmentTexelSize.width;
+      m_video.shading_rate_texel[1] = rate.maxFragmentShadingRateAttachmentTexelSize.height;
+      std::fprintf(stderr, "  shading rate texels of %ux%u\n", m_video.shading_rate_texel[0],
+                   m_video.shading_rate_texel[1]);
+    }
     m_copier = std::thread([this] { Copy(); });
     return true;
   }
@@ -248,6 +267,8 @@ private:
           VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
     Chain(m_clip, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT,
           VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
+    Chain(m_shading_rate, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR,
+          VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
     if (!std::getenv("NO_MULTIVIEW"))
     {
       m_multiview = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, m_features.pNext};
@@ -475,6 +496,7 @@ private:
   VkPhysicalDeviceVertexAttributeDivisorFeaturesKHR m_divisor{};
   VkPhysicalDeviceDepthClipEnableFeaturesEXT m_clip{};
   VkPhysicalDeviceMultiviewFeatures m_multiview{};
+  VkPhysicalDeviceFragmentShadingRateFeaturesKHR m_shading_rate{};
   std::mutex m_queue_lock;
 
   static constexpr uint32_t FILM_WIDTH = 160, FILM_HEIGHT = 90, FILM_COLUMNS = 12;

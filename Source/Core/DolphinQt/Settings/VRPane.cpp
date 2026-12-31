@@ -574,6 +574,16 @@ unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& loc
   const auto is_location = [&location](const Config::Location* other) { return *other == location; };
   if (std::ranges::any_of(gamecube, is_location))
     return 0;
+  const std::array<const Config::Location*, 5> foveation{
+      &Config::GFX_VR_FOVEATION_LEVEL.GetLocation(),
+      &Config::GFX_VR_FOVEATION_INNER_RING.GetLocation(),
+      &Config::GFX_VR_FOVEATION_MIDDLE_RING.GetLocation(),
+      &Config::GFX_VR_FOVEATION_MIDDLE_RATE.GetLocation(),
+      &Config::GFX_VR_FOVEATION_OUTER_RATE.GetLocation(),
+  };
+  // Theirs is on the screen.
+  if (m_console == Console::WiiU && std::ranges::any_of(foveation, is_location))
+    return HEADSET;
   return displays;
 }
 
@@ -980,7 +990,8 @@ void VRSettingsPage::AddHeadset()
       AddChoice<int>(layout, Immersive, Config::GFX_VR_FOVEATION_LEVEL,
                  {{tr("Off"), 0}, {tr("Low"), 1}, {tr("Medium"), 2}, {tr("High"), 3}});
 #ifdef ENABLE_VR
-  if (VR::OpenXRManager::CanOfferEyeTrackedFoveation())
+  if (VR::OpenXRManager::CanOfferEyeTrackedFoveation() ||
+      (m_console == Console::WiiU && g_backend_info.bCanVRShadingRateEFB))
   {
     const auto ring_sizes = [](u32 low, u32 high) {
       std::vector<std::pair<QString, int>> sizes;

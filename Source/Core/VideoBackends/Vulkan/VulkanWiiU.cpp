@@ -44,6 +44,13 @@ const BotoWiiUVulkan* VulkanWiiUDevice::GetVulkan() const
   return m_vulkan.features ? &m_vulkan : nullptr;
 }
 
+u32 VulkanWiiUDevice::GetShadingRateTexelSize() const
+{
+  return g_vulkan_context->SupportsShadingRateFoveation() ?
+             g_vulkan_context->GetShadingRateTexelSize() :
+             0;
+}
+
 void VulkanWiiUDevice::Copy(const BotoWiiUPicture& picture, AbstractTexture* texture)
 {
   ASSERT(picture.format == VK_FORMAT_R8G8B8A8_UNORM);

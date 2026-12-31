@@ -1316,6 +1316,8 @@ void VulkanRenderer::draw_setRenderPass()
 	if (m_state.descriptorSetsChanged)
 		sync_inputTexturesChanged();
 
+	if (fboVk->HasShadingRate())
+		foveation_update(*fboVk);
 	view_prepareRightPass(fboVk);
 	sync_RenderPassLoadTextures(fboVk);
 

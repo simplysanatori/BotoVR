@@ -404,6 +404,18 @@ TEST(VRSecondScreen, DimUntilLookedAt)
   hidden.visible = false;
   EXPECT_FALSE(LooksAtSecondScreen(head, gaze_at(second.pose.position), hidden));
 
+  // Foveated Rendering: the point of the picture that they look at.
+  const auto point = PointOnScreen(head, gaze_at(second.pose.position), second);
+  ASSERT_TRUE(point);
+  EXPECT_NEAR((*point)[0], 0.5f, 0.001f);
+  EXPECT_NEAR((*point)[1], 0.5f, 0.001f);
+  const Posef corner = FrameXr::Input::PoseOnQuad(second, 0.25f, 0.9f);
+  const auto lower_left = PointOnScreen(head, gaze_at(corner.position), second);
+  ASSERT_TRUE(lower_left);
+  EXPECT_NEAR((*lower_left)[0], 0.25f, 0.001f);
+  EXPECT_NEAR((*lower_left)[1], 0.9f, 0.001f);
+  EXPECT_FALSE(PointOnScreen(head, gaze_at(second.pose.position), hidden));
+
   constexpr float FRAME = 1.0f / 90.0f;
   FrameXr::GazeDimmer dimmer;
   const auto run = [&](float seconds, bool looks, bool sees, bool bright = false) {

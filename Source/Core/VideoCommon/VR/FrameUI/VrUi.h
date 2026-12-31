@@ -268,6 +268,7 @@ private:
   void UpdateDetached();
   void UpdateWristScreen(const Frame& frame, const Controllers& controllers);
   void UpdateGazeDim(const Frame& frame, float dt);
+  void UpdateFoveation(const Frame& frame);
   void UpdateTouch(const Frame& frame, const Controllers& controllers);
   void EndTouch();
   void UpdateMouseDot(const Frame& frame, const Controllers& controllers);

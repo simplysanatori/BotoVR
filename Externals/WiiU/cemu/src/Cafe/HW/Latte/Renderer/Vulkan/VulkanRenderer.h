@@ -1032,6 +1032,22 @@ private:
 	bool viewWarp_draw(const VulkanViewWarp::Carrier& carrier);
 	void viewWarp_cleanup();
 
+public:
+	// Foveation. What's drawn has to be made for it, so it's asked for before the game starts
+	static void foveation_request(VkExtent2D texel);
+	static VkExtent2D foveation_getRequested();
+	static void foveation_set(const VulkanFoveation& foveation);
+	bool HasFoveation() const { return m_foveation.texel.width != 0; }
+	VkExtent2D GetShadingRateTexelSize() const { return m_foveation.texel; }
+	bool foveation_appliesTo(const LatteCachedFBO& fbo) const;
+	VKRObjectTextureView* foveation_getRateView(Vector2i size);
+	void foveation_beginFrame() { m_foveation.frame++; }
+
+private:
+	VulkanFoveationState m_foveation{ .texel = foveation_getRequested() };
+	void foveation_update(const LatteCachedFBO& fbo);
+	void foveation_cleanup();
+
 	void view_prepareRightPass(CachedFBOVk* leftFBO);
 	void view_flushRightPass();
 	void view_invalidateBindings();

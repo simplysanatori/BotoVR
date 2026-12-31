@@ -59,6 +59,7 @@ public:
 	}
 
 	[[nodiscard]] const VkExtent2D& GetExtend() const { return m_extend;}
+	bool HasShadingRate() const { return m_hasShadingRate; }
 
 	struct RendertargetSelfDependencyMask
 	{
@@ -96,6 +97,7 @@ private:
 
 	VkDevice m_device;
 	uint32 m_viewMask{};
+	bool m_hasShadingRate{};
 	VKRObjectRenderPass* m_vkrObjRenderPass{};
 	VKRObjectFramebuffer* m_vkrObjFramebuffer{};
 

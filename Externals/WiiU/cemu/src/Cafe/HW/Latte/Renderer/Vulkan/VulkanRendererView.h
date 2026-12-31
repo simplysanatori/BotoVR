@@ -1,5 +1,33 @@
 #pragma once
 
+// how finely the TV's picture is drawn around a point of it
+struct VulkanFoveation
+{
+	bool isOn{};
+	float centre[2]{ 0.5f, 0.5f }; // from the left and the top
+	float inner{ 1.0f }, middle{ 1.0f }; // rings, in halves of the picture. Up to the inner one it's in full detail
+	uint8 middleRate{}, outerRate{}; // log2(width) << 2 | log2(height)
+	bool operator==(const VulkanFoveation&) const = default;
+};
+
+struct VulkanFoveationState
+{
+	struct Image
+	{
+		Vector2i size;
+		VkExtent2D extent;
+		class VKRObjectTexture* object;
+		class VKRObjectTextureView* view;
+		uint32 epoch{}; // 0: nothing in it yet
+		uint32 frame{};
+		std::vector<uint8> rates;
+	};
+	VkExtent2D texel{}; // width 0: off
+	uint32 frame{};
+	std::vector<Image> images;
+	std::vector<uint8> rates;
+};
+
 class CachedFBOVk;
 class LatteTexture;
 class LatteQueryObjectVk;

@@ -172,7 +172,7 @@ void Game::Run()
     ReadPads();
     ApplyRumble();
     ApplySpeed();
-    ApplyStereo();
+    ApplyView();
     if (!m_library.running(m_game))
     {
       OnStopped();
@@ -249,11 +249,13 @@ void Game::ApplySpeed()
     m_library.speed(m_game, percent);
 }
 
-void Game::ApplyStereo()
+void Game::ApplyView()
 {
   const WiiUVideo::Stereo stereo = WiiUVideo::GetStereo();
   if (std::exchange(m_stereo, stereo.serial) != stereo.serial)
     m_library.set_3d(m_game, &stereo.view);
+  const BotoWiiUFoveation foveation = WiiUVideo::GetFoveation();
+  m_library.set_foveation(m_game, &foveation);
 }
 
 void Game::OnLog(void*, int level, const char* text)

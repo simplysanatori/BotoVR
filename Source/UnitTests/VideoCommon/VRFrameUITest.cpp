@@ -1486,6 +1486,21 @@ TEST(VRFrameUI, FoveatedRenderingIsOneRow)
   s.immersive = false;
   EXPECT_EQ(GetLock(row, s), Lock::ImmersiveOnly);
 
+  // A Wii U game has it on its screen, with the rings also where it follows the head.
+  s.wiiu = true;
+  EXPECT_EQ(GetLock(row, s), Lock::CannotFoveate);
+  EXPECT_FALSE(IsRowShown(GetSettingRow(rings[0]), s));
+  s.can_foveate = true;
+  EXPECT_TRUE(IsRowShown(row, s));
+  EXPECT_EQ(GetLock(row, s), Lock::None);
+  for (const SettingId id : rings)
+  {
+    EXPECT_TRUE(IsRowShown(GetSettingRow(id), s));
+    EXPECT_EQ(GetLock(GetSettingRow(id), s), Lock::None);
+  }
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::FoveateEFB), s));
+  s.wiiu = false;
+
   // A config from before: the old Eye-Tracked Foveation switch on with the level Off is Medium.
   EXPECT_EQ(Config::FoveationLevelOf(0, true), Config::GFX_VR_FOVEATION_LEVEL_MEDIUM);
   EXPECT_EQ(Config::FoveationLevelOf(0, false), 0);

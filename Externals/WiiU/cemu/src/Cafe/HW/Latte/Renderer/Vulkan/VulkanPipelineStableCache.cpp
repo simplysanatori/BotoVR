@@ -148,6 +148,7 @@ struct CachedPipeline
 	ShaderHash psHash;
 
 	uint32 viewMask{}; // for both views at once
+	bool hasShadingRate{};
 	Latte::GPUCompactedRegisterState gpuState;
 };
 
@@ -169,9 +170,10 @@ void __getDepthBufferVkFormat(const LatteContextRegister& lcr, VkFormat& dbForma
 }
 
 // create placeholder renderpass for cached pipeline
-VKRObjectRenderPass* __CreateTemporaryRenderPass(const LatteDecompilerShader* pixelShader, const LatteContextRegister& lcr, uint32 viewMask)
+VKRObjectRenderPass* __CreateTemporaryRenderPass(const LatteDecompilerShader* pixelShader, const LatteContextRegister& lcr, uint32 viewMask, bool hasShadingRate)
 {
 	VKRObjectRenderPass::AttachmentInfo_t attachmentInfo;
+	attachmentInfo.hasShadingRate = hasShadingRate;
 
 	uint8 cbMask = LatteMRT::GetActiveColorBufferMask(pixelShader, lcr);
 	bool dbMask = LatteMRT::GetActiveDepthBufferMask(lcr);
@@ -272,16 +274,16 @@ void VulkanPipelineStableCache::LoadPipelineFromCache(std::span<uint8> fileData)
 		cemu_assert_debug(false);
 		return;
 	}
-	if (cachedPipeline->viewMask != 0 && !LatteView_UsesMultiview(geometryShader != nullptr))
+	if ((cachedPipeline->viewMask != 0 && !LatteView_UsesMultiview(geometryShader != nullptr)) || (cachedPipeline->hasShadingRate && !VulkanRenderer::GetInstance()->HasFoveation()))
 	{
-		// from a run with two views
+		// from a run with two views or with foveation
 		s_spinlockSharedInternal.lock();
 		delete lcr;
 		delete cachedPipeline;
 		s_spinlockSharedInternal.unlock();
 		return;
 	}
-	auto renderPass = __CreateTemporaryRenderPass(pixelShader, *lcr, cachedPipeline->viewMask);
+	auto renderPass = __CreateTemporaryRenderPass(pixelShader, *lcr, cachedPipeline->viewMask, cachedPipeline->hasShadingRate);
 	// create pipeline info
 	m_pipelineIsCachedLock.lock();
 	PipelineInfo* pipelineInfo = new PipelineInfo(0, 0, vertexShader->compatibleFetchShader, vertexShader, pixelShader, geometryShader);
@@ -323,7 +325,9 @@ bool VulkanPipelineStableCache::HasPipelineCached(uint64 baseHash, uint64 pipeli
 
 ConcurrentQueue<CachedPipeline*> g_pipelineCachingQueue;
 
-void VulkanPipelineStableCache::AddCurrentStateToCache(uint64 baseHash, uint64 pipelineStateHash, uint32 viewMask)
+static constexpr uint32 CACHED_SHADING_RATE_BIT = 0x80000000; // in the view mask
+
+void VulkanPipelineStableCache::AddCurrentStateToCache(uint64 baseHash, uint64 pipelineStateHash, uint32 viewMask, bool hasShadingRate)
 {
 	m_pipelineIsCached.emplace(baseHash, pipelineStateHash);
 	if (!m_pipelineCacheStoreThread)
@@ -346,6 +350,7 @@ void VulkanPipelineStableCache::AddCurrentStateToCache(uint64 baseHash, uint64 p
 	if (ps)
 		job->psHash.set(ps->baseHash, ps->auxHash);
 	job->viewMask = viewMask;
+	job->hasShadingRate = hasShadingRate;
 	Latte::StoreGPURegisterState(LatteGPUState.contextNew, job->gpuState);
 	// queue job
 	g_pipelineCachingQueue.push(job);
@@ -353,7 +358,8 @@ void VulkanPipelineStableCache::AddCurrentStateToCache(uint64 baseHash, uint64 p
 
 bool VulkanPipelineStableCache::SerializePipeline(MemStreamWriter& memWriter, CachedPipeline& cachedPipeline)
 {
-	memWriter.writeBE<uint8>(cachedPipeline.viewMask != 0 ? 0x02 : 0x01); // version
+	const uint32 viewMaskAndFlags = cachedPipeline.viewMask | (cachedPipeline.hasShadingRate ? CACHED_SHADING_RATE_BIT : 0);
+	memWriter.writeBE<uint8>(viewMaskAndFlags != 0 ? 0x02 : 0x01); // version
 	uint8 presentMask = 0;
 	if (cachedPipeline.vsHash.isPresent)
 		presentMask |= 1;
@@ -377,8 +383,8 @@ bool VulkanPipelineStableCache::SerializePipeline(MemStreamWriter& memWriter, Ca
 		memWriter.writeBE<uint64>(cachedPipeline.psHash.baseHash);
 		memWriter.writeBE<uint64>(cachedPipeline.psHash.auxHash);
 	}
-	if (cachedPipeline.viewMask != 0)
-		memWriter.writeBE<uint32>(cachedPipeline.viewMask);
+	if (viewMaskAndFlags != 0)
+		memWriter.writeBE<uint32>(viewMaskAndFlags);
 	Latte::SerializeRegisterState(cachedPipeline.gpuState, memWriter);
 	return true;
 }
@@ -412,7 +418,9 @@ bool VulkanPipelineStableCache::DeserializePipeline(MemStreamReader& memReader, 
 		uint64 auxHash = memReader.readBE<uint64>();
 		cachedPipeline.psHash.set(baseHash, auxHash);
 	}
-	cachedPipeline.viewMask = version >= 2 ? memReader.readBE<uint32>() : 0;
+	const uint32 viewMaskAndFlags = version >= 2 ? memReader.readBE<uint32>() : 0;
+	cachedPipeline.viewMask = viewMaskAndFlags & ~CACHED_SHADING_RATE_BIT;
+	cachedPipeline.hasShadingRate = (viewMaskAndFlags & CACHED_SHADING_RATE_BIT) != 0;
 	// deserialize GPU state
 	if (!Latte::DeserializeRegisterState(cachedPipeline.gpuState, memReader))
 	{

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+#include <optional>
 #include <string>
 
 #include <boto/boto_wiiu.h>
@@ -27,6 +29,12 @@ struct Stereo
 };
 // Any thread.
 Stereo GetStereo();
+
+// Foveated Rendering as the settings and the eyes have it now, for boto_wiiu_set_foveation. Any thread.
+BotoWiiUFoveation GetFoveation();
+// The headset's UI, each frame: where on the TV's picture the player looks, from its upper left (0 to
+// 1, and beyond next to it). Nothing where that isn't known: then it is all in full detail.
+void SetGaze(const std::optional<std::array<float, 2>>& point);
 
 // CPU thread, before a game opens. The video backend is up, and it is Vulkan. Both structures stay
 // valid until Disconnect().

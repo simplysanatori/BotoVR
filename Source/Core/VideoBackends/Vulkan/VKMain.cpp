@@ -9,6 +9,7 @@
 #include "Common/Logging/Log.h"
 #include "Common/Logging/LogManager.h"
 #include "Common/MsgHandler.h"
+#include "Core/System.h"
 
 #include "VideoBackends/Vulkan/CommandBufferManager.h"
 #include "VideoBackends/Vulkan/ObjectCache.h"
@@ -175,11 +176,13 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
   // device extension this runtime requires: the OpenXR runtime can differ from the one the device
   // was created for (SteamVR/VDXR/Meta Link), and extensions cannot be added to an existing device.
   bool reuse_vr_context = false;
-  // Eye-Tracked Foveation: the switch, and a headset that gives the gaze. The device has the
-  // shading rate image or the density map, never both.
+  // Eye-Tracked Foveation: the switch, and a headset that gives the gaze. A Wii U game's picture on
+  // its screen also has it where the head points. The device has the shading rate image or the
+  // density map, never both.
   const bool want_shading_rate_foveation = vr_extensions_queried &&
                                            g_Config.vr_eye_tracked_foveation && VR::g_openxr &&
-                                           VR::g_openxr->SystemHasEyeGaze();
+                                           (VR::g_openxr->SystemHasEyeGaze() ||
+                                            Core::System::GetInstance().IsWiiU());
   if (s_persisted_vr_context && vr_extensions_queried)
   {
     const auto missing = std::ranges::find_if(

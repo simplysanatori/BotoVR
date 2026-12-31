@@ -662,6 +662,7 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
     SetVulkanHost(*vulkan, *video);
     LatteView_SetRequested(video->stereo.mode != BOTO_WIIU_3D_OFF);
     LatteView_SetScreen(ViewScreen(video->stereo));
+    VulkanRenderer::foveation_request({video->shading_rate_texel[0], video->shading_rate_texel[1]});
 
     MakePads(game->host);
     s_game = game.get();
@@ -701,6 +702,13 @@ void boto_wiiu_speed(BotoWiiU*, int percent)
 void boto_wiiu_set_3d(BotoWiiU*, const BotoWiiU3D* stereo)
 {
   LatteView_SetScreen(ViewScreen(*stereo));
+}
+
+void boto_wiiu_set_foveation(BotoWiiU*, const BotoWiiUFoveation* foveation)
+{
+  VulkanRenderer::foveation_set({foveation->on != 0, {foveation->centre[0], foveation->centre[1]},
+                                 foveation->inner, foveation->middle, foveation->middle_rate,
+                                 foveation->outer_rate});
 }
 
 int boto_wiiu_running(const BotoWiiU* wiiu)

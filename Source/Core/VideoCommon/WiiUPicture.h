@@ -27,6 +27,8 @@ public:
 
   // Null when the GPU lacks something it needs.
   virtual const BotoWiiUVulkan* GetVulkan() const = 0;
+  // Pixels, for foveation, or 0 where it is off.
+  virtual u32 GetShadingRateTexelSize() const = 0;
 
   // Video thread. A picture into all layers of Boto's texture of the same size, the left eye's and
   // the right eye's, or the same into both where it only has one. The GPU has it

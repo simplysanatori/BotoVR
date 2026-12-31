@@ -55,12 +55,27 @@ PanelQuad PlaceSecondScreen(const ScreenAnchor& anchor, const PanelQuad& main,
   return quad;
 }
 
+static FrameXr::Input::QuadHit HitOfGaze(const Posef& head, const std::array<float, 2>& gaze,
+                                        const PanelQuad& screen)
+{
+  const Vec3f direction = FrameXr::Input::Normalized(Vec3f{gaze[0], gaze[1], -1.0f});
+  return FrameXr::Input::IntersectQuad(
+      {head.position, FrameXr::Input::Rotate(head.orientation, direction)}, screen);
+}
+
+std::optional<std::array<float, 2>> PointOnScreen(const Posef& head, const std::array<float, 2>& gaze,
+                                                  const PanelQuad& screen)
+{
+  const FrameXr::Input::QuadHit hit = HitOfGaze(head, gaze, screen);
+  if (!screen.visible || !hit.on_plane)
+    return std::nullopt;
+  return std::array<float, 2>{hit.u, hit.v};
+}
+
 bool LooksAtSecondScreen(const Posef& head, const std::array<float, 2>& gaze,
                          const PanelQuad& second)
 {
-  const Vec3f direction = FrameXr::Input::Normalized(Vec3f{gaze[0], gaze[1], -1.0f});
-  const FrameXr::Input::QuadHit hit = FrameXr::Input::IntersectQuad(
-      {head.position, FrameXr::Input::Rotate(head.orientation, direction)}, second);
+  const FrameXr::Input::QuadHit hit = HitOfGaze(head, gaze, second);
   return second.visible && FrameXr::GazeDimmer::WithinLookMargin(hit.on_plane, hit.u, hit.v);
 }
 

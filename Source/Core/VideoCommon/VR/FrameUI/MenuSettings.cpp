@@ -617,7 +617,7 @@ std::vector<SettingRow> MakeGraphicsRows()
            SettingStore::LocalGame),
       // As Azahar VR's: one row. Where the headset tracks the eyes (and the GPU has the shading
       // rate image) it follows them with the rings under it; elsewhere it is fixed
-      // (XR_FB_foveation). Immersive only: the screen's picture is never foveated.
+      // (XR_FB_foveation). Immersive only: the screen's picture is never foveated, but a Wii U game's.
       With(MakeChoice(FoveatedRendering, SECTION, RowKind::Dropdown, "Foveated Rendering",
                       "Lowers resolution outside where you look to save GPU time.",
                       {{"Off", 0.0f}, {"Low", 1.0f}, {"Medium", 2.0f}, {"High", 3.0f}}),
@@ -1366,11 +1366,6 @@ static bool DoesNothingInWiiU(const SettingRow& row)
   {
   case SettingId::InternalResolution:
   case SettingId::DynamicResolution:
-  case SettingId::FoveatedRendering:
-  case SettingId::FoveationInnerRing:
-  case SettingId::FoveationMiddleRing:
-  case SettingId::FoveationMiddleRate:
-  case SettingId::FoveationOuterRate:
   case SettingId::VulkanRecordingWorker:
   case SettingId::Autosave:
   case SettingId::AutosaveEvery:
@@ -1428,17 +1423,27 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   case SettingId::FoveationMiddleRing:
   case SettingId::FoveationMiddleRate:
   case SettingId::FoveationOuterRate:
-    return state.can_eye_track && state.IsOn(SettingId::FoveatedRendering);
+    return (state.wiiu ? state.can_foveate : state.can_eye_track) &&
+           state.IsOn(SettingId::FoveatedRendering);
   default:
     return true;
   }
+}
+
+// A Wii U game has it on its screen.
+static bool IsFoveation(SettingId id)
+{
+  return id == SettingId::FoveatedRendering || id == SettingId::FoveationInnerRing ||
+         id == SettingId::FoveationMiddleRing || id == SettingId::FoveationMiddleRate ||
+         id == SettingId::FoveationOuterRate;
 }
 
 Lock GetLock(const SettingRow& row, const SettingState& state)
 {
   if (row.display == RowDisplay::Screen && state.immersive)
     return Lock::ScreenOnly;
-  if (row.display == RowDisplay::Immersive && !state.immersive)
+  if (row.display == RowDisplay::Immersive && !state.immersive &&
+      !(state.wiiu && IsFoveation(row.id)))
     return Lock::ImmersiveOnly;
   if (row.id == SettingId::ImmersiveMode && !state.can_switch_mode)
     return Lock::DisplayFixed;

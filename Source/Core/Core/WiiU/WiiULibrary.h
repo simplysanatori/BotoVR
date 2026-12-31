@@ -20,6 +20,7 @@ struct Library
   decltype(&boto_wiiu_pause) pause = nullptr;
   decltype(&boto_wiiu_speed) speed = nullptr;
   decltype(&boto_wiiu_set_3d) set_3d = nullptr;
+  decltype(&boto_wiiu_set_foveation) set_foveation = nullptr;
   decltype(&boto_wiiu_running) running = nullptr;
   decltype(&boto_wiiu_error) error = nullptr;
   decltype(&boto_wiiu_close) close = nullptr;

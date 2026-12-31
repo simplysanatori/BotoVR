@@ -1013,6 +1013,7 @@ VulkanRenderer::~VulkanRenderer()
 	// clean up resources used for surface copy
 	surfaceCopy_cleanup();
 	viewWarp_cleanup();
+	foveation_cleanup();
 
 	// clean up default shaders
 	delete defaultShaders.copySurface_vs;
@@ -4597,9 +4598,57 @@ void VKRObjectSampler::DestroyCache()
 	s_samplerCache.clear();
 }
 
+// a shading rate attachment only goes into a VkRenderPassCreateInfo2. It comes after the others
+static VkResult CreateRenderPassWithShadingRate(const VkRenderPassCreateInfo& info, uint32 viewMask, VkRenderPass& renderPass)
+{
+	VulkanRenderer* renderer = VulkanRenderer::GetInstance();
+	std::vector<VkAttachmentDescription2> attachments(info.attachmentCount + 1);
+	for (uint32 i = 0; i < info.attachmentCount; i++)
+	{
+		const VkAttachmentDescription& from = info.pAttachments[i];
+		attachments[i] = { VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2, nullptr, from.flags, from.format, from.samples, from.loadOp, from.storeOp, from.stencilLoadOp, from.stencilStoreOp, from.initialLayout, from.finalLayout };
+	}
+	attachments.back() = { VK_STRUCTURE_TYPE_ATTACHMENT_DESCRIPTION_2, nullptr, 0, VK_FORMAT_R8_UINT, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_LOAD, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR, VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR };
+
+	const VkSubpassDescription& subpassFrom = info.pSubpasses[0];
+	std::vector<VkAttachmentReference2> colors(subpassFrom.colorAttachmentCount);
+	for (uint32 i = 0; i < subpassFrom.colorAttachmentCount; i++)
+		colors[i] = { VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2, nullptr, subpassFrom.pColorAttachments[i].attachment, subpassFrom.pColorAttachments[i].layout, 0 };
+	const VkAttachmentReference2 depth{ VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2, nullptr, subpassFrom.pDepthStencilAttachment->attachment, subpassFrom.pDepthStencilAttachment->layout, 0 };
+	const VkAttachmentReference2 rate{ VK_STRUCTURE_TYPE_ATTACHMENT_REFERENCE_2, nullptr, info.attachmentCount, VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR, 0 };
+	const VkFragmentShadingRateAttachmentInfoKHR rateInfo{ VK_STRUCTURE_TYPE_FRAGMENT_SHADING_RATE_ATTACHMENT_INFO_KHR, nullptr, &rate, renderer->GetShadingRateTexelSize() };
+	VkSubpassDescription2 subpass{};
+	subpass.sType = VK_STRUCTURE_TYPE_SUBPASS_DESCRIPTION_2;
+	subpass.pNext = &rateInfo;
+	subpass.pipelineBindPoint = subpassFrom.pipelineBindPoint;
+	subpass.viewMask = viewMask;
+	subpass.colorAttachmentCount = (uint32)colors.size();
+	subpass.pColorAttachments = colors.data();
+	subpass.pDepthStencilAttachment = &depth;
+
+	std::vector<VkSubpassDependency2> dependencies(info.dependencyCount);
+	for (uint32 i = 0; i < info.dependencyCount; i++)
+	{
+		const VkSubpassDependency& from = info.pDependencies[i];
+		dependencies[i] = { VK_STRUCTURE_TYPE_SUBPASS_DEPENDENCY_2, nullptr, from.srcSubpass, from.dstSubpass, from.srcStageMask, from.dstStageMask, from.srcAccessMask, from.dstAccessMask, from.dependencyFlags, 0 };
+	}
+	VkRenderPassCreateInfo2 createInfo{};
+	createInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO_2;
+	createInfo.attachmentCount = (uint32)attachments.size();
+	createInfo.pAttachments = attachments.data();
+	createInfo.subpassCount = 1;
+	createInfo.pSubpasses = &subpass;
+	createInfo.dependencyCount = (uint32)dependencies.size();
+	createInfo.pDependencies = dependencies.data();
+	createInfo.correlatedViewMaskCount = viewMask != 0 ? 1 : 0;
+	createInfo.pCorrelatedViewMasks = &viewMask;
+	return vkCreateRenderPass2KHR(renderer->GetLogicalDevice(), &createInfo, nullptr, &renderPass);
+}
+
 VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint32 colorAttachmentCount, uint32 viewMask)
 {
 	m_viewMask = viewMask;
+	m_hasShadingRate = attachmentInfo.hasShadingRate;
 	VulkanRenderer* vkRenderer = VulkanRenderer::GetInstance();
 	bool useAttachmentFeedbackLoop = vkRenderer->UseAttachmentFeedbackLoop();
 	VkImageLayout attachmentLayout = useAttachmentFeedbackLoop ? VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT : VK_IMAGE_LAYOUT_GENERAL;
@@ -4620,6 +4669,8 @@ VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint3
 		stateHash = std::rotl<uint64>(stateHash, 7);
 	}
 	stateHash += viewMask;
+	if (m_hasShadingRate)
+		stateHash = std::rotl<uint64>(stateHash, 7) + 0x5268;
 	m_hashForPipeline = stateHash;
 
 	// setup Vulkan renderpass
@@ -4740,7 +4791,8 @@ VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint3
 		renderPassInfo.pNext = &multiviewInfo;
 	}
 
-	if (vkCreateRenderPass(vkRenderer->GetLogicalDevice(), &renderPassInfo, nullptr, &m_renderPass) != VK_SUCCESS)
+	const VkResult result = m_hasShadingRate ? CreateRenderPassWithShadingRate(renderPassInfo, viewMask, m_renderPass) : vkCreateRenderPass(vkRenderer->GetLogicalDevice(), &renderPassInfo, nullptr, &m_renderPass);
+	if (result != VK_SUCCESS)
 	{
 		cemuLog_log(LogType::Force, "Vulkan-Error: Failed to create render pass");
 		throw std::runtime_error("failed to create render pass!");

@@ -548,6 +548,7 @@ if (ENABLE_VULKAN)
     HW/Latte/Renderer/Vulkan/VulkanRendererView.h
     HW/Latte/Renderer/Vulkan/VulkanRendererViewDepth.cpp
     HW/Latte/Renderer/Vulkan/VulkanRendererViewWarp.cpp
+    HW/Latte/Renderer/Vulkan/VulkanRendererFoveation.cpp
     HW/Latte/Renderer/Vulkan/VulkanSurfaceCopy.cpp
     HW/Latte/Renderer/Vulkan/VulkanTextureReadback.h
   )

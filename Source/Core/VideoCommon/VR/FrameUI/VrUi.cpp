@@ -70,6 +70,7 @@
 #include "VideoCommon/VR/Perf/Optimize.h"
 #include "VideoCommon/VR/Perf/VRPerf.h"
 #include "VideoCommon/VideoConfig.h"
+#include "VideoCommon/WiiUVideo.h"
 
 namespace VR::UI
 {
@@ -1010,6 +1011,7 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   UpdateDetached();
   UpdateWristScreen(frame, m_own_controllers);
   UpdateGazeDim(frame, dt);
+  UpdateFoveation(frame);
   UpdateGrab(frame, raw, dt);
   UpdateWorldScale(frame, raw, dt);
   UpdateTouch(frame, raw);
@@ -1517,6 +1519,28 @@ void VrUi::UpdateGazeDim(const Frame& frame, float dt)
   m_manager->SetSecondBrightness(m_gaze_dimmer.Update(
       on, looks, sees, bright, dt,
       FrameXr::GazeDimmer::DimBrightnessFor(static_cast<unsigned>(g_ActiveConfig.vr_gaze_dim_amount))));
+}
+
+// Foveated Rendering of a Wii U game's TV picture, which is on a screen: around where the eyes meet it,
+// or without eye tracking where the head points.
+void VrUi::UpdateFoveation(const Frame& frame)
+{
+  if (!Core::System::GetInstance().IsWiiU())
+    return;
+  const bool has_eyes = m_manager->HasEyeGaze();
+  const std::optional<std::array<float, 2>> gaze =
+      has_eyes ? m_manager->GetHeadGaze() : std::array<float, 2>{};
+  std::optional<std::array<float, 2>> point;
+  if (gaze && frame.has_screen && frame.head_valid)
+  {
+    point = PointOnScreen(frame.head, *gaze,
+                          g_ActiveConfig.vr_swap_screens ? m_manager->GetSecondScreenQuad() :
+                                                           m_manager->GetScreenQuad());
+    // The eyes can still be on it.
+    if (point && !has_eyes)
+      point = {std::clamp((*point)[0], 0.0f, 1.0f), std::clamp((*point)[1], 0.0f, 1.0f)};
+  }
+  WiiUVideo::SetGaze(point);
 }
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
@@ -2133,9 +2157,10 @@ void VrUi::RefreshMenuState()
   settings.has_two_touchpads = WiiUPads::HasTwoTouchpads();
   settings.has_mouse = m_mouse.present;
   settings.can_passthrough = m_manager->SupportsPassthrough();
-  settings.can_foveate = OpenXRManager::CanOfferFoveation();
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();
+  settings.can_foveate = settings.wiiu ? g_backend_info.bCanVRShadingRateEFB :
+                                         OpenXRManager::CanOfferFoveation();
   if (settings.wiiu && m_menu.section == MenuSection::Immersive)
     m_menu.section = MenuSection::General;
   // A mapping window is another place to change them.

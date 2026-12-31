@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 
 #include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/FrameUI/geometry.h"
@@ -39,6 +40,12 @@ FrameXr::Input::PanelQuad PlaceSecondScreen(const ScreenAnchor& anchor,
                                             const FrameXr::Input::PanelQuad& main,
                                             const SecondLayout& layout, const SecondPlace& place,
                                             float aspect);
+
+// Where the player looks on a screen, from its upper left (0 to 1, and beyond next to it). Nothing where they
+// look away from it. `gaze`: tangents of the head.
+std::optional<std::array<float, 2>> PointOnScreen(const FrameXr::Input::Posef& head,
+                                                  const std::array<float, 2>& gaze,
+                                                  const FrameXr::Input::PanelQuad& screen);
 
 // The eyes look at `second`, or right beside it. `gaze`: tangents of the head.
 bool LooksAtSecondScreen(const FrameXr::Input::Posef& head, const std::array<float, 2>& gaze,

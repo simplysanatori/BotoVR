@@ -36,6 +36,8 @@ void CachedFBOVk::CreateRenderPass()
 		attachmentInfo.depthAttachment.viewObj = nullptr;
 	}
 
+	m_hasShadingRate = VulkanRenderer::GetInstance()->foveation_appliesTo(*this);
+	attachmentInfo.hasShadingRate = m_hasShadingRate;
 	m_vkrObjRenderPass = new VKRObjectRenderPass(attachmentInfo, Latte::GPU_LIMITS::NUM_COLOR_ATTACHMENTS, m_viewMask);
 }
 
@@ -76,7 +78,7 @@ VKRObjectTextureView* CachedFBOVk::GetDepthStencilBufferImageView(bool& hasStenc
 
 void CachedFBOVk::CreateFramebuffer()
 {
-	std::array<VKRObjectTextureView*, 9> imageViews{};
+	std::array<VKRObjectTextureView*, 10> imageViews{};
 	int imageViewIndex = 0;
 	for (uint32 i = 0; i < 8; ++i)
 	{
@@ -92,6 +94,8 @@ void CachedFBOVk::CreateFramebuffer()
 		imageViews[imageViewIndex++] = depthStencilView;
 
 	cemu_assert_debug(imageViewIndex < 9);
+	if (m_hasShadingRate)
+		imageViews[imageViewIndex++] = VulkanRenderer::GetInstance()->foveation_getRateView(m_size);
 
 	m_vkrObjFramebuffer = new VKRObjectFramebuffer(m_vkrObjRenderPass, std::span<VKRObjectTextureView*>(imageViews.data(), imageViewIndex), m_size);
 

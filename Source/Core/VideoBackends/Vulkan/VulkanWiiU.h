@@ -18,6 +18,7 @@ public:
   VulkanWiiUDevice();
 
   const BotoWiiUVulkan* GetVulkan() const override;
+  u32 GetShadingRateTexelSize() const override;
   void Copy(const BotoWiiUPicture& picture, AbstractTexture* texture) override;
   void Submit() override;
 

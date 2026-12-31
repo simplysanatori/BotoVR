@@ -16,6 +16,8 @@
  *   --3d S:MODE:LEFT:RIGHT:DISTANCE  from S seconds on, as BotoWiiU3D has them; S 0 for the start. With
  *                       NO_MULTIVIEW=1 in the environment as on a GPU without it
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
+ *   --gaze S:ON:U:V[:INNER:MIDDLE]  from S seconds on, foveation around that point of the TV's picture. With
+ *                       SHADING_RATE in the environment
  *   --sound PATH        what is heard, as raw 16 bit stereo: PATHN_tv.raw and PATHN_gamepad.raw
  *   --move              the second game's memory cannot lie where the first one's did, as it happens in Boto VR
  *   --pro               a Pro Controller too, which holds what the GamePad holds
@@ -75,6 +77,7 @@ bool s_pro = false;
 bool s_move = false;
 std::vector<std::pair<double, int>> s_speeds;  // seconds, percent
 std::vector<std::pair<double, BotoWiiU3D>> s_stereo;
+std::vector<std::pair<double, BotoWiiUFoveation>> s_foveation;
 std::string s_sound;
 
 struct Run
@@ -195,7 +198,7 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   }
   const double opened = run.Seconds();
   double first = 0.0;
-  size_t speed = 0;
+  size_t speed = 0, foveation = 0;
   bool paused = false, pause_worked = true;
   int at_pause = 0, before = 0, filmed = 0;
   double last_second = 0.0;
@@ -234,6 +237,8 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
       boto_wiiu_speed(wiiu, s_speeds[speed].second);
     for (; stereo < s_stereo.size() && now >= s_stereo[stereo].first; ++stereo)
       boto_wiiu_set_3d(wiiu, &s_stereo[stereo].second);
+    for (; foveation < s_foveation.size() && now >= s_foveation[foveation].first; ++foveation)
+      boto_wiiu_set_foveation(wiiu, &s_foveation[foveation].second);
     if (pause_at > 0.0 && !paused && now >= pause_at)
     {
       paused = true;
@@ -369,6 +374,16 @@ int main(int argc, char** argv)
       if (std::sscanf(value, "%lf:%d:%f:%f:%f", &at.first, &to.mode, &to.shift[0], &to.shift[1], &to.distance) != 5)
         return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
       s_stereo.push_back(at);
+    }
+    else if (option == "--gaze")
+    {
+      std::pair<double, BotoWiiUFoveation> at{0.0, {1, {0.5f, 0.5f}, 0.3f, 0.6f, 1 << 2 | 1, 2 << 2 | 2}};
+      BotoWiiUFoveation& to = at.second;
+      const char* const value = next();
+      if (std::sscanf(value, "%lf:%d:%f:%f:%f:%f", &at.first, &to.on, &to.centre[0], &to.centre[1], &to.inner,
+                      &to.middle) < 4)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
+      s_foveation.push_back(at);
     }
     else if (option == "--pause")
       pause_at = std::atof(next());

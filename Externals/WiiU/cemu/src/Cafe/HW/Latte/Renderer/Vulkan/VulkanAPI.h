@@ -115,6 +115,7 @@ VKFUNC_DEVICE(vkDestroyFramebuffer);
 
 // renderpass
 VKFUNC_DEVICE(vkCreateRenderPass);
+VKFUNC_DEVICE(vkCreateRenderPass2KHR);
 VKFUNC_DEVICE(vkDestroyRenderPass);
 VKFUNC_DEVICE(vkCmdBeginRenderPass);
 VKFUNC_DEVICE(vkCmdEndRenderPass);
