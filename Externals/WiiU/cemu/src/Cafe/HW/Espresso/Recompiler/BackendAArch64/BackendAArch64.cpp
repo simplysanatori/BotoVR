@@ -113,11 +113,23 @@ class JitCodeArena
   public:
 	static void* Put(const void* code, size_t size)
 	{
-		static JitCodeArena s_arena;
-		return s_arena.put(code, size);
+		return Get().put(code, size);
+	}
+
+	// Before a game starts: the last one's code is not used any more.
+	static void Reset()
+	{
+		std::lock_guard lock(Get().m_mutex);
+		Get().m_used = 0;
 	}
 
   private:
+	static JitCodeArena& Get()
+	{
+		static JitCodeArena s_arena;
+		return s_arena;
+	}
+
 	static constexpr size_t RESERVE = 512 * 1024 * 1024;
 	static constexpr size_t ALIGN = 64;
 
@@ -2034,8 +2046,11 @@ void AArch64GenContext_t::enterRecompilerCode()
 	st4((v8.d - v11.d)[0], AdrPostImm(x9, 32));
 	st4((v12.d - v15.d)[0], AdrPostImm(x9, 32));
 	mov(HCPU_REG, x1); // call argument 2
-	mov(PPC_REC_INSTANCE_REG, (uint64)ppcRecompilerInstanceData);
-	mov(MEM_BASE_REG, (uint64)memory_base);
+	// Read on every entry: this code is made once, and each game has its instance data somewhere else.
+	mov(PPC_REC_INSTANCE_REG, (uint64)&ppcRecompilerInstanceData);
+	ldr(PPC_REC_INSTANCE_REG, AdrUimm(PPC_REC_INSTANCE_REG, 0));
+	mov(MEM_BASE_REG, (uint64)&memory_base);
+	ldr(MEM_BASE_REG, AdrUimm(MEM_BASE_REG, 0));
 	ldr(CYCLES_REG.WReg, AdrUimm(HCPU_REG, offsetof(PPCInterpreter_t, remainingCycles)));
 
 	// branch to recFunc
@@ -2070,6 +2085,7 @@ AArch64GenContext_t leaveRecompilerCode_unvisited_ctx{};
 AArch64GenContext_t leaveRecompilerCode_visited_ctx{};
 void PPCRecompilerAArch64Gen_generateRecompilerInterfaceFunctions()
 {
+	JitCodeArena::Reset();
 	if (initializedInterfaceFunctions)
 		return;
 	initializedInterfaceFunctions = true;

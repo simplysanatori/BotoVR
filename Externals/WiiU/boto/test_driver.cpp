@@ -15,6 +15,7 @@
  *   --speed S:PERCENT   from S seconds on it runs that fast
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
  *   --sound PATH        what is heard, as raw 16 bit stereo: PATHN_tv.raw and PATHN_gamepad.raw
+ *   --move              the second game's memory cannot lie where the first one's did, as it happens in Boto VR
  *   --pro               a Pro Controller too, which holds what the GamePad holds
  *   --packs TITLE       lists the graphic packs for a title ID, after --data, --user and --cache; no game is needed
  *   --set-pack TITLE ID on|off, or TITLE ID CHOICE=OPTION   switches one
@@ -22,6 +23,7 @@
  *   boto-wiiu-test --info GAME ...   says what they are; ICONS=DIR in the environment: with their icons
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
 
+#include <sys/mman.h>
 #include <sys/resource.h>
 
 #include <algorithm>
@@ -68,6 +70,7 @@ double s_film_from = -1.0, s_film_until = 0.0;
 std::string s_film;
 bool s_log = false;
 bool s_pro = false;
+bool s_move = false;
 std::vector<std::pair<double, int>> s_speeds;  // seconds, percent
 std::string s_sound;
 
@@ -339,6 +342,8 @@ int main(int argc, char** argv)
       s_sound = next();
     else if (option == "--pro")
       s_pro = true;
+    else if (option == "--move")
+      s_move = true;
     else if (option == "--speed")
     {
       std::pair<double, int> speed;
@@ -404,8 +409,16 @@ int main(int argc, char** argv)
     return 2;
   bool good = boto_wiiu_api() == BOTO_WIIU_API;
   int number = 0;
+  // Nothing of it is used. Once it is gone there is room above the first game's.
+  constexpr size_t ROOM = size_t{64} << 30;
+  void* const room = !s_move ? MAP_FAILED :
+      mmap(nullptr, ROOM, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
   for (const auto& [path, seconds] : games)
+  {
     good &= Play(*vulkan, folders, path, seconds, pause_at, ++number);
+    if (number == 1 && room != MAP_FAILED)
+      munmap(room, ROOM);
+  }
   std::fflush(stdout);
   std::_Exit(good ? 0 : 1); /* as Boto VR: the library stays loaded, with its threads */
 }
