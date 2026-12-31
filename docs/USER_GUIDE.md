@@ -13,8 +13,8 @@ Known issues:
 
 ## Requirements
 
-- A Steam Frame with about 250 MB free, plus your games
-- Your own GameCube, Wii and N64 games, dumped from your own discs and cartridges
+- A Steam Frame with about 300 MB free, plus your games
+- Your own GameCube, Wii, N64 and Wii U games, dumped from your own discs, cartridges and console
 
 Developer Mode is not needed.
 
@@ -90,12 +90,22 @@ Remove the **Boto VR** entry from your Steam library by hand.
 
 ### N64 games
 
-They are in the same folders and the same list (`.z64`, `.n64`, `.v64`). The N64 part is mupen64plus with RT64, and needs the Vulkan backend. It isn't in the Windows version yet.
+They are in the same folders and the same list (`.z64`, `.n64`, `.v64`). The N64 part is mupen64plus with RT64, and needs the Vulkan backend.
 
 - The controls are the GameCube controller's, and the right stick is the C buttons.
-- Cheats are GameShark codes. A mod is downloaded from its author's page and put into the game as it starts: your file stays as it is.
+- Cheats are GameShark codes. **Mods** lists the ones that ship with Boto VR, and downloads those of Project64 and libretro: widescreen, 60 FPS and more. A mod is downloaded from its author's page and put into the game as it starts: your file stays as it is.
 - A mod has its own save file. A save state only loads in the version of the game it was made in, with or without the mod.
 - **Layer Separation** does nothing in N64 games.
+
+### Wii U games
+
+They are in the same folders and the same list (`.wua`). The Wii U part is Cemu, and needs the Vulkan backend.
+
+- The TV's picture is the Primary Screen, the GamePad's is the Secondary Screen. **Screen Layout** in **Position** puts the second one below, to the right or on your wrist. Point at it and pull the trigger to touch it.
+- **3D Conversion** in **Settings** > **Graphics** chooses **Z-Buffer 3D** or **Geometry 3D**. The GamePad's picture, 2D games, menus and videos are flat.
+- **Mods** downloads the graphic packs of Cemu's community, once for all games. A pack starts with the game's next start. Some games have none.
+- There is no Immersive Mode, no save states, no RetroAchievements and no NetPlay.
+- **Restart in Flat** starts the game again, so save in the game first.
 
 ### Covers
 
@@ -113,7 +123,7 @@ They are in the **Mods** tab of the VR menu, and on the **Mods** page of a game'
 
 Hold **Menu** for 1 second. The rows of each tab are in [CONTROLS.md](CONTROLS.md#the-vr-menu).
 
-- **Main**: Continue, Quick Save, Quick Load, Save State, Load State, Screenshot, Restart, Fast Forward (**Wii Home** in a Wii game), Close Game, **Switch to Flat**
+- **Main**: Continue, Quick Save, Quick Load, Save State, Load State, Screenshot, Restart, Fast Forward (**Wii Home** in a Wii game), Close Game, **Switch to Flat**. In a Wii U game: **Swap Screens** and **Hide Secondary Screen** in place of the save states, and **Restart in Flat**
 - **Games**: the games of the window's list. Choose one to play it instead; it asks first
 - **Position**: Reset Position or Reset View, **Move Screens** (Touch, Focus 3 and Index controllers), Distance, Size, **Screen Curve**, Aspect Ratio, Lock Screen, **2D Parts on a Screen**
 - **Controls**: your controller with the game's buttons, **Edit Controls** and **Shortcuts**

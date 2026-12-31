@@ -114,7 +114,7 @@ copyright notices and licence texts are in LICENSES/N64-libraries.txt:
 Boto VR's Wii U part, libboto-wiiu (Externals/WiiU), is a library of its own with these inside. Their
 copyright notices and licence texts are in LICENSES/WiiU-libraries.txt:
 
-- [Cemu](https://github.com/cemu-project/Cemu), from [WatermelonU](https://github.com/SapphireRhodonite/Cemu): MPL-2.0
+- [Cemu](https://github.com/cemu-project/Cemu), from [WatermelonU](https://github.com/SapphireRhodonite/Cemu), with the two views of [Crementif's Cemu](https://github.com/Crementif/Cemu): MPL-2.0
 - ih264d, xbyak_aarch64, OpenSSL: Apache-2.0
 - ZArchive: MIT-0
 - Dear ImGui, {fmt}, GLM, pugixml, RapidJSON: MIT

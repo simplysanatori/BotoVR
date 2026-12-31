@@ -8,9 +8,9 @@ an Index, wired or streamed. The Steam Frame build is the same code and stays as
 
 - Linux x86_64: builds, all 1958 unit tests pass, runs against a simulated runtime (below). Never
   run with a real headset yet.
-- Windows x64: a CMake set-up and a CI job (`.github/workflows/pcvr.yml`). Not compiled yet.
-- Packaging: `scripts/pcvr/package-linux.sh` (AppImage and tarball), the Windows zip in CI. Neither
-  has run yet.
+- Windows x64: built in CI (`.github/workflows/pcvr.yml`), with the unit tests, the N64 library (clang-cl)
+  and the Wii U library (Visual Studio, as Cemu's own).
+- Packaging: `scripts/pcvr/package-linux.sh` (AppImage and tarball), the Windows zip in CI.
 
 ## The switch
 

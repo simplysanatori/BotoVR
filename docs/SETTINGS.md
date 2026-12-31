@@ -14,12 +14,14 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | **Fast Forward** | In a Wii game, **Wii Home** |
 | **Close Game** | Back to the window |
 | **Switch to Flat** | The running game goes on in a flat window |
+| **Swap Screens**, **Hide Secondary Screen** | In a Wii U game, in place of the save states |
+| **Restart in Flat** | In a Wii U game, in place of **Switch to Flat**: the game starts again in a flat window |
 
 ## Games
 
 | Control | What it does |
 |---|---|
-| **All**, **GameCube**, **Wii** | Which games are listed |
+| **All**, **GameCube**, **Wii**, **N64**, **Wii U** | Which games are listed |
 | Search | Finds games as you type |
 | Sort | **Recently Played**, **Favourites First**, **Title** or **Play Time** |
 | **Add Folder** | Adds a folder of games to the list |
@@ -36,6 +38,19 @@ The tabs of the VR menu, in the order of its rail. **Global** and **Per-Game** a
 | **Aspect Ratio** | Automatic, Standard (4:3), Widescreen (16:9), Ultrawide (21:9), 16:10 or 3:2. The last three are for games and codes that draw wider or narrower |
 | **Lock Screen** | Keeps the grips from moving the screen |
 | **2D Parts on a Screen** | Immersive: menus, videos and the HUD on a screen in front of you |
+
+In a Wii U game, for the Secondary Screen (the GamePad's picture):
+
+| Setting | What it does |
+|---|---|
+| **Screen Layout** | **Stacked** puts it below the Primary Screen, **Side by Side** to the right, **Wrist** on the wrist of the hand you don't aim with |
+| **Screen Gap** | How far apart the two screens are |
+| **Secondary Screen Size** | Also in **Wrist**, with a size of its own |
+| **Secondary Screen Opacity**, **Wrist Angle**, **Arm Position** | **Wrist** only |
+| **Detach Screens** | It moves on its own |
+| **Swap Screens** | The two screens trade pictures |
+| **Hide Secondary Screen** | Shows only the Primary Screen |
+| **Gaze-Dim Secondary Screen**, **Dim Amount** | With eye tracking: dims it until you look at it |
 
 ## Controls
 
@@ -55,6 +70,8 @@ More: [CONTROLS.md](CONTROLS.md#editing-the-controls).
 | **Mods and Cheats** | Mods, cheats, patches and game settings for the game |
 | **Textures** | Texture packs for the game |
 | **VR Patches** | dolphinXR's scripts for the game: VR controls and first-person views. All off by default |
+
+An N64 game has one list: its mods, cheats, widescreen, 60 FPS and other codes. A Wii U game has the graphic packs of Cemu's community, after one download for all games.
 
 Changes are for the game's next start.
 
@@ -116,11 +133,23 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **About Boto VR** | The version, and the build when you press it |
 | **Support simplysanatori** | Opens ko-fi.com/sana748653 |
 
+In a Wii U game, or while a mouse is there:
+
+| Setting | What it does |
+|---|---|
+| **Motion Controls** | The controller or headset that acts as the GamePad's gyroscope: **Right Controller** by default |
+| **Touchpad**, **Touchpad Side**, **Left Touchpad** | How a gamepad's touchpad touches the Secondary Screen: **Tap for Input** or **Click for Input** |
+| **Pointer Dot** | The dot where a touchpad or the mouse points: **While Touching** by default |
+| **Touchpad Recentre at Edge**, **Mouse Recentre at Edge** | A drag that reaches the screen's edge lifts and goes on from the middle. On for the mouse, off for a touchpad |
+| **Mouse Mode** | Steam Frame and Linux: a cursor on the **Secondary Screen**, or a **Pointer** like a controller's. Outside Wii U games, **Off** or **Pointer**. Hold both buttons for 3 seconds to switch |
+| **Cursor Speed** | How far the mouse moves its cursor |
+
 ### Graphics
 
 | Setting | What it does |
 |---|---|
 | **3D Depth** | Stereoscopic 3D: how deep the picture is. **Natural** is set from your IPD and the screen's size. **Off** at 0: plain 2D, the same picture in both eyes, with **Convergence**, **HUD Depth** and **Window Parallax** greyed out |
+| **3D Conversion** | In a Wii U game: **Geometry 3D** draws the scene for each eye, with cleaner edges and more GPU use. **Z-Buffer 3D** is fast, but edges around objects can smear. **Off** is plain 2D |
 | **Convergence** | Stereoscopic 3D: the game distance that sits at the screen. Higher brings more of the world out of it |
 | **Layer Separation** | Stereoscopic 3D: how far apart the layers of a 2D game are, such as Kirby's Epic Yarn. 0 turns it off. Not for N64 games |
 | **HUD Depth** | Stereoscopic 3D: how far in front of or behind the screen the 2D HUD sits, below 0 nearer and above 0 farther. **Off** at 0 |
@@ -138,7 +167,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Skip EFB Access from CPU** | Faster. Some effects and game logic need it off |
 | **Store EFB Copies to Texture Only** | Faster. Some effects need it off |
 | **Store XFB Copies to Texture Only** | Faster. Some videos and loading screens need it off |
-| **Foveated Rendering** | Immersive: **Off**, **Low**, **Medium** or **High**. Less detail outside where you look: it follows your eyes on a headset with eye tracking (and a GPU with shading rate images), and is fixed in the middle of the view elsewhere. Greyed out where the VR runtime and GPU can't do either. On the Steam Frame it starts at **Low**, and each level sets its own rings. Turning it on starts with the next game. Where it is fixed, it has to be off to change **Immersive Mode** in the headset |
+| **Foveated Rendering** | Immersive and Wii U games: **Off**, **Low**, **Medium** or **High**. Less detail outside where you look: it follows your eyes on a headset with eye tracking (and a GPU with shading rate images), and is fixed in the middle of the view elsewhere. Greyed out where the VR runtime and GPU can't do either. On the Steam Frame it starts at **Low**, and each level sets its own rings. Turning it on starts with the next game. Where it is fixed, it has to be off to change **Immersive Mode** in the headset |
 | **Inner Ring Size**, **Middle Ring Size** | Under **Foveated Rendering** while it's on and follows your eyes: its rings, in percent of half the picture. 55% and 85% for **Low**, 40% and 70% for **Medium**, 20% and 45% for **High** |
 | **Middle Ring Resolution**, **Outer Ring Resolution** | How much detail the rings keep. Default 1/4 and 1/16 |
 | **Smart Foveated EFB** | With **Foveate the Game's Own Picture**: dolphinXR's way of choosing where detail is lowered. Off by default |
@@ -194,7 +223,7 @@ All are off by default. In the window they are under **Advanced**.
 | **Leaderboard Attempts** | Your time or score during an attempt |
 | **SteamGridDB Key** | Your own key, from SteamGridDB's API page, for covers |
 | **Download Thumbnails** | Covers and banners for all games that lack one |
-| **Server**, **Games** | Under **RomM**: your own RomM server, and its GameCube, Wii and N64 games to download |
+| **Server**, **Games** | Under **RomM**: your own RomM server, and its GameCube, Wii, Wii U and N64 games to download |
 
 ## Only in the window
 

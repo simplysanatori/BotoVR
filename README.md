@@ -1,6 +1,6 @@
 # Boto VR
 
-GC, Wii and N64 games in VR on the Steam Frame, Meta Quest (2, 3, 3S, Pro), VIVE XR Elite and PC VR (Windows, Linux).
+GC, Wii, N64 and Wii U games in VR on the Steam Frame, Meta Quest (2, 3, 3S, Pro), VIVE XR Elite and PC VR (Windows, Linux).
 
 Based on thejerf's [Baiji VR](https://github.com/thejerf/baijiSteamVR), which is based on [DolphinVR Redux](https://github.com/iChris4/dolphinXR) and [Dolphin](https://github.com/dolphin-emu/dolphin).
 
@@ -12,6 +12,7 @@ I also make [Azahar VR](https://github.com/simplysanatori/AzaharVR), a 3DS, DS, 
 
 - Stereoscopic and Immersive 3D, matched to your IPD
 - 3D for 2D games such as Kirby's Epic Yarn (**Layer Separation**)
+- Wii U's two screens: stacked, side by side or on your wrist
 - Switch between VR and Flat live
 - Custom VR menu with global and per-game settings
 - Download mods, cheats, texture packs and game fixes in the app
@@ -22,8 +23,8 @@ I also make [Azahar VR](https://github.com/simplysanatori/AzaharVR), a 3DS, DS, 
 ## Requirements
 
 - A Steam Frame, Meta Quest (2, 3, 3S, Pro), VIVE XR Elite, or a PC VR headset on Windows or Linux
-- 250 MB free
-- Your own GC, Wii and N64 games. N64 isn't in the Windows version yet
+- 300 MB free
+- Your own GC, Wii, N64 and Wii U (`.wua`) games
 
 ## Install
 
@@ -145,6 +146,7 @@ Boto VR started from the code of thejerf's [Baiji VR](https://github.com/thejerf
 - [DolphinVR Redux](https://github.com/iChris4/dolphinXR) by iChris4: the VR modes, VR Patches and Wii Remote motion
 - [Dolphin](https://dolphin-emu.org/): the emulator
 - [mupen64plus](https://github.com/mupen64plus/mupen64plus-core) and [RT64](https://github.com/rt64/rt64): N64
+- [Cemu](https://github.com/cemu-project/Cemu), [WatermelonU](https://github.com/SapphireRhodonite/Cemu) and [Crementif's Cemu for BetterVR](https://github.com/Crementif/Cemu): Wii U. Its graphic packs are by [Cemu's community](https://github.com/cemu-project/cemu_graphic_packs)
 - [Azahar VR](https://github.com/simplysanatori/AzaharVR): the VR menu, Dynamic Resolution, Super Resolution and Frame Generation
 - [libretro-thumbnails](https://github.com/libretro-thumbnails): covers and banners
 - Achievement sounds: [Level Up 01](https://freesound.org/people/rhodesmas/sounds/320655/) by rhodesmas (CC BY 4.0), RetroArch's by ViRiX Dreamcore (CC BY-NC 3.0), and those of Dolphin, PPSSPP and DuckStation. [Details](Data/Sys/Achievements/README.txt)

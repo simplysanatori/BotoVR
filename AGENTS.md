@@ -282,7 +282,7 @@ rest is in `docs/USER_GUIDE.md`, `docs/CONTROLS.md`, `docs/SETTINGS.md` and `doc
   (`ENABLE_TESTS`, no release) reads `BOTOVR_UPDATE_TEST_URL` and `BOTOVR_UPDATE_TEST_PLATFORM`
   (`frame|linuxpc|windows`); `SelfUpdateTest`'s `EndToEnd` runs against such a server with `BOTOVR_UPDATE_E2E`.
 - Wii U games run in `libboto-wiiu` (`Externals/WiiU`, its README has the build): Cemu's fork WatermelonU behind the C
-  interface `boto/boto_wiiu.h`, which draws on Boto VR's Vulkan device. Vulkan only, flat pictures only.
+  interface `boto/boto_wiiu.h`, which draws on Boto VR's Vulkan device. Vulkan only. No Immersive: 3D Conversion makes the TV's picture for each eye.
   - `Core/WiiU/`: `WiiULibrary` loads it, `WiiUGame` runs a game in the CPU thread's place, `WiiUGameInfo` reads a
     `.wua`, `WiiUPacks` lists and sets graphic packs, `WiiUSound` makes one sound of the TV's and the GamePad's.
     `Core/HW/WiiUPad` has the GamePad and four Pro Controllers, and who touches its screen: a beam, the mouse or a

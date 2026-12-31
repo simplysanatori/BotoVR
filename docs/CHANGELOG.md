@@ -1,5 +1,35 @@
 # Release notes
 
+## Boto VR 0.3.0
+
+Wii U games are now available on the Steam Frame, PC VR, Quest and XR Elite, and N64 games on Windows PC VR. Please report what you find.
+
+**New**
+
+- Wii U games (`.wua`) on two screens, with Z-Buffer 3D and Geometry 3D
+- Wii U **Screen Layout**: Stacked, Side by Side or Wrist
+- Wii U graphic packs by Cemu's community, in **Mods**
+- Wii U downloads from your own RomM server
+- N64 on Windows
+- N64 cheats, widescreen and 60 FPS codes, in **Mods**
+- **Mouse Mode** in VR on the Steam Frame and Linux: Secondary Screen or Pointer
+- **View** > **Download Thumbnails** in the window
+- Quest and XR Elite: start another game from the VR menu, 7z and rar mods, **Report a Problem**, JPEG covers
+
+**Improved**
+
+- VR profiles for Super Mario Sunshine, Sonic Heroes, Sonic Colors, Shadow the Hedgehog, Red Steel 2 and Wii Sports, from DolphinVR Redux
+- Wide N64 boxes show as covers
+- Quest and XR Elite: **Dynamic Resolution** and **Optimize** measure the GPU
+- Windows: CPU load in **Stats**
+
+**Fixed**
+
+- Metroid Prime games: Samus's arm cannon was too far apart between the eyes in Stereoscopic 3D
+- **Download Thumbnails?** also asks for games that were already in the list
+- Windows: 7z and rar mods unpack, and mods work when the user folder has an accent in its name
+- VIVE XR Elite: passthrough, and no stray cursor
+
 ## Boto VR 0.2.0
 
 **New**

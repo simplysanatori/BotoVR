@@ -22,6 +22,18 @@
 
 While a grip holds the screen, a hint under it shows these.
 
+### In a Wii U Game
+
+These are different there.
+
+| Steam Frame | What it does |
+|---|---|
+| Point and pull the trigger | Touch the Secondary Screen |
+| **View**, then right bumper | Swap Screens |
+| **View**, then left bumper held for half a second | Hide Secondary Screen |
+| Hold **L3** for 1 second | Screen Layout: Stacked, Side by Side or Wrist |
+| Both bumpers, then **View** and **Menu** | Restart in VR or Flat, after a question |
+
 In Flat, these work the same way: stopping the game, Quick Save, Quick Load and Fast Forward. Both bumpers, then **View** and **Menu** go back to VR. **Menu** held for 3 seconds asks **Switch to VR?**: **A** is Yes, **B** is No. The game gets **Menu**, too.
 
 ## The Window in Game Mode
@@ -60,7 +72,7 @@ The game is paused behind the menu. On **Position**, and on **Graphics** and **I
 
 ### Games
 
-The chips show all games, **GameCube** or **Wii**; **Search** finds games as you type, and **Sort** changes their order. **Add Folder** adds a folder of games to the list, as **Paths** in the window does. **Download Thumbnails** is in **Settings** > **General**. The right stick scrolls; the D-Pad or the left stick goes from game to game, and **A** chooses. Choosing a game asks before the running one closes; the running game's tile goes back to it. The three dots of a tile, or **X** with the D-Pad, have:
+The chips show all games, **GameCube**, **Wii**, **N64** or **Wii U**; **Search** finds games as you type, and **Sort** changes their order. **Add Folder** adds a folder of games to the list, as **Paths** in the window does. **Download Thumbnails** is in **Settings** > **General**. The right stick scrolls; the D-Pad or the left stick goes from game to game, and **A** chooses. Choosing a game asks before the running one closes; the running game's tile goes back to it. The three dots of a tile, or **X** with the D-Pad, have:
 
 | | |
 |---|---|
