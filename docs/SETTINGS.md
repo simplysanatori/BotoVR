@@ -96,7 +96,7 @@ The **Stats** tab of the VR menu shows the last second the game ran, with **Show
 | **Key Colour** | **Green**, **Blue** or **Magenta**, for Chroma Key |
 | **Controllers** | **Automatic**, **Steam Frame**, **Meta Quest**, **Valve Index** or **Vive XR Elite / Focus 3**: which controllers the controls, pictures and buttons are for. Automatic uses the ones SteamVR reports. Not on the Frame |
 | **L3 Switches Immersive Mode** | On by default: holding L3 for 1 second turns **Immersive Mode** on or off. Off, the game gets L3 as it is |
-| **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start |
+| **Window Scale** | Text and buttons in the window: 100%, 150% or 200%. From the next start. Only in Steam's Game Mode |
 | **Menu Pauses Game** | On by default. Off, the game keeps running while the menu is open |
 | **Pointer Beams** | Where the controllers point during a game. Off by default |
 | **Messages** | Short messages in the headset. In Stereoscopic 3D, the answer to a press (**Quick Saved**, **Fast Forward**) is in the screen's top right corner for 1.5 seconds |

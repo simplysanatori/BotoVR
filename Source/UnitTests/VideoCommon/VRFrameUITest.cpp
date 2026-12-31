@@ -3212,3 +3212,14 @@ TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
   EXPECT_EQ(std::ranges::find(standalone, MenuItem::ImportLossless, &MenuWidget::item),
             standalone.end());
 }
+
+TEST(VRFrameUI, RowsOfOneSystemHideOnTheOthers)
+{
+  SettingState state;
+  EXPECT_TRUE(IsRowShown(GetSettingRow(SettingId::PinEmulationThreads), state));
+  EXPECT_TRUE(IsRowShown(GetSettingRow(SettingId::WindowScale), state));
+  state.can_pin_threads = false;
+  state.has_window_scale = false;
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::PinEmulationThreads), state));
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::WindowScale), state));
+}

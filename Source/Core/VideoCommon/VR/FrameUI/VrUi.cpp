@@ -2159,6 +2159,10 @@ void VrUi::RefreshMenuState()
 #ifdef ANDROID
   settings.can_frame_gen = false;
 #endif
+#ifdef _WIN32
+  settings.can_pin_threads = false;
+#endif
+  settings.has_window_scale = Common::OpenPage::IsGameMode();
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();
   settings.can_foveate = settings.wiiu ? g_backend_info.bCanVRShadingRateEFB :

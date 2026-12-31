@@ -41,6 +41,7 @@
 #include "DolphinQt/Config/ToolTipControls/ToolTipComboBox.h"
 #include "DolphinQt/Debugger/CullingCodeFinderWidget.h"
 #include "DolphinQt/Debugger/ShaderHunterWidget.h"
+#include "DolphinQt/Host.h"
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Settings.h"
@@ -1221,7 +1222,9 @@ QVBoxLayout* VRSettingsPage::AddAdvanced()
   }
   if (!m_layer)  // not per game: these are read once, or are a log
   {
+#ifndef _WIN32
     AddBool(performance, TWO_EYES, Config::GFX_VR_PIN_EMULATION_CORES);
+#endif
     AddBool(performance, TWO_EYES, Config::GFX_VR_PERFORMANCE_HINT);
     AddBool(performance, ALL, Config::GFX_VULKAN_RECORDING_WORKER);
   }
@@ -1314,8 +1317,12 @@ void VRPane::AddScreenRows(QGridLayout* layout)
 void VRPane::AddMenuAndPointers()
 {
   auto* const layout = m_page->AddGroup(tr("Menu and Pointers"), VRSettingsPage::HEADSET);
-  m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_INTERFACE_WINDOW_SCALE,
-                         {{tr("100%"), 100}, {tr("150%"), 150}, {tr("200%"), 200}});
+  // Main.cpp reads it in Game Mode only.
+  if (Host::IsGameMode())
+  {
+    m_page->AddChoice<int>(layout, VRSettingsPage::ALL, Config::MAIN_INTERFACE_WINDOW_SCALE,
+                           {{tr("100%"), 100}, {tr("150%"), 150}, {tr("200%"), 200}});
+  }
   m_page->AddBool(layout, VRSettingsPage::ALL, Config::GFX_VR_POINTER_BEAMS);
 #ifdef __linux__
   // Where the headset can read it (FrameUI/mouse_feed.h).

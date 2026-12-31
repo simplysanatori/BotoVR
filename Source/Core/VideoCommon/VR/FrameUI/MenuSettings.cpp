@@ -1401,6 +1401,10 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
   case SettingId::FrameGen:
   case SettingId::FrameGenFlow:
     return state.can_frame_gen;
+  case SettingId::PinEmulationThreads:
+    return state.can_pin_threads;
+  case SettingId::WindowScale:
+    return state.has_window_scale;
   case SettingId::CursorSpeed:
     return state.has_mouse && (state.wiiu || state.Get(SettingId::MouseMode) == 1.0f);
   case SettingId::MouseRecentre:

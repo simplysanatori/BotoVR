@@ -269,6 +269,8 @@ struct SettingState
   bool can_curve = true;  // the VR runtime
   bool can_passthrough = true;  // OpenXRManager::SupportsPassthrough
   bool can_frame_gen = true;    // not on standalone headsets
+  bool can_pin_threads = true;  // not on Windows
+  bool has_window_scale = true;  // the window has it in Steam's Game Mode only
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
   bool has_eye_gaze = false;   // OpenXRManager::HasEyeGaze
   bool has_two_touchpads = false;  // WiiUPads::HasTwoTouchpads
