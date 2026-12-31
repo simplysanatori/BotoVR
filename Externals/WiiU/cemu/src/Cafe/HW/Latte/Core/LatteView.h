@@ -27,9 +27,9 @@ void LatteView_SetScreen(const LatteViewScreen& screen);
 // GPU thread, between two frames
 void LatteView_BeginFrame();
 const LatteViewScreen& LatteView_GetScreen();
-bool LatteView_IsStereo(); // mode Geometry
+bool LatteView_IsStereo(); // any but Off
 
-// Has to be set before the game starts: its shaders are made for it. Without it there's no Geometry
+// Has to be set before the game starts: its shaders are made for it. Without it there's only Off
 void LatteView_SetRequested(bool requested);
 bool LatteView_IsRequested();
 // if a draw can go to both views at once
@@ -47,6 +47,10 @@ bool LatteView_CreatesViewLayer(Latte::E_DIM dim, uint32 depth);
 bool LatteView_SupportsViewLayer(Latte::E_DIM dim, uint32 depth);
 bool LatteView_LacksViewLayer(LatteTexture* texture);
 void LatteView_DeleteSibling(LatteTexture* texture);
+// Mode Depth makes the right picture new in every frame, so one of an earlier frame doesn't count. It can still
+// be shown, as long as nothing else was drawn to the texture
+void LatteView_DropOldSibling(LatteTexture* texture);
+bool LatteView_HasRightPicture(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex);
 bool LatteView_IsSiblingValid(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex);
 void LatteView_SetSiblingValid(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex, bool isValid);
 void LatteView_SeedSibling(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex);

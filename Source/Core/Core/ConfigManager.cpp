@@ -242,6 +242,7 @@ static void ClearAppliedVRSettings()
   ClearAppliedVRSetting("GazeDimSecondary", Config::GFX_VR_GAZE_DIM_SECONDARY);
   ClearAppliedVRSetting("GazeDimAmount", Config::GFX_VR_GAZE_DIM_AMOUNT);
   ClearAppliedVRSetting("ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
+  ClearAppliedVRSetting("3DConversion", Config::GFX_VR_3D_CONVERSION);
   ClearAppliedVRSetting("ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ClearAppliedVRSetting("LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);
   ClearAppliedVRSetting("WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);
@@ -382,6 +383,7 @@ static void ApplyGameVRConfigOverrides(std::string_view game_id, std::optional<u
   ApplyVRSetting(values, "GazeDimSecondary", Config::GFX_VR_GAZE_DIM_SECONDARY);
   ApplyVRSetting(values, "GazeDimAmount", Config::GFX_VR_GAZE_DIM_AMOUNT);
   ApplyVRSetting(values, "ScreenDepth", Config::GFX_VR_SCREEN_DEPTH);
+  ApplyVRSetting(values, "3DConversion", Config::GFX_VR_3D_CONVERSION);
   ApplyVRSetting(values, "ScreenHudDepth", Config::GFX_VR_SCREEN_HUD_DEPTH);
   ApplyVRSetting(values, "LayerSeparation", Config::GFX_VR_LAYER_SEPARATION);
   ApplyVRSetting(values, "WindowParallax", Config::GFX_VR_WINDOW_PARALLAX);

@@ -19,6 +19,7 @@ enum class ColorCorrectionRegion : int;
 enum class TriState : int;
 enum class FrameDumpResolutionType : int;
 enum class VertexLoaderType : int;
+enum class VR3DConversion : int;
 enum class OpenXRMirrorView : int;
 enum class OpenXRReferenceSpaceMode : int;
 enum class OpenXRTrackingMode : int;
@@ -268,6 +269,8 @@ extern const Info<float> GFX_VR_SECONDARY_SCREEN_PITCH;
 // Stereoscopic 3D, percent of natural 3D: at 100 the farthest things are as far apart on the screen
 // as the eyes, and depth is true to the screen's distance.
 extern const Info<float> GFX_VR_SCREEN_DEPTH;
+// Stereoscopic 3D of a Wii U game, which only draws one picture: a VR3DConversion.
+extern const Info<VR3DConversion> GFX_VR_3D_CONVERSION;
 // Stereoscopic 3D: the 2D HUD nearer (below 0) or farther (above 0) than the screen, in percent of
 // natural 3D's shift at infinity. 0 is off.
 extern const Info<float> GFX_VR_SCREEN_HUD_DEPTH;

@@ -206,6 +206,7 @@ public:
 	bool viewLayerUnavailable{};
 	bool isViewSibling{};
 	std::vector<bool> viewSiblingValid; // per slice/mip, invalid means it's the same as this texture
+	uint32 viewSiblingFrame{}; // that made it valid
 };
 
 struct LatteTextureDefinition // todo - actually use this in LatteTexture class

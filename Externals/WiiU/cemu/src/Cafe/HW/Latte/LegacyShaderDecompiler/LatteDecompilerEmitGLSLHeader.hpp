@@ -154,7 +154,7 @@ namespace LatteDecompiler
 		if (rendererType == RendererAPI::Vulkan && LatteDecompiler_hasViewShift(decompilerContext))
 		{
 			uniformCurrentOffset = (uniformCurrentOffset + 15)&~15;
-			shaderSrc->add("uniform vec4 uf_viewShift;" _CRLF); // left, right, distance of the screen
+			shaderSrc->add("uniform vec4 uf_viewShift;" _CRLF); // left, right, distance of the screen, if the far plane is 0
 			uniformOffsets.offset_viewShift = uniformCurrentOffset;
 			uniformCurrentOffset += 16;
 		}
@@ -301,7 +301,10 @@ namespace LatteDecompiler
 			// w - z is the distance of the near plane (it goes to 0 far away) and the screen's distance is a multiple of it.
 			const char* viewShift = "";
 			if (LatteDecompiler_hasViewShift(decompilerContext))
-				viewShift = "; if (abs(gl_Position.w - 1.0) > 0.0001) gl_Position.x += uf_viewShift[VIEW_INDEX] * (gl_Position.w - uf_viewShift.z * (gl_Position.w - gl_Position.z))";
+				viewShift = "; if (abs(gl_Position.w - 1.0) > 0.0001) { "
+					"float viewDistance = gl_Position.w - uf_viewShift.z * mix(gl_Position.w - gl_Position.z, gl_Position.z, uf_viewShift.w); "
+					"if (gl_Position.w > 0.0) viewDistance = max(viewDistance, -1.5 * gl_Position.w); " // so near that it can't be looked at
+					"gl_Position.x += uf_viewShift[VIEW_INDEX] * viewDistance; }";
 			if (decompilerContext->contextRegistersNew->PA_CL_CLIP_CNTL.get_DX_CLIP_SPACE_DEF())
 			{
 				src->addFmt("#define SET_POSITION(_v) gl_Position = _v{}" _CRLF, viewShift);

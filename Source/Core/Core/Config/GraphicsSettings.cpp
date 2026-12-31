@@ -258,6 +258,8 @@ const Info<float> GFX_VR_SECONDARY_SCREEN_DISTANCE{{System::GFX, "VR", "Secondar
 const Info<float> GFX_VR_SECONDARY_SCREEN_YAW{{System::GFX, "VR", "SecondaryScreenYaw"}, 0.0f};
 const Info<float> GFX_VR_SECONDARY_SCREEN_PITCH{{System::GFX, "VR", "SecondaryScreenPitch"}, 0.0f};
 const Info<float> GFX_VR_SCREEN_DEPTH{{System::GFX, "VR", "ScreenDepth"}, 100.0f};
+const Info<VR3DConversion> GFX_VR_3D_CONVERSION{{System::GFX, "VR", "3DConversion"},
+                                                VR3DConversion::Geometry};
 const Info<float> GFX_VR_SCREEN_HUD_DEPTH{{System::GFX, "VR", "ScreenHudDepth"}, 0.0f};
 const Info<float> GFX_VR_LAYER_SEPARATION{{System::GFX, "VR", "LayerSeparation"}, 3.0f};
 const Info<bool> GFX_VR_WINDOW_PARALLAX{{System::GFX, "VR", "WindowParallax"}, false};

@@ -93,7 +93,8 @@ typedef struct
 enum
 {
   BOTO_WIIU_3D_OFF = 0,
-  BOTO_WIIU_3D_GEOMETRY = 1 /* everything in perspective is drawn for each eye */
+  BOTO_WIIU_3D_GEOMETRY = 1, /* everything in perspective is drawn for each eye */
+  BOTO_WIIU_3D_DEPTH = 2 /* the right picture is made from the left one and its depth buffer */
 };
 typedef struct
 {

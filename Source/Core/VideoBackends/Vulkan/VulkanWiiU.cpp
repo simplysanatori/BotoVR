@@ -3,6 +3,8 @@
 
 #include "VideoBackends/Vulkan/VulkanWiiU.h"
 
+#include <algorithm>
+
 #include "Common/Assert.h"
 #include "VideoBackends/Vulkan/CommandBufferManager.h"
 #include "VideoBackends/Vulkan/StateTracker.h"
@@ -51,7 +53,7 @@ void VulkanWiiUDevice::Copy(const BotoWiiUPicture& picture, AbstractTexture* tex
 
   auto* const target = static_cast<VKTexture*>(texture);
   for (u32 layer = 0; layer < target->GetLayers(); ++layer)
-    CopyLibraryImage(picture.image, target, layer);
+    CopyLibraryImage(picture.image, target, layer, std::min(layer, picture.layers - 1));
   target->FinishedRendering();
 }
 

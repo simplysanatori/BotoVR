@@ -504,6 +504,15 @@ std::vector<SettingRow> MakeGraphicsRows()
                       "How strong the 3D is.",
                       {0.0f, 100.0f, 5.0f}, FormatDepth),
            SettingStore::VRFile, RowDisplay::Screen),
+      // Azahar VR's, for a Wii U game: the others draw both eyes by themselves.
+      With(MakeChoice(Conversion3D, SECTION, RowKind::Segmented, "3D Conversion",
+                      "Adds 3D to games that show both eyes the same picture.",
+                      {{"Off", ToNumber(VR3DConversion::Off)},
+                       {"Z-Buffer 3D", ToNumber(VR3DConversion::ZBuffer),
+                        "Fast, but edges around objects can smear."},
+                       {"Geometry 3D", ToNumber(VR3DConversion::Geometry),
+                        "Cleaner edges, but uses more GPU."}}),
+           SettingStore::VRFile, RowDisplay::Screen),
       With(MakeSlider(Convergence, SECTION, "Convergence",
                       "The game distance that sits at the screen. Higher brings more of the world out of it.",
                       {0.0f, Config::GFX_STEREO_CONVERGENCE_MAXIMUM, 1.0f}, FormatNumber),
@@ -1161,6 +1170,7 @@ const std::vector<Binding>& GetBindings()
       Bind(SettingId::L3SwitchesDisplay, Config::GFX_VR_L3_SWITCHES_DISPLAY),
       Bind(SettingId::ShareButtons, Config::GFX_VR_SHARE_BUTTONS),
       Bind(SettingId::ScreenDepth, Config::GFX_VR_SCREEN_DEPTH),
+      Bind(SettingId::Conversion3D, Config::GFX_VR_3D_CONVERSION),
       Bind(SettingId::Convergence, Config::GFX_STEREO_CONVERGENCE),
       Bind(SettingId::LayerSeparation, Config::GFX_VR_LAYER_SEPARATION),
       Bind(SettingId::ScreenHudDepth, Config::GFX_VR_SCREEN_HUD_DEPTH),
@@ -1349,15 +1359,13 @@ static bool DoesNothingInN64(SettingId id, bool immersive)
   }
 }
 
-// A Wii U game's picture comes finished from Cemu, once, for the screen, and there are no save states.
+// A Wii U game's picture comes finished from Cemu, for the screen, and there are no save states.
 static bool DoesNothingInWiiU(const SettingRow& row)
 {
   switch (row.id)
   {
   case SettingId::InternalResolution:
   case SettingId::DynamicResolution:
-  case SettingId::ScreenDepth:
-  case SettingId::Convergence:
   case SettingId::FoveatedRendering:
   case SettingId::FoveationInnerRing:
   case SettingId::FoveationMiddleRing:
@@ -1382,7 +1390,8 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
     return false;
   switch (row.id)
   {
-  // Only a Wii U game has two screens.
+  // Only a Wii U game has two screens, and only one picture for both eyes.
+  case SettingId::Conversion3D:
   case SettingId::ScreenLayout:
   case SettingId::SwapScreens:
   case SettingId::HideSecondaryScreen:
@@ -1435,10 +1444,16 @@ Lock GetLock(const SettingRow& row, const SettingState& state)
     return Lock::DisplayFixed;
   // 3D Depth Off is plain 2D: the rest of Stereoscopic 3D does nothing.
   if ((row.id == SettingId::Convergence || row.id == SettingId::ScreenHudDepth ||
-       row.id == SettingId::LayerSeparation || row.id == SettingId::WindowParallax) &&
+       row.id == SettingId::LayerSeparation || row.id == SettingId::WindowParallax ||
+       row.id == SettingId::Conversion3D) &&
       Config::IsVRScreenDepthOff(state.Get(SettingId::ScreenDepth)))
   {
     return Lock::DepthOff;
+  }
+  if (row.id == SettingId::Convergence && state.wiiu &&
+      state.Get(SettingId::Conversion3D) == ToNumber(VR3DConversion::Off))
+  {
+    return Lock::ConversionOff;
   }
   if (row.id == SettingId::ScreenCurve && !state.can_curve)
     return Lock::CannotCurve;
@@ -1509,6 +1524,8 @@ std::string ExplainLock(Lock lock, const SettingRow& row)
     return "Turn on Pop-Ups to change it.";
   case Lock::DepthOff:
     return "Turn up 3D Depth to change it.";
+  case Lock::ConversionOff:
+    return "Turn on 3D Conversion to change it.";
   case Lock::CannotFoveate:
     return "This VR runtime or GPU cannot foveate.";
   case Lock::None:

@@ -34,6 +34,8 @@
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/WiiUPicture.h"
 #ifdef ENABLE_VR
+#include "VideoCommon/GeometryShaderManager.h"
+#include "VideoCommon/VR/FrameUI/ScreenPlacement.h"
 #include "VideoCommon/VR/OpenXRManager.h"
 #endif
 
@@ -52,6 +54,9 @@ constexpr u64 IDLE_PRESENT_US = 33'000;
 constexpr u64 SECOND_PRESENT_US = 20'000;
 // Between the screens in the window, for each step of Screen Gap: this part of its height.
 constexpr float WINDOW_GAP = 1.0f / 400.0f;
+// What one of Convergence is, in times the distance of the nearest things in the picture (as an N64
+// game's, N64Video.cpp).
+constexpr float NEAREST_PER_CONVERGENCE = 0.1f;
 
 std::atomic<bool> s_running{false};
 
@@ -65,6 +70,7 @@ struct Screen
 std::mutex s_mutex;
 std::condition_variable s_changed;
 std::array<Screen, 2> s_screens;
+Stereo s_stereo;
 
 // The CPU thread's: made by Connect(), used by the video thread until Disconnect().
 std::unique_ptr<Device> s_device;
@@ -149,6 +155,37 @@ std::optional<BotoWiiUPicture> Take(int index)
   return picture;
 }
 
+// Video thread, for each picture: also the headset's screen may have another size now.
+void UpdateStereo()
+{
+  BotoWiiU3D view{.mode = BOTO_WIIU_3D_OFF};
+#ifdef ENABLE_VR
+  if (g_ActiveConfig.StereoscopicEyes() && g_ActiveConfig.vr_3d_conversion != VR3DConversion::Off)
+  {
+    const VR::UI::EyeShifts shifts = VR::UI::ScreenEyeShifts(
+        g_ActiveConfig.vr_screen_depth, GeometryShaderManager::GetNaturalScreenShift(), 0.0f,
+        g_ActiveConfig.bStereoSwapEyes);
+    if (shifts != VR::UI::EyeShifts{})
+    {
+      view = {.mode = g_ActiveConfig.vr_3d_conversion == VR3DConversion::ZBuffer ?
+                          BOTO_WIIU_3D_DEPTH :
+                          BOTO_WIIU_3D_GEOMETRY,
+              .shift = {shifts.left, shifts.right},
+              .distance = g_ActiveConfig.stereo_convergence * NEAREST_PER_CONVERGENCE};
+    }
+  }
+#endif
+  const std::lock_guard lock(s_mutex);
+  const BotoWiiU3D& old = s_stereo.view;
+  if (s_stereo.serial != 0 && view.mode == old.mode && view.shift[0] == old.shift[0] &&
+      view.shift[1] == old.shift[1] && view.distance == old.distance)
+  {
+    return;
+  }
+  s_stereo.view = view;
+  ++s_stereo.serial;
+}
+
 TextureConfig GetConfig(const BotoWiiUPicture& picture, u32 layers)
 {
   return TextureConfig(picture.width, picture.height, 1, layers, 1, AbstractTextureFormat::RGBA8, 0,
@@ -171,7 +208,7 @@ void TakePictures()
     const std::optional<BotoWiiUPicture> picture = Take(i);
     if (!picture)
       continue;
-    // Side by Side and the headset's 3D screen show a layer to each eye, whatever is in it.
+    // Side by Side and the headset's 3D screen show a layer to each eye.
     const bool both_eyes = g_ActiveConfig.stereo_mode != StereoMode::Off &&
                            g_ActiveConfig.stereo_mode != StereoMode::OpenXR;
     const TextureConfig config = GetConfig(*picture, both_eyes ? 2 : 1);
@@ -355,6 +392,7 @@ void RunOnVideoThread()
   if (!IsRunning())
     return;
 
+  UpdateStereo();
   TakePictures();
   // Not before there are two.
   const bool swap = g_ActiveConfig.vr_swap_screens && s_shown[BOTO_WIIU_TV].picture &&
@@ -523,6 +561,12 @@ void OnMouseButtons(u32 buttons)
     UpdateTouch();
 }
 
+Stereo GetStereo()
+{
+  const std::lock_guard lock(s_mutex);
+  return s_stereo;
+}
+
 Connection Connect()
 {
   s_device = g_gfx->CreateWiiUDevice();
@@ -534,10 +578,13 @@ Connection Connect()
   }
 
   s_screens = {};
+  s_stereo = {};
   s_callbacks = {.user = nullptr,
                  .width = {TV_WIDTH, GAMEPAD_WIDTH},
                  .height = {TV_HEIGHT, GAMEPAD_HEIGHT},
-                 .picture = OnPicture};
+                 .picture = OnPicture,
+                 // Its shaders are always made for it, so that 3D goes on and off in the game.
+                 .stereo = {.mode = BOTO_WIIU_3D_GEOMETRY}};
   s_running.store(true, std::memory_order_release);
   WakeVideoThread();
 

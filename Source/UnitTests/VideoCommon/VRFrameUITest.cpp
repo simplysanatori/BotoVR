@@ -773,19 +773,20 @@ TEST(VRFrameUI, LayoutIsAzaharVRs)
   EXPECT_EQ(section(MenuSection::Screen).front()->id, SettingId::Distance);
 
   const auto graphics = section(MenuSection::Graphics);
-  ASSERT_GE(graphics.size(), 7u);
+  ASSERT_GE(graphics.size(), 8u);
   EXPECT_EQ(graphics[0]->kind, RowKind::Header);
   EXPECT_EQ(graphics[0]->label, "Stereoscopic 3D");
   EXPECT_EQ(graphics[1]->id, SettingId::ScreenDepth);
   EXPECT_EQ(graphics[1]->label, "3D Depth");
-  EXPECT_EQ(graphics[2]->id, SettingId::Convergence);
-  EXPECT_EQ(graphics[3]->id, SettingId::LayerSeparation);
-  EXPECT_EQ(graphics[4]->id, SettingId::ScreenHudDepth);
-  EXPECT_EQ(graphics[5]->id, SettingId::WindowParallax);
+  EXPECT_EQ(graphics[2]->id, SettingId::Conversion3D);
+  EXPECT_EQ(graphics[3]->id, SettingId::Convergence);
+  EXPECT_EQ(graphics[4]->id, SettingId::LayerSeparation);
+  EXPECT_EQ(graphics[5]->id, SettingId::ScreenHudDepth);
+  EXPECT_EQ(graphics[6]->id, SettingId::WindowParallax);
   // Azahar VR's order for the rows both have: Super Resolution, Sharpness, then Frame Generation
   // and Flow Scale in Picture; Black Frame Insertion last.
-  EXPECT_EQ(graphics[6]->kind, RowKind::Header);
-  EXPECT_EQ(graphics[6]->label, "Picture");
+  EXPECT_EQ(graphics[7]->kind, RowKind::Header);
+  EXPECT_EQ(graphics[7]->label, "Picture");
   const auto at = [&graphics](SettingId id) {
     return std::ranges::find(graphics, id, &SettingRow::id) - graphics.begin();
   };
@@ -852,8 +853,9 @@ TEST(VRFrameUI, DepthOffLocksTheOther3DRows)
   SettingState state;
   state.scope = SettingScope::Global;
   state.Set(SettingId::ScreenDepth, 50.0f);
-  const SettingId rows[] = {SettingId::Convergence, SettingId::LayerSeparation,
-                            SettingId::ScreenHudDepth, SettingId::WindowParallax};
+  const SettingId rows[] = {SettingId::Conversion3D, SettingId::Convergence,
+                            SettingId::LayerSeparation, SettingId::ScreenHudDepth,
+                            SettingId::WindowParallax};
   for (const SettingId id : rows)
     EXPECT_EQ(GetLock(GetSettingRow(id), state), Lock::None);
   state.Set(SettingId::ScreenDepth, 0.0f);
@@ -1398,6 +1400,36 @@ TEST(VRFrameUI, RowsOfAnN64Game)
     EXPECT_EQ(shown(SettingId::InternalResolution), !immersive);
     EXPECT_EQ(shown(SettingId::DynamicResolution), !immersive);
   }
+}
+
+// 3D Conversion is for a Wii U game only: the others draw both eyes by themselves.
+TEST(VRFrameUI, ThreeDRowsOfAWiiUGame)
+{
+  SettingState s;
+  s.has_game = true;
+  s.Set(SettingId::ScreenDepth, 50.0f);
+  s.Set(SettingId::Conversion3D, 2.0f);
+  const SettingRow& conversion = GetSettingRow(SettingId::Conversion3D);
+  EXPECT_FALSE(IsRowShown(conversion, s));
+  s.n64 = true;
+  EXPECT_FALSE(IsRowShown(conversion, s));
+  s.n64 = false;
+  s.wiiu = true;
+  for (const SettingId id : {SettingId::ScreenDepth, SettingId::Conversion3D, SettingId::Convergence})
+  {
+    EXPECT_TRUE(IsRowShown(GetSettingRow(id), s));
+    EXPECT_EQ(GetLock(GetSettingRow(id), s), Lock::None);
+  }
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::ScreenHudDepth), s));
+
+  // Off: there is nothing for Convergence to change. It says so for a Wii U game only.
+  s.Set(SettingId::Conversion3D, 0.0f);
+  const SettingRow& convergence = GetSettingRow(SettingId::Convergence);
+  EXPECT_EQ(GetLock(convergence, s), Lock::ConversionOff);
+  EXPECT_EQ(ExplainLock(Lock::ConversionOff, convergence), "Turn on 3D Conversion to change it.");
+  EXPECT_EQ(GetLock(conversion, s), Lock::None);
+  s.wiiu = false;
+  EXPECT_EQ(GetLock(convergence, s), Lock::None);
 }
 
 // As Azahar VR's: one Foveated Rendering row, its rings under it while it is on, where it follows

@@ -82,6 +82,7 @@ enum class SettingId : int
 
   // Graphics
   ScreenDepth,
+  Conversion3D,
   Convergence,
   LayerSeparation,
   ScreenHudDepth,
@@ -302,6 +303,7 @@ enum class Lock
   AchievementsOff,
   PopUpsOff,
   DepthOff,  // 3D Depth is Off: plain 2D
+  ConversionOff,  // a Wii U game with 3D Conversion Off
   CannotFoveate,
 };
 

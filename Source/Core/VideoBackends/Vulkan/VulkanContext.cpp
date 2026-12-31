@@ -173,6 +173,7 @@ VulkanContext::PhysicalDeviceInfo::PhysicalDeviceInfo(VkPhysicalDevice device)
     }
     vkGetPhysicalDeviceFeatures2(device, &features2);
     multiview = features_multiview.multiview != VK_FALSE && maxMultiviewViewCount >= 2;
+    multiviewGeometryShader = multiview && features_multiview.multiviewGeometryShader != VK_FALSE;
     // NVIDIA GPUs older than Turing (Maxwell, Pascal, Volta) have no multi-view hardware, and
     // their driver renders the second view of Dolphin's stereo EFB wrongly: on a GTX 1080 (driver
     // 582.78) the right eye showed surfaces the scene hides, sprites with garbage textures and
@@ -989,6 +990,9 @@ bool VulkanContext::ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features
   device_features->imageCubeArray = VK_TRUE;
   device_features->depthBiasClamp = VK_TRUE;
   device_features->vertexPipelineStoresAndAtomics = has.vertexPipelineStoresAndAtomics;
+  // For both eyes in one pass; without it Cemu draws each in its own.
+  device_features->shaderSampledImageArrayDynamicIndexing =
+      has.shaderSampledImageArrayDynamicIndexing;
   features.all.features = *device_features;
   return true;
 }
@@ -1305,6 +1309,15 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
         m_device_info.fragmentDensityMapNonSubsampled ? VK_TRUE : VK_FALSE;
   }
   WiiUFeatures wiiu_features = m_wiiu_features;  // in a chain of its own
+  if (m_wiiu_enabled && use_multiview && !m_device_info.multiviewWithoutHardware)
+  {
+    VkPhysicalDeviceMultiviewFeatures& multiview = m_wiiu_features.multiview;
+    multiview.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
+    multiview.multiview = VK_TRUE;
+    multiview.multiviewGeometryShader =
+        m_device_info.multiviewGeometryShader ? VK_TRUE : VK_FALSE;
+    InsertIntoChain(&m_wiiu_features.all, &multiview);
+  }
   if (use_multiview || use_timeline_semaphore || use_fragment_density_map || use_device_fault ||
       use_address_binding || use_frame_gen || use_fragment_shading_rate || use_n64 ||
       m_wiiu_enabled)
@@ -1315,6 +1328,9 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
     {
       multiview_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
       multiview_features.multiview = VK_TRUE;
+      // For Wii U games.
+      multiview_features.multiviewGeometryShader =
+          m_wiiu_enabled && m_device_info.multiviewGeometryShader ? VK_TRUE : VK_FALSE;
       InsertIntoChain(&features2, &multiview_features);
       m_multiview_enabled = true;
       if (m_device_info.multiviewWithoutHardware)

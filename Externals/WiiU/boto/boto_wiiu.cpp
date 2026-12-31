@@ -630,7 +630,9 @@ catch (const std::exception& ex)
 
 static LatteViewScreen ViewScreen(const BotoWiiU3D& stereo)
 {
-  const auto mode = stereo.mode == BOTO_WIIU_3D_GEOMETRY ? LatteViewMode::Geometry : LatteViewMode::Off;
+  const auto mode = stereo.mode == BOTO_WIIU_3D_GEOMETRY ? LatteViewMode::Geometry :
+                    stereo.mode == BOTO_WIIU_3D_DEPTH    ? LatteViewMode::Depth :
+                                                           LatteViewMode::Off;
   return {mode, {stereo.shift[0], stereo.shift[1]}, stereo.distance};
 }
 
@@ -658,7 +660,7 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
     window.pad_height = window.phys_pad_height = video->height[BOTO_WIIU_GAMEPAD];
     window.dpi_scale = window.pad_dpi_scale = 1.0;
     SetVulkanHost(*vulkan, *video);
-    LatteView_SetRequested(video->stereo.mode == BOTO_WIIU_3D_GEOMETRY);
+    LatteView_SetRequested(video->stereo.mode != BOTO_WIIU_3D_OFF);
     LatteView_SetScreen(ViewScreen(video->stereo));
 
     MakePads(game->host);

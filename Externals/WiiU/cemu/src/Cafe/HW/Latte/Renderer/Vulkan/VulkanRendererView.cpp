@@ -187,7 +187,7 @@ void VulkanRenderer::uniformData_setViewShift(LatteDecompilerShader* shader, flo
 {
 	float* viewShift = uniformData + shader->uniform.loc_viewShift / 4;
 	std::fill_n(viewShift, 4, 0.0f);
-	if (!m_view.isStereo || !m_view.isSceneFBO)
+	if (LatteView_GetScreen().mode != LatteViewMode::Geometry || !m_view.isSceneFBO)
 		return;
 	// clip space is the viewport's, and the shift is meant for the whole width
 	const float fboWidth = (float)m_view.guestFBO->GetExtend().width;
@@ -195,7 +195,8 @@ void VulkanRenderer::uniformData_setViewShift(LatteDecompilerShader* shader, flo
 	const LatteViewScreen& screen = LatteView_GetScreen();
 	viewShift[0] = screen.shift[0] * scale;
 	viewShift[1] = screen.shift[1] * scale;
-	viewShift[2] = screen.distance * m_view.nearest;
+	viewShift[2] = screen.distance * m_viewDepth.nearest;
+	viewShift[3] = m_viewDepth.isReversed ? 1.0f : 0.0f;
 }
 
 VkDescriptorSetInfo* VulkanRenderer::view_getRightDescriptorSet(PipelineInfo* pipeline_info, LatteDecompilerShader* shader, VkDescriptorSetInfo* leftDS)
@@ -558,7 +559,7 @@ bool VulkanRenderer::view_drawNeedsRight()
 {
 	if (!m_view.guestFBO)
 		return false;
-	if (m_view.isSceneFBO)
+	if (m_view.isSceneFBO && LatteView_GetScreen().mode == LatteViewMode::Geometry)
 		return true;
 	auto hasValidSibling = [](LatteTextureView* view) {
 		return view && LatteView_IsSiblingValid(view->baseTexture, view->firstSlice, view->firstMip);

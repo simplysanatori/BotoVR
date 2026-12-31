@@ -1005,9 +1005,32 @@ public:
 	void view_setStereo(bool isStereo);
 	void view_notifyDescriptorSetDeleted(VkDescriptorSetInfo* dsInfo);
 	void view_notifySiblingDeleted(LatteTexture* texture);
+	void viewDepth_beginFrame();
+	void viewDepth_onTextureDeleted(LatteTexture* texture);
+	void viewWarp_beginFrame();
+	void viewWarp_onCopy(LatteTexture* source, sint32 sourceSlice, sint32 sourceMip, LatteTexture* destination, sint32 slice, sint32 mip);
+	void viewWarp_onClear(LatteTexture* texture, sint32 slice, sint32 mip);
+	void viewWarp_onTextureDeleted(LatteTexture* texture);
 
 private:
 	VulkanViewState m_view;
+	VulkanViewDepth m_viewDepth;
+	VulkanViewWarp m_viewWarp;
+
+	void viewDepth_countDraw();
+	void viewDepth_onClear(LatteTexture* texture, sint32 slice, sint32 mip);
+	void viewDepth_read(const VulkanViewDepth::Scene& scene);
+	void viewDepth_evaluate(const VulkanViewDepth::Read& read, const uint32* values);
+	void viewDepth_add(std::optional<float> distance);
+	VulkanViewDepth::Scene* viewDepth_findScene(const LatteTexture* texture, sint32 slice, sint32 mip);
+
+	VulkanViewWarp::Carrier* viewWarp_findCarrier(LatteTexture* texture, sint32 slice, sint32 mip);
+	void viewWarp_carry(LatteTexture* texture, sint32 slice, sint32 mip, const VulkanViewWarp::Carrier& from);
+	bool viewWarp_beforeDraw();
+	void viewWarp_finish(LatteTextureView* view);
+	VulkanViewWarp::Pipeline* viewWarp_getPipeline(LatteTextureVk* target);
+	bool viewWarp_draw(const VulkanViewWarp::Carrier& carrier);
+	void viewWarp_cleanup();
 
 	void view_prepareRightPass(CachedFBOVk* leftFBO);
 	void view_flushRightPass();

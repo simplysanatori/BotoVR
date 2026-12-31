@@ -28,7 +28,8 @@ public:
   // Null when the GPU lacks something it needs.
   virtual const BotoWiiUVulkan* GetVulkan() const = 0;
 
-  // Video thread. A picture into all layers of Boto's texture of the same size. The GPU has it
+  // Video thread. A picture into all layers of Boto's texture of the same size, the left eye's and
+  // the right eye's, or the same into both where it only has one. The GPU has it
   // queued once Submit() returned, and then the library may draw into its image again.
   virtual void Copy(const BotoWiiUPicture& picture, AbstractTexture* texture) = 0;
   virtual void Submit() = 0;

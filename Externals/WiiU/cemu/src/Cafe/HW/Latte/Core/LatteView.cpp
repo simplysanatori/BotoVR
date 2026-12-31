@@ -10,6 +10,7 @@
 static bool s_requested = false;
 static uint32 s_renderTargetCreationDepth = 0;
 static uint32 s_siblingEpoch = 1;
+static uint32 s_frame = 1;
 
 static FSpinlock s_nextScreenLock;
 static LatteViewScreen s_nextScreen;
@@ -28,14 +29,24 @@ void LatteView_BeginFrame()
 		std::unique_lock _l(s_nextScreenLock);
 		screen = s_nextScreen;
 	}
-	if (!s_requested && screen.mode == LatteViewMode::Geometry)
+	if (!s_requested)
 		screen = {};
 #ifdef ENABLE_VULKAN
-	const bool isStereo = screen.mode == LatteViewMode::Geometry;
+	const bool isStereo = screen.mode != LatteViewMode::Off;
 	if (isStereo != LatteView_IsStereo())
 		VulkanRenderer::GetInstance()->view_setStereo(isStereo);
 #endif
 	s_screen = screen;
+#ifdef ENABLE_VULKAN
+	if (isStereo)
+	{
+		VulkanRenderer::GetInstance()->viewDepth_beginFrame();
+		VulkanRenderer::GetInstance()->viewWarp_beginFrame();
+	}
+#endif
+	s_frame++;
+	if (screen.mode == LatteViewMode::Depth)
+		s_siblingEpoch++;
 }
 
 const LatteViewScreen& LatteView_GetScreen()
@@ -45,7 +56,12 @@ const LatteViewScreen& LatteView_GetScreen()
 
 bool LatteView_IsStereo()
 {
-	return s_screen.mode == LatteViewMode::Geometry;
+	return s_screen.mode != LatteViewMode::Off;
+}
+
+static bool LatteView_IsSiblingOld(const LatteTexture* texture)
+{
+	return s_screen.mode == LatteViewMode::Depth && texture->viewSiblingFrame != s_frame;
 }
 
 bool LatteView_IsSceneSize(sint32 width, sint32 height)
@@ -157,15 +173,30 @@ bool LatteView_LacksViewLayer(LatteTexture* texture)
 
 bool LatteView_IsSiblingValid(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex)
 {
+	return !LatteView_IsSiblingOld(texture) && LatteView_HasRightPicture(texture, sliceIndex, mipIndex);
+}
+
+bool LatteView_HasRightPicture(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex)
+{
 	if (!texture->viewSibling || sliceIndex >= texture->depth || mipIndex >= texture->mipLevels)
 		return false;
 	return texture->viewSiblingValid[texture->GetSliceMipArrayIndex(sliceIndex, mipIndex)];
+}
+
+void LatteView_DropOldSibling(LatteTexture* texture)
+{
+	if (!texture->viewSibling || !LatteView_IsSiblingOld(texture))
+		return;
+	texture->viewSiblingValid.assign(texture->viewSiblingValid.size(), false);
+	texture->viewSiblingFrame = s_frame;
 }
 
 void LatteView_SetSiblingValid(LatteTexture* texture, sint32 sliceIndex, sint32 mipIndex, bool isValid)
 {
 	if (!texture->viewSibling || sliceIndex >= texture->depth || mipIndex >= texture->mipLevels)
 		return;
+	LatteView_DropOldSibling(texture);
+	texture->viewSiblingFrame = s_frame;
 	sint32 index = texture->GetSliceMipArrayIndex(sliceIndex, mipIndex);
 	if (texture->viewSiblingValid[index] == isValid)
 		return;
@@ -175,7 +206,7 @@ void LatteView_SetSiblingValid(LatteTexture* texture, sint32 sliceIndex, sint32 
 
 bool LatteView_HasValidSiblingInRange(LatteTexture* texture, sint32 firstSlice, sint32 numSlice, sint32 firstMip, sint32 numMip)
 {
-	if (!texture->viewSibling)
+	if (!texture->viewSibling || LatteView_IsSiblingOld(texture))
 		return false;
 	for (sint32 mip = firstMip; mip < std::min(firstMip + numMip, texture->mipLevels); mip++)
 	{
@@ -208,6 +239,10 @@ LatteTexture* LatteView_OnTextureClear(LatteTexture* texture, sint32 sliceIndex,
 		return nullptr;
 	// a clear is the same for both views. Clearing the sibling is cheaper than copying to it later
 	const bool clearSibling = s_screen.mode == LatteViewMode::Geometry && texture->viewSibling;
+#ifdef ENABLE_VULKAN
+	if (s_screen.mode == LatteViewMode::Depth)
+		VulkanRenderer::GetInstance()->viewWarp_onClear(texture, sliceIndex, mipIndex);
+#endif
 	LatteView_SetSiblingValid(texture, sliceIndex, mipIndex, clearSibling);
 	return clearSibling ? texture->viewSibling : nullptr;
 }
@@ -216,6 +251,10 @@ bool LatteView_OnTextureCopy(LatteTexture* src, sint32 srcSlice, sint32 srcMip, 
 {
 	if (src->isViewSibling || dst->isViewSibling || srcSlice >= src->depth || dstSlice >= dst->depth)
 		return false;
+#ifdef ENABLE_VULKAN
+	if (s_screen.mode == LatteViewMode::Depth)
+		VulkanRenderer::GetInstance()->viewWarp_onCopy(src, srcSlice, srcMip, dst, dstSlice, dstMip);
+#endif
 	if (!LatteView_IsStereo() || !LatteView_IsSiblingValid(src, srcSlice, srcMip))
 	{
 		LatteView_SetSiblingValid(dst, dstSlice, dstMip, false);

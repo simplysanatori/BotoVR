@@ -339,6 +339,7 @@ void VideoConfig::Refresh()
   vr_secondary_screen_yaw = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_YAW);
   vr_secondary_screen_pitch = Config::Get(Config::GFX_VR_SECONDARY_SCREEN_PITCH);
   vr_screen_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_DEPTH), 0.0f, 100.0f);
+  vr_3d_conversion = Config::Get(Config::GFX_VR_3D_CONVERSION);
   vr_screen_hud_depth = std::clamp(Config::Get(Config::GFX_VR_SCREEN_HUD_DEPTH),
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MIN,
                                    Config::GFX_VR_SCREEN_HUD_DEPTH_MAX);

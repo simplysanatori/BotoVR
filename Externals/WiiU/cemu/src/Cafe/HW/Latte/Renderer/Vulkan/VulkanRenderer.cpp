@@ -1003,6 +1003,7 @@ VulkanRenderer::~VulkanRenderer()
 	memoryManager->DeleteBuffer(m_textureReadbackBuffer, m_textureReadbackBufferMemory);
 	memoryManager->DeleteBuffer(m_xfbRingBuffer, m_xfbRingBufferMemory);
 	memoryManager->DeleteBuffer(m_xfbReadbackBuffer, m_xfbReadbackBufferMemory);
+	memoryManager->DeleteBuffer(m_viewDepth.buffer, m_viewDepth.memory);
 	memoryManager->DeleteBuffer(m_occlusionQueries.bufferQueryResults, m_occlusionQueries.memoryQueryResults);
 	memoryManager->DeleteBuffer(m_bufferCache, m_bufferCacheMemory);
 
@@ -1011,6 +1012,7 @@ VulkanRenderer::~VulkanRenderer()
 
 	// clean up resources used for surface copy
 	surfaceCopy_cleanup();
+	viewWarp_cleanup();
 
 	// clean up default shaders
 	delete defaultShaders.copySurface_vs;
@@ -3565,7 +3567,9 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 	LatteTextureViewVk* views[2] = { texViewVk, nullptr };
 #ifdef BOTO_HOST
 	// the right view, where it's another picture
-	if (LatteView_IsStereo() && LatteView_IsSiblingValid(texView->baseTexture, texView->firstSlice, texView->firstMip))
+	if (LatteView_GetScreen().mode == LatteViewMode::Depth)
+		viewWarp_finish(texView);
+	if (LatteView_IsStereo() && LatteView_HasRightPicture(texView->baseTexture, texView->firstSlice, texView->firstMip))
 	{
 		views[1] = (LatteTextureViewVk*)view_getSiblingView(texView, false);
 		if (views[1])
@@ -3887,6 +3891,8 @@ void VulkanRenderer::texture_clearColorSlice(LatteTexture* hostTexture, sint32 s
 void VulkanRenderer::texture_clearDepthSlice(LatteTexture* hostTexture, uint32 sliceIndex, sint32 mipIndex, bool clearDepth, bool clearStencil, float depthValue, uint32 stencilValue)
 {
 	draw_endRenderPass(); // vkCmdClearDepthStencilImage must not be inside renderpass
+	if (clearDepth)
+		viewDepth_onClear(hostTexture, sliceIndex, mipIndex);
 	if (LatteTexture* sibling = LatteView_OnTextureClear(hostTexture, sliceIndex, mipIndex))
 		texture_clearDepthSlice(sibling, LatteView_GetSiblingSlice(hostTexture, sliceIndex), mipIndex, clearDepth, clearStencil, depthValue, stencilValue);
 	if (m_isQualcommProprietary)

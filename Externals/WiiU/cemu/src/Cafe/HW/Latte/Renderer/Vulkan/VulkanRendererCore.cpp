@@ -1973,6 +1973,13 @@ void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstan
 void VulkanRenderer::draw_execute(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext)
 {
 	bool isFirst = drawcallContext.isFirst;
+	if (m_view.isStereo && !m_state.drawSequenceSkip && m_view.guestFBO)
+	{
+		if (LatteView_GetScreen().mode == LatteViewMode::Depth)
+			isFirst |= viewWarp_beforeDraw();
+		if (m_view.isSceneFBO && m_view.guestFBO->depthBuffer.texture)
+			viewDepth_countDraw();
+	}
 	m_view.drawNeedsRight = m_view.isStereo && !m_state.drawSequenceSkip && view_drawNeedsRight();
 	if (LatteView_IsRequested() && !m_state.drawSequenceSkip)
 		view_selectFBO(isFirst);

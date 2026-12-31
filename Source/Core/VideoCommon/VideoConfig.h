@@ -41,6 +41,14 @@ enum class StereoMode : int
   OpenXR  // Head-mounted display via the OpenXR runtime
 };
 
+// 3D Conversion. The numbers are Azahar VR's vr_synthetic_3d_mode.
+enum class VR3DConversion : int
+{
+  Off,
+  ZBuffer,   // the finished picture, moved by its depth buffer
+  Geometry,  // the scene, drawn for each eye
+};
+
 enum class OpenXRMirrorView : int
 {
   BothEyes = 0,
@@ -441,6 +449,7 @@ struct VideoConfig final
   float vr_secondary_screen_yaw = 0.0f;
   float vr_secondary_screen_pitch = 0.0f;
   float vr_screen_depth = 100.0f;
+  VR3DConversion vr_3d_conversion = VR3DConversion::Geometry;  // Wii U games only
   float vr_screen_hud_depth = 0.0f;  // GFX_VR_SCREEN_HUD_DEPTH: 0 is off
   float vr_layer_separation = 0.0f;  // GFX_VR_LAYER_SEPARATION: 0 is off
   bool vr_window_parallax = false;

@@ -31,6 +31,7 @@
 
 #include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/WiiUPicture.h"
+#include "VideoCommon/WiiUVideo.h"
 
 namespace WiiU
 {
@@ -171,6 +172,7 @@ void Game::Run()
     ReadPads();
     ApplyRumble();
     ApplySpeed();
+    ApplyStereo();
     if (!m_library.running(m_game))
     {
       OnStopped();
@@ -245,6 +247,13 @@ void Game::ApplySpeed()
   const int percent = unlimited ? FASTEST : static_cast<int>(std::lround(speed * 100.0f));
   if (std::exchange(m_speed, percent) != percent)
     m_library.speed(m_game, percent);
+}
+
+void Game::ApplyStereo()
+{
+  const WiiUVideo::Stereo stereo = WiiUVideo::GetStereo();
+  if (std::exchange(m_stereo, stereo.serial) != stereo.serial)
+    m_library.set_3d(m_game, &stereo.view);
 }
 
 void Game::OnLog(void*, int level, const char* text)

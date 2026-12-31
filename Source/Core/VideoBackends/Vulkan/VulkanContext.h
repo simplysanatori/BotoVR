@@ -62,6 +62,7 @@ public:
     bool textureCompressionBC;
     bool shaderSubgroupOperations = false;
     bool multiview = false;
+    bool multiviewGeometryShader = false;
     // The driver emulates multiview and renders the second view wrongly (NVIDIA before Turing):
     // stereo uses the geometry shader instead.
     bool multiviewWithoutHardware = false;
@@ -307,6 +308,8 @@ private:
     VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT loop_state = {};
     VkPhysicalDeviceVertexAttributeDivisorFeaturesKHR divisor = {};
     VkPhysicalDeviceDepthClipEnableFeaturesEXT depth_clip = {};
+    // The device's own chain has this one anyway.
+    VkPhysicalDeviceMultiviewFeatures multiview = {};
   };
   // Calls `f` with each part, its type and its extension.
   template <typename F>

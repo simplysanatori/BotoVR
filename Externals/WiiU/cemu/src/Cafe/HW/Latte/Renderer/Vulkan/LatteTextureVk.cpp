@@ -127,6 +127,8 @@ LatteTextureVk::~LatteTextureVk()
 	cemu_assert_debug(views.empty());
 
 	m_vkr->surfaceCopy_notifyTextureRelease(this);
+	m_vkr->viewDepth_onTextureDeleted(this);
+	m_vkr->viewWarp_onTextureDeleted(this);
 
 	VulkanRenderer::GetInstance()->ReleaseDestructibleObject(vkObjTex);
 	vkObjTex = nullptr;

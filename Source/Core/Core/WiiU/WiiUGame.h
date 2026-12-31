@@ -77,6 +77,7 @@ private:
   void ReadPads();
   void ApplyRumble();
   void ApplySpeed();
+  void ApplyStereo();
   void OnStopped();
 
   static void OnLog(void* user, int level, const char* text);
@@ -101,6 +102,7 @@ private:
   std::array<bool, WiiUPads::COUNT> m_rumbles{};  // as the motors are
 
   int m_speed = 100;  // percent, as the library has it
+  u64 m_stereo = 0;   // WiiUVideo::Stereo::serial of what the library has
   // Of the TV: the console makes 48000 a second, so they tell how fast it runs.
   std::atomic<s64> m_sound_frames = 0;
 

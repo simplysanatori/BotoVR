@@ -130,6 +130,8 @@ VRSettingsPage::Text VRSettingsPage::GetText(const Config::Location& location)
        {tr("Black Frame Insertion"),
         tr("A black frame after each picture, for clearer motion at 120 Hz.")}},
       {Config::GFX_VR_SCREEN_DEPTH.GetLocation(), {tr("3D Depth"), tr("How strong the 3D is.")}},
+      {Config::GFX_VR_3D_CONVERSION.GetLocation(),
+       {tr("3D Conversion"), tr("Adds 3D to games that show both eyes the same picture.")}},
       {Config::GFX_VR_LAYER_SEPARATION.GetLocation(),
        {tr("Layer Separation"), tr("How far apart the layers are. 0 turns it off.")}},
       {Config::GFX_VR_SCREEN_HUD_DEPTH.GetLocation(),
@@ -572,9 +574,6 @@ unsigned VRSettingsPage::LeaveOut(unsigned displays, const Config::Location& loc
   const auto is_location = [&location](const Config::Location* other) { return *other == location; };
   if (std::ranges::any_of(gamecube, is_location))
     return 0;
-  // Its pictures come once.
-  if (m_console == Console::WiiU && location == Config::GFX_VR_SCREEN_DEPTH.GetLocation())
-    return 0;
   return displays;
 }
 
@@ -819,6 +818,11 @@ QGridLayout* VRSettingsPage::AddScreen()
 void VRSettingsPage::AddWiiUScreens()
 {
   auto* const layout = AddGroup(tr("Wii U Screens"), ALL);
+
+  AddChoice<VR3DConversion>(layout, ALL, Config::GFX_VR_3D_CONVERSION,
+                            {{tr("Off"), VR3DConversion::Off},
+                             {tr("Z-Buffer 3D"), VR3DConversion::ZBuffer},
+                             {tr("Geometry 3D"), VR3DConversion::Geometry}});
   AddChoice<int>(layout, ALL, Config::GFX_VR_SCREEN_LAYOUT,
                  {{tr("Stacked"), 0}, {tr("Side by Side"), 1}, {tr("Wrist"), 2}});
   const auto add_number = [this, layout](const Config::Info<int>& setting, int minimum, int maximum,
@@ -1611,7 +1615,7 @@ void VRPane::ResetSettings()
   // Screen
   reset(Config::GFX_VR_VIRTUAL_SCREEN, Config::GFX_VR_SCREEN_DISTANCE, Config::GFX_VR_SCREEN_SIZE,
         Config::GFX_VR_SCREEN_YAW, Config::GFX_VR_SCREEN_PITCH, Config::GFX_VR_HUD_THICKNESS,
-        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_STEREO_CONVERGENCE,
+        Config::GFX_VR_SCREEN_DEPTH, Config::GFX_VR_3D_CONVERSION, Config::GFX_STEREO_CONVERGENCE,
         Config::GFX_VR_LAYER_SEPARATION, Config::GFX_VR_SCREEN_HUD_DEPTH,
         Config::GFX_VR_WINDOW_PARALLAX, Config::GFX_VR_MOTION_CLARITY, Config::GFX_VR_LOCK_SCREEN);
 

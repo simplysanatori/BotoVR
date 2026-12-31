@@ -142,11 +142,80 @@ struct VulkanViewState
 	// multiview
 	CachedFBOVk* guestFBO{};
 	bool isSceneFBO{}; // LatteView_IsSceneSize
-	float nearest{ 10.0f }; // thing in the picture, in distances of the near plane
 	bool isMultiviewFBO{};
 	bool buildPairDescriptorSet{};
 	std::unordered_map<CachedFBOVk*, CachedFBOVk*> multiviewFBOs;
 	std::unordered_map<VkDescriptorSetInfo*, RightDescriptorSet> pairDescriptorSets;
 	std::unordered_set<VkDescriptorSetInfo*> knownPairDescriptorSets;
 	VulkanViewUniformData uniformData[(size_t)LatteConst::ShaderType::TotalCount];
+};
+
+// VulkanRendererViewDepth.cpp
+struct VulkanViewDepth
+{
+	static constexpr sint32 COLUMNS = 16, ROWS = 9, POINTS = COLUMNS * ROWS;
+	static constexpr float USUAL_NEAREST = 10.0f;
+	struct Scene
+	{
+		LatteTexture* texture;
+		sint32 slice;
+		sint32 mip;
+		uint32 draws{}; // that write to it, since its last clear
+		uint32 reversedDraws{}; // where the far plane is 0
+		uint32 allDraws{}; // that test it, in this frame
+		uint32 lastDraws{}; // in the last frame
+		uint32 copyDraws{}; // where its sibling has a copy from before a clear
+		bool copyIsReversed{};
+		// the largest viewport
+		float x{}, y{}, width{}, height{};
+		float minDepth{};
+		float maxDepth{};
+	};
+	struct Read
+	{
+		bool isPending{};
+		bool isOfThisFrame{};
+		bool isReversed{};
+		uint64 commandBufferId{};
+		VkFormat format{};
+		float minDepth{};
+		float maxDepth{};
+	};
+	std::vector<Scene> scenes;
+	uint32 readDraws{}; // of the scene that was read in this frame
+	Read reads[4];
+	size_t nextRead{};
+	VkBuffer buffer{};
+	VkDeviceMemory memory{};
+	const uint32* values{};
+	float nearest{ USUAL_NEAREST }; // thing in the picture, in distances of the near plane, eased
+	uint32 emptyFrames{};
+	bool isReversed{};
+};
+
+// VulkanRendererViewWarp.cpp
+struct VulkanViewWarp
+{
+	// a texture that has a scene in it
+	struct Carrier
+	{
+		LatteTexture* texture;
+		sint32 slice;
+		sint32 mip;
+		LatteTexture* depth;
+		sint32 depthSlice;
+		sint32 depthMip;
+		bool isDone{}; // the right view has a picture of its own, or there's none to be had
+	};
+	struct Pipeline
+	{
+		class VKRObjectPipeline* pipeline{};
+		class VKRObjectRenderPass* renderPass{};
+	};
+	std::vector<Carrier> carriers; // of this frame
+	std::unordered_map<VkFormat, Pipeline> pipelines; // by the target's format
+	class RendererShaderVk* vertexShader{};
+	class RendererShaderVk* pixelShader{};
+	VkSampler samplers[2]{}; // nearest, linear
+	uint32 draws{};
 };
