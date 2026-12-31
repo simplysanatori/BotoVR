@@ -20,6 +20,7 @@ static jmethodID s_on_title_changed;
 static jmethodID s_finish_emulation_activity;
 static jmethodID s_open_page;
 static jmethodID s_get_clipboard_text;
+static jmethodID s_read_image_as_png;
 
 static jclass s_game_file_class;
 static jfieldID s_game_file_pointer;
@@ -234,6 +235,11 @@ jmethodID GetOpenPage()
 jmethodID GetGetClipboardText()
 {
   return s_get_clipboard_text;
+}
+
+jmethodID GetReadImageAsPng()
+{
+  return s_read_image_as_png;
 }
 
 jclass GetAnalyticsClass()
@@ -803,6 +809,8 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved)
   s_open_page = env->GetStaticMethodID(s_native_library_class, "openPage", "(Ljava/lang/String;)Z");
   s_get_clipboard_text =
       env->GetStaticMethodID(s_native_library_class, "getClipboardText", "()Ljava/lang/String;");
+  s_read_image_as_png =
+      env->GetStaticMethodID(s_native_library_class, "readImageAsPng", "(Ljava/lang/String;I)[B");
   env->DeleteLocalRef(native_library_class);
 
   const jclass game_file_class = env->FindClass("org/dolphinemu/dolphinemu/model/GameFile");

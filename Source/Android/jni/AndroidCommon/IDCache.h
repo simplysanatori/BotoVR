@@ -20,6 +20,7 @@ jmethodID GetOnTitleChanged();
 jmethodID GetFinishEmulationActivity();
 jmethodID GetOpenPage();
 jmethodID GetGetClipboardText();
+jmethodID GetReadImageAsPng();
 
 jclass GetAnalyticsClass();
 jmethodID GetAnalyticsValue();

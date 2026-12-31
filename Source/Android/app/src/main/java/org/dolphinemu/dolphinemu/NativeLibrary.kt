@@ -9,6 +9,8 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.Surface
 import android.widget.Toast
@@ -21,6 +23,7 @@ import org.dolphinemu.dolphinemu.ui.main.MainActivity
 import org.dolphinemu.dolphinemu.utils.CompressCallback
 import org.dolphinemu.dolphinemu.utils.Log
 import org.dolphinemu.dolphinemu.vr.VrHomeActivity
+import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.Semaphore
 
@@ -617,6 +620,41 @@ object NativeLibrary {
         } catch (e: Exception) {
             Log.warning("[NativeLibrary] The clipboard cannot be read: ${e.message}")
             ""
+        }
+    }
+
+    // A picture as a PNG that is at most side wide and high, or null when it is not a picture.
+    @JvmStatic
+    @Keep
+    fun readImageAsPng(path: String, side: Int): ByteArray? {
+        return try {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, options)
+            val longest = maxOf(options.outWidth, options.outHeight)
+            if (minOf(options.outWidth, options.outHeight) <= 0)
+                return null
+            // Large ones are not read at their full size.
+            options.inSampleSize = 1
+            while (longest / (options.inSampleSize * 2) >= side)
+                options.inSampleSize *= 2
+            options.inJustDecodeBounds = false
+            var bitmap = BitmapFactory.decodeFile(path, options) ?: return null
+            val scale = side.toFloat() / maxOf(bitmap.width, bitmap.height)
+            if (scale < 1.0f) {
+                bitmap = Bitmap.createScaledBitmap(
+                    bitmap,
+                    maxOf((bitmap.width * scale).toInt(), 1),
+                    maxOf((bitmap.height * scale).toInt(), 1),
+                    true
+                )
+            }
+            ByteArrayOutputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                it.toByteArray()
+            }
+        } catch (e: Exception) {
+            Log.warning("[NativeLibrary] The image cannot be read: ${e.message}")
+            null
         }
     }
 

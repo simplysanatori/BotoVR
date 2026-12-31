@@ -217,6 +217,23 @@ void DownloadCovers(GameList games, UICommon::CoverKind kind, bool one)
   });
 }
 
+// A PNG or JPEG as a PNG of at most `side`. Empty: it is neither.
+std::vector<u8> ReadImage(const std::string& path, int side)
+{
+  JNIEnv* env = IDCache::GetEnvForThread();
+  jstring j_path = ToJString(env, path);
+  const auto png = static_cast<jbyteArray>(env->CallStaticObjectMethod(
+      IDCache::GetNativeLibraryClass(), IDCache::GetReadImageAsPng(), j_path, side));
+  env->DeleteLocalRef(j_path);
+  if (!png)
+    return {};
+  std::vector<u8> data(env->GetArrayLength(png));
+  env->GetByteArrayRegion(png, 0, static_cast<jsize>(data.size()),
+                          reinterpret_cast<jbyte*>(data.data()));
+  env->DeleteLocalRef(png);
+  return data;
+}
+
 std::string HomeGames::Play(const std::string& path)
 {
   if (!File::Exists(path))
@@ -287,13 +304,15 @@ void HomeGames::ChooseCover(const std::string& path, VR::UI::CoverChoice choice,
       VR::UI::VrUi::PostToast("Image Too Large", MESSAGE_MS);
       break;
     }
-    std::string data;
-    File::ReadFileToString(image, data);
-    // PNG only here: there is no JPEG decoder without Qt.
-    if (!UICommon::StoreCover({reinterpret_cast<const u8*>(data.data()), data.size()},
-                              UICommon::GetOwnCoverPath(UICommon::GetVRGameKey(*game))))
+    const std::vector<u8> png = ReadImage(image, UICommon::COVER_MAX_HEIGHT);
+    if (png.empty())
     {
-      VR::UI::VrUi::PostToast("Not a PNG Image", MESSAGE_MS);
+      VR::UI::VrUi::PostToast("Not a PNG or JPEG Image", MESSAGE_MS);
+      break;
+    }
+    if (!UICommon::StoreCover(png, UICommon::GetOwnCoverPath(UICommon::GetVRGameKey(*game))))
+    {
+      VR::UI::VrUi::PostToast("The Image Could Not Be Kept", MESSAGE_MS);
       break;
     }
     SetCover(path, Cover::Own);
