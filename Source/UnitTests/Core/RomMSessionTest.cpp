@@ -140,6 +140,20 @@ TEST(RomMSession, EndToEnd)
     EXPECT_TRUE(File::Exists(games + "/N64 Game.z64"));
   }
 
+  if (VR::UI::ROMM_CONSOLES.size() > 3)
+  {
+    host.browse(3, 0, "");
+    ASSERT_TRUE(wait(idle));
+    ASSERT_EQ(host.get_view().games.size(), 2u);
+    EXPECT_EQ(host.get_view().games[0].name, "Wii U Game");
+    EXPECT_EQ(host.get_view().games[1].state, RomMGame::State::Unplayable);
+    host.download(0);  // cut off half way
+    ASSERT_TRUE(wait(done));
+    host.download(0);
+    ASSERT_TRUE(wait(done));
+    EXPECT_TRUE(File::Exists(games + "/Wii U Game (USA).wua"));
+  }
+
   // Signed in after a restart; the file is the player's alone.
   RomM::Shutdown();
   RomM::Init();
