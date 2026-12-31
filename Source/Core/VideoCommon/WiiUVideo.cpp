@@ -579,7 +579,7 @@ BotoWiiUFoveation GetFoveation()
 }
 
 void SetGaze([[maybe_unused]] const std::optional<std::array<float, 2>>& point,
-             [[maybe_unused]] float eye_size)
+             [[maybe_unused]] float view_size)
 {
 #ifdef ENABLE_VR
   BotoWiiUFoveation foveation{};
@@ -590,9 +590,9 @@ void SetGaze([[maybe_unused]] const std::optional<std::array<float, 2>>& point,
         g_ActiveConfig.vr_foveation_middle_rate, g_ActiveConfig.vr_foveation_outer_rate);
     foveation = {.on = 1,
                  .centre = {(*point)[0], (*point)[1]},
-                 .inner = static_cast<float>(rings.inner_pct) * 0.01f * eye_size,
+                 .inner = static_cast<float>(rings.inner_pct) * 0.01f * view_size,
                  .middle = static_cast<float>(std::max(rings.inner_pct, rings.middle_pct)) * 0.01f *
-                           eye_size,
+                           view_size,
                  .middle_rate = VR::Foveation::RateByte(rings.middle_rate),
                  .outer_rate = VR::Foveation::RateByte(rings.outer_rate)};
   }

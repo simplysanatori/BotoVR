@@ -74,7 +74,8 @@ what was only for Breath of the Wild, head tracking and its foveation.
   draw of the HUD. The search in that shader is [Azahar VR](https://github.com/simplysanatori/AzaharVR)'s.
 - Each game has its own scale, so the distance of the screen counts in distances to the nearest thing in the
   picture, which comes from the scene's depth buffer (`VulkanRendererViewDepth`).
-- The GamePad's picture has no part in it: its camera is another one, and the headset shows it flat.
+- A picture of the GamePad's size has no part in it: its camera is another one, and the headset shows the
+  GamePad flat. A game can still draw it larger, and then it is in 3D with the screens swapped.
 - Environment variables, for looking at it: `BOTO_WIIU_DEPTH=1` logs that distance.
 
 ## Foveation

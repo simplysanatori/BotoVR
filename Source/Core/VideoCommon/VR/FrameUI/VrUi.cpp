@@ -1542,10 +1542,14 @@ void VrUi::UpdateFoveation(const Frame& frame)
   }
   if (!point)
     return WiiUVideo::SetGaze(std::nullopt, 1.0f);
+  // The rings are parts of a picture this wide, one metre away. Following the eyes, 40 degrees to
+  // each side: in the headset's whole view they would lie outside a screen, and nothing be saved.
+  constexpr float EYE_TRACKED_WIDTH = 1.68f;
   const XrFovf& fov = m_manager->GetEyeViews()[0].fov;
-  const float eye = std::tan(fov.angleRight) - std::tan(fov.angleLeft);  // wide, one metre away
+  const float view = std::tan(fov.angleRight) - std::tan(fov.angleLeft);
+  const float width = has_eyes ? EYE_TRACKED_WIDTH : view > 0.0f ? view : 2.0f;
   const float distance = Length(screen.pose.position - frame.head.position);
-  WiiUVideo::SetGaze(point, (eye > 0.0f ? eye : 2.0f) * distance / screen.width_m);
+  WiiUVideo::SetGaze(point, width * distance / screen.width_m);
 }
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled
