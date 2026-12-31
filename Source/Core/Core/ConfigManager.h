@@ -167,7 +167,8 @@ private:
   std::string m_title_name;
   std::string m_title_description;
   u64 m_title_id;
-  u64 m_wiiu_title_id = 0;  // of the last Wii U game
+  u64 m_wiiu_title_id = 0;    // of the last Wii U game
+  std::string m_n64_mods_id;  // of the last N64 game
   u16 m_revision;
   // Memory size requested by game's header.
   u32 m_simulated_memory_size;

@@ -33,11 +33,15 @@ std::string SerializeLine(const ActionReplay::ARCode& code, size_t line);
 size_t GetChoice(const ActionReplay::ARCode& code);
 void SetChoice(ActionReplay::ARCode* code, size_t choice);
 
+// `listed`: those that are known for the game (GameMods/N64Codes.h). They are after the player's
+// own, one of which takes the place of a listed one of its name.
 std::vector<ActionReplay::ARCode> LoadCodes(const Common::IniFile& global_ini,
-                                            const Common::IniFile& local_ini);
+                                            const Common::IniFile& local_ini,
+                                            std::vector<ActionReplay::ARCode> listed = {});
 void SaveCodes(Common::IniFile* local_ini, std::span<const ActionReplay::ARCode> codes);
 
-// The same with the game's own files.
-std::vector<ActionReplay::ARCode> LoadGameCodes(const std::string& game_id, u16 revision);
-bool SaveGameCodes(const std::string& game_id, std::span<const ActionReplay::ARCode> codes);
+// The same with the game's own files, and with the listed codes when it is
+// GameMods::GetN64ModsID's: just the game ID has none.
+std::vector<ActionReplay::ARCode> LoadGameCodes(const std::string& mods_id, u16 revision);
+bool SaveGameCodes(const std::string& mods_id, std::span<const ActionReplay::ARCode> codes);
 }  // namespace GameShark

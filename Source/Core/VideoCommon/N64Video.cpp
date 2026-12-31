@@ -38,7 +38,8 @@ namespace N64Video
 {
 namespace
 {
-constexpr u32 NATIVE_WIDTH = 640, NATIVE_HEIGHT = 480;
+constexpr u32 NATIVE_HEIGHT = 480;
+constexpr float NATIVE_ASPECT = 4.0f / 3.0f;
 // World Scale 1 is this many of the game's units a metre: the N64's games count in centimetres, or
 // near it.
 constexpr float UNITS_PER_METRE = 100.0f;
@@ -54,6 +55,7 @@ std::atomic<bool> s_running{false};
 std::atomic<bool> s_immersive{false};
 std::atomic<bool> s_refresh{false};
 std::atomic<u64> s_last_present_us{0};
+std::atomic<float> s_aspect{NATIVE_ASPECT};
 
 // Between RT64's threads and the video thread.
 std::mutex s_mutex;
@@ -340,6 +342,11 @@ void OnRefresh()
   WakeVideoThread();
 }
 
+void SetAspect(float aspect)
+{
+  s_aspect.store(aspect > 0.0f ? aspect : NATIVE_ASPECT, std::memory_order_relaxed);
+}
+
 void OnFrame()
 {
   if (IsRunning() && IsPresentDue())
@@ -364,6 +371,8 @@ void RunOnVideoThread()
   if (refresh || !immersive)
     UpdateView();
 
+  const int width =
+      static_cast<int>(std::lround(NATIVE_HEIGHT * s_aspect.load(std::memory_order_relaxed)));
   BotoN64Picture picture;
   if (TakePicture(&picture, immersive))
   {
@@ -377,12 +386,12 @@ void RunOnVideoThread()
       ShowHud(hud);
     }
 #endif
-    g_presenter->ShowLibraryPicture(s_shown.picture, hud ? s_shown.hud : nullptr, NATIVE_WIDTH,
+    g_presenter->ShowLibraryPicture(s_shown.picture, hud ? s_shown.hud : nullptr, width,
                                     NATIVE_HEIGHT);
   }
   else if (IsPresentDue())
   {
-    g_presenter->ShowLibraryPicture(nullptr, nullptr, NATIVE_WIDTH, NATIVE_HEIGHT);
+    g_presenter->ShowLibraryPicture(nullptr, nullptr, width, NATIVE_HEIGHT);
   }
   else
   {
@@ -408,6 +417,7 @@ Connection Connect()
     return connection;
   }
 
+  SetAspect(0.0f);
   s_view = {};
   s_view_serial = s_view_taken = 0;
   s_picture.reset();

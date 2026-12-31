@@ -115,9 +115,11 @@ void CheatsManager::RefreshCodeTabs(Core::State state)
   if (state == Core::State::Starting || state == Core::State::Stopping)
     return;
 
-  const auto& game_id = state == Core::State::Running || state == Core::State::Paused ?
-                            SConfig::GetInstance().GetGameID() :
-                            std::string();
+  // An N64 game's is GameMods::GetN64ModsID's.
+  const std::string game_id = state == Core::State::Running || state == Core::State::Paused ?
+                                  m_system.IsN64() ? SConfig::GetInstance().GetModsID() :
+                                                     SConfig::GetInstance().GetGameID() :
+                                  std::string();
   const auto& game_tdb_id = SConfig::GetInstance().GetGameTDBID();
   const u16 revision = SConfig::GetInstance().GetRevision();
 

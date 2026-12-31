@@ -26,7 +26,8 @@ class QListWidget;
 class QListWidgetItem;
 class QPushButton;
 
-// The AR codes of a GameCube or Wii game, or an N64 game's GameShark codes.
+// The AR codes of a GameCube or Wii game, or an N64 game's GameShark codes: its `game_id` is
+// GameMods::GetN64ModsID's.
 class ARCodeWidget : public QWidget
 {
   Q_OBJECT
@@ -38,6 +39,9 @@ public:
   void ChangeGame(std::string game_id, u16 game_revision, bool n64 = false);
   void AddCode(ActionReplay::ARCode code);
 
+protected:
+  void showEvent(QShowEvent* event) override;
+
 signals:
   void OpenGeneralSettings();
 #ifdef USE_RETRO_ACHIEVEMENTS
@@ -45,6 +49,7 @@ signals:
 #endif  // USE_RETRO_ACHIEVEMENTS
 
 private:
+  void SetGame(std::string game_id, u16 game_revision, bool n64);
   void OnSelectionChanged();
   void OnItemChanged(QListWidgetItem* item);
   void OnContextMenuRequested();
@@ -72,6 +77,7 @@ private:
   bool IsEveryCodeEnabled();
 
   std::string m_game_id;
+  std::string m_n64_mods_id;
   u16 m_game_revision;
 
   CheatWarningWidget* m_warning;

@@ -47,6 +47,7 @@ extern char** environ;
 #include "Common/StringUtil.h"
 
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/GameMods/N64Codes.h"
 #include "Core/GameMods/Packs.h"
 
 namespace fs = std::filesystem;
@@ -854,6 +855,38 @@ std::string InstallFeed(const Job& job)
   return {};
 }
 
+// Small text files, all or none.
+std::string InstallN64Codes(const std::string& mods_id)
+{
+  std::vector<N64CodeFile> files = GetMissingN64CodeFiles(mods_id);
+  std::error_code ec;
+  Common::ScopeGuard cleanup{[&] {
+    for (const N64CodeFile& file : files)
+      fs::remove(file.path + ".part", ec);
+  }};
+  Fetcher fetcher;
+  for (size_t i = 0; i < files.size(); ++i)
+  {
+    const std::string part = files[i].path + ".part";
+    File::CreateFullPath(part);
+    fetcher.entry_host = HostOf(files[i].url);
+    const int from = static_cast<int>(i * 100 / files.size());
+    const int to = static_cast<int>((i + 1) * 100 / files.size());
+    if (const std::string error = FetchStep(fetcher, files[i].url, part, from, to); !error.empty())
+      return error;
+    bool stopped = false;
+    if (!Common::CaseInsensitiveEquals(HexSha256(part, &stopped), files[i].sha256))
+      return stopped ? "Cancelled." : "The download is not the file the list expects.";
+  }
+  for (const N64CodeFile& file : files)
+  {
+    fs::rename(file.path + ".part", file.path, ec);
+    if (ec)
+      return "The files could not be put in place.";
+  }
+  return {};
+}
+
 // The player's own archive: unpacked next to the pack (the file itself stays where it is), wrapper
 // folders dropped until the entry's XML is found.
 std::string InstallFile(const Job& job)
@@ -897,7 +930,7 @@ std::string InstallFile(const Job& job)
 std::string Finish(const Job& job)
 {
   // The packs of all games: each is switched on by itself.
-  if (job.entry.kind == "graphic_packs")
+  if (job.entry.kind == "graphic_packs" || job.entry.kind == "n64_codes")
     return {};
   std::lock_guard lock{StateMutex()};
   RecordPackInstall(job);
@@ -921,6 +954,7 @@ void Run(Job job)
   const bool feed = !entry.parts.empty() && entry.parts[0].type == "retro_rewind_feed";
   std::string error = job.kind == Job::Kind::AddFile ? InstallFile(job) :
                       feed                           ? InstallFeed(job) :
+                      entry.kind == "n64_codes"      ? InstallN64Codes(entry.rom_ids[0]) :
                                                        Install(entry, job.game_id);
   if (error.empty())
     error = Finish(job);

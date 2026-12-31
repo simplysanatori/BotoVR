@@ -381,30 +381,14 @@ MenuSaves ReadSaves()
   return saves;
 }
 
-// The player's own cheats, for the Mods page.
-std::vector<GameMods::Item> GetN64Cheats(const std::string& game_id, u16 revision)
-{
-  std::vector<GameMods::Item> items;
-  for (const ActionReplay::ARCode& code : GameShark::LoadGameCodes(game_id, revision))
-  {
-    GameMods::Item item;
-    item.id = item.name = code.name;
-    item.state = code.enabled ? GameMods::State::On : GameMods::State::Off;
-    for (const ActionReplay::ARChoice& choice : code.choices)
-      item.editions.push_back({.name = choice.name});
-    item.edition = static_cast<int>(GameShark::GetChoice(code));
-    items.push_back(std::move(item));
-  }
-  return items;
-}
-
-// In the running game at once, and for its next start.
-void ChangeN64Cheat(std::string name, std::function<void(ActionReplay::ARCode*)> change)
+// A code of the running N64 game, at once and for its next start.
+void ChangeN64Code(std::string name, std::function<void(ActionReplay::ARCode*)> change)
 {
   QueueJob([name = std::move(name), change = std::move(change)](Core::System&) {
     const std::string game_id = SConfig::GetInstance().GetGameID();
+    const std::string mods_id = SConfig::GetInstance().GetModsID();
     const u16 revision = SConfig::GetInstance().GetRevision();
-    std::vector<ActionReplay::ARCode> codes = GameShark::LoadGameCodes(game_id, revision);
+    std::vector<ActionReplay::ARCode> codes = GameShark::LoadGameCodes(mods_id, revision);
     bool on = false;
     for (ActionReplay::ARCode& code : codes)
     {
@@ -413,7 +397,7 @@ void ChangeN64Cheat(std::string name, std::function<void(ActionReplay::ARCode*)>
       change(&code);
       on |= code.enabled;
     }
-    if (!GameShark::SaveGameCodes(game_id, codes))
+    if (!GameShark::SaveGameCodes(mods_id, codes))
       VrUi::PostToast(fmt::format("Could not save {}", name), 5000);
     // As a GameCube game's codes on this page do.
     if (on && !Config::AreCheatsEnabled())
@@ -1231,7 +1215,7 @@ void VrUi::WatchInstall()
       ShowToast(fmt::format("{} Installed", progress.name), ToastFit::kShortNs);
     else if (progress.phase == Phase::Failed)
       ShowToast(progress.error, ToastFit::kLongNs);
-    m_menu.mods_changed |= progress.phase == Phase::Done;
+    m_menu.mods_changed |= progress.phase == Phase::Done && !GameMods::IsListDownload(progress.id);
     ++s_mods_changed;
   }
   m_menu.mods_progress = std::move(progress);
@@ -2821,13 +2805,6 @@ void VrUi::ChooseEdition(int pack, int option)
   }
   GameMods::Item& item = m_menu.mods[index];
   item.edition = option;
-  if (m_menu.settings.n64)
-  {
-    ChangeN64Cheat(item.id, [option](ActionReplay::ARCode* code) {
-      GameShark::SetChoice(code, static_cast<size_t>(option));
-    });
-    return;
-  }
   QueueJob([game = SConfig::GetInstance().GetGameID(), id = item.id,
             edition = item.editions[static_cast<std::size_t>(option)].id](Core::System&) {
     if (const GameMods::Result result = GameMods::SetEdition(game, id, edition); !result.ok)
@@ -2838,7 +2815,7 @@ void VrUi::ChooseEdition(int pack, int option)
 
 void VrUi::ChooseModOption(int row, int option)
 {
-  const std::optional<ModChoicePlace> place = GetModChoice(m_menu.mods, row);
+  const std::optional<ModChoicePlace> place = GetModChoice(m_menu, row);
   if (!place)
     return;
   const GameMods::Item& item = m_menu.mods[static_cast<std::size_t>(place->item)];
@@ -2862,6 +2839,13 @@ void VrUi::ChooseModOption(int row, int option)
   if (chosen >= count || chosen == choice.chosen)
     return;
   choice.chosen = chosen;
+  if (m_menu.settings.n64)
+  {
+    ChangeN64Code(item.id, [chosen](ActionReplay::ARCode* code) {
+      GameShark::SetChoice(code, static_cast<size_t>(chosen));
+    });
+    return;
+  }
   m_menu.mods_changed = true;
   // The others may depend on it, so the list is read again.
   QueueJob([game = SConfig::GetInstance().GetModsID(), id = item.id, name = choice.name,
@@ -2879,12 +2863,12 @@ void VrUi::ChangeMod(const MenuWidget& widget)
     return;
   GameMods::Item& item = m_menu.mods[index];
   const std::string game = SConfig::GetInstance().GetModsID();
-  // The mods of an N64 game's list are downloads, the cheats are not.
+  // The mods of an N64 game's list are downloads, the codes are not.
   if (m_menu.settings.n64 && !item.downloads)
   {
     const bool on = item.state != GameMods::State::On;
     item.state = on ? GameMods::State::On : GameMods::State::Off;
-    ChangeN64Cheat(item.id, [on](ActionReplay::ARCode* code) { code->enabled = on; });
+    ChangeN64Code(item.id, [on](ActionReplay::ARCode* code) { code->enabled = on; });
     return;
   }
   if (m_menu.mods_list == 2)
@@ -3509,6 +3493,15 @@ void VrUi::Activate(const MenuWidget& widget, int option)
       RequestMods();
     }
     break;
+  case MenuItem::ModGroup:
+    if (const auto at = static_cast<std::size_t>(widget.index); at < m_menu.mods.size())
+    {
+      const std::string& group = m_menu.mods[at].group;
+      m_menu.open_mod_group = m_menu.open_mod_group == group ? "" : group;
+      // Where it is, now that another one closed.
+      m_menu.mods_page = GetModGroupPage(m_menu, group);
+    }
+    break;
   case MenuItem::ModsPrevious:
     m_menu.mods_page = std::max(m_menu.mods_page - 1, 0);
     break;
@@ -3530,7 +3523,7 @@ void VrUi::Activate(const MenuWidget& widget, int option)
   case MenuItem::ModChoice:
     m_menu.open_mod_choice = m_menu.open_mod_choice == widget.index ? -1 : widget.index;
     // At what is chosen.
-    if (const auto place = GetModChoice(m_menu.mods, widget.index))
+    if (const auto place = GetModChoice(m_menu, widget.index))
     {
       const GameMods::Choice& choice = m_menu.mods[static_cast<std::size_t>(place->item)]
                                            .choices[static_cast<std::size_t>(place->choice)];
@@ -4560,17 +4553,9 @@ void VrUi::DrawThread()
       lock.unlock();
       const SConfig& config = SConfig::GetInstance();
       std::vector<GameMods::Item> items;
-      if (Core::System::GetInstance().IsWiiU())
+      if (Core::System::GetInstance().IsWiiU() || Core::System::GetInstance().IsN64())
       {
         items = GameMods::GetItems(GameMods::List::Mods, config.GetModsID(), config.GetRevision());
-      }
-      else if (Core::System::GetInstance().IsN64())
-      {
-        items = GameMods::GetItems(GameMods::List::Mods, config.GetGameID(), config.GetRevision());
-        std::vector<GameMods::Item> cheats =
-            GetN64Cheats(config.GetGameID(), config.GetRevision());
-        items.insert(items.end(), std::make_move_iterator(cheats.begin()),
-                     std::make_move_iterator(cheats.end()));
       }
       else if (list == 2)
       {

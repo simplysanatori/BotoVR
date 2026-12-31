@@ -1029,6 +1029,7 @@ struct ModRow
 {
   enum class Part
   {
+    Group,  // over its first item
     Card,
     Edition,
     Choice,
@@ -1039,12 +1040,17 @@ struct ModRow
   int choice = 0;
 };
 
-std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
+std::vector<ModRow> GetModRows(const MenuState& state)
 {
   std::vector<ModRow> rows;
-  for (int i = 0; i < static_cast<int>(mods.size()); ++i)
+  std::string_view group;
+  for (int i = 0; i < static_cast<int>(state.mods.size()); ++i)
   {
-    const GameMods::Item& item = mods[static_cast<std::size_t>(i)];
+    const GameMods::Item& item = state.mods[static_cast<std::size_t>(i)];
+    if (std::exchange(group, item.group) != item.group && !item.group.empty())
+      rows.push_back({i, ModRow::Part::Group});
+    if (!item.group.empty() && item.group != state.open_mod_group)
+      continue;
     rows.push_back({i, ModRow::Part::Card});
     if (item.editions.size() > 1 || item.add_file)
       rows.push_back({i, ModRow::Part::Edition});
@@ -1061,9 +1067,8 @@ std::vector<ModRow> GetModRows(const std::vector<GameMods::Item>& mods)
 
 void AddMods(Builder* builder, const MenuState& state)
 {
-  // An N64 game has one list: its mods, then the player's own cheats. A Wii U game has its packs.
-  const bool n64 = state.settings.n64;
-  if (!n64 && !state.settings.wiiu)
+  // An N64 game has one list: its mods and its codes. A Wii U game has its packs.
+  if (!state.settings.n64 && !state.settings.wiiu)
   {
     MenuWidget& list = builder->Add(Kind::Segmented, MenuItem::ModsList);
     list.rect = {LEFT + 56.0f, PANE.y0 + 16.0f, RIGHT - 56.0f, PANE.y0 + 64.0f};
@@ -1085,7 +1090,7 @@ void AddMods(Builder* builder, const MenuState& state)
   constexpr float GAP = 8.0f;
   constexpr float PITCH = 75.0f;
   constexpr float CARD_H = PITCH - GAP;
-  const std::vector<ModRow> rows = GetModRows(state.mods);
+  const std::vector<ModRow> rows = GetModRows(state);
   const int count = static_cast<int>(rows.size());
   const int pages = (count + MODS_PER_PAGE - 1) / MODS_PER_PAGE;
   const int page = std::clamp(state.mods_page, 0, pages - 1);
@@ -1099,6 +1104,22 @@ void AddMods(Builder* builder, const MenuState& state)
     const int index = rows[static_cast<std::size_t>(at)].item;
     const GameMods::Item& item = state.mods[static_cast<std::size_t>(index)];
     const float y = top + PITCH * static_cast<float>(row);
+    if (rows[static_cast<std::size_t>(at)].part == ModRow::Part::Group)
+    {
+      int in_group = 0, on = 0;
+      for (const GameMods::Item& other : state.mods)
+      {
+        in_group += other.group == item.group;
+        on += other.group == item.group && other.state == GameMods::State::On;
+      }
+      MenuWidget& group = builder->Add(Kind::FileRow, MenuItem::ModGroup);
+      group.index = index;
+      group.rect = {LEFT, y, RIGHT, y + CARD_H};
+      group.icon = item.group == state.open_mod_group ? Icon::kArrowDropDown : Icon::kChevronRight;
+      group.label = on > 0 ? fmt::format("{} ({} · {} On)", item.group, in_group, on) :
+                             fmt::format("{} ({})", item.group, in_group);
+      continue;
+    }
     if (rows[static_cast<std::size_t>(at)].part != ModRow::Part::Card)
     {
       // Label and choices, as a settings row.
@@ -1134,7 +1155,7 @@ void AddMods(Builder* builder, const MenuState& state)
       }
       MenuWidget& label = builder->Add(Kind::Text, MenuItem::None);
       label.rect = {rect.x0, rect.y0, rect.x0 + 160.0f, rect.y1};
-      label.label = item.editions.size() <= 1 ? "" : n64 ? "Value" : "Edition";
+      label.label = item.editions.size() <= 1 ? "" : "Edition";
       float right = rect.x1;
       if (item.editions.size() > 1)
       {
@@ -1169,6 +1190,12 @@ void AddMods(Builder* builder, const MenuState& state)
     MenuWidget& card = builder->Add(Kind::Mod, MenuItem::None);
     card.index = index;
     card.rect = {LEFT, y, RIGHT, y + CARD_H};
+    card.label = item.name;
+    if (const std::string prefix = item.group + ": ";
+        !item.group.empty() && item.name.starts_with(prefix))
+    {
+      card.label.erase(0, prefix.size());
+    }
     const Rect rect = card.rect;
 
     float right = rect.x1 - 16.0f;
@@ -1211,7 +1238,7 @@ void AddMods(Builder* builder, const MenuState& state)
     {
       MenuWidget& on = control(Kind::Switch, MenuItem::ModSwitch, 60.0f);
       on.active = item.state == GameMods::State::On;
-      if (item.downloads || (!item.editions.empty() && !n64))
+      if (item.downloads || !item.editions.empty())
       {
         MenuWidget& remove = control(Kind::IconButton, MenuItem::ModRemove, 48.0f);
         remove.icon = Icon::kRemove;
@@ -1260,7 +1287,7 @@ void AddMods(Builder* builder, const MenuState& state)
   }
   if (choice_menu)
   {
-    const ModChoicePlace place = *GetModChoice(state.mods, state.open_mod_choice);
+    const ModChoicePlace place = *GetModChoice(state, state.open_mod_choice);
     const GameMods::Choice& choice = state.mods[static_cast<std::size_t>(place.item)]
                                          .choices[static_cast<std::size_t>(place.choice)];
     std::vector<std::string> options = GetModChoiceOptions(choice, state.mod_choice_page);
@@ -2028,9 +2055,19 @@ std::vector<std::string> GetPadProfileOptions(const MenuState& state)
   return page;
 }
 
-std::optional<ModChoicePlace> GetModChoice(const std::vector<GameMods::Item>& mods, int index)
+int GetModGroupPage(const MenuState& state, const std::string& group)
 {
-  const std::vector<ModRow> rows = GetModRows(mods);
+  const std::vector<ModRow> rows = GetModRows(state);
+  const auto row = std::ranges::find_if(rows, [&](const ModRow& r) {
+    return r.part == ModRow::Part::Group &&
+           state.mods[static_cast<std::size_t>(r.item)].group == group;
+  });
+  return row == rows.end() ? 0 : static_cast<int>(row - rows.begin()) / MODS_PER_PAGE;
+}
+
+std::optional<ModChoicePlace> GetModChoice(const MenuState& state, int index)
+{
+  const std::vector<ModRow> rows = GetModRows(state);
   const auto at = static_cast<std::size_t>(index);
   if (index < 0 || at >= rows.size() || rows[at].part != ModRow::Part::Choice)
     return std::nullopt;
@@ -2536,9 +2573,9 @@ void VrMenu::Draw(Kit* kit, Canvas* canvas, const MenuState& state, const GetPic
       const float chip_w = kit->TextWidth(Type::Tooltip, std::string(VERIFIED)) + 16.0f;
       const bool chip = item.verified && !item.recommended;
       const float extra = item.recommended ? 28.0f : chip ? chip_w + 10.0f : 0.0f;
-      const std::string name = kit->Fit(Type::Label, item.name, t.W() - extra);
+      const std::string name = kit->Fit(Type::Label, w.label, t.W() - extra);
       const std::string about = item.notes.empty() ? item.author : item.notes;
-      // A player's own cheat has only its name.
+      // Some have only a name.
       const float y = about.empty() ? w.rect.Cy() : w.rect.y0 + 23.0f;
       kit->TextMid(t.x0, y, Type::Label, Tok::kOnSurface, name);
       const float after = t.x0 + kit->TextWidth(Type::Label, name) + 10.0f;

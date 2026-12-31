@@ -82,6 +82,7 @@ enum class MenuItem
   ModUpdate,
   ModEdition,   // a pack's drop-down
   ModChoice,    // one of a Wii U graphic pack's: the index is the row's, for GetModChoice
+  ModGroup,     // opens and closes it: the index is its first item's
   ModAddFile,   // its Add from File
   ModLink,      // where to get it
   ModAddFolder,  // a disc image edition: Games > Add Folder
@@ -269,6 +270,7 @@ struct MenuState
 
   int mods_list = 0;  // Mods, Textures, VR Patches
   int mods_page = 0;
+  std::string open_mod_group;  // GameMods::Item::group, one at a time
   bool mods_ready = false;
   bool mods_changed = false;
   std::vector<GameMods::Item> mods;
@@ -408,7 +410,9 @@ struct ModChoicePlace
   int item = 0;
   int choice = 0;
 };
-std::optional<ModChoicePlace> GetModChoice(const std::vector<GameMods::Item>& mods, int index);
+std::optional<ModChoicePlace> GetModChoice(const MenuState& state, int index);
+// The page of the Mods tab that has the group.
+int GetModGroupPage(const MenuState& state, const std::string& group);
 constexpr const char* MORE_MOD_OPTIONS = "More";
 constexpr int MOD_OPTIONS_PER_PAGE = 8;
 // What its drop-down shows. A page of a long list ends in More.

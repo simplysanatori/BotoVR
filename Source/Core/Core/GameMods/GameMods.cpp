@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <regex>
@@ -24,10 +25,13 @@
 #include "Common/StringUtil.h"
 
 #include "Core/ActionReplay.h"
+#include "Core/Config/MainSettings.h"
 #include "Core/ConfigLoaders/GameConfigLoader.h"
 #include "Core/GameMods/GameModsInternal.h"
+#include "Core/GameMods/N64Codes.h"
 #include "Core/GameMods/Packs.h"
 #include "Core/GeckoCodeConfig.h"
+#include "Core/N64/GameShark.h"
 #include "Core/PatchEngine.h"
 #include "Core/WiiU/WiiUPacks.h"
 #include "DiscIO/GameModDescriptor.h"
@@ -437,10 +441,12 @@ std::optional<Entry> ParseEntry(List list, const picojson::value& value, std::st
   return why->empty() ? std::optional<Entry>(std::move(e)) : std::nullopt;
 }
 
-std::optional<Entry> ParseN64RomPatch(const picojson::object& o, std::string* why)
+// A ROM patch or a GameShark code.
+std::optional<Entry> ParseN64Entry(const picojson::object& o, std::string* why)
 {
   Entry e;
-  e.kind = "rom_patch";
+  e.kind = Str(o, "kind");
+  const bool is_patch = e.kind == "rom_patch";
   e.id = Str(o, "id");
   e.name = Str(o, "name");
   e.title = Str(o, "title");
@@ -456,19 +462,18 @@ std::optional<Entry> ParseN64RomPatch(const picojson::object& o, std::string* wh
   e.recommended = ReadBoolFromJson(o, "recommended").value_or(false);
   if (!EntryIdOk(e.id) || e.name.empty() || e.author.empty() || !Https(e.homepage))
     *why = "id, name, author or homepage";
-  if (e.notes.size() > 300 || e.name.size() > 48)
+  // The databases have long names for some codes.
+  if (e.notes.size() > 300 || e.name.size() > (is_patch ? 48 : 100) ||
+      e.name.find_first_of("\r\n") != std::string::npos)
+  {
     *why = "notes or name too long";
-  if (e.sha256.size() != 64 || !IdChars(e.sha256))
-    *why = "sha256";
-  if (!SafeRelativePath(e.file))
-    *why = "file";
+  }
   if (const auto ids = o.find("ids"); ids != o.end() && ids->second.is<picojson::array>())
   {
     for (const auto& id : ids->second.get<picojson::array>())
     {
       const std::string rom = id.is<std::string>() ? id.get<std::string>() : "";
-      if (rom.size() != 21 || rom[4] != '-' || !GameIdOk(rom.substr(0, 4)) ||
-          !IsHex8(rom.substr(5, 8)) || !IsHex8(rom.substr(13)))
+      if (rom.size() != 21 || !ParseN64ModsID(rom) || !GameIdOk(rom.substr(0, 4)))
       {
         *why = "ids";
         break;
@@ -480,6 +485,23 @@ std::optional<Entry> ParseN64RomPatch(const picojson::object& o, std::string* wh
   }
   if (e.rom_ids.empty())
     *why = "ids";
+  if (!is_patch)
+  {
+    if (const auto it = o.find("lines"); it != o.end() && it->second.is<picojson::array>())
+    {
+      for (const auto& line : it->second.get<picojson::array>())
+        e.lines.push_back(line.is<std::string>() ? line.get<std::string>() : "");
+    }
+    ActionReplay::ARCode code;
+    if (GameShark::ParseLines(e.lines, &code) || code.ops.empty())
+      *why = "lines";
+    return why->empty() ? std::optional<Entry>(std::move(e)) : std::nullopt;
+  }
+
+  if (e.sha256.size() != 64 || !IdChars(e.sha256))
+    *why = "sha256";
+  if (!SafeRelativePath(e.file))
+    *why = "file";
   if (const auto source = o.find("source"); source == o.end())
     *why = "no source";
   else if (auto s = ParseSource(source->second, why))
@@ -1092,6 +1114,29 @@ const Entry& GetGraphicPacksEntry()
   return s_entry;
 }
 
+constexpr const char* N64_CODES_ID = "n64-codes";
+
+std::optional<Entry> GetN64CodesEntry(const std::string& mods_id)
+{
+  const std::vector<N64CodeFile> files = GetMissingN64CodeFiles(mods_id);
+  if (files.empty())
+    return std::nullopt;
+  Entry e;
+  e.id = N64_CODES_ID;
+  e.name = files[0].source + " Codes";
+  e.author = files[0].source;
+  e.kind = "n64_codes";
+  e.rom_ids = {mods_id};
+  for (const N64CodeFile& file : files)
+  {
+    e.notes += (e.notes.empty() ? "" : ", ") + file.about;
+    Source& source = e.parts.emplace_back();
+    source.type = "https";
+    source.url = file.url;
+  }
+  return e;
+}
+
 bool HasGraphicPacks()
 {
   std::string version;
@@ -1212,10 +1257,12 @@ std::optional<std::vector<Entry>> ParseN64Catalog(std::string_view json)
     if (!v.is<picojson::object>())
       continue;
     const auto& mod = v.get<picojson::object>();
-    if (Str(mod, "kind") != "rom_patch" || Str(mod, "format") != "xdelta" || Str(mod, "file").empty())
+    const bool is_patch = Str(mod, "kind") == "rom_patch" && Str(mod, "format") == "xdelta" &&
+                          !Str(mod, "file").empty();
+    if (!is_patch && Str(mod, "kind") != "gameshark")
       continue;
     std::string why;
-    auto entry = ParseN64RomPatch(mod, &why);
+    auto entry = ParseN64Entry(mod, &why);
     if (entry && std::ranges::any_of(entries, [&](const Entry& e) { return e.id == entry->id; }))
       why = "id used twice";
     if (why.empty())
@@ -1489,9 +1536,130 @@ static std::vector<Entry> GetBuiltInPatches(const std::string& game_id,
   return patches;
 }
 
+static Item ToItem(const Entry& e)
+{
+  return Item{.id = e.id,
+              .name = e.name,
+              .author = e.author,
+              .notes = e.notes,
+              .homepage = e.homepage,
+              .version = e.version,
+              .size = e.size,
+              .downloads = true};
+}
+
+// Each group's together, at its first one's place. A group of one is none.
+static void GatherGroups(std::vector<Item>* items)
+{
+  std::map<std::string, std::pair<size_t, int>> groups;  // the first one, how many
+  for (size_t i = 0; i < items->size(); ++i)
+  {
+    if (const std::string& group = (*items)[i].group; !group.empty())
+      ++groups.try_emplace(group, i, 0).first->second.second;
+  }
+  std::vector<std::pair<size_t, Item>> placed;
+  for (size_t i = 0; i < items->size(); ++i)
+  {
+    Item& item = (*items)[i];
+    const auto it = groups.find(item.group);
+    if (it != groups.end() && it->second.second < 2)
+      item.group.clear();
+    placed.emplace_back(it == groups.end() || item.group.empty() ? i : it->second.first,
+                        std::move(item));
+  }
+  std::ranges::stable_sort(placed, {}, &std::pair<size_t, Item>::first);
+  items->clear();
+  for (auto& [place, item] : placed)
+    items->push_back(std::move(item));
+}
+
+// The mods, the player's own codes, the download of more, and the codes that are known: cheats
+// last.
+static std::vector<Item> GetN64Items(const std::string& mods_id, const std::string& game_id,
+                                     u16 revision)
+{
+  std::vector<Item> items = GetItems(List::Mods, game_id, revision);
+  const std::vector<Entry> entries = LoadEntries(List::Mods);
+  std::erase_if(items, [&](const Item& item) {
+    const auto entry = std::ranges::find(entries, item.id, &Entry::id);
+    return entry == entries.end() || !Common::Contains(entry->rom_ids, mods_id);
+  });
+  // The codes are for the game as it was, and are left out while one is on.
+  if (std::ranges::any_of(items, [](const Item& item) { return item.state == State::On; }))
+    return items;
+
+  const std::vector<N64Code> known = GetN64Codes(mods_id);
+  std::vector<Item> own, others, cheats;
+  for (const ActionReplay::ARCode& code : GameShark::LoadGameCodes(mods_id, revision))
+  {
+    Item item;
+    item.id = item.name = code.name;
+    item.state = code.enabled ? State::On : State::Off;
+    if (!code.choices.empty())
+    {
+      Choice& choice = item.choices.emplace_back();
+      for (const ActionReplay::ARChoice& value : code.choices)
+        choice.options.push_back(value.name);
+      choice.chosen = static_cast<int>(GameShark::GetChoice(code));
+    }
+    const auto it =
+        std::ranges::find(known, code.name, [](const N64Code& c) { return c.code.name; });
+    if (code.user_defined || it == known.end())
+    {
+      own.push_back(std::move(item));
+      continue;
+    }
+    item.author = it->author;
+    item.notes = it->notes;
+    item.group = it->group;
+    (it->cheat ? cheats : others).push_back(std::move(item));
+  }
+  const auto append = [&items](std::vector<Item> more) {
+    GatherGroups(&more);
+    items.insert(items.end(), std::make_move_iterator(more.begin()),
+                 std::make_move_iterator(more.end()));
+  };
+  append(std::move(own));
+  if (const std::optional<Entry> download = GetN64CodesEntry(mods_id))
+    items.push_back(ToItem(*download));
+  append(std::move(others));
+  append(std::move(cheats));
+  return items;
+}
+
+// `change` returns false when it is not possible.
+static Result ChangeN64Code(const std::string& mods_id, const std::string& game_id,
+                            const std::string& name,
+                            const std::function<bool(ActionReplay::ARCode*)>& change)
+{
+  std::lock_guard lock{StateMutex()};
+  std::vector<ActionReplay::ARCode> codes = GameShark::LoadGameCodes(mods_id, 0);
+  const auto code = std::ranges::find(codes, name, &ActionReplay::ARCode::name);
+  if (code == codes.end() || !change(&*code))
+    return {false, "That item is not in the list for this game."};
+  const bool on = code->enabled;
+  bool saved = GameShark::SaveGameCodes(mods_id, codes);
+  // They only run with cheats on for the game.
+  Common::IniFile ini;
+  ini.Load(IniPath(game_id));
+  if (saved && on && !Config::Get(Config::MAIN_ENABLE_CHEATS))
+  {
+    ini.GetOrCreateSection("Core")->Set("EnableCheats", true);
+    saved = ini.Save(IniPath(game_id));
+  }
+  return saved ? Result{true, {}} : Result{false, "The game's settings could not be saved."};
+}
+
+bool IsListDownload(const std::string& id)
+{
+  return id == N64_CODES_ID || id == GetGraphicPacksEntry().id;
+}
+
 std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
 {
   std::vector<Item> items;
+  if (const std::optional<std::string> n64 = ParseN64ModsID(game_id))
+    return list == List::Mods ? GetN64Items(game_id, *n64, revision) : items;
   if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
   {
     if (list != List::Mods)
@@ -1499,14 +1667,7 @@ std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
     items = WiiU::GetGraphicPacks(*title_id);
     if (!HasGraphicPacks())
     {
-      const Entry& e = GetGraphicPacksEntry();
-      items.insert(items.begin(), Item{.id = e.id,
-                                       .name = e.name,
-                                       .notes = e.notes,
-                                       .homepage = e.homepage,
-                                       .version = e.version,
-                                       .size = e.size,
-                                       .downloads = true});
+      items.insert(items.begin(), ToItem(GetGraphicPacksEntry()));
     }
     return items;
   }
@@ -1520,6 +1681,9 @@ std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision)
     items = PackItemsLocked(packs, entries, game_id, revision);
   for (const Entry& e : entries)
   {
+    // Those are GetN64Codes'.
+    if (e.kind == "gameshark")
+      continue;
     if (!Common::Contains(e.game_ids, game_id) ||
         (!e.revisions.empty() && !Common::Contains(e.revisions, revision)) || InPack(packs, e.id))
       continue;
@@ -1610,6 +1774,15 @@ Result SetEnabled(List list, const std::string& game_id, const std::string& id, 
 {
   if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
     return WiiU::SetGraphicPack(*title_id, id, enabled);
+  if (const std::optional<std::string> n64 = ParseN64ModsID(game_id))
+  {
+    if (FindEntry(list, *n64, id))
+      return SetEnabled(list, *n64, id, enabled);
+    return ChangeN64Code(game_id, *n64, id, [enabled](ActionReplay::ARCode* code) {
+      code->enabled = enabled;
+      return true;
+    });
+  }
   if (list == List::Mods && GameIdOk(game_id))
   {
     const std::vector<Pack> packs = LoadPacks();
@@ -1632,6 +1805,16 @@ Result SetChoice(const std::string& game_id, const std::string& id, const std::s
 {
   if (const std::optional<u64> title_id = WiiU::ParseModsID(game_id))
     return WiiU::SetGraphicPackChoice(*title_id, id, choice, option);
+  if (const std::optional<std::string> n64 = ParseN64ModsID(game_id))
+  {
+    return ChangeN64Code(game_id, *n64, id, [&option](ActionReplay::ARCode* code) {
+      const auto it = std::ranges::find(code->choices, option, &ActionReplay::ARChoice::name);
+      if (it == code->choices.end())
+        return false;
+      GameShark::SetChoice(code, static_cast<size_t>(it - code->choices.begin()));
+      return true;
+    });
+  }
   return {false, "That item is not in the list for this game."};
 }
 
@@ -1639,6 +1822,8 @@ Result Remove(List list, const std::string& game_id, const std::string& id)
 {
   if (const Progress p = GetProgress(); p.id == id && (p.phase == Progress::Phase::Downloading || p.phase == Progress::Phase::Unpacking))
     return {false, "Wait for the download to finish first."};
+  if (const std::optional<std::string> n64 = ParseN64ModsID(game_id))
+    return Remove(list, *n64, id);
   if (list == List::Mods && GameIdOk(game_id))
   {
     const std::vector<Pack> packs = LoadPacks();
@@ -1668,6 +1853,11 @@ bool StartInstall(List list, const std::string& game_id, const std::string& id)
 {
   if (WiiU::ParseModsID(game_id))
     return id == GetGraphicPacksEntry().id && StartWorker(GetGraphicPacksEntry(), game_id);
+  if (const std::optional<std::string> n64 = ParseN64ModsID(game_id))
+  {
+    const std::optional<Entry> codes = GetN64CodesEntry(game_id);
+    return codes && codes->id == id ? StartWorker(*codes, game_id) : StartInstall(list, *n64, id);
+  }
   if (list == List::Mods && GameIdOk(game_id))
   {
     const std::vector<Pack> packs = LoadPacks();

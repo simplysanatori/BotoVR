@@ -10,10 +10,12 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "Core/GameMods/N64Codes.h"
 #include "Core/WiiU/WiiUGameInfo.h"
 #include "Core/WiiU/WiiUPacks.h"
 
 #include "DiscIO/Enums.h"
+#include "DiscIO/N64Rom.h"
 #include "DiscIO/Volume.h"
 
 #include "DolphinQt/Config/ARCodeWidget.h"
@@ -68,7 +70,10 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
                                n64_revision ? std::optional<u16>(n64_revision) : std::nullopt,
                                VRSettingsPage::Console::N64),
             tr("VR Config"));
-    auto* const cheats = new ARCodeWidget(game.GetGameID(), n64_revision, true, true);
+    const auto rom = DiscIO::ReadN64Rom(game.GetFilePath());
+    const std::string mods_id =
+        rom ? GameMods::GetN64ModsID(game.GetGameID(), rom->crc1, rom->crc2) : game.GetGameID();
+    auto* const cheats = new ARCodeWidget(mods_id, n64_revision, true, true);
     connect(cheats, &ARCodeWidget::OpenGeneralSettings, this,
             &PropertiesDialog::OpenGeneralSettings);
 #ifdef USE_RETRO_ACHIEVEMENTS
@@ -76,7 +81,7 @@ PropertiesDialog::PropertiesDialog(QWidget* parent, const UICommon::GameFile& ga
             &PropertiesDialog::OpenAchievementSettings);
 #endif  // USE_RETRO_ACHIEVEMENTS
     AddPane(cheats, tr("GameShark Codes"));
-    AddPane(new GameModsWidget(game.GetGameID(), n64_revision, true), tr("Mods"));
+    AddPane(new GameModsWidget(mods_id, n64_revision, true), tr("Mods"));
     OnDoneCreatingPanes();
     return;
   }

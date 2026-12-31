@@ -2,6 +2,458 @@
  "schema": 1,
  "mods": [
   {
+   "id": "n64-nb7e-c2e9aa9a475d70aa-anamorphic-widescreen-lr",
+   "name": "Anamorphic Widescreen",
+   "title": "Banjo-Tooie",
+   "ids": [
+    "NB7E-C2E9AA9A475D70AA"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Banjo-Tooie%20%28USA%29.cht",
+   "notes": "Set the picture to 16:9.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "lines": [
+    "81041710 3FE3",
+    "81041712 8E39"
+   ],
+   "aspect": "16:9"
+  },
+  {
+   "id": "n64-nnse-edf419a8bf1904cc-enable-field-of-view-cheat-lr",
+   "name": "Enable Field of View Cheat",
+   "title": "Beetle Adventure Racing!",
+   "ids": [
+    "NNSE-EDF419A8BF1904CC"
+   ],
+   "region_rev": "(USA) (En,Fr,De)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Beetle%20Adventure%20Racing%21%20%28USA%29%20%28En%2CFr%2CDe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "8002D017 0001"
+   ]
+  },
+  {
+   "id": "n64-nnse-edf419a8bf1904cc-field-of-view-lr",
+   "name": "Field of View",
+   "title": "Beetle Adventure Racing!",
+   "ids": [
+    "NNSE-EDF419A8BF1904CC"
+   ],
+   "region_rev": "(USA) (En,Fr,De)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Beetle%20Adventure%20Racing%21%20%28USA%29%20%28En%2CFr%2CDe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "8002CC9A 0000"
+   ]
+  },
+  {
+   "id": "n64-ndze-04daf07f0d18e688-first-person-view-no-cheat-lr",
+   "name": "First Person View (no cheat)",
+   "title": "Duke Nukem - Zero Hour",
+   "ids": [
+    "NDZE-04DAF07F0D18E688"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Duke%20Nukem%20-%20Zero%20Hour%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "80117F38 0000"
+   ]
+  },
+  {
+   "id": "n64-cfzj-4d3e622e9b828b4e-first-person-view-lr",
+   "name": "First-Person View",
+   "title": "F-Zero X",
+   "ids": [
+    "CFZJ-4D3E622E9B828B4E"
+   ],
+   "region_rev": "(Japan)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/F-Zero%20X%20%28Japan%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "800D5211 00FF",
+    "800D5215 0000",
+    "800D521D 009D",
+    "800D5221 0000",
+    "800D5225 0010"
+   ]
+  },
+  {
+   "id": "n64-ngep-0414ca612e57b8aa-no-fog-lr",
+   "name": "No Fog",
+   "title": "GoldenEye 007",
+   "ids": [
+    "NGEP-0414CA612E57B8AA"
+   ],
+   "region_rev": "(Europe)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/GoldenEye%20007%20%28Europe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "8101F386 2118"
+   ]
+  },
+  {
+   "id": "n64-ngee-dcbc50d109fd1aa3-no-fog-in-multi-player-lr",
+   "name": "No Fog In Multi-Player",
+   "title": "GoldenEye 007",
+   "ids": [
+    "NGEE-DCBC50D109FD1AA3"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/GoldenEye%20007%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "800214CF 0018"
+   ]
+  },
+  {
+   "id": "n64-njfe-8a6009b694ace150-widescreen-modifier-lr",
+   "name": "Widescreen Modifier",
+   "title": "Jet Force Gemini",
+   "ids": [
+    "NJFE-8A6009B694ACE150"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Jet%20Force%20Gemini%20%28USA%29.cht",
+   "notes": "Set the picture to 16:9.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "lines": [
+    "800A51A8 0000"
+   ],
+   "aspect": "16:9"
+  },
+  {
+   "id": "n64-nktp-c3b6de9d65d2de76-press-l-to-set-the-camera-in-multiple-fixed-positions-lr",
+   "name": "Press L To Set The Camera In Multiple Fixed Positions",
+   "title": "Mario Kart 64",
+   "ids": [
+    "NKTP-C3B6DE9D65D2DE76"
+   ],
+   "region_rev": "(Europe)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Mario%20Kart%2064%20%28Europe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "D0196565 0020",
+    "800F69F0 0090"
+   ]
+  },
+  {
+   "id": "n64-nkte-3e5055b62e92da52-anamorphic-widescreen-1p-3p-and-4p-tasvideos",
+   "name": "Anamorphic Widescreen 1P, 3P and 4P",
+   "title": "Mario Kart 64",
+   "ids": [
+    "NKTE-3E5055B62E92DA52"
+   ],
+   "region_rev": "USA",
+   "author": "Jorge Luis",
+   "licence": "Not stated",
+   "homepage": "https://tasvideos.org/GameResources/N64/MarioKart64/Patches",
+   "updated": "2021-02-07",
+   "notes": "Set the picture to 16:9. The HUD is stretched. Only one of the 1P/3P/4P and 2P codes can be on at a time.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "aspect": "16:9",
+   "lines": [
+    "81150148 3FDF"
+   ]
+  },
+  {
+   "id": "n64-nkte-3e5055b62e92da52-anamorphic-widescreen-2p-tasvideos",
+   "name": "Anamorphic Widescreen 2P",
+   "title": "Mario Kart 64",
+   "ids": [
+    "NKTE-3E5055B62E92DA52"
+   ],
+   "region_rev": "USA",
+   "author": "Jorge Luis",
+   "licence": "Not stated",
+   "homepage": "https://tasvideos.org/GameResources/N64/MarioKart64/Patches",
+   "updated": "2021-02-07",
+   "notes": "Set the picture to 16:9. The HUD is stretched. Only one of the 1P/3P/4P and 2P codes can be on at a time.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "aspect": "16:9",
+   "lines": [
+    "81150148 4060"
+   ]
+  },
+  {
+   "id": "n64-nmwe-9ea95858af72b618-infinite-health-in-shell-shocked-almarsguides",
+   "name": "Infinite Health In Shell Shocked",
+   "title": "Mario Party 2",
+   "ids": [
+    "NMWE-9EA95858AF72B618"
+   ],
+   "region_rev": "USA",
+   "author": "Almar's Guides",
+   "licence": "Not stated",
+   "homepage": "https://almarsguides.com/retro/walkthroughs/N64/Games/MarioParty2/Gameshark",
+   "notes": "A cheat for the Shell Shocked minigame.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "cheat",
+   "lines": [
+    "8010DA8D 0002"
+   ]
+  },
+  {
+   "id": "n64-nmwe-9ea95858af72b618-infinite-lives-mini-game-coaster-almarsguides",
+   "name": "Infinite Lives (Mini-Game Coaster)",
+   "title": "Mario Party 2",
+   "ids": [
+    "NMWE-9EA95858AF72B618"
+   ],
+   "region_rev": "USA",
+   "author": "Almar's Guides",
+   "licence": "Not stated",
+   "homepage": "https://almarsguides.com/retro/walkthroughs/N64/Games/MarioParty2/Gameshark",
+   "notes": "A cheat for Mini-Game Coaster.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "cheat",
+   "lines": [
+    "800FD8AB 00FF"
+   ]
+  },
+  {
+   "id": "n64-nmwe-9ea95858af72b618-instant-win-on-hot-rope-jump-almarsguides",
+   "name": "Instant Win On Hot Rope Jump",
+   "title": "Mario Party 2",
+   "ids": [
+    "NMWE-9EA95858AF72B618"
+   ],
+   "region_rev": "USA",
+   "author": "Almar's Guides",
+   "licence": "Not stated",
+   "homepage": "https://almarsguides.com/retro/walkthroughs/N64/Games/MarioParty2/Gameshark",
+   "notes": "A cheat for Mini-Game Coaster.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "cheat",
+   "lines": [
+    "8010C147 0050"
+   ]
+  },
+  {
+   "id": "n64-nmie-26035cf8802b9135-always-in-first-person-view-lr",
+   "name": "Always In First Person View",
+   "title": "Mission - Impossible",
+   "ids": [
+    "NMIE-26035CF8802B9135"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Mission%20-%20Impossible%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "800939D1 0018"
+   ]
+  },
+  {
+   "id": "n64-nree-2f493dd02e64dfd9-widescreen-mode-lr",
+   "name": "Widescreen Mode",
+   "title": "Resident Evil 2",
+   "ids": [
+    "NREE-2F493DD02E64DFD9"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Resident%20Evil%202%20%28USA%29.cht",
+   "notes": "Set the picture to 16:9.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "lines": [
+    "800E90A3 00F0",
+    "800E90C3 00F0",
+    "800E923D 00F0"
+   ],
+   "aspect": "16:9"
+  },
+  {
+   "id": "n64-nrge-0c02b3c59e2511b8-hi-resolution-lr",
+   "name": "Hi-Resolution",
+   "title": "Rugrats - Scavenger Hunt",
+   "ids": [
+    "NRGE-0C02B3C59E2511B8"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Rugrats%20-%20Scavenger%20Hunt%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "80054BFE 0003"
+   ]
+  },
+  {
+   "id": "n64-nr2p-b7cf2136fa0aa715-no-fog-lr",
+   "name": "No Fog",
+   "title": "Rush 2 - Extreme Racing USA",
+   "ids": [
+    "NR2P-B7CF2136FA0AA715"
+   ],
+   "region_rev": "(Europe) (En,Fr,De,Es,It,Nl)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Rush%202%20-%20Extreme%20Racing%20USA%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%2CNl%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "810D0F00 0100",
+    "810D16A2 FF3F"
+   ]
+  },
+  {
+   "id": "n64-nswp-4d486681ab7d9245-fog-stopper-code-lr",
+   "name": "Fog Stopper Code",
+   "title": "Star Wars - Shadows of the Empire",
+   "ids": [
+    "NSWP-4D486681AB7D9245"
+   ],
+   "region_rev": "(Europe)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20-%20Shadows%20of%20the%20Empire%20%28Europe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "811A9350 40F0"
+   ]
+  },
+  {
+   "id": "n64-nswj-fe24ac631b41aa17-fog-stopper-code-lr",
+   "name": "Fog Stopper Code",
+   "title": "Star Wars - Teikoku no Kage",
+   "ids": [
+    "NSWJ-FE24AC631B41AA17"
+   ],
+   "region_rev": "(Japan)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20-%20Teikoku%20no%20Kage%20%28Japan%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "811B7860 40F0"
+   ]
+  },
+  {
+   "id": "n64-nsme-635a2bff8b022326-able-to-turn-camera-in-more-places-lr",
+   "name": "Able To Turn Camera In More Places",
+   "title": "Super Mario 64",
+   "ids": [
+    "NSME-635A2BFF8B022326"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Super%20Mario%2064%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "8133C6D4 040D"
+   ]
+  },
+  {
    "id": "n64-nsme-635a2bff8b022326-free-camera-mors",
    "name": "Free Camera (Arguably Better Edition)",
    "title": "Super Mario 64",
@@ -27,6 +479,257 @@
     "type": "https",
     "url": "https://www.mfgg.net/index.php?act=resdb&param=03&c=7&id=36500"
    }
+  },
+  {
+   "id": "n64-czle-ec7011b77616d72b-camera-does-not-go-closely-to-link-when-playing-the-ocarina-lr",
+   "name": "Camera does not go closely to link when playing the ocarina",
+   "title": "The Legend of Zelda - Ocarina of Time",
+   "ids": [
+    "CZLE-EC7011B77616D72B"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "811C87C2 0005"
+   ]
+  },
+  {
+   "id": "n64-czle-ec7011b77616d72b-camera-does-not-move-rotates-only-lr",
+   "name": "Camera does not move (rotates only)",
+   "title": "The Legend of Zelda - Ocarina of Time",
+   "ids": [
+    "CZLE-EC7011B77616D72B"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "811C8780 0000"
+   ]
+  },
+  {
+   "id": "n64-czle-693ba2aeb7f14e9f-when-aiming-a-bow-hookshot-etc-you-exit-first-person-view-as-soon-as-you-release-the-c-button-lr",
+   "name": "When Aiming A Bow, Hookshot, Etc. You Exit First-Person View As Soon As You Release The C Button",
+   "title": "The Legend of Zelda - Ocarina of Time",
+   "ids": [
+    "CZLE-693BA2AEB7F14E9F"
+   ],
+   "region_rev": "(USA) (Rev 2)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20%28USA%29%20%28Rev%202%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "8138C6F4 2400"
+   ]
+  },
+  {
+   "id": "n64-nzlp-b044b569373c1985-no-fog-lr",
+   "name": "No Fog",
+   "title": "The Legend of Zelda - Ocarina of Time",
+   "ids": [
+    "NZLP-B044B569373C1985"
+   ],
+   "region_rev": "(Europe) (En,Fr,De)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20%28Europe%29%20%28En%2CFr%2CDe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "80168754 0000",
+    "8017456C 0000",
+    "8017AB64 0000",
+    "801869FC 0000"
+   ]
+  },
+  {
+   "id": "n64-ngre-62269b3dfe11b1e8-no-fog-you-can-really-enjoy-the-strip-mine-now-lr",
+   "name": "No Fog (You Can Really Enjoy The Strip-Mine Now)",
+   "title": "Top Gear Rally",
+   "ids": [
+    "NGRE-62269B3DFE11B1E8"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Top%20Gear%20Rally%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "8028AA7B 0000"
+   ]
+  },
+  {
+   "id": "n64-nt2d-fe05840b9393320c-no-fogging-solo-multi-lr",
+   "name": "No Fogging Solo & Multi",
+   "title": "Turok 2 - Seeds of Evil",
+   "ids": [
+    "NT2D-FE05840B9393320C",
+    "NT2P-E0B92B9480E87CBD"
+   ],
+   "region_rev": "(Europe); (Germany)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Turok%202%20-%20Seeds%20of%20Evil%20%28Europe%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "800ABFA1 0030"
+   ]
+  },
+  {
+   "id": "n64-nt2e-49088a116494957e-no-fogging-solo-multi-lr",
+   "name": "No Fogging Solo & Multi",
+   "title": "Turok 2 - Seeds of Evil",
+   "ids": [
+    "NT2E-49088A116494957E"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Turok%202%20-%20Seeds%20of%20Evil%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "graphics",
+   "lines": [
+    "800A5401 0030"
+   ]
+  },
+  {
+   "id": "n64-nwre-7de11f5374872f9d-first-person-view-lr",
+   "name": "First Person View",
+   "title": "Wave Race 64 - Kawasaki Jet Ski",
+   "ids": [
+    "NWRE-7DE11F5374872F9D"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Wave%20Race%2064%20-%20Kawasaki%20Jet%20Ski%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "80223958 0041",
+    "80223959 00D0",
+    "80223968 0042",
+    "80223969 004F",
+    "80223978 0042",
+    "80223979 005F",
+    "80227F35 0030"
+   ]
+  },
+  {
+   "id": "n64-nwre-7de11f5374872f9d-rear-camera-lr",
+   "name": "Rear Camera",
+   "title": "Wave Race 64 - Kawasaki Jet Ski",
+   "ids": [
+    "NWRE-7DE11F5374872F9D"
+   ],
+   "region_rev": "(USA)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Wave%20Race%2064%20-%20Kawasaki%20Jet%20Ski%20%28USA%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "80227B2E 0000"
+   ]
+  },
+  {
+   "id": "n64-nwre-492f4b6104e5146a-widescreen-lr",
+   "name": "Widescreen",
+   "title": "Wave Race 64 - Kawasaki Jet Ski",
+   "ids": [
+    "NWRE-492F4B6104E5146A"
+   ],
+   "region_rev": "(USA) (Rev 1)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Wave%20Race%2064%20-%20Kawasaki%20Jet%20Ski%20%28USA%29%20%28Rev%201%29.cht",
+   "notes": "Set the picture to 16:9.",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "widescreen",
+   "lines": [
+    "810699FA 3FE3",
+    "811E11F2 3FE3",
+    "811EF3F2 3FE3",
+    "811F07E6 3FE3",
+    "D12C58C2 4204",
+    "812C58C6 3FAA",
+    "D12C5896 8C50",
+    "812C5890 3C07",
+    "D12C5896 8C50",
+    "812C5892 3FAA"
+   ],
+   "aspect": "16:9"
+  },
+  {
+   "id": "n64-nwge-dc3baa590abb456a-toggle-camera-lr",
+   "name": "Toggle Camera",
+   "title": "Wayne Gretzky's 3D Hockey",
+   "ids": [
+    "NWGE-DC3BAA590ABB456A"
+   ],
+   "region_rev": "(USA) (Rev 1)",
+   "author": "libretro-database",
+   "author_url": "https://github.com/libretro/libretro-database",
+   "licence": "CC-BY-SA-4.0",
+   "homepage": "https://github.com/libretro/libretro-database/blob/f6732281e42e95caf5020b216f0af47234945901/cht/Nintendo%20-%20Nintendo%2064/Wayne%20Gretzky%27s%203D%20Hockey%20%28USA%29%20%28Rev%201%29.cht",
+   "notes": "",
+   "verified": false,
+   "recommended": false,
+   "kind": "gameshark",
+   "category": "controls",
+   "lines": [
+    "800C8520 0000"
+   ]
   }
  ]
 }

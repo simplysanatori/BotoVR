@@ -900,6 +900,7 @@ TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
   EXPECT_EQ(parsed->size(),
             root.get<picojson::object>().at("mods").get<picojson::array>().size());
 
+  // Its codes need the version's checksums, too.
   const auto items = GameMods::GetItems(GameMods::List::Mods, "NSME", 0);
   ASSERT_EQ(items.size(), 1u);
   EXPECT_EQ(items[0].state, GameMods::State::Available);
@@ -914,7 +915,9 @@ TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
   EXPECT_FALSE(on(true));  // not downloaded
   EXPECT_TRUE(GameMods::ApplyRomPatch("NSME", &rom).name.empty());
 
-  const Internal::Entry& entry = (*parsed)[0];
+  const auto found = std::ranges::find(*parsed, id, &Internal::Entry::id);
+  ASSERT_NE(found, parsed->end());
+  const Internal::Entry& entry = *found;
   const std::string unpacked = m_dir + "/unpacked";
   const std::string file = unpacked + "/" + entry.file;
   File::CreateFullPath(file);
@@ -959,7 +962,10 @@ TEST_F(GameModsTest, N64ModIsPutIntoTheRom)
   rom = original;
   EXPECT_EQ(GameMods::ApplyRomPatch("NSME", &rom, "").name, "");
   EXPECT_EQ(rom, original);
-  EXPECT_TRUE(GameMods::Remove(GameMods::List::Mods, "NSME", id).ok);
+  // The codes are for the game without it.
+  EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME-635A2BFF8B022326", 0).size(), 1u);
+  EXPECT_TRUE(GameMods::Remove(GameMods::List::Mods, "NSME-635A2BFF8B022326", id).ok);
+  EXPECT_GT(GameMods::GetItems(GameMods::List::Mods, "NSME-635A2BFF8B022326", 0).size(), 1u);
   EXPECT_EQ(GameMods::GetItems(GameMods::List::Mods, "NSME", 0)[0].state,
             GameMods::State::Available);
 }

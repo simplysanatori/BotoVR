@@ -1719,17 +1719,16 @@ TEST(VRFrameUI, ModRows)
   }
 }
 
-// The player's own cheats: a switch, and a row for one with values to choose from.
-TEST(VRFrameUI, N64CheatRows)
+// Codes: a switch, and a row for one that is on and has values to choose from.
+TEST(VRFrameUI, N64CodeRows)
 {
   MenuState s;
   s.tab = MenuTab::Mods;
   s.settings.n64 = true;
   s.mods.resize(2);
-  s.mods[0].state = GameMods::State::Off;
-  s.mods[0].editions = {{.name = "One"}, {.name = "Two"}};
-  s.mods[0].edition = 1;
-  s.mods[1].state = GameMods::State::On;
+  s.mods[0].state = GameMods::State::On;
+  s.mods[0].choices = {{.options = {"One", "Two"}, .chosen = 1}};
+  s.mods[1].state = GameMods::State::Off;
   const auto widgets = VrMenu::Layout(s);
   const auto count = [&](MenuItem item) {
     return std::ranges::count(widgets, item, &MenuWidget::item);
@@ -1737,8 +1736,8 @@ TEST(VRFrameUI, N64CheatRows)
   EXPECT_EQ(count(MenuItem::ModsList), 0);
   EXPECT_EQ(count(MenuItem::ModSwitch), 2);
   EXPECT_EQ(count(MenuItem::ModRemove), 0);
-  ASSERT_EQ(count(MenuItem::ModEdition), 1);
-  EXPECT_EQ(std::ranges::find(widgets, MenuItem::ModEdition, &MenuWidget::item)->value, "Two");
+  ASSERT_EQ(count(MenuItem::ModChoice), 1);
+  EXPECT_EQ(std::ranges::find(widgets, MenuItem::ModChoice, &MenuWidget::item)->value, "Two");
   EXPECT_EQ(std::ranges::count(widgets, "Value", &MenuWidget::label), 1);
 
   // A mod before them can be removed, and one that is not here has a button to get it.
@@ -1749,6 +1748,43 @@ TEST(VRFrameUI, N64CheatRows)
   EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModSwitch, &MenuWidget::item), 3);
   EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModRemove, &MenuWidget::item), 1);
   EXPECT_EQ(std::ranges::count(with_mods, MenuItem::ModGet, &MenuWidget::item), 1);
+}
+
+// A group is one row until it is opened, and its page is found.
+TEST(VRFrameUI, ModGroups)
+{
+  MenuState s;
+  s.tab = MenuTab::Mods;
+  s.settings.n64 = true;
+  s.mods.resize(20);
+  for (int i = 0; i < 20; ++i)
+  {
+    GameMods::Item& item = s.mods[static_cast<size_t>(i)];
+    item.group = i < 9 ? "Player 1" : i < 18 ? "Player 2" : "";
+    item.name = (item.group.empty() ? "" : item.group + ": ") + std::to_string(i);
+    item.state = i == 3 ? GameMods::State::On : GameMods::State::Off;
+  }
+  const auto labels = [&](MenuWidget::Kind kind) {
+    std::vector<std::string> found;
+    for (const MenuWidget& w : VrMenu::Layout(s))
+    {
+      if (w.kind == kind)
+        found.push_back(w.label);
+    }
+    return found;
+  };
+  using Labels = std::vector<std::string>;
+  EXPECT_EQ(labels(MenuWidget::Kind::FileRow), (Labels{"Player 1 (9 · 1 On)", "Player 2 (9)"}));
+  EXPECT_EQ(labels(MenuWidget::Kind::Mod), (Labels{"18", "19"}));
+
+  s.open_mod_group = "Player 1";
+  EXPECT_EQ(labels(MenuWidget::Kind::Mod), (Labels{"0", "1", "2", "3"}));
+  EXPECT_EQ(GetModGroupPage(s, "Player 1"), 0);
+  EXPECT_EQ(GetModGroupPage(s, "Player 2"), 2);
+  s.mods_page = 2;
+  EXPECT_EQ(labels(MenuWidget::Kind::FileRow), (Labels{"Player 2 (9)"}));
+  s.open_mod_group = "Player 2";
+  EXPECT_EQ(GetModGroupPage(s, "Player 2"), 0);
 }
 
 // Cemu's graphic packs: one list, and a row for each choice of a pack that is on.
@@ -1783,12 +1819,12 @@ TEST(VRFrameUI, WiiUPackRows)
   EXPECT_EQ(std::ranges::count(widgets, "Two", &MenuWidget::value), 1);
   const auto second = std::ranges::find(widgets, "Option 17", &MenuWidget::value);
   ASSERT_NE(second, widgets.end());
-  const auto place = GetModChoice(s.mods, second->index);
+  const auto place = GetModChoice(s, second->index);
   ASSERT_TRUE(place);
   EXPECT_EQ(place->item, 1);
   EXPECT_EQ(place->choice, 1);
-  EXPECT_FALSE(GetModChoice(s.mods, 0));
-  EXPECT_FALSE(GetModChoice(s.mods, 100));
+  EXPECT_FALSE(GetModChoice(s, 0));
+  EXPECT_FALSE(GetModChoice(s, 100));
 
   // Its drop-down has pages, which fit, and what is chosen is marked on its own.
   s.open_mod_choice = second->index;

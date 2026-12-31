@@ -29,6 +29,7 @@
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
+#include "Core/GameMods/N64Codes.h"
 #include "Core/HW/CPU.h"
 #include "Core/HW/GCPad.h"
 #include "Core/HW/GCPadEmu.h"
@@ -378,8 +379,8 @@ void Game::UpdateCheats()
   {
     const SConfig& config = SConfig::GetInstance();
     const std::string game_id = config.GetGameID();
-    ActionReplay::ApplyCodes(GameShark::LoadGameCodes(game_id, config.GetRevision()), game_id,
-                             config.GetRevision());
+    ActionReplay::ApplyCodes(GameShark::LoadGameCodes(config.GetModsID(), config.GetRevision()),
+                             game_id, config.GetRevision());
   }
   const bool was_on = std::exchange(m_cheats_on, on);
   m_hardcore = hardcore;
@@ -391,8 +392,10 @@ void Game::UpdateCheats()
   const std::vector<ActionReplay::ARCode> active =
       on ? ActionReplay::GetActiveCodes() : std::vector<ActionReplay::ARCode>{};
   std::vector<std::vector<BotoN64Code>> lines;
+  float aspect = 0.0f;
   for (const ActionReplay::ARCode& code : active)
   {
+    aspect = std::max(aspect, GameMods::GetN64CodeAspect(code.name));
     auto& to = lines.emplace_back();
     for (const ActionReplay::AREntry& op : code.ops)
       to.push_back({op.cmd_addr, op.value});
@@ -403,6 +406,8 @@ void Game::UpdateCheats()
   const size_t players = cheats.size();
   if (all_objects)
     cheats.push_back({m_all_objects.data(), m_all_objects.size()});
+  // Such a code squeezes the picture, for a television that widens it.
+  N64Video::SetAspect(aspect);
   m_all_objects_on = all_objects;
   m_cheats_serial = serial;
   if (cheats.empty() && !m_has_cheats)

@@ -1,0 +1,349 @@
+# Written by Tools/make-n64-codes.py: which file has codes for a game.
+# Game, source, kind, SHA-256, path, what is in it. They are downloaded from
+# Project64 (GPL-2.0) and libretro-database (CC-BY-SA-4.0) and not copied here.
+!	project64	https://raw.githubusercontent.com/project64/project64/2e88fbe88d04685c350f31e4d0a812b5bc8df56b/
+!	libretro	https://raw.githubusercontent.com/libretro/libretro-database/f6732281e42e95caf5020b216f0af47234945901/
+CFZE-B30ED9783003C9F9	project64	enh	400c32c501be24860a8bee214e33c0304eb4928593d3a1e86b8988b9bf684ad2	Config/Enhancements/F-ZERO%20X%20%28U%29.enh	Widescreen
+CLBE-2829657EA0621877	project64	enh	13503ced817428a5dd87979d6a8ddef24fd1aa99f7efb28b973b18dc00c6ecf2	Config/Enhancements/Mario%20Party%20%28U%29.enh	Widescreen
+CLBJ-ADA815BE6028622F	project64	enh	894aa990113baef9272a1f2aefd646ac9f5f33a634f1567b839a21b20da731cf	Config/Enhancements/Mario%20Party%20%28J%29.enh	Widescreen
+CP2J-637758865FB80E7B	libretro	cht	14d4b9e50e455cb1a2276ba598da77072d65d7005286e5d12ac83c60e6fa326c	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%202%20%28Japan%29.cht	11 cheats
+CPSJ-665E8259D098BD1D	libretro	cht	8bd70aa0f68acd95747a0ccae7109a2172c5d2d5c173a20c4f9bed93d7f1f1ee	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28Japan%29.cht	4 cheats
+CZLE-693BA2AEB7F14E9F	project64	enh	a828593f7317c75d4c9a615de25b02509b6e40a0c540f2494a37ecda9d5534a1	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28U%29%20%28V1.2%29.enh	Widescreen
+CZLE-D43DA81F021E1E19	project64	enh	12f362f3b7e72ac763aeb72076f515eed12c0ed8f1341bca2b26e342bda0a97d	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28U%29%20%28V1.1%29.enh	Widescreen
+CZLE-EC7011B77616D72B	project64	enh	f96f174142cac524c912be8fd57d8909f76b355597b79e0524397d3a1b438420	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28U%29%20%28V1.0%29.enh	Widescreen
+CZLE-F034001AAE47ED06	libretro	cht	8060151de587f6562cdb7c9e2cd08732961085e4ee82fe1a6c0367036b686ba5	cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20-%20Master%20Quest%20%28USA%29%20%28GameCube%29.cht	3 cheats
+CZLE-F034001AAE47ED06	project64	enh	2766f2aaa38ef40dbd333723c56ce4c0f469979338fc58507bd158fad1195887	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20-%20Master%20Quest%20%28U%29%20%28GC%29.enh	End Credits Fix
+CZLE-F3DD35BA4152E075	libretro	cht	495ebfdc37dfef47cfc5579814cc37f020caa4ee7035f7561c9a752a28a57df2	cht/Nintendo%20-%20Nintendo%2064/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20%28USA%29%20%28GameCube%29.cht	3 cheats
+CZLE-F3DD35BA4152E075	project64	enh	d10995ef9e7f2264634f2019eb3c641d15c61f58c5c554586bba6e4d9528816e	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28U%29%20%28GC%29.enh	End Credits Fix, Widescreen
+CZLJ-F43B45BA2F0E9B6F	libretro	cht	17417de48d48ea63612253e85edfe8d950696511ed1dc7f86cb023537e3fd89c	cht/Nintendo%20-%20Nintendo%2064/Zelda%20no%20Densetsu%20-%20Toki%20no%20Ocarina%20GC%20Ura%20%28Japan%29%20%28GameCube%29.cht	2 cheats
+CZLJ-F43B45BA2F0E9B6F	project64	enh	baa772b5b48d37d18403a78d23b22e342be574dc9a85458b26a287b004544f11	Config/Enhancements/Zelda%20no%20Densetsu%20-%20Toki%20no%20Ocarina%20GC%20URA%20%28J%29%20%28GC%29.enh	End Credits Fix
+CZLJ-F611F4BAC584135C	libretro	cht	ea4a41d97ccafea0c7a6ea5668a9ff039a5707e6d732c85f90470748b753e91d	cht/Nintendo%20-%20Nintendo%2064/Zelda%20no%20Densetsu%20-%20Toki%20no%20Ocarina%20GC%20%28Japan%29%20%28GameCube%29.cht	1 cheat
+CZLJ-F611F4BAC584135C	project64	enh	2f85703c998783a20610e308ec7aa10008eb7b9fe9243c1d2ccf3458175aa5a7	Config/Enhancements/Zelda%20no%20Densetsu%20-%20Toki%20no%20Ocarina%20GC%20%28J%29%20%28GC%29.enh	End Credits Fix
+CZLJ-F7F52DB82195E636	project64	enh	7298a8b846f9331d62716192fbab05a032f9378da8ce1aa309ecba0902026747	Config/Enhancements/Zelda%20no%20Densetsu%20-%20Toki%20no%20Ocarina%20-%20Zelda%20Collection%20Version%20%28J%29%20%28GC%29.enh	End Credits Fix
+N3DJ-A8275140B9B056E8	project64	cht	231b009a9ebd494738282763b14e3bd83fb1cac9b9d547295d50f11d18273714	Config/Cheats/Doraemon%203%20-%20Nobita%20no%20Machi%20SOS%21%20%28J%29.cht	8 cheats
+N3HJ-21FFFD0AFA0D1D98	libretro	cht	1341d38c4df50f71fb1726bb21ec2d3008ffab3758ba0e1d122f5ad8437344e6	cht/Nintendo%20-%20Nintendo%2064/Ganbare%21%20Nippon%21%20Olympics%202000%20%28Japan%29.cht	1 cheat
+N3PE-FE4B6B43081D29A7	libretro	cht	15113e195b93aec013253a6bd87ba9f41ba724862049ddba0f4c2ce8426499e8	cht/Nintendo%20-%20Nintendo%2064/Triple%20Play%202000%20%28USA%29.cht	20 cheats
+N7IE-C3F1915965D2BC5A	libretro	cht	f513f9fac0fbd4bee6061587b3a5966c0d65e327d8dee2f977f2886565a86171	cht/Nintendo%20-%20Nintendo%2064/FIFA%20Soccer%2064%20%28USA%29%20%28En%2CFr%2CDe%29.cht	17 cheats
+N8IE-CB1ACDDECF291DF2	libretro	cht	d476c37f2df9466ed0868560d08b4bebaaddf86591945834a6a93434326c24f3	cht/Nintendo%20-%20Nintendo%2064/FIFA%20-%20Road%20to%20World%20Cup%2098%20%28USA%29%20%28En%2CFr%2CDe%2CEs%2CIt%2CNl%2CSv%29.cht	15 cheats
+N8IJ-F5733C6717A3973A	libretro	cht	6c6491fa293fc734741730332e3d597d51a6a9e26fd912c1e7065138a0723179	cht/Nintendo%20-%20Nintendo%2064/FIFA%20-%20Road%20to%20World%20Cup%2098%20-%20World%20Cup%20e%20no%20Michi%20%28Japan%29.cht	10 cheats
+N8ME-13836389265B3C76	project64	enh	bda6be2189a4f1e43d0a2a66f94d7efcfa4d3a68b738ebd830b963638515b2a6	Config/Enhancements/Madden%20Football%2064%20%28U%29.enh	Sixty Frames
+N8MP-A197CB527520DE0E	libretro	cht	ebe48dd4a6f6c8c3a5336898471c475a2ebe45095651e0c9befe57cf0f3051cb	cht/Nintendo%20-%20Nintendo%2064/Madden%20Football%2064%20%28Europe%29.cht	46 cheats
+N9BE-57F81C9B1133FA35	libretro	cht	2491e504f7a009b04c96fe33d4b2c8b1bd9ee3debd8fb05eff2483c6053516a2	cht/Nintendo%20-%20Nintendo%2064/NBA%20Live%2099%20%28USA%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.cht	10 cheats
+N9FE-7613A6303ED696F3	libretro	cht	2b6d8a549d55810e5574bae3915b9e1e387bd280d376e0b804b01d1f75fde6ce	cht/Nintendo%20-%20Nintendo%2064/FIFA%2099%20%28USA%29%20%28En%2CFr%2CDe%2CEs%2CIt%2CNl%2CPt%2CSv%29.cht	8 cheats
+N9HE-591A806EA5E6921D	libretro	cht	0e713ec4f15faa159f5cc04c4145344e0812ddfb210f3ed422fef84b3e572e59	cht/Nintendo%20-%20Nintendo%2064/NHL%2099%20%28USA%29.cht	46 cheats
+N9HE-591A806EA5E6921D	project64	enh	6cfe6a98c0aa0ae4f1460932e348fa5910969949660f58e0f157f5d0a0af4e33	Config/Enhancements/NHL%2099%20%28U%29.enh	Sixty Frames
+N9MP-3925D6258C83C75E	libretro	cht	68ca4910ee1ca438455114af9b5648a6ddf1eb431f8fed5927ac82ae1ea2a11b	cht/Nintendo%20-%20Nintendo%2064/Madden%20NFL%2099%20%28Europe%29.cht	64 cheats
+NA2J-CD09423588074B62	libretro	cht	d46bda52ff773b0ea8b9e4343d66591119a82bace40a37ec2f4e3b3bdb3c5e02	cht/Nintendo%20-%20Nintendo%2064/Virtual%20Pro%20Wrestling%202%20-%20Oudou%20Keishou%20%28Japan%29.cht	27 cheats
+NADE-13E959A00E93CAB0	libretro	cht	ed06dbdef14f38adee26e4b3e95e81b53ddfb941a8e10ac359c5c477e84bd4f8	cht/Nintendo%20-%20Nintendo%2064/Worms%20Armageddon%20%28USA%29%20%28En%2CFr%2CEs%29.cht	19 cheats
+NAFJ-BD8E206D98C35E1C	project64	enh	31056a263134c21c0be44a7db91bf52934fcdf3a6e978e5b2b6f79d2f7df6d41	Config/Enhancements/Doubutsu%20no%20Mori%20%28J%29.enh	Widescreen
+NAIE-E4B35E4C1AC45CC9	libretro	cht	acb2490814e5dea2ae1f3c3dd1932c24ff6dee27ef3ab1da16f090e89d4b0300	cht/Nintendo%20-%20Nintendo%2064/Midway%27s%20Greatest%20Arcade%20Hits%20-%20Volume%201%20%28USA%29.cht	25 cheats
+NALE-916B8B5B780B85A4	project64	enh	9c91beca8f399b0a5842d68197bcf1f1fb5165f365d5c1512258b29e4aba7a21	Config/Enhancements/Super%20Smash%20Bros.%20%28U%29.enh	Widescreen
+NALJ-67D20729F696774C	project64	enh	fc8c03747dcd980d64c533a861029a868ea071bd814167d5f591cc4503b5f8a4	Config/Enhancements/Nintendo%20All-Star%21%20Dairantou%20Smash%20Brothers%20%28J%29.enh	Widescreen
+NARD-C0F6DB1780E0D532	project64	cht	83e8006b2855d9e735ba3e6070bec72fd5ee445cdce24e3b32f9fadadbe9dad7	Config/Cheats/Armorines%20-%20Project%20S.W.A.R.M.%20%28G%29.cht	5 cheats
+NARE-1FB5D9323BA9481B	project64	enh	b647a77fd80a728e27dc1b5dffd8e49ad4200f2d39dc1868dbbbff599d12ccb8	Config/Enhancements/Armorines%20-%20Project%20S.W.A.R.M.%20%28U%29.enh	Sixty Hack
+NASE-5446C6EFE18E47BB	libretro	cht	f53bc6e6dff69ee45c59c2d7b8fc36a0bfbb6d6b09ffccc4b62aae544009ce72	cht/Nintendo%20-%20Nintendo%2064/All-Star%20Baseball%202001%20%28USA%29.cht	50 cheats
+NAYE-112051D268BEF8AC	project64	cht	5a87f2d75978e199c8f215c2a884790fcc4b665e7cc3c51cf59eacb77ce7869b	Config/Cheats/Aidyn%20Chronicles%20-%20The%20First%20Mage%20%28U%29%20%28V1.1%29.cht	5 cheats
+NAYE-E6A95A4FBAD2EA23	project64	enh	2f80674bd4e06f7ccf008e8babb7a1f5d4b93ac00ecf8727d18719ae161c8f19	Config/Enhancements/Aidyn%20Chronicles%20-%20The%20First%20Mage%20%28U%29%20%5B%21%5D%20%28V1.0%29.enh	Lagfix High Rez, Lagfix Lo Res
+NB2J-AAE11F012625A045	libretro	cht	670eae1084511959460dfd10ed4ac8bbe35528281d8d376fd1834c51d8785c0d	cht/Nintendo%20-%20Nintendo%2064/NBA%20in%20the%20Zone%202%20%28Japan%29.cht	3 cheats
+NB2P-8D1780B657B3B976	libretro	cht	757a16e04a7a98ece211248389a24e018d0d4710ce16d9e691698f4a5117a1b6	cht/Nintendo%20-%20Nintendo%2064/NBA%20Pro%2099%20%28Europe%29.cht	2 cheats
+NB5J-7EAE24889D40A35A	project64	cht	7475e01b0cec3bcbcdda92183908eb235ce33af6ef94bd166bef4d981396f0f5	Config/Cheats/Biohazard%202%20%28J%29.cht	21 cheats
+NB6J-F4646B69C5751095	libretro	cht	7f2928d38429212b0320837be3dc660bd34a4e49834c6515af253cbc5583789d	cht/Nintendo%20-%20Nintendo%2064/Super%20B-Daman%20-%20Battle%20Phoenix%2064%20%28Japan%29.cht	3 cheats
+NB7E-C2E9AA9A475D70AA	project64	enh	113f136d1c5d510b37ebdf33c452897b5a18dcfe13a39115b9372f973b57a8f6	Config/Enhancements/Banjo-Tooie%20%28U%29.enh	HD Shadows and Banjo Models, Sixty Frames - fps1, Sixty Frames - fps2 and 3 more
+NB8J-9C7318D224AE0DC1	project64	cht	13bb2b71083007576dd5539572fb88899dcc491f69ab6e2e25580ffd95b21fc7	Config/Cheats/Beetle%20Adventure%20Racing%21%20%28J%29.cht	19 cheats
+NBDE-4446FDD6E3788208	project64	enh	8f58a62e334717199fa07c4eac83379867cea699d6ebcb40b8d6120869cdae67	Config/Enhancements/Bomberman%20Hero%20%28U%29.enh	Lagfix, Widescreen
+NBDJ-67FF12CC76BF0212	project64	enh	033a2be9a3ad3ae2e160966461eaa8f0c9fc3830396d25a94d1273e4b8c24890	Config/Enhancements/Bomberman%20Hero%20-%20Mirian%20Oujo%20wo%20Sukue%21%20%28J%29.enh	Widescreen
+NBEP-A19F808977884B51	libretro	cht	ebea063b33070cfe47909d2464ed3eab788fec7247e6e208ad1135856f8971bc	cht/Nintendo%20-%20Nintendo%2064/All-Star%20Baseball%202000%20%28Europe%29.cht	6 cheats
+NBHE-5326696FFE9A99C3	project64	enh	8f664c47e421076d14e2014b6b718adc35c6149600c36c627a804a8e3d578a35	Config/Enhancements/Body%20Harvest%20%28U%29.enh	Sixty Frames WIP
+NBIE-15A0096934E5A285	libretro	cht	41bcd7869a21ab2b2ff81f2e477c09aaf0f067119e80fe3063f1153367c30063	cht/Nintendo%20-%20Nintendo%2064/NFL%20Blitz%202000%20%28USA%29.cht	123 cheats
+NBJJ-88CF980A8ED52EB5	libretro	cht	90e255d09f87647154cc15fc4fed461e135285ff0c45763f2f9dd34b3c0e4f9e	cht/Nintendo%20-%20Nintendo%2064/Bakushou%20Jinsei%2064%20-%20Mezase%21%20Resort%20Ou%20%28Japan%29.cht	2 cheats
+NBKE-A4BF9306BF0CDFD1	project64	enh	fcf942ffaaf7f507758fc803bd1735f76ab59ba6d7e7511e3e9d6e947304ce53	Config/Enhancements/Banjo-Kazooie%20%28U%29%20%28V1.0%29.enh	16:9 Widescreen, 21:9 Widescreen, Better Special Fix pt1 and 8 more
+NBKE-CD7559ACB26CF5AE	project64	cht	f9d4389511ca25cba762f4ff517e5067b85c2185fe6e883dba22756a76067a86	Config/Cheats/Banjo-Kazooie%20%28U%29%20%28V1.1%29.cht	18 cheats
+NBKE-CD7559ACB26CF5AE	project64	enh	488bda882d2f9972ceedb24a76f87fea22a8a61d61a693b03ec5d0e62e970ff3	Config/Enhancements/Banjo-Kazooie%20%28U%29%20%28V1.1%29.enh	16:9 Widescreen, 21:9 Widescreen
+NBME-F568D51E7E49BA1E	project64	enh	e67fa0a5c7bc297b08f0f9badab8c48e42612c575159f1832f3143d0770d6ea3	Config/Enhancements/Bomberman%2064%20%28U%29.enh	Widescreen
+NBNJ-DF98B95D58840978	project64	cht	57eb0e5707032e072ccd8e776586741924ca6bdc8f9c8812e45e8a9ca863acd9	Config/Cheats/Bakuretsu%20Muteki%20Bangaioh%20%28J%29.cht	89 cheats
+NBOE-D72FD14D1FED32C4	libretro	cht	fd94871c1019f5619b9f8e1cfb004bfc1fb270ffec77aa77b03c711c10f40474	cht/Nintendo%20-%20Nintendo%2064/Bottom%20of%20the%209th%20%28USA%29.cht	17 cheats
+NBRP-9A490D9D8F013ADC	libretro	cht	db23909e55e67b66b55c918abdb46b4f1c247f6165f4017b0397ead273ad5b3d	cht/Nintendo%20-%20Nintendo%2064/Milo%27s%20Astro%20Lanes%20%28Europe%29.cht	1 cheat
+NBWE-AA1D215A91CBBE9A	libretro	cht	102e62416079326ee160d7675d1a9ec52a36a537e95d703236b64303f350edab	cht/Nintendo%20-%20Nintendo%2064/Super%20Bowling%20%28USA%29.cht	1 cheat
+NBZE-D094B170D7C4B5CC	libretro	cht	ee40143e08bffe9c802c6ae29c24c0c83f44a8741c66b89e098cb47007af0bae	cht/Nintendo%20-%20Nintendo%2064/NFL%20Blitz%20%28USA%29.cht	83 cheats
+NCDE-F00F2D4E340FAAF4	project64	cht	d5fbafade8bbafef2a609915772f8d7434fac3ec6521ccba77e43e5cb614ae8f	Config/Cheats/Carmageddon%2064%20%28U%29.cht	14 cheats
+NCDX-580162ECE3108BF1	project64	cht	2577e64d363d7e33786f0474527de4bf2daf6f0835584dcef553aa926ff083f1	Config/Cheats/Carmageddon%2064%20%28E%29%20%28M4%29%20%28Eng-Spa-Fre-Ger%29.cht	14 cheats
+NCDY-E48E01F5E6E51F9B	libretro	cht	a38b85b30db7f4ee4f418badc72dd38d748207529bf42ee16a635dd747ac67c9	cht/Nintendo%20-%20Nintendo%2064/Carmageddon%2064%20%28Europe%29%20%28En%2CFr%2CEs%2CIt%29.cht	8 cheats
+NCGJ-26CD0F5453EBEFE0	project64	cht	abfa2ff5df15bb061365ff51f0d593654c49330745d4b0e92a8606bfd58898b1	Config/Cheats/Choro%20Q%2064%20II%20-%20Hacha%20Mecha%20Grand%20Prix%20Race%20%28J%29.cht	16 cheats
+NCKE-916852D873DBEAEF	libretro	cht	aff54eb4cb95daeeda45d96da1391357a9f1a687a67a2cf7a0b6a37ffb63203e	cht/Nintendo%20-%20Nintendo%2064/NBA%20Courtside%202%20featuring%20Kobe%20Bryant%20%28USA%29.cht	117 cheats
+NCLP-CA2A744471DAB71C	project64	cht	46271611ac5833dcd5302bddd284b9021542a454a934625b3c38eb1232f667be	Config/Cheats/California%20Speed%20%28E%29.cht	4 cheats
+NCOP-21F7ABFB6A8AA7E8	libretro	cht	34664e806c554005e4893ac3b67b8d95a761df842c6c8208e8b992d63830d32c	cht/Nintendo%20-%20Nintendo%2064/Jeremy%20McGrath%20Supercross%202000%20%28Europe%29.cht	8 cheats
+NCSE-769147F32033C10E	project64	enh	e40f86b22c14b225ed9f1b29e9fae23365c1c74d856c37f0900d547fb0cc5511	Config/Enhancements/S.C.A.R.S.%20%28U%29.enh	Sixty Frames (odd again)
+NCTE-D81963C74271A3AA	project64	cht	9a3936840f7ceb0e74425e3ec51cfc7a6020a92107de51d290fe9193ddc10731	Config/Cheats/Chameleon%20Twist%20%28U%29%20%28V1.1%29.cht	6 cheats
+NCXJ-83CB0B877E325457	libretro	cht	d407848d160adbf1ade3b6c4664a0ff3e752179e7f214c5e333ff313f9ea6d81	cht/Nintendo%20-%20Nintendo%2064/Custom%20Robo%20%28Japan%29.cht	1 cheat
+ND2J-B6306E99B63ED2B2	libretro	cht	bf10b61c1dd41b66eeec2216be23a62fc457bc49f8b3535e09f147bb81523881	cht/Nintendo%20-%20Nintendo%2064/Doraemon%202%20-%20Nobita%20to%20Hikari%20no%20Shinden%20%28Japan%29.cht	5 cheats
+ND3E-F35D5335B7667CB7	project64	cht	06cb961dfe4dd6ac66d147051a05a7746b422ee49e78fa17dc23f6231ae90b36	Config/Cheats/Castlevania%20%28U%29%20%28V1.1%29.cht	15 cheats
+ND6J-17C54A614A83F2E7	libretro	cht	83850ce8d37c5996c7766e28a54c889514aa7f7aec237c3b753e2e761fbebe81	cht/Nintendo%20-%20Nintendo%2064/Densha%20de%20Go%21%2064%20%28Japan%29.cht	3 cheats
+NDAJ-A5F667E1DA1FBD1F	libretro	cht	8d89cd07ff3ed491a3ea17febbae9dfb5b365947cc37c2582a82f2880f6ba5e7	cht/Nintendo%20-%20Nintendo%2064/Derby%20Stallion%2064%20%28Japan%29.cht	1 cheat
+NDCJ-EBF5F6B7C956D739	libretro	cht	f7c0aeff3630adbc77b7199c4873217a85c396484b3797b435c5d0befa0468c7	cht/Nintendo%20-%20Nintendo%2064/SD%20Hiryuu%20no%20Ken%20Densetsu%20%28Japan%29.cht	11 cheats
+NDHE-A62230C3F0834488	project64	enh	0c5cc91c95537e05f86aa8c065f402b2759900d90a80dee00251aaf9115e121f	Config/Enhancements/Dual%20Heroes%20%28U%29.enh	Lagfix
+NDKJ-37463412EAC5388D	libretro	cht	aeedc03d53d9ef4c812286ee2e57511454675abcaaa000d314345a1f0f0b1184	cht/Nintendo%20-%20Nintendo%2064/Space%20Dynamites%20%28Japan%29.cht	1 cheat
+NDOJ-053C89A7A5064302	libretro	cht	d61526b8b3b7e80464c788564553c0883f40de8479e3221fea39b74004e6409f	cht/Nintendo%20-%20Nintendo%2064/Donkey%20Kong%2064%20%28Japan%29.cht	141 cheats
+NDTB-D21AF769DE1A0E3D	libretro	cht	80cf66e02266c359aa9ab0d0d38a4e4ab92e264dd57617dd4148e7bc810d4fdc	cht/Nintendo%20-%20Nintendo%2064/South%20Park%20%28Brazil%29.cht	1 cheat
+NDWJ-9D7E3C4BE60F4A6C	project64	cht	c95c42eb077505d893d63d010a9a553a1854b4886a066b82e310967ca0632552	Config/Cheats/John%20Romero%27s%20Daikatana%20%28J%29.cht	10 cheats
+NDYE-53D440E77519B011	project64	enh	2efb2f65a4f3e043bf9e076286eda18c94543290e03ae9d971ea6f59d43e5715	Config/Enhancements/Diddy%20Kong%20Racing%20%28U%29%20%28M2%29%20%28V1.0%29.enh	Alt Sixty Frames, Sixty Frames, Widescreen
+NDYE-E402430DD2FCFC9D	project64	enh	5ac3e8010afb5a43958ef7fa4bb0b90ffcc1744366bdfb21d99e8ed84bad6c9b	Config/Enhancements/Diddy%20Kong%20Racing%20%28U%29%20%28M2%29%20%28V1.1%29.enh	16:9 Widescreen, 21:9 Widescreen, Alt Sixty Frames and 1 more
+NDYJ-7435C9BB39763CF4	libretro	cht	aedec8e54dbe2f2baa57e76500e586ac463f3a5075d04eda0f4ad809bc7f0d8e	cht/Nintendo%20-%20Nintendo%2064/Diddy%20Kong%20Racing%20%28Japan%29.cht	7 cheats
+NDYJ-7435C9BB39763CF4	project64	enh	b32cfaca590a0e1c71a2402af34592d23d95d7bb27e197406b892ce4ec1187e8	Config/Enhancements/Diddy%20Kong%20Racing%20%28J%29.enh	Sixty Frames, Widescreen
+NDYP-596E145BF7D9879F	project64	enh	57521802b2f492b598fdcde3a0278a48a53ae3cb0cd0a490641ef9b29a5ff2e0	Config/Enhancements/Diddy%20Kong%20Racing%20%28E%29%20%28M3%29%20%28V1.1%29.enh	Fifty Frames, Widescreen
+NDYP-FD73F7759724755A	project64	enh	838132f48156d1dd3e3583050bb5c0a129ebd24a7cc3280d1b712b673eeb93fc	Config/Enhancements/Diddy%20Kong%20Racing%20%28E%29%20%28M3%29%20%28V1.0%29.enh	Fifty Frames, Widescreen
+NEAP-EE08C6026BC2D5A6	libretro	cht	f41991ec1a6784c4677c780933ae5cf2aae85139476fa75cee266cb0f9c61b94	cht/Nintendo%20-%20Nintendo%2064/PGA%20European%20Tour%20Golf%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.cht	1 cheat
+NEGJ-EE802DC4690BD57D	project64	cht	dc4fadfe98845d21a4370e401af13e50d8044b233fb95b2e7b949ff0c8623b18	Config/Cheats/Extreme-G%20%28J%29.cht	18 cheats
+NEPE-72F703986556A98B	project64	enh	931c66042ed839e5866bfba91245cd181c01ce79316e464a1e09c340aca157dd	Config/Enhancements/Star%20Wars%20Episode%20I%20-%20Racer%20%28U%29.enh	Widescreen
+NFOE-9E330C018C0314BA	project64	enh	156b252811e5e878f6421573c8e4d5d14505fadc1de9b9d33b750b18e9b5e1ff	Config/Enhancements/Forsaken%2064%20%28U%29.enh	Lagfix, Sixty Frames
+NFSJ-6DFF4C37B1B763FD	libretro	cht	79005f0a210a9b162ed736b83efbd643a616aedbd7d1a505f3bceb7f80500852	cht/Nintendo%20-%20Nintendo%2064/Famista%2064%20%28Japan%29.cht	2 cheats
+NFWD-3844263466B3F060	libretro	cht	299ac94b52d94e94059a77ed6672e2a97ed35c35beee9f73c1a5b25fdf78fbed	cht/Nintendo%20-%20Nintendo%2064/F-1%20World%20Grand%20Prix%20%28Germany%29.cht	1 cheat
+NFWE-CC3CC8B30EC405A4	libretro	cht	22494d01c787fa7d9629e788e3b38f091e33abf8e20634b6bb12f2401ee56b49	cht/Nintendo%20-%20Nintendo%2064/F-1%20World%20Grand%20Prix%20%28USA%29.cht	201 cheats
+NFWF-B70BAEE53A5005A8	libretro	cht	746aeb90df58858dbb7152c0c1410d766c5825d921411ba389335dbf7053986a	cht/Nintendo%20-%20Nintendo%2064/F-1%20World%20Grand%20Prix%20%28France%29.cht	1 cheat
+NFWJ-64BF47C4F4BD22BA	libretro	cht	5ca6f90a97d43909a0789a25a8588bc0999203881a0dd4bf7526ced0acdb337d	cht/Nintendo%20-%20Nintendo%2064/F-1%20World%20Grand%20Prix%20%28Japan%29.cht	1 cheat
+NFXE-A7D015F82289AA43	project64	enh	4400e970ead6935b242f1c0195f4c6f46c4c0c4702627393f8608562371f7359	Config/Enhancements/Star%20Fox%2064%20%28U%29%20%28V1.0%29.enh	Widescreen
+NFXE-BA780BA00F21DB34	project64	enh	d6d6a17dfa2d043e58112c7d969ded1caa4fed5fafa74ff4fcfe765906831da3	Config/Enhancements/Star%20Fox%2064%20%28U%29%20%28V1.1%29.enh	Widescreen
+NFXJ-FFCAA7C168858537	libretro	cht	d41171ce87e5dda5088168803ca99008814a89b06ca1e804a885c374747108a1	cht/Nintendo%20-%20Nintendo%2064/Star%20Fox%2064%20%28Japan%29.cht	113 cheats
+NFYJ-4F29474F30CB707A	libretro	cht	5a3326fa7f22238db22387ccabc20feba4b61f832d8d3ea0d10087a828f2b6c9	cht/Nintendo%20-%20Nintendo%2064/Kakutou%20Denshou%20-%20F-Cup%20Maniax%20%28Japan%29.cht	14 cheats
+NG5E-FCBCCB2172903C6B	project64	enh	778cac8410373f79f07cc2f53e646ab9e03fc54beae04430ec2cbb54f566fc45	Config/Enhancements/Mystical%20Ninja%20Starring%20Goemon%20%28U%29.enh	Widescreen
+NG5J-832C168B56A2CDAE	libretro	cht	8d0ba99ecd275ca0da062e387c87e994dadcc2d6adca83c219ef6761d82034a7	cht/Nintendo%20-%20Nintendo%2064/Ganbare%20Goemon%20-%20Neo%20Momoyama%20Bakufu%20no%20Odori%20%28Japan%29.cht	26 cheats
+NG6J-457B9CD909C55352	libretro	cht	27dc35ae7cf0fa37b10d885970d0fbc16449e7c36e56e9501e2036b0571c1238	cht/Nintendo%20-%20Nintendo%2064/Ganbare%20Goemon%20-%20Dero%20Dero%20Douchuu%20Obake%20Tenkomori%20%28Japan%29.cht	24 cheats
+NGAJ-AF8679B65E1011BF	project64	cht	6738782e6d482b79d9471301c0f32b1d57cf57d48f70e6652d328c72e458013e	Config/Cheats/G.A.S.P%21%21%20Fighters%27%20NEXTream%20%28J%29.cht	6 cheats
+NGCE-C49ADCA2F1501B62	project64	cht	cc79f8cb32dbcb37400b3ac71a5c877dc410d41416750786d0ec8fdc4b78473c	Config/Cheats/GT%2064%20-%20Championship%20Edition%20%28U%29.cht	4 cheats
+NGEJ-A24F4CF1A82327BA	project64	cht	affc211bfe7827fb7530d8ab0abe190ef236b975bffbcb93ffa35590a1aeda26	Config/Cheats/GoldenEye%20007%20%28J%29.cht	7 cheats
+NGLJ-489C84E64C6E49F9	libretro	cht	a2c9fa17966ee729ce03fcce92f0d5481ed4621e8381af034d2b943c46b8b5ef	cht/Nintendo%20-%20Nintendo%2064/Getter%20Love%21%21%20-%20Cho%20Renai%20Party%20Game%20Tanjou%20%28Japan%29.cht	24 cheats
+NGMP-7F9345D3841ECADE	project64	enh	0bcd959d50c512bcb8c049ce3fc818ef16501ce3a7a07ebb67267a5545b1ec94	Config/Enhancements/Mystical%20Ninja%202%20Starring%20Goemon%20%28E%29%20%28M3%29.enh	Fifty Frames, Fifty Frames (ASM)
+NGPJ-B2C6D27F2DA48CFD	libretro	cht	440dda9971513a7a26771f5dd8b4898fc1d966b8e00ad83991756aec2ea3d6ce	cht/Nintendo%20-%20Nintendo%2064/Goemon%20-%20Mononoke%20Sugoroku%20%28Japan%29.cht	26 cheats
+NGTJ-F8009DB06B291823	libretro	cht	d2d9eae9973fa2636b40685496d4b5683d46ee62e6f96a604e97c779d735d287	cht/Nintendo%20-%20Nintendo%2064/City-Tour%20GP%20-%20Zen-Nihon%20GT%20Senshuken%20%28Japan%29.cht	1 cheat
+NH5P-6D452016713C09EE	libretro	cht	618fa1c1bb333bf2ad2453262bf0a0d71223e9783de73b1a33de48e2b74189a1	cht/Nintendo%20-%20Nintendo%2064/Nagano%20Winter%20Olympics%20%2798%20%28Europe%29.cht	3 cheats
+NH9E-441768D07D73F24F	libretro	cht	f20d786cb69b9fa29a141cc94b71f02d2cd4f4b8cfdf2d942e428bad2e74b5d1	cht/Nintendo%20-%20Nintendo%2064/NHL%20Breakaway%2099%20%28USA%29.cht	21 cheats
+NH9P-874621CB0031C127	libretro	cht	21d290e2733437e0baf22f046ba0c3083cbb5ba5a1efe80aa3562b710fd2f388	cht/Nintendo%20-%20Nintendo%2064/NHL%20Breakaway%2099%20%28Europe%29.cht	3 cheats
+NHFJ-36F22FBF318912F2	libretro	cht	a7411d0d1f79785b973219ff2e5e56f59e1a6f7ff82125f3d1bfc28d953cfb85	cht/Nintendo%20-%20Nintendo%2064/64%20Hanafuda%20-%20Tenshi%20no%20Yakusoku%20%28Japan%29.cht	1 cheat
+NHGE-AE82687A9A3F388D	project64	enh	0c742bdaf4ae3e6d31bec98ebb411f42242486f687bd61d9f50f3007eda1828c	Config/Enhancements/F-1%20Pole%20Position%2064%20%28U%29%20%28M3%29.enh	Sixty Frames
+NHGJ-5535972EBD8E3295	libretro	cht	5a9878da69f491ae9f9ac71fd680c6463d779ff97da4051d25ae5f233e9a467d	cht/Nintendo%20-%20Nintendo%2064/Human%20Grand%20Prix%20-%20The%20New%20Generation%20%28Japan%29.cht	11 cheats
+NHGP-FDD248B2569A020E	libretro	cht	b1498510a73cf521323cc0afb2ba6a3dc899c3cac1aa9107569196f1b33b1ce0	cht/Nintendo%20-%20Nintendo%2064/F1%20Pole%20Position%2064%20%28Europe%29%20%28En%2CFr%2CDe%29.cht	3 cheats
+NHKJ-35FF8F1A6E79E3BE	libretro	cht	214475a478354593efbebd8d3dec106f49007c5a857425c2acf48a7bd0726346	cht/Nintendo%20-%20Nintendo%2064/Hiryuu%20no%20Ken%20Twin%20%28Japan%29.cht	16 cheats
+NHME-1001F10C3D51D8C1	libretro	cht	a724548894e5e04972538e191937cf352f9b8cbf55568a756ea69ca47931dc0c	cht/Nintendo%20-%20Nintendo%2064/Mia%20Hamm%20Soccer%2064%20%28USA%29%20%28En%2CEs%29.cht	14 cheats
+NHNE-7EC22587EF1AE323	libretro	cht	d096be30edc205f3c94f237a04ae8dd6701ce027ba4f7bd2e47339e4c70cde13	cht/Nintendo%20-%20Nintendo%2064/Olympic%20Hockey%2098%20%28USA%29.cht	368 cheats
+NHNJ-90F430375C5370F5	libretro	cht	2677349bb22925968e35644bcc7d78bd1012a8de620ac8d61928b685f3ed9e1e	cht/Nintendo%20-%20Nintendo%2064/Olympic%20Hockey%2098%20%28Japan%29.cht	134 cheats
+NHNP-AE2D3A3524F0D41A	libretro	cht	1fd19646437217d8a04e18e55749d308368407f42d144ac964d3449f8464271f	cht/Nintendo%20-%20Nintendo%2064/Olympic%20Hockey%2098%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%29.cht	141 cheats
+NHOP-A9895CD97020016C	libretro	cht	5ea75d737cc43268b6526fada8fed1e3c18e1f933c210a8821a3cb1c4e5a7f22	cht/Nintendo%20-%20Nintendo%2064/NHL%20Pro%2099%20%28Europe%29.cht	19 cheats
+NHPJ-3E70E8664438BAE8	libretro	cht	90c1cf69bb060e0bf69d9a7d0655ebbcc27143e25ac4232d2dc8385096222c61	cht/Nintendo%20-%20Nintendo%2064/Heiwa%20Pachinko%20World%2064%20%28Japan%29.cht	1 cheat
+NHSJ-95A80114E0B72A7F	libretro	cht	f9c916759b26a5e1d78ade4a87c48f89af394db8a2fe1b51a22801df980d2847	cht/Nintendo%20-%20Nintendo%2064/Hamster%20Monogatari%2064%20%28Japan%29.cht	1 cheat
+NHXJ-66751A5754A29D6E	project64	cht	2ed884af070ad2dfda9d8818aa48d2183ed7f5d11b8c3d3fa1d9e41ef7a45045	Config/Cheats/Hexen%20%28J%29.cht	35 cheats
+NIJE-AF9DCC151A723D88	libretro	cht	f5396e39214dd751d41f5378756e50d0a32b99e4a010e621903f0291fa437757	cht/Nintendo%20-%20Nintendo%2064/Indiana%20Jones%20and%20the%20Infernal%20Machine%20%28USA%29.cht	245 cheats
+NISE-8E835437CD5748B4	libretro	cht	a0e356e6d9e8c0f5e245e625868d8336500af68f304f49f7397798a1fccd6c88	cht/Nintendo%20-%20Nintendo%2064/International%20Superstar%20Soccer%202000%20%28USA%29%20%28En%2CEs%29.cht	268 cheats
+NISX-336364A006C8D5BF	libretro	cht	4006cf473974b5fef853273cc2e39e845468aa0744bef5ec3ed20997cd4db1db	cht/Nintendo%20-%20Nintendo%2064/International%20Superstar%20Soccer%202000%20%28Europe%29%20%28En%2CDe%29.cht	2 cheats
+NISY-BAE8E87135FF944E	libretro	cht	c97e349339c31b422f6dac765cc309f59d0821f53686ef6cbb43102679b75eab	cht/Nintendo%20-%20Nintendo%2064/International%20Superstar%20Soccer%202000%20%28Europe%29%20%28Fr%2CIt%29.cht	2 cheats
+NJ2J-E43C976505B1C1BE	project64	cht	9b80818a60e113c48c1b21715ba1aa6cd847741b9df19a1356a05e70a9a7b692	Config/Cheats/Wonder%20Project%20J2%20%28U%29.cht	2 cheats
+NJ3J-E0A79F8C32CC97FA	libretro	cht	3a1d5a8611a0a773873603cd78818071b5bda83b4d0a24f5af912389559faa65	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20World%20Soccer%203%20%28Japan%29.cht	2 cheats
+NJAP-B6D0CAA0E3F493C8	libretro	cht	6f733bdd2714ffdb8d4cba0d5ee515dde35491f408f538903f1a31532ceb57a3	cht/Nintendo%20-%20Nintendo%2064/NBA%20Jam%202000%20%28Europe%29.cht	1 cheat
+NJPE-5F2763C462412AE5	libretro	cht	cfea2bf4c5c073a057163dfc064dcb804f89e5d84efd6222cf03cea4183321fc	cht/Nintendo%20-%20Nintendo%2064/International%20Superstar%20Soccer%2064%20%28USA%29.cht	5 cheats
+NJPJ-146C436672A6DEB3	libretro	cht	c14f8c885765e0afc7ce114e424313718ab43673e987411170e645c70122e6bd	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20J.League%20Perfect%20Striker%20%28Japan%29.cht	9 cheats
+NK2E-930C29EA939245BF	project64	enh	6682ea71b62e46c33135ceb988aeb50feaaaee43ad5a12ecba4340c8771329f8	Config/Enhancements/Snowboard%20Kids%202%20%28U%29.enh	No Frame Skip MP
+NK4E-46039FB40337822C	project64	enh	5daf8c6ed0e5d944f21ed37160e2682897209b8f15b06355da8b1021116c6be6	Config/Enhancements/Kirby%2064%20-%20The%20Crystal%20Shards%20%28U%29.enh	Widescreen
+NK4J-0C581C7A3D6E20E4	project64	cht	ef9c3967568713b16c20f309c9dee9b6813814da984d04d37bc8e7d1d2f6910b	Config/Cheats/Hoshi%20no%20Kirby%2064%20%28J%29%20%28V1.2%29.cht	9 cheats
+NK4J-BCB1F89F060752A2	project64	cht	fc21abc883b7dae5d817520dc78425d348ee9564d26bab27ba9c10271ff9d232	Config/Cheats/Hoshi%20no%20Kirby%2064%20%28J%29%20%28V1.3%29.cht	9 cheats
+NK4J-C1D702BD6D416547	project64	cht	8a69f52687c8a6b6a2db134f63cedcaa5382f1d195a6923c8433f01aafc99373	Config/Cheats/Hoshi%20no%20Kirby%2064%20%28J%29%20%28V1.0%29.cht	9 cheats
+NK4J-CA1BB86F41CCA5C5	project64	cht	e24df2f3554da368ccf2608a634b2af786aa28b1c74eb9379f41692bfce7a5f7	Config/Cheats/Hoshi%20no%20Kirby%2064%20%28J%29%20%28V1.1%29.cht	9 cheats
+NKEJ-931AEF3FEF196B90	project64	cht	1461b600e761fec73aa43ae0787f24340e9155257640a21f166395bca78534d6	Config/Cheats/Knife%20Edge%20-%20Nose%20Gunner%20%28J%29.cht	8 cheats
+NKIE-9E8FCDFA49F5652B	project64	cht	a375384dd68aefa85eb789370e96c32187ae2237252959da8a2bf0459023026d	Config/Cheats/Killer%20Instinct%20Gold%20%28U%29%20%28V1.1%29.cht	24 cheats
+NKIE-9E8FE2BA8B270770	project64	enh	f3cc38cc64ff6a43faad1846227f5f4cb5169323128ba56c1f98328edf0d4b29	Config/Enhancements/Killer%20Instinct%20Gold%20%28U%29%20%28V1.0%29.enh	Always 60fps
+NKIE-F908CA4C36464327	project64	cht	78fe9a6ec67922a6bc78f3f9ce0515b217112cd80247d18f59279b7c935bf897	Config/Cheats/Killer%20Instinct%20Gold%20%28U%29%20%28V1.2%29.cht	24 cheats
+NKTE-3E5055B62E92DA52	project64	enh	1f8266ea5ead2e466e70f51160735f0656122571cc90d4d86e8c93c00a60657b	Config/Enhancements/Mario%20Kart%2064%20%28U%29.enh	16:9 Widescreen, 21:9 Widescreen, Multiplayer timing fix and 2 more
+NKTJ-6BFF4758E5FF5D5E	project64	enh	623c9800f38ba83d2a1601ca3bdf83c3519c0907874ae5ed1c0a7b8084513415	Config/Enhancements/Mario%20Kart%2064%20%28J%29%20%28V1.0%29.enh	Multiplayer timing fix
+NKTJ-C9C3A9875810344C	project64	enh	61acb79b12561e3b014f852e3bd05cecc27d1cefb57255c074404f1cfb1fdbab	Config/Enhancements/Mario%20Kart%2064%20%28J%29%20%28V1.1%29.enh	Multiplayer timing fix, Sixty Frames
+NKTP-2577C7D4D18FAAAE	project64	enh	6a0a5179f84f0e80118cdbffa282b755c0e197dd1a5a5be5ac36545157ad4f69	Config/Enhancements/Mario%20Kart%2064%20%28E%29%20%28V1.1%29.enh	Multiplayer timing fix
+NKTP-C3B6DE9D65D2DE76	project64	enh	c90d238fc47e13dc3578bc0157887a0c83347ec750b5c14035f4cd31bd5be633	Config/Enhancements/Mario%20Kart%2064%20%28E%29%20%28V1.0%29.enh	Multiplayer timing fix
+NLBP-9C66306980F24A80	project64	enh	460b9a6ac3489b021d3b7e6882918754abfcaacb6d8a5917f3763c9742feb709	Config/Enhancements/Mario%20Party%20%28E%29.enh	Widescreen
+NLCE-41B25DC41B726786	project64	enh	c8c72baa20aaf40aaca3571b0f5ff7dc25a750b1b66ee1767c89c5890ce28529	Config/Enhancements/Automobili%20Lamborghini%20%28U%29.enh	Framerate speed fix
+NLCJ-9CE02E22206EF1B0	project64	enh	c892a7da3c97c41bbf214489e3a541aaa3493732c7e06dc33016fa6aa9a0b640	Config/Enhancements/Super%20Speed%20Race%2064%20%28J%29.enh	Framerate speed fix
+NLCP-FC7797BF4A95E83C	project64	enh	f490aeb5e5fe57b428d4555868c5a18df5603192f3d4db5b457995de64c62068	Config/Enhancements/Automobili%20Lamborghini%20%28E%29.enh	Framerate speed fix
+NLGP-F478D8B39716DD6D	project64	cht	508e6eef61537744c29f2458d45e690ad4f63c2ecd8ccd3bcd097afb09eabe41	Config/Cheats/LEGO%20Racers%20%28E%29%20%28M10%29.cht	2 cheats
+NLLJ-7F30409952CF5276	libretro	cht	62d00e2e716fd5b99a0aec9a6abd2316c9e5abe485f0ac16ac3899e752100d32	cht/Nintendo%20-%20Nintendo%2064/Last%20Legion%20UX%20%28Japan%29.cht	2 cheats
+NLRJ-964ADD0BB29213DB	project64	cht	68da4148b4773864abb64275c49efd1cd5e6206091f42663f170c95ed03dc4ac	Config/Cheats/Lode%20Runner%203-D%20%28J%29.cht	5 cheats
+NM8E-5001CF4FF30CB3BD	project64	enh	3fc8c595a3c643620875c2bad3d793eb44d3f2b211aeda803442171df46866e6	Config/Enhancements/Mario%20Tennis%20%28U%29.enh	Widescreen
+NMAJ-C73AD01648C5537D	libretro	cht	ee80085d36752441aa34f63cc05571334d356fe3746ce01561244ed9f870b9c5	cht/Nintendo%20-%20Nintendo%2064/Jangou%20Simulation%20Mahjong%20Dou%2064%20%28Japan%29.cht	1 cheat
+NMFE-664BA3D4678A80B7	project64	enh	fe82e1982916e4b920e0f59db095fc38eca1552cf081f3c3f5ff04771f7fb968	Config/Enhancements/Mario%20Golf%20%28U%29.enh	Widescreen
+NMFJ-734F816BC6A6EB67	libretro	cht	b6b6e1f054ad4ccc6aa4558c3c82cbadcfd37095827525e3260e00b33879e612	cht/Nintendo%20-%20Nintendo%2064/Mario%20Golf%2064%20%28Japan%29%20%28Rev%201%29.cht	1 cheat
+NMFJ-D48944D1B0D93A0E	project64	cht	87076a720433477e673e6a09a3b544ec588043428d85ec1b314459f02459797d	Config/Cheats/Mario%20Golf%2064%20%28J%29%20%28V1.0%29.cht	9 cheats
+NMGE-28768D6DB379976C	libretro	cht	9fff96c2b43b50b97399d7f563bb568532764265a1bb3ba794043dbe7da9f7d0	cht/Nintendo%20-%20Nintendo%2064/Monaco%20Grand%20Prix%20%28USA%29.cht	4 cheats
+NMGP-28705FA5B509690E	libretro	cht	a3e5f0d3fdabaf2f5f9a8f7043d5f3a57fa71abe2e6e88aa112c7447c547b67b	cht/Nintendo%20-%20Nintendo%2064/Monaco%20Grand%20Prix%20-%20Racing%20Simulation%202%20%28Europe%29%20%28En%2CFr%2CEs%2CIt%29.cht	2 cheats
+NMKE-19F55D4673A27B34	project64	cht	c4e71f2fc851cceb74697888a473b79094ef1faccfa13309d01b33a27e86167c	Config/Cheats/Mortal%20Kombat%20Trilogy%20%28U%29%20%28V1.1%29.cht	13 cheats
+NMKE-83F33AA9A901D40D	project64	cht	b48c40e9d0d7c5c808d026d5ee2bd4ad194be9e5dc5bb504f81a51501c2de1ff	Config/Cheats/Mortal%20Kombat%20Trilogy%20%28U%29%20%28V1.2%29.cht	13 cheats
+NMME-A47D4AD48BFA81F9	project64	cht	492e58a4af1caf1b2ca73ba391d4b1799141f91a5c3ab5ee4715ddc03cc24760	Config/Cheats/Manic%20Miner%20by%20RedboX%20%28PD%29.cht	2 cheats
+NMOE-5AC383E1D712E387	project64	enh	11d59861f85f37603c1bfd1667243231caebb973ca92fd9ef03e7e5f6e8ee995	Config/Enhancements/Monopoly%20%28U%29%20%28M2%29.enh	Double Frames
+NMQE-65EEE53AED7D733C	project64	enh	4b40764ff56dde8e5152b4aac0d23d506bb36db87d09b59bc934402d9b15d308	Config/Enhancements/Paper%20Mario%20%28U%29.enh	Widescreen
+NMQJ-3BA7CDDC464E52A0	libretro	cht	bca7cf4481eb1109d8a8f5b14c14aa5a6fb719f902fac74d620bc8cf4bc205bd	cht/Nintendo%20-%20Nintendo%2064/Mario%20Story%20%28Japan%29.cht	1 cheat
+NMQJ-3BA7CDDC464E52A0	project64	enh	f987788529619ef4013595b648d5a97ae338d33b4fd7a7406e1c7a1eb3649696	Config/Enhancements/Mario%20Story%20%28J%29.enh	Widescreen
+NMRJ-A6B6B41315D113CC	libretro	cht	1f3c4f47f072b620d95fcbafe0e432adcb5162339cdfb46cf29124eaaad8231d	cht/Nintendo%20-%20Nintendo%2064/MRC%20-%20Multi-Racing%20Championship%20%28Japan%29.cht	141 cheats
+NMTD-E1EF93F714908B0B	project64	cht	599412d543f453b9a866e503081dd75a06b089172fe7bc6d1e5a6f23f5d21443	Config/Cheats/Magical%20Tetris%20Challenge%20%28G%29.cht	5 cheats
+NMTJ-80C8564A929C65AB	project64	cht	99e225672e709c6c264e8f962dfdf2c29d67e77a53917a546aefe9b7028b42aa	Config/Cheats/Magical%20Tetris%20Challenge%20featuring%20Mickey%20%28J%29.cht	5 cheats
+NMTP-E49066799F243F05	project64	cht	e25201b4cc3b034cd71d3ab84e362fee7d34f1f1c6e52958769da9dd399c20d5	Config/Cheats/Magical%20Tetris%20Challenge%20%28E%29.cht	5 cheats
+NMUE-08FFA4B701F453B6	project64	enh	e16a7ef77f245ad177d32a1f2e223846ba85ad46ebd0e93091235d847f9b2624	Config/Enhancements/Big%20Mountain%202000%20%28U%29.enh	Lagfix
+NMVJ-0B0AB4CD7B158937	libretro	cht	2ee0b901f02b057f7b79fed06610ea053f342211113742d393b049f9486e7e0e	cht/Nintendo%20-%20Nintendo%2064/Mario%20Party%203%20%28Japan%29.cht	1 cheat
+NMWE-9EA95858AF72B618	project64	enh	3b1c4d3337f18513f1c4963a4d7a5304b367b32be4af7c470f325c481fff2fd4	Config/Enhancements/Mario%20Party%202%20%28U%29.enh	Widescreen
+NMWJ-ED567D0F38B08915	libretro	cht	d53ef5fe75398a80c9fa253e87d6a60db3d2ee513e84c58cc9da7811148d3ed4	cht/Nintendo%20-%20Nintendo%2064/Mario%20Party%202%20%28Japan%29.cht	1 cheat
+NMWJ-ED567D0F38B08915	project64	enh	8cc9f03f8e843e6a0cd51add10a6e8f090313bdfb040e56b3375eda5c9034854	Config/Enhancements/Mario%20Party%202%20%28J%29.enh	Widescreen
+NMWP-82380387DFC744D9	libretro	cht	c346ccd67897e2ab4415de993c8e314c48ce96f6bec01342f9377fa204b2e561	cht/Nintendo%20-%20Nintendo%2064/Mario%20Party%202%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.cht	12 cheats
+NMWP-82380387DFC744D9	project64	enh	8ebdbaf2102bdf202fdaf9e36aca96df8e9b4b8c368c1ab66266b90bf5dac4ca	Config/Enhancements/Mario%20Party%202%20%28E%29.enh	Widescreen
+NMXE-07861842A12EBC9F	project64	enh	2494fec6d65b1108bc7aa9ae4c9a18317b5ae4c37449757c9997a5e0e81f3688	Config/Enhancements/Excitebike%2064%20%28U%29%20%28V1.0%29.enh	Sixty Frames
+NMXE-F9D411E37CB29BC0	project64	cht	56b149b6eb809ad47cb93506559e0b9f3f0c3a45757357f8f339adc5f5674130	Config/Cheats/Excitebike%2064%20%28U%29%20%28V1.1%29.cht	15 cheats
+NMXJ-861C3519F6091CE5	libretro	cht	a5d76b51d29bf712aabb2508f3f46f5e847c6752061bc5de55d9d8c70c03cc89	cht/Nintendo%20-%20Nintendo%2064/Excitebike%2064%20%28Japan%29.cht	18 cheats
+NMYE-C34304AC2D79C021	project64	enh	d55ad52551ee1e3b6753a9b8705c7f48aff4f652e0011a6b2f26a7e1cbfebbef	Config/Enhancements/Mortal%20Kombat%20Mythologies%20-%20Sub-Zero%20%28U%29.enh	Widescreen
+NMYP-FF44EDC41AAE9213	libretro	cht	64e92052960ecbd7c2c369a5bfabb8c13fbc6e317bacf93e020ecdcf6115d7c2	cht/Nintendo%20-%20Nintendo%2064/Mortal%20Kombat%20Mythologies%20-%20Sub-Zero%20%28Europe%29.cht	43 cheats
+NMZJ-1C010CCD22D3B7FA	libretro	cht	5d9b1ed99e336b75498c40ea810da3946f803d1e9a1ce1903d4101ad49d12f8a	cht/Nintendo%20-%20Nintendo%2064/Zool%20-%20Majuu%20Tsukai%20Densetsu%20%28Japan%29.cht	1 cheat
+NN6E-769D4D13DA233FFE	libretro	cht	2fcd92656ce66ea40febbb85fd607889f407179f62b581d934c3e921d2193f8a	cht/Nintendo%20-%20Nintendo%2064/Dr.%20Mario%2064%20%28USA%29.cht	16 cheats
+NNAE-3D02989BD4A381E2	libretro	cht	06d8680f11e15e7219062815b305362821218bd554bee9e2b7c2e0b5be0c132d	cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20Episode%20I%20-%20Battle%20for%20Naboo%20%28USA%29.cht	66 cheats
+NNBE-616B84948A509210	libretro	cht	c1abc8fad02b84f43aac47fc1aafce18d756db5bf80689106761ac741d66a228	cht/Nintendo%20-%20Nintendo%2064/Kobe%20Bryant%20in%20NBA%20Courtside%20%28USA%29.cht	93 cheats
+NNCE-2857674DCC4337DA	project64	enh	56ea9fe6dfdbefd7ac6a45ec572842e204701a10ebb082046977ea2869c1aaee	Config/Enhancements/Nightmare%20Creatures%20%28U%29.enh	Lagfix
+NNSE-EDF419A8BF1904CC	project64	enh	547ff79bdf8f6ab1a73f5bcb481e283cbb0cd152b88411b9e993b78640992943	Config/Enhancements/Beetle%20Adventure%20Racing%21%20%28U%29.enh	Widescreen
+NNSX-72611D7D9919BDD2	project64	cht	bf56d7a20d3bf5e59444eeaddc29f2a0fd480bc1579d786a940b69e61585b98d	Config/Cheats/HSV%20Adventure%20Racing%20%28A%29.cht	19 cheats
+NO2J-85C18B16DF9622AF	project64	cht	644a986dc85f7f836473a1ad43f33738601848a38c5707475fd369b2e16ad728	Config/Cheats/64%20Oozumou%202%20%28J%29.cht	3 cheats
+NOBE-0ADAECA7B17F9795	project64	cht	823b14f968f301d58de16cfc6d594e7c2f747567b4ecc09a2ddad579cf4bbc09	Config/Cheats/Ogre%20Battle%2064%20-%20Person%20of%20Lordly%20Caliber%20%28U%29%20%28V1.1%29.cht	16 cheats
+NOBJ-0375CF6756A93FAA	project64	cht	63e87a3b6578b17c130f1047e2ac8f918b7131606b27d0bc98696427595d8890	Config/Cheats/Ogre%20Battle%2064%20-%20Person%20of%20Lordly%20Caliber%20%28J%29%20%28V1.1%29.cht	16 cheats
+NOMJ-DC649466572FF0D9	libretro	cht	6b2d4e08382b75c028b895840f8618d1a184f165814d4cf44fe95a51d374663d	cht/Nintendo%20-%20Nintendo%2064/Onegai%20Monsters%20%28Japan%29.cht	2 cheats
+NOSJ-9C961069F5EA488D	project64	cht	4d0857251f4dcd425fa51b3713901723dd05f8f7ed47173d16adbcb16149f9d3	Config/Cheats/64%20Oozumou%20%28J%29.cht	2 cheats
+NOWE-1E22CF2E42AAC813	libretro	cht	c4c1c4a9933e88b087c09df7aa8eb309eaafb2a1eb0493750694ef986138a06b	cht/Nintendo%20-%20Nintendo%2064/Brunswick%20Circuit%20Pro%20Bowling%20%28USA%29.cht	13 cheats
+NP3D-439B7E7EC1A1495D	libretro	cht	237a39d5e18498d6ea17a03d4542fa7cee0d1da01bc35dc365a9e1305e950826	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%202%20%28Germany%29.cht	1 cheat
+NP3F-AC5AA5C7A9B0CDC3	libretro	cht	1acb55dd32d042b19fee7e55f4633076ed19ad4c095e680552cff5a4042fc20a	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%202%20%28France%29.cht	1 cheat
+NP3I-EFCEAF0022094848	libretro	cht	a3b572c67cfc3fb078f98b38bb6436d06e0e9bcaec7ccf1c7a2035799e58f976	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%202%20%28Italy%29.cht	1 cheat
+NP3J-EE4FD7C29CF1D938	libretro	cht	105f21a7ec716b08a4d099833d0c9f2fe66677a77ffb07d2ee1ceed40348fd27	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20Kin%20Gin%20%28Japan%29.cht	1 cheat
+NP3S-D0A1FC5B2FB8074B	libretro	cht	4cc12a06ef99b9a5e164ecf166c46ce7f0be0d1f321b80b216951737c03de56a	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%202%20%28Spain%29.cht	1 cheat
+NPAJ-0AC244D11F0EC605	libretro	cht	924ef587992cd3b85f02490efb4858ae7b6449aef4755fd544994e363197c285	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20Powerful%20Pro%20Yakyuu%202000%20%28Japan%29.cht	1 cheat
+NPAJ-4264DF23BE28BDF7	libretro	cht	f071082eb1ac2321634f37e9fd4a8139377de37d2d54f6c5acfa9fd2acdccb87	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20Powerful%20Pro%20Yakyuu%202000%20%28Japan%29%20%28Rev%201%29.cht	1 cheat
+NPBJ-C0DE0747A2DF72D3	libretro	cht	699f5e518bd6bfd5bebb77c1353ab5b3c287b945a032ce298f4fde144a56917f	cht/Nintendo%20-%20Nintendo%2064/Puzzle%20Bobble%2064%20%28Japan%29.cht	1 cheat
+NPEJ-6EDD4766A93E9BA8	libretro	cht	f071082eb1ac2321634f37e9fd4a8139377de37d2d54f6c5acfa9fd2acdccb87	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20Powerful%20Pro%20Yakyuu%20-%20Basic%20Ban%202001%20%28Japan%29.cht	1 cheat
+NPEJ-B00E382929F232D1	libretro	cht	20b560dd44f0d8d17f44c30e494116fa255a5ff522beece4fa348fa04855a9cd	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20Powerful%20Pro%20Yakyuu%20-%20Basic%20Ban%202001%20%28Japan%29%20%28Rev%201%29.cht	1 cheat
+NPFE-CA12B54771FA4EE4	project64	enh	322ba3ad0962a102cf6fc1520cb19f3189b5a1abb2c99ac248d718caa6887c58	Config/Enhancements/Pokemon%20Snap%20%28U%29.enh	Widescreen
+NPGE-D3F10E5D052EA579	libretro	cht	f2a036a06b4282fa0fd3aee180d709b4354271e99e10c406f8605d82278062e4	cht/Nintendo%20-%20Nintendo%2064/Hey%20You%2C%20Pikachu%21%20%28USA%29.cht	6 cheats
+NPKJ-8ACE66833FBA426E	libretro	cht	2f27a4fdf774333b9deb83504c52a05939a03de6eabdc5499630251d1e2ce4a4	cht/Nintendo%20-%20Nintendo%2064/Chou%20Kuukan%20Nighter%20Pro%20Yakyuu%20King%20%28Japan%29.cht	7 cheats
+NPMP-F3D27F54C111ACF9	libretro	cht	0bed5c7992a1b5f8ea444145e090c701bc1b59d093c024ee0d004714b8bc4efd	cht/Nintendo%20-%20Nintendo%2064/Premier%20Manager%2064%20%28Europe%29.cht	2 cheats
+NPND-7A4747AC44EEEC23	libretro	cht	fd911547e614e047d2a1fa4f710b37d1515d76329949dd7137c07a1ac84fcdcc	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Puzzle%20League%20%28Germany%29.cht	1 cheat
+NPNE-19C553A7A70F4B52	libretro	cht	2daa406193e19be01878836ac5d561623b3ab95f81aebcb3c98403469ce037b8	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Puzzle%20League%20%28USA%29.cht	10 cheats
+NPNF-3EB2E6F3062F9EFE	libretro	cht	fd911547e614e047d2a1fa4f710b37d1515d76329949dd7137c07a1ac84fcdcc	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Puzzle%20League%20%28France%29.cht	1 cheat
+NPNP-4A1CD153D830AEF8	libretro	cht	e67bc6dc5a95f1caf4477984423e4c6f05a1a16091c28a74e79c869c8e5f24c1	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Puzzle%20League%20%28Europe%29.cht	1 cheat
+NPOD-42011E1BE3552DB5	libretro	cht	da2af4b835f8fe1757ba641059f9cffab5eba3bbf1234976e5b6d9cd72f0c395	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28Germany%29.cht	1 cheat
+NPOE-1A122D43C17DAF0F	project64	cht	545d2ba85d4539f7ff76d59ee5eafb94fb6e34e20a99a4ed6eef6df997db19a3	Config/Cheats/Pokemon%20Stadium%20-%20Kiosk%20%28U%29%20%28V1.1%29.cht	8 cheats
+NPOE-90F5D9B39D0EDCF0	project64	enh	0a7f4910266f9996d1988b5690654946d720981baa2b55239499ed764306c189	Config/Enhancements/Pokemon%20Stadium%20%28U%29.enh	Widescreen
+NPOE-9C8FB2FA9B84A09B	project64	cht	ddc8ea438c231a2b01d3e6dfd17db5b259f691a5d17a155ef292b6f5d6e71b13	Config/Cheats/Pokemon%20Stadium%20%28U%29%20%28V1.2%29.cht	8 cheats
+NPOF-A23553A342BF2D39	libretro	cht	411f18857a42b4f8139896212bdf88c1331f779f3fa2599ff47f73834e1e1976	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28France%29.cht	1 cheat
+NPOI-A53FA82DDAE2C15D	libretro	cht	411f18857a42b4f8139896212bdf88c1331f779f3fa2599ff47f73834e1e1976	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28Italy%29.cht	1 cheat
+NPOP-91C9E05DAD3AAFB9	libretro	cht	411f18857a42b4f8139896212bdf88c1331f779f3fa2599ff47f73834e1e1976	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28Europe%29%20%28Rev%201%29.cht	1 cheat
+NPOS-B6E549CEDC8134C0	libretro	cht	411f18857a42b4f8139896212bdf88c1331f779f3fa2599ff47f73834e1e1976	cht/Nintendo%20-%20Nintendo%2064/Pokemon%20Stadium%20%28Spain%29.cht	1 cheat
+NPSJ-63112A53A29FA88F	libretro	cht	d11a789900a4cae4c7698929b41082a1c4bea7e07343d3f591efd4ba3885b8dd	cht/Nintendo%20-%20Nintendo%2064/Jikkyou%20J.League%201999%20-%20Perfect%20Striker%202%20%28Japan%29.cht	1 cheat
+NPTJ-4B4672B92DBE5DE7	libretro	cht	b0ea7c44de52fa8bb43aff1d839005ecb7a3f49c22fedf0a914f22a08be2c630	cht/Nintendo%20-%20Nintendo%2064/Puyo%20Puyoon%20Party%20%28Japan%29.cht	16 cheats
+NPXE-41380792A167E045	project64	cht	edc1b01bf272ffaf4c26df1803be3edf504bf6109a030da7900405c81fdc1869	Config/Cheats/Polaris%20SnoCross%20%28U%29.cht	6 cheats
+NPZJ-35E811F399792724	libretro	cht	b6611edfc8e3cb5eb3938650c9ece02c85f26d6f68a705dd4defb03292627693	cht/Nintendo%20-%20Nintendo%2064/Susume%21%20Taisen%20Puzzle%20Dama%20-%20Toukon%21%20Marutama%20Chou%20%28Japan%29.cht	14 cheats
+NQ8E-D89BE2F899C97ADF	libretro	cht	399e07e86fd8dcd7233466e17fb84e51f6da131497feebab99ff77a133bd8ad5	cht/Nintendo%20-%20Nintendo%2064/NFL%20Quarterback%20Club%2098%20%28USA%29.cht	54 cheats
+NQ8P-4B629EF499B21D9B	libretro	cht	3424b89a96e36057ae3286d8ccfd30532abbb3c5d2dd15241031d26edf55ece3	cht/Nintendo%20-%20Nintendo%2064/NFL%20Quarterback%20Club%2098%20%28Europe%29.cht	9 cheats
+NQ9P-52A3CF474EC13BFC	libretro	cht	be772d7e474f3cff53c030edce7caf703788aaad9e0f40d6c185d45d0764131e	cht/Nintendo%20-%20Nintendo%2064/NFL%20Quarterback%20Club%2099%20%28Europe%29.cht	1 cheat
+NQBP-88BD5A9EE81FDFBF	libretro	cht	b83761730e7c141bb19214c1e862028c70f8f1f0b07e8c534ac98373db097ccb	cht/Nintendo%20-%20Nintendo%2064/NFL%20Quarterback%20Club%202000%20%28Europe%29.cht	1 cheat
+NR6P-4875AF3D9A66D3A2	libretro	cht	88cf99ae1454818dd8b33e19be390f9e6432943a7ead4a0990bcea0f9834f213	cht/Nintendo%20-%20Nintendo%2064/Tom%20Clancy%27s%20Rainbow%20Six%20%28Europe%29.cht	15 cheats
+NR7J-272B690FAD0A7A77	libretro	cht	5f6aafe9bdbf95d1f76099a7ac9376ff61f02c4485699aa8a362f55c025db5ce	cht/Nintendo%20-%20Nintendo%2064/Robot%20Poncots%2064%20-%207tsu%20no%20Umi%20no%20Caramel%20%28Japan%29.cht	4 cheats
+NRCJ-0578F24F9175BF17	project64	cht	bff74b7eb8eff3c64ea036aa728904d58ff499fe87693d19b3c8306fe4cc7fee	Config/Cheats/Top%20Gear%20Overdrive%20%28J%29.cht	22 cheats
+NREE-2F493DD02E64DFD9	project64	cht	5b0099eeac980a4cf5bdd2720ede65492d58b89b1105c5ec3d5355473f245c37	Config/Cheats/Resident%20Evil%202%20%28U%29%20%28V1.0%29.cht	21 cheats
+NRGE-0C02B3C59E2511B8	libretro	cht	76bcfe1f91e39b795d849068e6d6f2822cdb22811ada12497b1e9fa6e5bb08b1	cht/Nintendo%20-%20Nintendo%2064/Rugrats%20-%20Scavenger%20Hunt%20%28USA%29.cht	39 cheats
+NRGE-0C02B3C59E2511B8	project64	enh	814f9b5bd9360c9466f23f6af94b50fd894b5efb5391475897ba51bea113f859	Config/Enhancements/Rugrats%20-%20Scavenger%20Hunt%20%28U%29.enh	Widescreen
+NRHJ-D666593BD7A25C07	project64	cht	c05abd1a39215ccd983504c40c030ee34f7341f6d410cbc5a2be467b2cd04891	Config/Cheats/Rockman%20DASH.cht	44 cheats
+NRIP-E61CFF0ACE1C0D71	libretro	cht	ff2c2d6cfc22c78067333915b74eff5b66ff19f66ff410b4ab98b232b598a27e	cht/Nintendo%20-%20Nintendo%2064/New%20Tetris%2C%20The%20%28Europe%29.cht	4 cheats
+NRSE-66A24BEC2EADD94F	libretro	cht	8fc89ecca4a14fce6ae2cf208b78362731afdd796d7c0d5909a672a6f2a2bd9e	cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20-%20Rogue%20Squadron%20%28USA%29.cht	170 cheats
+NRSE-66A24BEC2EADD94F	project64	enh	5bd3a158529385bdb38f42124ac6fbf4725cb1adfd2b71fb39b9005498a11e3e	Config/Enhancements/Star%20Wars%20-%20Rogue%20Squadron%20%28U%29.enh	Widescreen
+NRSE-C7F30CFAECB0FA36	libretro	cht	e6b8ed3346381a5aa8d6a56439fd0b965ebfe929e550f3939538692be4344507	cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20-%20Rogue%20Squadron%20%28USA%29%20%28Rev%201%29.cht	8 cheats
+NRTP-20FD0BF1F5CF1D87	libretro	cht	7008a2f2c019efe581abdf91e7eb925467cec57f6079d84ae21c17a9b1b088de	cht/Nintendo%20-%20Nintendo%2064/Rat%20Attack%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%2CNl%29.cht	2 cheats
+NRWD-66E4FA0FDE88C7D0	libretro	cht	ee1fbabe28a7e6b5bcc9263a9f42a3efdacc2ef8d77baae9a0ab6d7a21bf46d8	cht/Nintendo%20-%20Nintendo%2064/Turok%20-%20Legenden%20des%20Verlorenen%20Landes%20%28Germany%29.cht	366 cheats
+NRWE-2388984CDA7B3CC5	project64	cht	eae9cc8c2fa259c0595fc4d94c50c2d0a45a2846ee2a6eb66ea8c9d15ce99bf6	Config/Cheats/Turok%20-%20Rage%20Wars%20%28U%29%20%28V1.1%29.cht	13 cheats
+NRWX-B6BE20A5FACAF66D	libretro	cht	e00790aecd6a5a1471f41b2479508f085ca2cbdeab53563837e34bb903d87ca0	cht/Nintendo%20-%20Nintendo%2064/Turok%20-%20Rage%20Wars%20%28Europe%29%20%28En%2CFr%2CIt%29.cht	1 cheat
+NS2J-B1D5280C4BA7BC2A	libretro	cht	f7d4c875d77c14a1c818e9190bfad175582c85ccbe8f0ce79038d54acd719fc4	cht/Nintendo%20-%20Nintendo%2064/SimCity%202000%20%28Japan%29.cht	2 cheats
+NS3J-8CC182A6C2D0CAB0	libretro	cht	b6b2ea00e878b34c69c4b84657dcdecea886b2849d841ab58a010e1501659b46	cht/Nintendo%20-%20Nintendo%2064/AI%20Shougi%203%20%28Japan%29.cht	1 cheat
+NS4J-1649D810F73AD6D2	libretro	cht	0af9132f6eff2f8a294e2b1327c651a57054c9214c9bc815c424efa2559cb651	cht/Nintendo%20-%20Nintendo%2064/Super%20Robot%20Taisen%2064%20%28Japan%29.cht	4 cheats
+NS6E-DDD93C85DAE381E8	project64	enh	7909a874973941a3fdfe281eeed2027d342840642967e8e25c3447e464ba2de2	Config/Enhancements/Star%20Soldier%20-%20Vanishing%20Earth%20%28U%29.enh	Widescreen
+NS6J-B703EB2328AAE53A	project64	cht	ca4814155ca2206de37cb80ea43138e0b2e4fe5fdbfed4f8463f4aad49a4ab02	Config/Cheats/Star%20Soldier%20-%20Vanishing%20Earth%20%28J%29.cht	8 cheats
+NSCE-94EDA5B88673E903	libretro	cht	cce8d225077412f14d650d788a320248dccf27de134d1f25ff440d085474b488	cht/Nintendo%20-%20Nintendo%2064/Starshot%20-%20Space%20Circus%20Fever%20%28USA%29%20%28En%2CFr%2CEs%29.cht	1 cheat
+NSFE-AC9F7DA7A8C029D8	project64	cht	ab7426e290dfc60e62f8de5e52614945fcb736b128fe926bdc79c7448ef7b5ef	Config/Cheats/San%20Francisco%20Rush%20-%20Extreme%20Racing%20%28U%29%20%28V1.1%29.cht	11 cheats
+NSGJ-CCEDB696D3883DB4	project64	cht	f2314ce8645f640aef764c7cdb9f468f9be7c289956f127dad5f91db8659bc1d	Config/Cheats/Shadowgate%2064%20-%20Trials%20Of%20The%20Four%20Towers%20%28J%29.cht	49 cheats
+NSGP-D84EEA8445B2F1B4	project64	cht	61c367865c6adbd2420d709fa16cbbe1b45ad20b10aabbf772484a8846afc00e	Config/Cheats/Shadowgate%2064%20-%20Trials%20Of%20The%20Four%20Towers%20%28E%29.cht	49 cheats
+NSGX-2BC1FCF27B9A0DF4	project64	cht	1c7123013f975e8fc1d821702642dac9d183cd4baa507b9c5034092d9828e70b	Config/Cheats/Shadowgate%2064%20-%20Trials%20Of%20The%20Four%20Towers%20%28E%29%20%28M3%29%20%28Fre-Ger-Dut%29.cht	49 cheats
+NSGY-02B46F5561778D0B	libretro	cht	9c660263bfb0d7f0488024a2bd29f912fc8fd89183f47d606704c9b019b16b7e	cht/Nintendo%20-%20Nintendo%2064/Shadowgate%2064%20-%20Trials%20of%20the%20Four%20Towers%20%28Europe%29%20%28Es%2CIt%29.cht	2 cheats
+NSIJ-F774EAEEF0D8B13E	libretro	cht	15b50aa838bfbcc18c0679def5bc192811886e5c3550257626a524ef5574e055	cht/Nintendo%20-%20Nintendo%2064/Fushigi%20no%20Dungeon%20-%20Fuurai%20no%20Shiren%202%20-%20Oni%20Shuurai%21%20Shiren%20Jou%21%20%28Japan%29.cht	14 cheats
+NSKE-DBF4EA9D333E82C0	project64	enh	0d20ac55566dfe94ad1f1fc6bae125289a0de13f20a662bcce6e312f66e58e03	Config/Enhancements/Snowboard%20Kids%20%28U%29.enh	No Frameskip, No Frameskip (ASM)
+NSME-635A2BFF8B022326	project64	enh	6ca205b1531aeb5ec53d36d38d72b0fe4ee7aac9fdd420a3409ed8d7d0fb4d29	Config/Enhancements/Super%20Mario%2064%20%28U%29.enh	16:9 Widescreen, 21:9 Widescreen
+NSNJ-2EF4D519C64A0C5E	libretro	cht	e879db9525e9aeca1892910ad8619a5aad7d49d5329cd1ca17fa5964b8fec49a	cht/Nintendo%20-%20Nintendo%2064/Snow%20Speeder%20%28Japan%29.cht	1 cheat
+NSOE-3FFE80F4A7C15F7E	libretro	cht	a36b5230fb4667bb7ecc5245a6d6dc95baf828c844c759c22336718f1a5fac50	cht/Nintendo%20-%20Nintendo%2064/NBA%20Showtime%20-%20NBA%20on%20NBC%20%28USA%29.cht	47 cheats
+NSPE-A2E8F35BC9DC87D9	project64	enh	2f996af2db64ab4d51eada7d0b416512f3ecc6afec62037785a34353ff568ebf	Config/Enhancements/Superman%20%28U%29%20%28M3%29.enh	Widescreen
+NSTJ-0DED05681502515E	libretro	cht	cb405de194bcbdfce04b45ce8a873fb31315d08e7255eb2016acc3d3f8d44886	cht/Nintendo%20-%20Nintendo%2064/Eikou%20no%20Saint%20Andrews%20%28Japan%29.cht	1 cheat
+NSWE-4DD7ED5474F9287D	project64	cht	8a206aedb7ec4713c6ad5242f5a666ee22bbeb2683c6e29e3e35976c52b2c11f	Config/Cheats/Star%20Wars%20-%20Shadows%20of%20the%20Empire%20%28U%29%20%28V1.2%29.cht	19 cheats
+NSWJ-FE24AC631B41AA17	libretro	cht	39e2dadd2a0cf263df691146acc3aa2d872c69e96a8fb2b16cfe7fb4f9a50539	cht/Nintendo%20-%20Nintendo%2064/Star%20Wars%20-%20Teikoku%20no%20Kage%20%28Japan%29.cht	143 cheats
+NSXE-C14525535D7B24D9	libretro	cht	2115e5cd433c9cc9b59f75735b445ece8af70f00629b88dbeff4ce90761ac616	cht/Nintendo%20-%20Nintendo%2064/Supercross%202000%20%28USA%29.cht	2 cheats
+NSXP-2CBB127F09C2BFD8	libretro	cht	4e0ab392caa66e634c2fb7f6decb40cfbfd8644b88f44b24d04be43b8923102d	cht/Nintendo%20-%20Nintendo%2064/Supercross%202000%20%28Europe%29%20%28En%2CFr%2CDe%29.cht	1 cheat
+NSYE-569433ADF7E13561	project64	cht	edd890fad93ad1feb2193d8878a17fab593e8b37178c2643332356703a461791	Config/Cheats/Scooby-Doo%21%20-%20Classic%20Creep%20Capers%20%28U%29%20%28V1.1%29.cht	1 cheat
+NSZE-30EAD54F31620BF6	libretro	cht	a165c9575e3c3954b973b52e1cf6aacdee6b9dabd7362b3273ecd52df49a9fb1	cht/Nintendo%20-%20Nintendo%2064/NFL%20Blitz%20-%20Special%20Edition%20%28USA%29.cht	1 cheat
+NT2D-FE05840B9393320C	libretro	cht	52d560e0f024876bdd538e0089e86ad589fd7e096b1850bd256f12f56bfde748	cht/Nintendo%20-%20Nintendo%2064/Turok%202%20-%20Seeds%20of%20Evil%20%28Germany%29.cht	251 cheats
+NT2E-49088A116494957E	project64	enh	39da4f564c962cb5d2d64d4bafd1d6c180c788887cd9f446b905aff9b1640b7b	Config/Enhancements/Turok%202%20-%20Seeds%20of%20Evil%20%28U%29%20%28V1.0%29.enh	Sixty Frames
+NT2E-E0B92B94B9A7E025	project64	cht	95795c93991973b3451faac6a592c00f72f6876c956ad7a49ec8cb3b4b490e83	Config/Cheats/Turok%202%20-%20Seeds%20of%20Evil%20%28U%29%20%28V1.1%29.cht	1 cheat
+NT2J-60006C982605A381	libretro	cht	8a7ce4076ba819aec15fe6f378e1b1e987fc2e5365412117dfb7def5e7bee534	cht/Nintendo%20-%20Nintendo%2064/Violence%20Killer%20-%20Turok%20New%20Generation%20%28Japan%29.cht	222 cheats
+NT3J-551C7F439149831C	libretro	cht	74a7e21a0380b800ead888806896520492628953f8151a8848beda8f6f0178af	cht/Nintendo%20-%20Nintendo%2064/Shin%20Nihon%20Pro%20Wrestling%20Toukon%20Road%202%20-%20The%20Next%20Generation%20%28Japan%29.cht	5 cheats
+NT9E-4EBFDD33664C9D84	libretro	cht	63f5da6e2114a365fd9e824135ac826e02ae825973dce94bd3cf386c046382e7	cht/Nintendo%20-%20Nintendo%2064/Tigger%27s%20Honey%20Hunt%20%28USA%29.cht	8 cheats
+NTEA-1FBAF1612C1C54F1	project64	enh	4d435fc5a2532732cd1bd8400a292aeb4e6ad0020edf3fe8776ec696fdf48d53	Config/Enhancements/1080%20Snowboarding%20%28U%29.enh	Widescreen
+NTFE-E0144180650B78C9	project64	cht	83bc5f6363d470a6fc1f3c0a1d63de72461a96c105611bec9b06b6f144c69d91	Config/Cheats/Tony%20Hawk%27s%20Pro%20Skater%20%28U%29%20%28V1.1%29.cht	57 cheats
+NTHE-C151AD61280FFF22	project64	cht	4fb7434359183708c27e9885f026f22d9ecd4a718b31a819ce557fab418c9952	Config/Cheats/Toy%20Story%202%20%28U%29%20%28V1.1%29.cht	5 cheats
+NTIP-5BF45B7B596BEEE8	libretro	cht	93b3dc77aa6724f097c682b9ac5622095170debef857aa70992d68ad57282aa4	cht/Nintendo%20-%20Nintendo%2064/WWF%20Attitude%20%28Europe%29.cht	586 cheats
+NTKE-89A579F1667E97EF	project64	enh	4d976a3e2e501f3f3bc4460c8a62ad1575a81c36e08e33cca02054fe57e05226	Config/Enhancements/Turok%203%20-%20Shadow%20of%20Oblivion%20%28U%29.enh	Sixty Frames
+NTME-BFA526B40691E430	project64	cht	599118814bf059a59f25e8d6285c647d79eae8e11e93d1c7f9d8ab96b7db985c	Config/Cheats/Mischief%20Makers%20%28U%29%20%28V1.1%29.cht	6 cheats
+NTMJ-9FE6162DE97E4037	project64	cht	35f94044ae9f8b1a371bdd4a02d303c6f21a5f9eb524c74d7ca6e6731fca5552	Config/Cheats/Yuke%20Yuke%21%21%20Trouble%20Makers%20%28J%29.cht	6 cheats
+NTOJ-EF703CA44D4A9AC9	libretro	cht	060a27879142027f3f302e3101c23f753176280a549e2267ff2298bc609466f1	cht/Nintendo%20-%20Nintendo%2064/Shin%20Nihon%20Pro%20Wrestling%20Toukon%20Road%20-%20Brave%20Spirits%20%28Japan%29.cht	3 cheats
+NTSJ-3D67C62B31D03150	libretro	cht	a60f0c88abf835e85bd10b7c0a78af1139fd172d9d301fead75dc59d84b784f1	cht/Nintendo%20-%20Nintendo%2064/Let%27s%20Smash%20%28Japan%29.cht	1 cheat
+NTTE-EF9E9714C03B2C7D	libretro	cht	3bbf51711e66197bd3e1d9bb696b12c46d557b98f41cb26f2173a1e1c6ef8c8e	cht/Nintendo%20-%20Nintendo%2064/Tonic%20Trouble%20%28USA%29%20%28Rev%201%29.cht	31 cheats
+NTTP-093F916E4408B698	libretro	cht	d8afd37b7a20d4dee565e58a9e78c74571e654c6e37694ab803c313981bdf3fd	cht/Nintendo%20-%20Nintendo%2064/Tonic%20Trouble%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.cht	10 cheats
+NTUE-2F70F10D5C4187FF	project64	enh	4f50635fc5d0765c535d38e1fa2bfbba4198b5d9ca5b90ad15fcba35c35a22b3	Config/Enhancements/Turok%20-%20Dinosaur%20Hunter%20%28U%29%20%28V1.0%29.enh	Sixty Frames, Widescreen
+NTWJ-B98BA4565B2B76AF	libretro	cht	9cf9f7840d7661d7417cfc8f6a9fdd200e04786cadf1d8ce5bfa9ceea23f58c3	cht/Nintendo%20-%20Nintendo%2064/64%20de%20Hakken%21%21%20Tamagotchi%20-%20Minna%20de%20Tamagotchi%20World%20%28Japan%29.cht	21 cheats
+NTXP-AEBCDD5415FF834A	project64	cht	b165a60424b0a2cbdbfcc0affdd5734775e38b718a49ddad0dccb0aab4afff67	Config/Cheats/Taz%20Express%20%28E%29%20%28M6%29.cht	5 cheats
+NUBJ-F468118CE32EE44E	libretro	cht	7e960e846d15dc347527709c24002cf1378195de13d3a96669871f4361708bb6	cht/Nintendo%20-%20Nintendo%2064/PD%20Ultraman%20Battle%20Collection%2064%20%28Japan%29.cht	1 cheat
+NV8D-6EDA5178D396FEC1	libretro	cht	675ecb838ceb9732f381cae8fa151dc0438aadafe7f569d14cbffbfda3fb828b	cht/Nintendo%20-%20Nintendo%2064/Vigilante%208%20%28Germany%29.cht	1 cheat
+NV8F-E2BC82A2591CD694	libretro	cht	5e164762d453326615736c45ed17ca12a5588bd778489ad2f77418584b23cd88	cht/Nintendo%20-%20Nintendo%2064/Vigilante%208%20%28France%29.cht	1 cheat
+NVBJ-D76333AC0CB6219D	libretro	cht	185810e5b5c133e41012eee17551441977f4da66ad30075dbbf41a99c350ffcc	cht/Nintendo%20-%20Nintendo%2064/Bass%20Rush%20-%20ECOGEAR%20PowerWorm%20Championship%20%28Japan%29.cht	3 cheats
+NVGP-DD10BC7EF900B351	libretro	cht	2a574689532999a7cf6f0b30c3e669ffddaf0a0eb4e9183bd94cf339957100d5	cht/Nintendo%20-%20Nintendo%2064/Vigilante%208%20-%202nd%20Offense%20%28Europe%29.cht	9 cheats
+NVPJ-045C08C44AFD798B	libretro	cht	8f9e7dcd7b924356fb697e2ea7167cf0bcaea465b8b7a8235316f34b8980db50	cht/Nintendo%20-%20Nintendo%2064/Virtual%20Pro%20Wrestling%2064%20%28Japan%29.cht	15 cheats
+NW3E-D4C45A1AF425B25E	libretro	cht	d74d68800a0bc272e92d6253b304c8f4d85e926b11b6b600e3a2078e5699555a	cht/Nintendo%20-%20Nintendo%2064/WCW%20Nitro%20%28USA%29.cht	130 cheats
+NW4E-6C80F13B427EDEAA	libretro	cht	637bd23c422b031d4587df88396377557a23a91da3db7719e66b152a4c6b372d	cht/Nintendo%20-%20Nintendo%2064/WWF%20No%20Mercy%20%28USA%29%20%28Rev%201%29.cht	1 cheat
+NW4P-8CDB94C2CB46C6F0	libretro	cht	bae2e83fef3217db836bdc9a61e36cf449bf60ae082819e24d1db67c38589b30	cht/Nintendo%20-%20Nintendo%2064/WWF%20No%20Mercy%20%28Europe%29%20%28Rev%201%29.cht	3 cheats
+NWBE-E616B5BCC9658B88	project64	enh	294f9e68245fa618e5958feb5e6ec68382682a584ef3ed2c9c5f6e0a7386b990	Config/Enhancements/Iggy%27s%20Reckin%27%20Balls%20%28U%29.enh	Fast Sixty
+NWBJ-69458B9EFC95F936	project64	cht	6bf0feed3126a66be0b101dc8ce44893a4d79985ee8dc7c545791f9e14e96e05	Config/Cheats/Iggy-kun%20no%20Bura%20Bura%20Poyon%20%28J%29.cht	8 cheats
+NWCJ-0CEBC4C70C9CE932	project64	cht	ddb252593113adac92832a5535b7229a6b84f6b7860df07c6fad2959072e6df5	Config/Cheats/Wild%20Choppers%20%28J%29.cht	14 cheats
+NWDJ-1FA056E0A4B9946A	project64	cht	ae5c2107fbf65219d5b857e4838111d4a7b599e552759246586de9ee7c345fd4	Config/Cheats/WinBack%20%28J%29%20%28V1.0%29.cht	8 cheats
+NWGE-DC3BAA590ABB456A	libretro	cht	de806846db4d387d7a1f3c2a2b7483dde7c82c2adafe7d3ec3ab3e9b4819ed34	cht/Nintendo%20-%20Nintendo%2064/Wayne%20Gretzky%27s%203D%20Hockey%20%28USA%29%20%28Rev%201%29.cht	511 cheats
+NWGJ-F1301043FD80541A	libretro	cht	f77eea5bb76af8166cf1c552aa6f40935f71b7f139e07dcd3fca44fd6098c66e	cht/Nintendo%20-%20Nintendo%2064/Wayne%20Gretzky%27s%203D%20Hockey%20%28Japan%29.cht	143 cheats
+NWGP-2209094B2C9559AF	libretro	cht	6cb1551e6a10740e068920518c27f4e70999e0f7a5cd7f69445f569fcc0f10c1	cht/Nintendo%20-%20Nintendo%2064/Wayne%20Gretzky%27s%203D%20Hockey%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%29.cht	375 cheats
+NWIP-8C38E5DBB37C27D7	libretro	cht	a4cfa70d1158c60ca42fc9284368d1d07f0a5f1cff5c72d6f53a90955610fae5	cht/Nintendo%20-%20Nintendo%2064/ECW%20Hardcore%20Revolution%20%28Europe%29.cht	1 cheat
+NWKD-658F8F371813D28D	libretro	cht	830df9dce7e225554967d848cb40cb28b9c000ebca44a38cec11f236eb4d68fe	cht/Nintendo%20-%20Nintendo%2064/RTL%20World%20League%20Soccer%202000%20%28Germany%29.cht	1 cheat
+NWKF-D9042FBBFCFF997C	libretro	cht	2e0bd9500c0b0504b6138cd651cf8ef5e3afc059c0efc5dd7ade1b3e4bfdf145	cht/Nintendo%20-%20Nintendo%2064/Telefoot%20Soccer%202000%20%28France%29.cht	1 cheat
+NWKX-E36166C28613A2E5	libretro	cht	c0f9c73d433ce499780910da98c385faa97ac24071ade5bd70ea79303d34bd0e	cht/Nintendo%20-%20Nintendo%2064/Michael%20Owen%27s%20WLS%202000%20%28Europe%29.cht	9 cheats
+NWLE-DD318CE2B73798BA	project64	cht	296840fa14788be8c49dcbd982d46ab7eb3ef3ff531cb0df0ff925aa5ffdf8de	Config/Cheats/Waialae%20Country%20Club%20-%20True%20Golf%20Classics%20%28U%29%20%28V1.1%29.cht	9 cheats
+NWNE-2C3E19BD5113EE5E	libretro	cht	e528f4ea9eca2a5700735de2a18cd4e5a98511876407531602737b0f955521f7	cht/Nintendo%20-%20Nintendo%2064/WCW%20vs.%20nWo%20-%20World%20Tour%20%28USA%29.cht	363 cheats
+NWNE-71BE60B91DDBFB3C	libretro	cht	c454f0909f736b673d0d314dc6aeddb56630f9e755a31de8610b7b144e5145fe	cht/Nintendo%20-%20Nintendo%2064/WCW%20vs.%20nWo%20-%20World%20Tour%20%28USA%29%20%28Rev%201%29.cht	169 cheats
+NWNP-8BDBAF68345B4B36	libretro	cht	31318f72441c10a24d29caa52c1e45cfc1edeaee84a1505f2d0a336f69963774	cht/Nintendo%20-%20Nintendo%2064/WCW%20vs.%20nWo%20-%20World%20Tour%20%28Europe%29.cht	350 cheats
+NWOE-308DFEC8CE2EB5F6	libretro	cht	68f80712ebb785ac10eff6e8a566a485e3318e220b4f96ed75f30a0d07d7a08a	cht/Nintendo%20-%20Nintendo%2064/World%20Driver%20Championship%20%28USA%29.cht	143 cheats
+NWOP-AC062778DFADFCB8	libretro	cht	78af8b1e04a1a2b27149d9e83e00147bb15b2ea1f78e9b063c57cc3ddf2aff32	cht/Nintendo%20-%20Nintendo%2064/World%20Driver%20Championship%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.cht	21 cheats
+NWRE-7DE11F5374872F9D	project64	enh	a4202dbc9773635f8dd57c99d44645b20fd929e007903005770617a6da7580ef	Config/Enhancements/Wave%20Race%2064%20%28U%29.enh	Widescreen
+NWRJ-4499548420A5FC5E	project64	cht	01faaf3e7b3dfac94b16eadd10e471ff2035131e993ddf75ccd30e635b791a8c	Config/Cheats/Wave%20Race%2064%20%28J%29%20%28V1.1%29.cht	9 cheats
+NWSE-7F0FDA096061CE0B	libretro	cht	ce8c2edb00f3965c9ac09dcb948af874db144861bb7c13d324b1143de8a3e64f	cht/Nintendo%20-%20Nintendo%2064/International%20Superstar%20Soccer%20%2798%20%28USA%29.cht	117 cheats
+NWUP-2D21C57B8FE4C58C	libretro	cht	71af9eb01a53de7782e0c67083aa6b8ad4f21e84a4384b645793756b20378296	cht/Nintendo%20-%20Nintendo%2064/Worms%20Armageddon%20%28Europe%29%20%28En%2CFr%2CDe%2CEs%2CIt%2CNl%29.cht	1 cheat
+NWVE-396F5ADD6693ECA7	libretro	cht	f34b67f27b3e97a486baf38b50413359720cbf63369415ba90d97bd3c14dc1a7	cht/Nintendo%20-%20Nintendo%2064/WCW%20Backstage%20Assault%20%28USA%29.cht	14 cheats
+NWWP-33A275A4B8504459	libretro	cht	f43926ddb28a4e5f8c36bb69af011feed9aef2585081bd8dab67d22d5ca5f9ba	cht/Nintendo%20-%20Nintendo%2064/WWF%20War%20Zone%20%28Europe%29.cht	50 cheats
+NWZE-8DF95B18ECDA497B	libretro	cht	420434381b71533a7ef2db8ef53ae9a1beba15c77ac52742e597dc38318fea4b	cht/Nintendo%20-%20Nintendo%2064/NBA%20in%20the%20Zone%202000%20%28USA%29.cht	4 cheats
+NWZP-B3054F9F96B69EB5	libretro	cht	32e2e0ddf2573884380d8726a01204bd089aa70eda78912c55612bd7339d9184	cht/Nintendo%20-%20Nintendo%2064/NBA%20in%20the%20Zone%202000%20%28Europe%29.cht	2 cheats
+NX2E-89FED774CAAFE21B	project64	enh	3782fb5ac79225904630fcf77c4edc6123c2ab1aa530027a5ad25ff1c098699b	Config/Enhancements/Gex%2064%20-%20Enter%20the%20Gecko%20%28U%29.enh	Sixty Frames
+NX3E-3EDC7E12E26C1CC9	project64	enh	809a1d0e2d69ef33a4c665e158587c309d1a13e7277d4c6bb2518c2144e3c4c1	Config/Enhancements/Gex%203%20-%20Deep%20Cover%20Gecko%20%28U%29.enh	Sixty Frames
+NX3X-874733A4A823745A	libretro	cht	bc503a196003a336b4e05fc591fc95c405d162e6c89700c8d8cf96dc67245704	cht/Nintendo%20-%20Nintendo%2064/Gex%203%20-%20Deep%20Cover%20Gecko%20%28Europe%29%20%28Fr%2CDe%29.cht	64 cheats
+NXGP-C788DCAEBD03000A	libretro	cht	1a5fd960b9c6e5f318616d35337fe832905049fa7347d3bcf7552071f9ffcb25	cht/Nintendo%20-%20Nintendo%2064/NBA%20Hangtime%20%28Europe%29.cht	133 cheats
+NY2E-F3C5BF9B160F33E2	project64	enh	4dbc7d0ac5feddba6b36d88dd0f1b9870531e34064633279e975c1f973a2f1a9	Config/Enhancements/Rayman%202%20-%20The%20Great%20Escape.enh	Widescreen
+NYKJ-9F8B96C3A01194DC	libretro	cht	1d17139bdaf3ea4e58e92bba1d4081f147761075d40219a39155dd1a55946727	cht/Nintendo%20-%20Nintendo%2064/Yakouchuu%20II%20-%20Satsujin%20Kouro%20%28Japan%29.cht	2 cheats
+NYSJ-2DCFCA608354B147	libretro	cht	ae750d8a537ab2c31b2887d183395c0a317ced53a73405ede07dde7acdbf8354	cht/Nintendo%20-%20Nintendo%2064/Yoshi%20Story%20%28Japan%29.cht	20 cheats
+NYWJ-7365D8F89ED9326F	project64	cht	9d6a170cdb5f9864a08d3fbbcd7d64d13d81b85f771bd483ba1f28b5c884d9e3	Config/Cheats/Bokujou%20Monogatari%202%20%28J%29%20%28V1.1%29.cht	3 cheats
+NYWJ-736657F63C88A702	project64	cht	1970785cc7e7544af06678bc7cfeefd7f9d25bec2ba7abdcb61cafd8244acfbf	Config/Cheats/Bokujou%20Monogatari%202%20%28J%29%20%28V1.2%29.cht	3 cheats
+NYWJ-B3D451C6E1CB58E2	project64	cht	e382bc22629e25cd8b6421987a9e90c8fcd4e78c61335ebe0d59e3a9ae23687a	Config/Cheats/Bokujou%20Monogatari%202%20%28J%29%20%28V1.0%29.cht	3 cheats
+NZLP-09465AC3F8CB501B	project64	enh	1a2b5f9c89c37cfa579cbb296a06a97ca345b7cee9aa072b99d152ec6b9cc864	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28E%29%20%28GC%29.enh	End Credits Fix
+NZLP-1D4136F3AF63EEA9	project64	enh	efc52522e4e815f81bb4dbd3b2b4aeaf6a59c90af463476d561cde7c32266e90	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20-%20Master%20Quest%20%28E%29%20%28GC%29.enh	End Credits Fix
+NZLP-B044B569373C1985	project64	enh	953b3c6de7bee80ea9559290244d09b6195e47d883054acda6476c44f4057394	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28E%29%20%28M3%29%20%28V1.0%29.enh	Widescreen
+NZLP-B2055FBD0BAB4E0C	project64	enh	eaba0b49b42f53d37ef995d0bc407d7f811c3941ac159538936d7294f17b27cc	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Ocarina%20of%20Time%20%28E%29%20%28M3%29%20%28V1.1%29.enh	Widescreen
+NZSE-5354631C03A2DEF0	project64	enh	9fbe922fc460a97be664ba0d40024fb3a95c36f687aba6afe34d7ece5bb05c23	Config/Enhancements/The%20Legend%20of%20Zelda%20-%20Majora%27s%20Mask%20%28U%29.enh	Widescreen
+NZSJ-8473D0C123120666	project64	enh	278d06a2165559b2881fdb1a02d2bb9dcfb65a57a8894e46d738e8c59997b944	Config/Enhancements/Zelda%20no%20Densetsu%20-%20Mujura%20no%20Kamen%20-%20Zelda%20Collection%20Version%20%28J%29%20%28GC%29.enh	Widescreen

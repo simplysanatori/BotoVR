@@ -129,6 +129,8 @@ add_library(core
   GameMods/GameMods.h
   GameMods/GameModsInternal.h
   GameMods/Install.cpp
+  GameMods/N64Codes.cpp
+  GameMods/N64Codes.h
   GameMods/Packs.cpp
   GameMods/Packs.h
   GameMods/RomPatch.cpp

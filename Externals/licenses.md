@@ -98,7 +98,7 @@ Dolphin includes or links code of the following third-party software projects:
 Boto VR's N64 part, libboto-n64 (Externals/N64), is a library of its own with these inside. Their
 copyright notices and licence texts are in LICENSES/N64-libraries.txt:
 
-- mupen64plus-core and mupen64plus-rsp-hle, with MiniZip, MD5 and xxHash: GPLv2+ (MiniZip and MD5 are zlib license, xxHash BSD 2-Clause)
+- mupen64plus-core (with its cheats, Data/Sys/GameMods/n64-cheats.txt) and mupen64plus-rsp-hle, with MiniZip, MD5 and xxHash: GPLv2+ (MiniZip and MD5 are zlib license, xxHash BSD 2-Clause)
 - RT64, plume, re-spirv: MIT
 - SPIRV-Headers, Vulkan-Headers, volk, Vulkan Memory Allocator: MIT
 - Dear ImGui, ImPlot, im3d, hlslpp, ddspp, miniz, JSON for Modern C++: MIT

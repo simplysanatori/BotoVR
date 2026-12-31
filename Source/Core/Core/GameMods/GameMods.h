@@ -66,6 +66,7 @@ struct Item
   std::string notes;
   std::string homepage;
   std::string category;  // "widescreen", "fix"...; "textures"
+  std::string group;     // "Player 1", whose items are together, named "Player 1: Infinite Health"
   std::string version;
   std::string updated;  // "2026-11" or "2026-11-24"
   u64 size = 0;         // bytes to download, 0 unknown or none
@@ -89,12 +90,16 @@ struct Item
   bool operator==(const Item&) const = default;
 };
 
-// `game_id` here and below: a disc's, an N64 game's, or WiiU::GetModsID's. The mods of a Wii U game are
-// Cemu's graphic packs, and before them their download while it is not here.
+// `game_id` here and below: a disc's, GetN64ModsID's or WiiU::GetModsID's. The mods of a Wii U game
+// are Cemu's graphic packs, and before them their download while it is not here. Those of an N64
+// game are also its GameShark codes (N64Codes.h), and the download of more.
 
 // What the list holds for a game, best first: recommended, verified, then by name. Entries for other
 // revisions of the disc are left out.
 std::vector<Item> GetItems(List list, const std::string& game_id, u16 revision);
+// A download that only adds items to the list (an N64 game's codes, Cemu's graphic packs): nothing
+// about the game changes by it.
+bool IsListDownload(const std::string& id);
 
 struct Result
 {

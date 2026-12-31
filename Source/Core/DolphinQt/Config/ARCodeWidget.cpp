@@ -28,6 +28,7 @@
 #include "Core/AchievementManager.h"
 #include "Core/ActionReplay.h"
 #include "Core/ConfigManager.h"
+#include "Core/GameMods/N64Codes.h"
 #include "Core/N64/GameShark.h"
 
 #include "DolphinQt/Config/CheatCodeEditor.h"
@@ -39,9 +40,9 @@
 #endif  // USE_RETRO_ACHIEVEMENTS
 
 ARCodeWidget::ARCodeWidget(std::string game_id, u16 game_revision, bool restart_required, bool n64)
-    : m_game_id(std::move(game_id)), m_game_revision(game_revision),
-      m_restart_required(restart_required), m_n64(n64)
+    : m_restart_required(restart_required)
 {
+  SetGame(std::move(game_id), game_revision, n64);
   CreateWidgets();
   ConnectWidgets();
 
@@ -50,11 +51,25 @@ ARCodeWidget::ARCodeWidget(std::string game_id, u16 game_revision, bool restart_
 
 ARCodeWidget::~ARCodeWidget() = default;
 
-void ARCodeWidget::ChangeGame(std::string game_id, const u16 game_revision, const bool n64)
+void ARCodeWidget::SetGame(std::string game_id, const u16 game_revision, const bool n64)
 {
   m_n64 = n64;
-  m_game_id = std::move(game_id);
+  m_n64_mods_id = n64 ? game_id : std::string();
+  m_game_id = GameMods::ParseN64ModsID(m_n64_mods_id).value_or(std::move(game_id));
   m_game_revision = game_revision;
+}
+
+void ARCodeWidget::showEvent(QShowEvent* event)
+{
+  QWidget::showEvent(event);
+  // The Mods page has them too.
+  if (m_n64)
+    LoadCodes();
+}
+
+void ARCodeWidget::ChangeGame(std::string game_id, const u16 game_revision, const bool n64)
+{
+  SetGame(std::move(game_id), game_revision, n64);
   m_restart_required = false;
 
   m_ar_codes.clear();
@@ -300,7 +315,7 @@ void ARCodeWidget::LoadCodes()
 {
   if (m_n64)
   {
-    m_ar_codes = GameShark::LoadGameCodes(m_game_id, m_game_revision);
+    m_ar_codes = GameShark::LoadGameCodes(m_n64_mods_id, m_game_revision);
   }
   else if (!m_game_id.empty())
   {
@@ -330,7 +345,7 @@ void ARCodeWidget::SaveCodes()
 
   if (m_n64)
   {
-    GameShark::SaveGameCodes(m_game_id, m_ar_codes);
+    GameShark::SaveGameCodes(m_n64_mods_id, m_ar_codes);
     return;
   }
 

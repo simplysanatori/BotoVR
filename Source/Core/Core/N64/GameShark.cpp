@@ -4,6 +4,7 @@
 #include "Core/N64/GameShark.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string_view>
 
 #include <fmt/format.h>
@@ -16,6 +17,7 @@
 
 #include "Core/CheatCodes.h"
 #include "Core/ConfigManager.h"
+#include "Core/GameMods/N64Codes.h"
 
 namespace GameShark
 {
@@ -214,9 +216,11 @@ void SetChoice(ARCode* code, size_t choice)
     code->ops[line].value = code->choices[choice].value;
 }
 
-std::vector<ARCode> LoadCodes(const Common::IniFile& global_ini, const Common::IniFile& local_ini)
+std::vector<ARCode> LoadCodes(const Common::IniFile& global_ini, const Common::IniFile& local_ini,
+                              std::vector<ARCode> listed)
 {
-  std::vector<ARCode> codes;
+  std::vector<ARCode> codes = std::move(listed);
+  auto num_listed = static_cast<std::ptrdiff_t>(codes.size());
   for (const Common::IniFile* ini : {&global_ini, &local_ini})
   {
     std::vector<std::string> lines;
@@ -241,8 +245,16 @@ std::vector<ARCode> LoadCodes(const Common::IniFile& global_ini, const Common::I
         PanicAlertFmtT("GameShark Error: invalid GameShark code line: {0}", rest[*bad]);
         rest[*bad].clear();
       }
-      if (!code.ops.empty())
-        codes.push_back(std::move(code));
+      if (code.ops.empty())
+        continue;
+      const auto listed_end = codes.begin() + num_listed;
+      if (const auto it = std::ranges::find(codes.begin(), listed_end, code.name, &ARCode::name);
+          it != listed_end)
+      {
+        codes.erase(it);
+        --num_listed;
+      }
+      codes.push_back(std::move(code));
     }
 
     ReadEnabledAndDisabled(*ini, SECTION, &codes);
@@ -267,6 +279,7 @@ std::vector<ARCode> LoadCodes(const Common::IniFile& global_ini, const Common::I
         code.default_enabled = code.enabled;
     }
   }
+  std::rotate(codes.begin(), codes.begin() + num_listed, codes.end());
   return codes;
 }
 
@@ -277,9 +290,11 @@ void SaveCodes(Common::IniFile* local_ini, std::span<const ARCode> codes)
   {
     if (code.enabled != code.default_enabled)
       (code.enabled ? enabled : disabled).push_back('$' + code.name);
-    if (!code.choices.empty())
+    // A listed code has its first value without a line here.
+    if (const size_t choice = GetChoice(code);
+        choice != 0 || (code.user_defined && !code.choices.empty()))
     {
-      values.push_back(fmt::format("{:04X} ${}", code.choices[GetChoice(code)].value, code.name));
+      values.push_back(fmt::format("{:04X} ${}", code.choices[choice].value, code.name));
     }
     if (!code.user_defined)
       continue;
@@ -293,23 +308,33 @@ void SaveCodes(Common::IniFile* local_ini, std::span<const ARCode> codes)
   local_ini->SetLines(SECTION, lines);
 }
 
+static std::string GetGameID(const std::string& mods_id)
+{
+  return GameMods::ParseN64ModsID(mods_id).value_or(mods_id);
+}
+
 static std::string GetGameFile(const std::string& game_id)
 {
   // As the AR codes: always this one, not a revision's.
   return File::GetUserPath(D_GAMESETTINGS_IDX) + game_id + ".ini";
 }
 
-std::vector<ARCode> LoadGameCodes(const std::string& game_id, u16 revision)
+std::vector<ARCode> LoadGameCodes(const std::string& mods_id, u16 revision)
 {
+  const std::string game_id = GetGameID(mods_id);
   if (game_id.empty())
     return {};
+  std::vector<ARCode> listed;
+  for (GameMods::N64Code& known : GameMods::GetN64Codes(mods_id))
+    listed.push_back(std::move(known.code));
   Common::IniFile local_ini;
   local_ini.Load(GetGameFile(game_id));
-  return LoadCodes(SConfig::LoadDefaultGameIni(game_id, revision), local_ini);
+  return LoadCodes(SConfig::LoadDefaultGameIni(game_id, revision), local_ini, std::move(listed));
 }
 
-bool SaveGameCodes(const std::string& game_id, std::span<const ARCode> codes)
+bool SaveGameCodes(const std::string& mods_id, std::span<const ARCode> codes)
 {
+  const std::string game_id = GetGameID(mods_id);
   if (game_id.empty())
     return false;
   Common::IniFile local_ini;

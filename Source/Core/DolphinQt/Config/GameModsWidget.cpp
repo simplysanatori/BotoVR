@@ -26,6 +26,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "Core/GameMods/N64Codes.h"
+
 #include "DolphinQt/Host.h"
 #include "DolphinQt/QtUtils/ClearLayoutRecursively.h"
 #include "DolphinQt/QtUtils/DolphinFileDialog.h"
@@ -143,6 +145,9 @@ void GameModsWidget::showEvent(QShowEvent* event)
   m_timer->start();
   // Retro Rewind's newest version, once in a while and only when it is installed.
   GameMods::CheckUpdatesAsync();
+  // An N64 game's codes have a page of their own, too.
+  if (GameMods::ParseN64ModsID(m_game_id))
+    Reload();
   OnTimer();
 }
 
@@ -462,7 +467,8 @@ void GameModsWidget::OnTimer()
   switch (progress.phase)
   {
   case GameMods::Progress::Phase::Done:
-    MarkChanged();
+    if (!GameMods::IsListDownload(progress.id))
+      MarkChanged();
     Reload();
     break;
   case GameMods::Progress::Phase::Failed:

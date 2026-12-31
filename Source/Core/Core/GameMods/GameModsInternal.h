@@ -62,7 +62,8 @@ struct Entry
   std::vector<Source> parts;  // one for riivolution
   u64 size = 0;
   std::string sha256, layout;
-  // rom_patch: the patch among the unpacked files, and the ROMs it is for ("NSME-635A2BFF8B022326")
+  // rom_patch: the patch among the unpacked files. That and gameshark: the ROMs it is for
+  // (GetN64ModsID)
   std::string file;
   std::vector<std::string> rom_ids;
 
@@ -72,14 +73,17 @@ struct Entry
 
 // Bad entries are dropped with a warning. nullopt: not a catalogue of schema 1.
 std::optional<std::vector<Entry>> ParseCatalog(List list, std::string_view json);
-// N64 games have a list of their own, github.com/simplysanatori/n64-game-fixes (its AGENTS.md has the
-// format). Only the ROM patches that can be downloaded are taken from it.
+// N64 games have a list of their own, github.com/simplysanatori/n64-game-fixes (its AGENTS.md has
+// the format). Only the ROM patches that can be downloaded and the GameShark codes are taken from
+// it.
 std::optional<std::vector<Entry>> ParseN64Catalog(std::string_view json);
 // The shipped catalogue, or the cached one when it parses and is not older. The N64 mods are with
 // the others: no ID of an N64 game is one of a disc.
 std::vector<Entry> LoadEntries(List list);
 // The release of github.com/cemu-project/cemu_graphic_packs (CC0) that this version of Boto takes.
 const Entry& GetGraphicPacksEntry();
+// The download of GetMissingN64CodeFiles, or nothing when they are all here.
+std::optional<Entry> GetN64CodesEntry(const std::string& mods_id);
 bool HasGraphicPacks();
 void ResetCatalogCache();
 std::string CatalogCachePath(List list);

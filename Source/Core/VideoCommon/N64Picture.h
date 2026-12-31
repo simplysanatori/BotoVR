@@ -40,4 +40,6 @@ void RunOnVideoThread();
 
 // CPU thread, with each frame. Without a new picture the menus and messages are still drawn.
 void OnFrame();
+// The shape the picture is shown in, for a widescreen code. 0: the console's own.
+void SetAspect(float aspect);
 }  // namespace N64Video

@@ -37,6 +37,7 @@
 #include "Core/Core.h"
 #include "Core/DolphinAnalytics.h"
 #include "Core/FifoPlayer/FifoDataFile.h"
+#include "Core/GameMods/N64Codes.h"
 #include "Core/GameSettingScope.h"
 #include "Core/HLE/HLE.h"
 #include "Core/HW/DVD/DVDInterface.h"
@@ -57,8 +58,8 @@
 #include "Core/System.h"
 #include "Core/TitleDatabase.h"
 #include "Core/WC24PatchEngine.h"
-#include "Core/WiiU/WiiULibrary.h"
 #include "Core/WiiU/WiiUGameInfo.h"
+#include "Core/WiiU/WiiULibrary.h"
 #include "Core/WiiU/WiiUPacks.h"
 
 #include "VideoCommon/HiresTextures.h"
@@ -724,6 +725,7 @@ void SConfig::SetRunningGameMetadata(const DiscIO::N64Rom& rom, std::string_view
 {
   std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
   const std::string game_id = DiscIO::GetN64GameID(rom, file_name);
+  m_n64_mods_id = GameMods::GetN64ModsID(game_id, rom.crc1, rom.crc2);
   // No GameTDB ID: its N64 codes are the Wii's Virtual Console games.
   SetRunningGameMetadata(game_id, "", 0, rom.revision, rom.region, 0);
   m_title_name = DiscIO::GetN64Title(rom, file_name);
@@ -747,7 +749,10 @@ void SConfig::SetRunningGameMetadata(const WiiU::GameInfo& info)
 std::string SConfig::GetModsID() const
 {
   std::lock_guard<std::recursive_mutex> lock(m_metadata_lock);
-  return Core::System::GetInstance().IsWiiU() ? WiiU::GetModsID(m_wiiu_title_id) : m_game_id;
+  const auto& system = Core::System::GetInstance();
+  return system.IsWiiU() ? WiiU::GetModsID(m_wiiu_title_id) :
+         system.IsN64()  ? m_n64_mods_id :
+                           m_game_id;
 }
 
 void SConfig::SetRunningGameMetadata(const std::string& game_id, const std::string& gametdb_id,
