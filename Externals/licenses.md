@@ -34,7 +34,7 @@ Dolphin includes or links code of the following third-party software projects:
    [BSD 3-Clause](https://github.com/google/googletest/blob/master/LICENSE)
 - [libao](https://www.xiph.org/ao/):
    [GPLv2+](https://trac.xiph.org/browser/trunk/ao/README)
-- [libarchive](https://www.libarchive.org/) (7z and rar mods on Android):
+- [libarchive](https://www.libarchive.org/) (7z and rar mods on Windows and Android):
    [BSD 2-Clause](https://github.com/libarchive/libarchive/blob/master/COPYING)
 - [libav](https://libav.org/):
    [GPLv2+](https://libav.org/legal.html)

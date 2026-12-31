@@ -801,8 +801,8 @@ if (APPLE OR WIN32)
   include_directories(Externals/ed25519)
 endif()
 
-if(ANDROID)
-  # 7z and rar mods: the PC's bsdtar is not there.
+if(ANDROID OR WIN32)
+  # 7z and rar mods: Linux's bsdtar is not there.
   dolphin_add_bundled_library(libarchive Externals/libarchive)
 endif()
 

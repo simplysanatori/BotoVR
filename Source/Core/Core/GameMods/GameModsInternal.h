@@ -99,7 +99,7 @@ std::string SpaceError(u64 needed);
 // written and all of them, now and then.
 std::string ExtractZip(const std::string& zip, const std::string& dir, const std::atomic_bool& cancel,
                        const std::function<void(u64, u64)>& progress = {});
-// zip itself, 7z and rar with bsdtar (no progress for those) or libarchive (Android).
+// zip itself, 7z and rar with bsdtar (no progress for those) or libarchive (Windows and Android).
 std::string ExtractArchive(const std::string& archive, const std::string& dir,
                            const std::atomic_bool& cancel,
                            const std::function<void(u64, u64)>& progress = {});

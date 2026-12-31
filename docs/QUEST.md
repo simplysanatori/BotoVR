@@ -44,7 +44,7 @@ update signed with the same key, so every release APK has to be signed with mine
   the way in.
 - Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
   can be a PNG or a JPEG.
-- 7z and rar mods unpack with libarchive, built in (`Externals/libarchive`); a PC has bsdtar.
+- 7z and rar mods unpack with libarchive, built in (`Externals/libarchive`), as on Windows; Linux has bsdtar.
 - Eye tracking (`XR_EXT_eye_gaze_interaction`) as on the Frame: Gaze-Dim Secondary Screen, and
   Foveated Rendering where the GPU takes a shading rate image (the log says so at a game's start);
   fixed foveation otherwise. Only on a Quest Pro, where the home asks for it once.
