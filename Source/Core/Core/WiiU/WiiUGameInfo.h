@@ -18,7 +18,7 @@ enum class Region;
 namespace WiiU
 {
 // The systems that libboto-wiiu is built for so far.
-#if defined(__linux__) && !defined(ANDROID)
+#if defined(__linux__)  // and Android
 constexpr bool IS_SUPPORTED = true;
 #else
 constexpr bool IS_SUPPORTED = false;

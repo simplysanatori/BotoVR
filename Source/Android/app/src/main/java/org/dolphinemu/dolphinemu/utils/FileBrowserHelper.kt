@@ -34,7 +34,8 @@ object FileBrowserHelper {
         "json",
         "z64",
         "n64",
-        "v64"
+        "v64",
+        "wua"
     )
 
     @JvmField

@@ -32,6 +32,10 @@ namespace
 bool Load(Common::DynamicLibrary* handle, Library* library, std::string* error)
 {
   const std::string name = Common::DynamicLibrary::GetVersionedFilename("boto-wiiu");
+#ifdef ANDROID
+  // One of the app's own libraries, extracted or still in the APK: Android finds it by its name.
+  const std::string path = name;
+#else
   const std::string program = File::GetExeDirectory();
   std::string path;
   // Beside the program, or where an installed Boto and an AppImage have their libraries.
@@ -47,6 +51,7 @@ bool Load(Common::DynamicLibrary* handle, Library* library, std::string* error)
         Common::FmtFormatT("Wii U games need {0}, and this copy of Boto VR does not have it.", name);
     return false;
   }
+#endif
 
   if (!handle->Open(path.c_str()))
   {

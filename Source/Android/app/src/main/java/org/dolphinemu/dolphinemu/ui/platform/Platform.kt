@@ -13,7 +13,8 @@ enum class Platform(private val value: Int) {
     WII(2),
     WIIWARE(3),
     ELF_DOL(4),
-    N64(5);
+    N64(5),
+    WIIU(6);
 
     fun toInt(): Int {
         return value
@@ -29,7 +30,9 @@ enum class Platform(private val value: Int) {
             WII -> PlatformTab.WII
             WIIWARE -> PlatformTab.WIIWARE
             ELF_DOL -> PlatformTab.WIIWARE
-            N64 -> PlatformTab.GAMECUBE // no tab of its own: the VR menu has the games by system
+            // No tabs of their own: the VR menu has the games by system.
+            N64 -> PlatformTab.GAMECUBE
+            WIIU -> PlatformTab.WII
         }
     }
 

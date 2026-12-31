@@ -199,6 +199,10 @@ android {
     if (project.hasProperty("n64Libs")) {
         sourceSets.getByName("quest").jniLibs.srcDir(project.property("n64Libs").toString())
     }
+    // Wii U games: the same with libboto-wiiu.so, from Externals/WiiU.
+    if (project.hasProperty("wiiuLibs")) {
+        sourceSets.getByName("quest").jniLibs.srcDir(project.property("wiiuLibs").toString())
+    }
 }
 
 dependencies {
