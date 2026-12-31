@@ -30,6 +30,9 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 #endif
+#ifdef ANDROID
+#include <sys/system_properties.h>
+#endif
 #ifdef BOTOVR_TEST_HOOKS
 #include <thread>
 #endif
@@ -538,6 +541,9 @@ std::string Scrubber::Apply(std::string_view text) const
 Scrubber Scrubber::ForThisMachine()
 {
   Scrubber scrub;
+  // (An app's user on Android is a number, "u0_a123", with /data for a home: neither is the
+  // player's.)
+#ifndef ANDROID
   if (const char* const home_dir = std::getenv("HOME"))
     scrub.home = home_dir;
 #ifdef __linux__
@@ -550,6 +556,7 @@ Scrubber Scrubber::ForThisMachine()
   char host_name[256] = {};
   if (gethostname(host_name, sizeof(host_name) - 1) == 0)
     scrub.host = host_name;
+#endif
 #endif
   return scrub;
 }
@@ -1007,8 +1014,23 @@ std::string SaveZip(const Report& report, const std::string& dir, s64 time, std:
 
 // ---- This machine and this run -------------------------------------------------------------------
 
+#ifdef ANDROID
+static std::string GetProperty(const char* name)
+{
+  char value[PROP_VALUE_MAX] = {};
+  __system_property_get(name, value);
+  return value;
+}
+#endif
+
 std::string GetOSText()
 {
+#ifdef ANDROID
+  // "Android 14, Oculus Quest 3 (Linux 5.10.198, aarch64)"
+  std::string s =
+      fmt::format("Android {}, {} {}", GetProperty("ro.build.version.release"),
+                  GetProperty("ro.product.manufacturer"), GetProperty("ro.product.model"));
+#else
   std::map<std::string, std::string, std::less<>> release;
   ForLines(ReadFile("/etc/os-release"), [&release](std::string_view line) {
     const auto [key, value] = SplitValue(line);
@@ -1021,6 +1043,7 @@ std::string GetOSText()
     s += " " + release["VERSION_ID"];
   if (!release["BUILD_ID"].empty())
     s += " build " + release["BUILD_ID"];
+#endif
 #ifdef __linux__
   utsname u{};
   if (uname(&u) == 0)
@@ -1031,8 +1054,13 @@ std::string GetOSText()
 
 std::string GetSaveDir()
 {
+#ifdef ANDROID
+  // Of the headset's storage: what its Files app and a computer show as Download.
+  return "/storage/emulated/0/Download";
+#else
   const char* const home = std::getenv("HOME");
   return home && *home ? std::string(home) + "/Downloads" : File::GetUserPath(D_USER_IDX);
+#endif
 }
 
 std::string GetVersionText()
@@ -1253,7 +1281,20 @@ std::optional<LastRun> TakePending()
 std::string SaveForVRMenu()
 {
   std::string error;
-  const std::string path = SaveZip(MakeManual(), GetSaveDir(), std::time(nullptr), &error);
+  const Report report = MakeManual();
+  std::string path = SaveZip(report, GetSaveDir(), std::time(nullptr), &error);
+#ifdef ANDROID
+  // Without All Files Access an older Android refuses that folder.
+  if (path.empty())
+  {
+    path = SaveZip(report, File::GetUserPath(D_USER_IDX), std::time(nullptr), &error);
+    if (!path.empty())
+    {
+      NOTICE_LOG_FMT(COMMON, "Problem report saved as {}", path);
+      return "Report Saved in the User Folder";
+    }
+  }
+#endif
   if (path.empty())
   {
     ERROR_LOG_FMT(COMMON, "The problem report was not saved: {}", error);

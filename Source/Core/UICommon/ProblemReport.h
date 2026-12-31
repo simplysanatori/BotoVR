@@ -191,7 +191,7 @@ std::string SaveZip(const Report& report, const std::string& dir, s64 time, std:
 // ---- This machine and this run. Host thread ----
 
 std::string GetOSText();
-// ~/Downloads.
+// ~/Downloads; on Android the storage's Download.
 std::string GetSaveDir();
 // "0.9.0 (9bc8d65d4d, frame-menu)", "botovr@0.9.0".
 std::string GetVersionText();

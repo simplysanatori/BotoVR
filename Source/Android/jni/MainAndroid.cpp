@@ -69,6 +69,7 @@
 #include "InputCommon/InputConfig.h"
 
 #include "UICommon/GameFile.h"
+#include "UICommon/ProblemReport.h"
 #include "UICommon/UICommon.h"
 
 #include "VideoCommon/OnScreenDisplay.h"
@@ -700,6 +701,9 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(J
   DolphinAnalytics::AndroidSetGetValFunc(&GetAnalyticValue);
 
   WiimoteReal::InitAdapterClass();
+#ifdef ENABLE_VR
+  ProblemReport::StartRun(true);
+#endif
   UICommon::Init();
   UICommon::InitControllers(WindowSystemInfo(WindowSystemType::Android, nullptr, nullptr, nullptr));
 
