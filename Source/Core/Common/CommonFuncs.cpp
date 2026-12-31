@@ -67,9 +67,10 @@ std::string GetLastErrorString()
 // Like GetLastErrorString() but if you have already queried the error code.
 std::string GetWin32ErrorString(DWORD error_code)
 {
-  wchar_t error_message[BUFFER_SIZE];
+  wchar_t error_message[BUFFER_SIZE]{};
 
-  FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, error_code,
+  // Some texts have a "%1", which there is nothing for.
+  FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error_code,
                  MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), error_message, BUFFER_SIZE, nullptr);
   return WStringToUTF8(error_message);
 }

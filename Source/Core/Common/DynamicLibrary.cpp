@@ -3,6 +3,7 @@
 
 #include "Common/DynamicLibrary.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include <fmt/format.h>
@@ -12,6 +13,9 @@
 #else
 #include <dlfcn.h>
 #endif
+
+#include "Common/CommonFuncs.h"
+#include "Common/StringUtil.h"
 
 namespace Common
 {
@@ -80,11 +84,25 @@ std::string DynamicLibrary::GetVersionedFilename(const char* libname, int major,
 bool DynamicLibrary::Open(const char* filename)
 {
 #ifdef _WIN32
-  m_handle = reinterpret_cast<void*>(LoadLibraryA(filename));
+  // With the backslashes that LoadLibrary's documentation asks for in a path.
+  std::wstring path = UTF8ToWString(filename);
+  std::ranges::replace(path, L'/', L'\\');
+  m_handle = reinterpret_cast<void*>(LoadLibraryW(path.c_str()));
 #else
   m_handle = dlopen(filename, RTLD_NOW);
 #endif
   return m_handle != nullptr;
+}
+
+std::string DynamicLibrary::GetOpenError()
+{
+#ifdef _WIN32
+  const DWORD error = GetLastError();
+  return fmt::format("{} ({})", StripWhitespace(GetWin32ErrorString(error)), error);
+#else
+  const char* const error = dlerror();
+  return error ? error : "?";
+#endif
 }
 
 void DynamicLibrary::Close()

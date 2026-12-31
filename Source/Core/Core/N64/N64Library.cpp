@@ -6,10 +6,6 @@
 #include <array>
 #include <mutex>
 
-#ifndef _WIN32
-#include <dlfcn.h>
-#endif
-
 #include "Common/CommonPaths.h"
 #include "Common/DynamicLibrary.h"
 #include "Common/FileUtil.h"
@@ -48,10 +44,7 @@ bool LoadLibraryFrom(std::span<const std::string> folders, Common::DynamicLibrar
 
   if (!handle->Open(path.c_str()))
   {
-#ifndef _WIN32
-    const char* const reason = dlerror();
-    ERROR_LOG_FMT(BOOT, "N64: {}: {}", path, reason ? reason : "?");
-#endif
+    ERROR_LOG_FMT(BOOT, "N64: {}: {}", path, Common::DynamicLibrary::GetOpenError());
     *error = Common::FmtFormatT("N64 games cannot start: {0} could not be loaded.", name);
     return false;
   }

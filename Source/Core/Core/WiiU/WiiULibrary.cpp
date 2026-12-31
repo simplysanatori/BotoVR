@@ -8,10 +8,6 @@
 #include <memory>
 #include <mutex>
 
-#ifndef _WIN32
-#include <dlfcn.h>
-#endif
-
 #include "Common/CommonPaths.h"
 #include "Common/DynamicLibrary.h"
 #include "Common/FileUtil.h"
@@ -50,10 +46,7 @@ bool Load(Common::DynamicLibrary* handle, Library* library, std::string* error)
 
   if (!handle->Open(path.c_str()))
   {
-#ifndef _WIN32
-    const char* const reason = dlerror();
-    ERROR_LOG_FMT(BOOT, "Wii U: {}: {}", path, reason ? reason : "?");
-#endif
+    ERROR_LOG_FMT(BOOT, "Wii U: {}: {}", path, Common::DynamicLibrary::GetOpenError());
     *error = Common::FmtFormatT("Wii U games cannot start: {0} could not be loaded.", name);
     return false;
   }
