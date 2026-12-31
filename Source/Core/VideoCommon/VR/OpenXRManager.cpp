@@ -111,6 +111,37 @@ JavaVM* s_android_vm = nullptr;
 jobject s_android_activity = nullptr;
 jobject s_android_application_context = nullptr;
 bool s_android_loader_initialized = false;
+// A Quest Pro, and the player has allowed it. No other standalone headset is asked for the gaze.
+std::atomic<bool> s_android_eye_tracking{false};
+
+static bool HasEyeTracking(JNIEnv* env, jobject activity)
+{
+  jclass activity_class = env->GetObjectClass(activity);
+  jobject package_manager =
+      env->CallObjectMethod(activity, env->GetMethodID(activity_class, "getPackageManager",
+                                                       "()Landroid/content/pm/PackageManager;"));
+  jclass package_manager_class = env->GetObjectClass(package_manager);
+  jstring feature = env->NewStringUTF("oculus.software.eye_tracking");
+  jstring permission = env->NewStringUTF("com.oculus.permission.EYE_TRACKING");
+  const bool has_feature =
+      env->CallBooleanMethod(
+          package_manager,
+          env->GetMethodID(package_manager_class, "hasSystemFeature", "(Ljava/lang/String;)Z"),
+          feature) == JNI_TRUE;
+  constexpr jint PERMISSION_GRANTED = 0;
+  const bool granted = env->CallIntMethod(activity,
+                                          env->GetMethodID(activity_class, "checkSelfPermission",
+                                                           "(Ljava/lang/String;)I"),
+                                          permission) == PERMISSION_GRANTED;
+  env->DeleteLocalRef(permission);
+  env->DeleteLocalRef(feature);
+  env->DeleteLocalRef(package_manager_class);
+  env->DeleteLocalRef(package_manager);
+  env->DeleteLocalRef(activity_class);
+  if (has_feature)
+    INFO_LOG_FMT(OPENXR, "OpenXR: Eye tracking permission: {}.", granted ? "yes" : "no");
+  return has_feature && granted;
+}
 
 static bool EnsureAndroidOpenXRLoaderInitialized()
 {
@@ -626,10 +657,12 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
   }
 #endif
 
-#if !defined(ANDROID)
   // Eye-Tracked Foveation: XR_EXT_eye_gaze_interaction, only when the runtime lists it and
   // Foveated Rendering is on. Read at a game start. A Wii U game has it for Gaze-Dim Secondary
   // Screen, which can be turned on at any time.
+#if defined(ANDROID)
+  if (s_android_eye_tracking)
+#endif
   {
     s_runtime_lists_eye_gaze.store(runtime_has(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME),
                                    std::memory_order_relaxed);
@@ -643,7 +676,6 @@ bool OpenXRManager::CreateInstance(const std::vector<const char*>& extra_extensi
         enabled_extensions.push_back(XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME);
     }
   }
-#endif
 
   // Screen Curve can be turned on at any time, so this is there whenever the runtime has it.
   m_has_cylinder_layers = runtime_has(XR_KHR_COMPOSITION_LAYER_CYLINDER_EXTENSION_NAME);
@@ -929,6 +961,7 @@ void OpenXRManager::SetAndroidAppInfo(JavaVM* vm, JNIEnv* env, jobject activity)
     env->DeleteLocalRef(application_context);
   }
   env->DeleteLocalRef(activity_class);
+  s_android_eye_tracking = HasEyeTracking(env, activity);
 }
 
 void OpenXRManager::ClearAndroidAppInfo(JNIEnv* env)

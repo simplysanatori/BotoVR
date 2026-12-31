@@ -3,6 +3,7 @@
 package org.dolphinemu.dolphinemu.vr
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -83,7 +84,7 @@ class VrHomeActivity : AppCompatActivity() {
                     settings.saveSettings()
                 }
             }
-            if (!askForStorage())
+            if (!askForStorage() && !askForEyeTracking())
                 startHome()
         }
     }
@@ -93,6 +94,17 @@ class VrHomeActivity : AppCompatActivity() {
         resumed = true
         restarted = false
         UpdateInstaller.onResume(this)
+        if (ready && askForEyeTracking())
+            return
+        startHome()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         startHome()
     }
 
@@ -157,7 +169,25 @@ class VrHomeActivity : AppCompatActivity() {
         }
     }
 
+    // Asked once, on Meta's headsets that have eye tracking.
+    private fun askForEyeTracking(): Boolean {
+        if (!packageManager.hasSystemFeature(EYE_TRACKING_FEATURE) ||
+            checkSelfPermission(EYE_TRACKING) == PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        if (preferences.getBoolean(KEY_ASKED_EYE_TRACKING, false))
+            return false
+        preferences.edit().putBoolean(KEY_ASKED_EYE_TRACKING, true).apply()
+        requestPermissions(arrayOf(EYE_TRACKING), 0)
+        return true
+    }
+
     companion object {
+        private const val EYE_TRACKING_FEATURE = "oculus.software.eye_tracking"
+        private const val EYE_TRACKING = "com.oculus.permission.EYE_TRACKING"
+        private const val KEY_ASKED_EYE_TRACKING = "vr_home_asked_eye_tracking"
         private const val POLL_MS = 100L
         private const val RESTART_MS = 1000L
         private const val KEY_ASKED_STORAGE = "vr_home_asked_storage"

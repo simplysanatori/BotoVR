@@ -44,6 +44,9 @@ update signed with the same key, so every release APK has to be signed with mine
 - Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
   is PNG only here (no JPEG decoder without Qt).
 - 7z and rar mods unpack with libarchive, built in (`Externals/libarchive`); a PC has bsdtar.
+- Eye tracking (`XR_EXT_eye_gaze_interaction`) as on the Frame: Gaze-Dim Secondary Screen, and
+  Foveated Rendering where the GPU takes a shading rate image (the log says so at a game's start);
+  fixed foveation otherwise. Only on a Quest Pro, where the home asks for it once.
 - Load/ and Cache/ get a `.nomedia`, so Android's media scanner leaves texture packs alone.
 - Meta's runtime says 32 composition layers and drops frames above 16, so Android caps it at 16.
 - Controllers start with the Frame's profiles (`Data/Sys/Profiles/*/Steam Frame*.ini`): every
@@ -105,3 +108,5 @@ Stop the Game is in the VR menu; View held 1.5 s can't happen on these controlle
 - The whole controller table on Touch and on the XR Elite, haptics, the grip/bumper split.
 - 16 layers on Meta: no dropped frames with toasts and the menu up.
 - Cover downloads over Wi-Fi.
+- Eye tracking on a Quest Pro, and whether its GPU takes the shading rate image. HTC's eye tracker
+  for the XR Elite is not used.
