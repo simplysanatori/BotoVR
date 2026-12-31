@@ -432,19 +432,32 @@ void GameTracker::PlayerAddedDirectory(const QString& dir)
   m_load_thread.EmplaceItem(Command{CommandType::CountCovers, dir, m_cover_generation});
 }
 
-void GameTracker::CountCoversInternal(const QString& dir, u64 generation)
+bool GameTracker::NeedsCover(const std::string& path) const
+{
+  const auto game = m_cache.Find(path);
+  return game && UICommon::NeedsCover(game->GetCoverState());
+}
+
+std::vector<std::string> GameTracker::GetGamesWithoutCover() const
 {
   std::vector<std::string> games;
   for (auto it = m_tracked_files.cbegin(); it != m_tracked_files.cend(); ++it)
   {
-    if (!it->contains(dir))
-      continue;
-    const auto game = m_cache.Find(it.key().toStdString());
-    if (!game)
-      continue;
-    if (UICommon::NeedsCover(game->GetCoverState()))
-      games.push_back(game->GetFilePath());
+    std::string path = it.key().toStdString();
+    if (NeedsCover(path))
+      games.push_back(std::move(path));
   }
+  return games;
+}
+
+void GameTracker::CountCoversInternal(const QString& dir, u64 generation)
+{
+  bool found = false;
+  for (auto it = m_tracked_files.cbegin(); it != m_tracked_files.cend() && !found; ++it)
+    found = it->contains(dir) && NeedsCover(it.key().toStdString());
+  std::vector<std::string> games;
+  if (found)
+    games = GetGamesWithoutCover();
   QueueOnObject(this, [this, generation, games = std::move(games)]() mutable {
     CoversCounted(generation, std::move(games));
   });
@@ -505,9 +518,9 @@ void GameTracker::AskAboutCovers()
   box->setIcon(QMessageBox::Question);
   box->setWindowTitle(tr("Download Thumbnails?"));
   box->setText(games.size() == 1 ?
-                   tr("A cover and a banner for the game found can be downloaded from "
+                   tr("A cover and a banner for 1 game can be downloaded from "
                       "libretro-thumbnails on GitHub.") :
-                   tr("Covers and banners for the %1 games found can be downloaded from "
+                   tr("Covers and banners for %1 games can be downloaded from "
                       "libretro-thumbnails on GitHub.")
                        .arg(games.size()));
   QPushButton* const download = box->addButton(tr("Download"), QMessageBox::AcceptRole);
@@ -599,16 +612,15 @@ void GameTracker::FlushNewGames()
 {
   if (m_new_games.empty())
     return;
-  std::vector<std::string> games;
-  for (std::string& path : m_new_games)
-  {
-    const auto game = m_cache.Find(path);
-    if (game && UICommon::NeedsCover(game->GetCoverState()))
-      games.push_back(std::move(path));
-  }
+  const bool found =
+      std::ranges::any_of(m_new_games, [this](const std::string& path) { return NeedsCover(path); });
   m_new_games.clear();
-  if (!games.empty())
-    QueueOnObject(this, [this, games = std::move(games)]() mutable { NewGamesFound(std::move(games)); });
+  if (found)
+  {
+    QueueOnObject(this, [this, games = GetGamesWithoutCover()]() mutable {
+      NewGamesFound(std::move(games));
+    });
+  }
 }
 
 // A rescan found games the list did not have: the same question, a few seconds after the last find.

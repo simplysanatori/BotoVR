@@ -76,6 +76,9 @@ private:
 
   // The question about covers for a directory that the player added.
   void PlayerAddedDirectory(const QString& dir);
+  bool NeedsCover(const std::string& path) const;
+  // For the question: a new game asks for all of them, also those that were skipped before.
+  std::vector<std::string> GetGamesWithoutCover() const;
   void CountCoversInternal(const QString& dir, u64 generation);
   void CoversCounted(u64 generation, std::vector<std::string> games);
   void AskAboutCovers();
