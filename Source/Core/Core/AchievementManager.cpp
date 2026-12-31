@@ -1237,8 +1237,19 @@ void AchievementManager::LoadGameCallback(int result, const char* error_message,
     else
     {
       INFO_LOG_FMT(ACHIEVEMENTS, "Loaded data for game ID {}.", game->id);
-      instance.m_display_welcome_message = true;
-      instance.PlayAudioCue(SoundType::Info);
+      // The server's number for a version of the game that its achievements were not made for: the
+      // game's own, plus a reason above it. All it has then is a warning.
+      constexpr u32 UNSUPPORTED_VERSION = 100'000'000;
+      if (game->id >= UNSUPPORTED_VERSION)
+      {
+        OSD::AddMessage("Achievements are not supported for this version of the game.",
+                        OSD::Duration::VERY_LONG, OSD::Color::RED);
+      }
+      else
+      {
+        instance.m_display_welcome_message = true;
+        instance.PlayAudioCue(SoundType::Info);
+      }
     }
   }
   else
