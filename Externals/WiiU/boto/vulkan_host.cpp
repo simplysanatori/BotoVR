@@ -20,6 +20,9 @@ BotoWiiUVulkan s_host{};
 BotoWiiUVideo s_video{};
 std::vector<std::string> s_extension_names; /* the caller's list may go */
 VkPhysicalDeviceFeatures s_features{};
+/* The device has VK_EXT_vertex_attribute_divisor only, as some of Android's drivers do. Cemu is told of the
+ * KHR one: the structures are the same, but for the properties. */
+bool s_old_divisor = false;
 
 constexpr VkFormat PICTURE_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 /* One that Boto may still copy from, the next one after it, and the one being drawn. */
@@ -182,6 +185,27 @@ VKAPI_ATTR void VKAPI_CALL GetPhysicalDeviceFeatures2(VkPhysicalDevice, VkPhysic
         std::memcpy(reinterpret_cast<char*>(asked) + HEAD, reinterpret_cast<const char*>(on) + HEAD,
                     size - HEAD);
     }
+  }
+}
+
+VKAPI_ATTR void VKAPI_CALL GetPhysicalDeviceProperties2(VkPhysicalDevice device,
+                                                        VkPhysicalDeviceProperties2* out)
+{
+  const auto real = REAL(vkGetPhysicalDeviceProperties2);
+  real(device, out);
+  if (!s_old_divisor)
+    return;
+  for (auto* asked = static_cast<VkBaseOutStructure*>(out->pNext); asked; asked = asked->pNext)
+  {
+    if (asked->sType != VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_PROPERTIES_KHR)
+      continue;
+    VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT old{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_PROPERTIES_EXT};
+    VkPhysicalDeviceProperties2 all{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &old};
+    real(device, &all);
+    auto* const divisor = reinterpret_cast<VkPhysicalDeviceVertexAttributeDivisorPropertiesKHR*>(asked);
+    divisor->maxVertexAttribDivisor = old.maxVertexAttribDivisor;
+    divisor->supportsNonZeroFirstInstance = VK_TRUE; /* always, in the older one */
   }
 }
 
@@ -427,6 +451,7 @@ PFN_vkVoidFunction Find(std::string_view name)
       OURS(vkEnumeratePhysicalDevices, EnumeratePhysicalDevices),
       OURS(vkEnumerateDeviceExtensionProperties, EnumerateDeviceExtensionProperties),
       OURS(vkGetPhysicalDeviceFeatures2, GetPhysicalDeviceFeatures2),
+      OURS(vkGetPhysicalDeviceProperties2, GetPhysicalDeviceProperties2),
       OURS(vkGetPhysicalDeviceQueueFamilyProperties, GetPhysicalDeviceQueueFamilyProperties),
       OURS(vkCreateDevice, CreateDevice),
       OURS(vkDestroyDevice, DestroyDevice),
@@ -457,6 +482,13 @@ void SetVulkanHost(const BotoWiiUVulkan& vulkan, const BotoWiiUVideo& video)
   s_video = video;
   s_extension_names.assign(vulkan.device_extensions,
                            vulkan.device_extensions + vulkan.device_extension_count);
+  const auto has = [](std::string_view name) {
+    return std::find(s_extension_names.begin(), s_extension_names.end(), name) != s_extension_names.end();
+  };
+  s_old_divisor = has(VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME) &&
+                  !has(VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
+  if (s_old_divisor)
+    s_extension_names.push_back(VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
   s_features = vulkan.features->features;
   s_queue_submit = REAL(vkQueueSubmit);
 }

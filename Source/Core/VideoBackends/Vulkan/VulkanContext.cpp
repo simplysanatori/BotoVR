@@ -929,6 +929,11 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
     {
       AddExtension(name, false);
     }
+#ifdef ANDROID
+    // The Quest 2's driver only has the older one. The library takes it for the other.
+    if (!Common::Contains(m_device_extensions, VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME))
+      AddExtension(VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME, false);
+#endif
   }
 
   if (!DriverDetails::HasBug(DriverDetails::BUG_BROKEN_DEPTH_CLAMP_CONTROL))
@@ -987,7 +992,11 @@ bool VulkanContext::ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features
   WiiUFeatures& features = m_wiiu_features;
   features.all.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
   ForEachWiiUFeature(features, [&](auto& part, VkStructureType type, const char* extension) {
-    if (!Common::Contains(m_device_extensions, std::string_view{extension}))
+    // Its structure is the older extension's too.
+    const bool old_divisor =
+        type == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_KHR &&
+        Common::Contains(m_device_extensions, VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
+    if (!old_divisor && !Common::Contains(m_device_extensions, std::string_view{extension}))
       return;
     part.sType = type;
     InsertIntoChain(&features.all, &part);
