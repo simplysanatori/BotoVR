@@ -47,6 +47,7 @@ update signed with the same key, so every release APK has to be signed with mine
 - Eye tracking (`XR_EXT_eye_gaze_interaction`) as on the Frame: Gaze-Dim Secondary Screen, and
   Foveated Rendering where the GPU takes a shading rate image (the log says so at a game's start);
   fixed foveation otherwise. Only on a Quest Pro, where the home asks for it once.
+- No Frame Generation, so its rows and Import Lossless.dll are not in the menu.
 - Load/ and Cache/ get a `.nomedia`, so Android's media scanner leaves texture packs alone.
 - Meta's runtime says 32 composition layers and drops frames above 16, so Android caps it at 16.
 - Controllers start with the Frame's profiles (`Data/Sys/Profiles/*/Steam Frame*.ini`): every

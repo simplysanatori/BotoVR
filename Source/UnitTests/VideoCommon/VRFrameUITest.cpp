@@ -3167,4 +3167,12 @@ TEST(VRFrameUI, ImportLosslessIsUnderFrameGeneration)
   });
   ASSERT_NE(row, widgets.end());
   EXPECT_GT(import->rect.y0, row->rect.y0);
+
+  // A standalone headset makes no frames: none of the three.
+  state.settings.can_frame_gen = false;
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::FrameGen), state.settings));
+  EXPECT_FALSE(IsRowShown(GetSettingRow(SettingId::FrameGenFlow), state.settings));
+  const std::vector<MenuWidget> standalone = VrMenu::Layout(state);
+  EXPECT_EQ(std::ranges::find(standalone, MenuItem::ImportLossless, &MenuWidget::item),
+            standalone.end());
 }

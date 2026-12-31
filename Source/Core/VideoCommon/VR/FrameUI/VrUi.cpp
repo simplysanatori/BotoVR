@@ -2172,6 +2172,9 @@ void VrUi::RefreshMenuState()
   settings.has_two_touchpads = WiiUPads::HasTwoTouchpads();
   settings.has_mouse = m_mouse.present;
   settings.can_passthrough = m_manager->SupportsPassthrough();
+#ifdef ANDROID
+  settings.can_frame_gen = false;
+#endif
   settings.n64 = Core::System::GetInstance().IsN64();
   settings.wiiu = Core::System::GetInstance().IsWiiU();
   settings.can_foveate = settings.wiiu ? g_backend_info.bCanVRShadingRateEFB :

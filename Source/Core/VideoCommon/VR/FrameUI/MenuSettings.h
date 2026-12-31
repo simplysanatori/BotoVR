@@ -268,6 +268,7 @@ struct SettingState
   bool l3_switches_display = true;  // GFX_VR_L3_SWITCHES_DISPLAY, for the controls help
   bool can_curve = true;  // the VR runtime
   bool can_passthrough = true;  // OpenXRManager::SupportsPassthrough
+  bool can_frame_gen = true;    // not on standalone headsets
   bool can_eye_track = false;  // OpenXRManager::CanOfferEyeTrackedFoveation
   bool has_eye_gaze = false;   // OpenXRManager::HasEyeGaze
   bool has_two_touchpads = false;  // WiiUPads::HasTwoTouchpads
