@@ -503,8 +503,8 @@ bool IsPackArchiveName(std::string_view name)
   Common::ToLower(&lower);
   if (lower.ends_with(".zip"))
     return true;
-#if !defined(_WIN32) && !defined(ANDROID)
-  // RunBsdtar's (Install.cpp).
+#if defined(HAVE_LIBARCHIVE) || (!defined(_WIN32) && !defined(ANDROID))
+  // ExtractArchive's (Install.cpp).
   return lower.ends_with(".7z") || lower.ends_with(".rar");
 #else
   return false;

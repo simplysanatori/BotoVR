@@ -26,9 +26,10 @@ struct Second
   double period_ms = 0.0;
   double wait_frame_ms = 0.0;  // average xrWaitFrame
   double end_frame_ms = 0.0;   // average xrEndFrame
-  // The eye pairs: from the submit to the GPU's end of it, and pairs left out because the GPU was still on
-  // the one before. The time includes any earlier work in the queue. In Immersive a pair left out is only
-  // one that was not timed: it was shown, and is in `fresh`.
+  // The eye pairs: from the submit to the GPU's end of it, and pairs left out because the GPU was
+  // still on the one before. The time includes any earlier work in the queue. In Immersive a pair
+  // left out is only one that was not timed: it was shown, and is in `fresh`. On Android that is so
+  // in both (UntimedShown).
   u32 gpu_frames = 0;
   double gpu_ms = 0.0;
   double gpu_max_ms = 0.0;
@@ -61,6 +62,16 @@ constexpr u64 GpuBusyUs(u64 first_submit_us, u64 first_done_us, u64 last_submit_
     return last_done_us - first_submit_us;
   }
   return (first_done_us - first_submit_us) + (last_done_us - last_submit_us);
+}
+
+// Whether a pair without a GPU time was shown all the same.
+constexpr bool UntimedShown([[maybe_unused]] bool immersive)
+{
+#ifdef ANDROID
+  return true;
+#else
+  return immersive;
+#endif
 }
 
 void AddGpuFrame(u64 us);

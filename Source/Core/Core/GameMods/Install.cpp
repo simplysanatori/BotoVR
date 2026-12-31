@@ -47,6 +47,9 @@ extern char** environ;
 #include "Common/StringUtil.h"
 
 #include "Core/GameMods/GameModsInternal.h"
+#if defined(HAVE_LIBARCHIVE)
+#include "Core/GameMods/Libarchive.h"
+#endif
 #include "Core/GameMods/N64Codes.h"
 #include "Core/GameMods/Packs.h"
 
@@ -580,11 +583,16 @@ std::string HexSha256(const std::string& path, bool* stopped)
   return hex;
 }
 
+}  // namespace
+
 std::string SpaceError(u64 needed)
 {
   return fmt::format("There is not enough free space: about {:.1f} GB is needed.",
                      static_cast<double>(needed) / (1024.0 * 1024.0 * 1024.0));
 }
+
+namespace
+{
 
 bool IsArchiveFile(const std::string& path)
 {
@@ -1180,7 +1188,15 @@ std::string ExtractArchive(const std::string& archive, const std::string& dir, c
   static constexpr char SEVEN_ZIP[] = {'7', 'z', '\xBC', '\xAF', '\x27', '\x1C'};
   if (std::memcmp(magic.data(), SEVEN_ZIP, 6) != 0 && std::memcmp(magic.data(), "Rar!", 4) != 0)
     return "The download is not a zip, 7z or rar file.";
-#if defined(_WIN32) || defined(ANDROID)
+#if defined(HAVE_LIBARCHIVE)
+  if (const std::string error = ExtractWithLibarchive(
+          archive, dir, [&] { return cancel || s_shutdown; }, progress);
+      !error.empty())
+  {
+    return error;
+  }
+  return CheckTree(dir);
+#elif defined(_WIN32) || defined(ANDROID)
   return "7z and rar files are not supported here.";
 #else
   std::error_code ec;

@@ -5,6 +5,9 @@
 
 #include <algorithm>
 #include <cstdlib>
+#ifdef ANDROID
+#include <utility>
+#endif
 
 #if defined(__linux__) && !defined(ANDROID)
 #include <cerrno>
@@ -148,6 +151,23 @@ Opener Open(const std::string& url)
     }
   }).detach();
   return opener;
+}
+#elif defined(ANDROID)
+static std::function<bool(const std::string&)> s_android_opener;
+
+void SetAndroidOpener(std::function<bool(const std::string& url)> opener)
+{
+  s_android_opener = std::move(opener);
+}
+
+Opener ChooseOpener(std::string_view, bool)
+{
+  return Opener::Nothing;
+}
+
+Opener Open(const std::string& url)
+{
+  return IsPage(url) && s_android_opener && s_android_opener(url) ? Opener::Xdg : Opener::Nothing;
 }
 #else
 Opener ChooseOpener(std::string_view, bool)

@@ -402,7 +402,7 @@ if(ENABLE_LLVM)
   endif()
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
   # It reads the exception that ends the program.
   set_source_files_properties(CrashRecord.cpp PROPERTIES COMPILE_OPTIONS -fexceptions)
 endif()

@@ -189,7 +189,7 @@ Sample ToSample(const Perf::Second& second, bool immersive)
   s.gpu_ms = second.gpu_frames > 0 ? second.gpu_ms : 0.0;
   s.pairs = second.gpu_frames + second.skipped_pairs;
   // In Immersive a pair left out was shown, only not timed (VRPerf.h).
-  s.left_out = immersive ? 0 : second.skipped_pairs;
+  s.left_out = Perf::UntimedShown(immersive) ? 0 : second.skipped_pairs;
   s.scale = second.efb_scale;
   s.live = second.running;
   return s;

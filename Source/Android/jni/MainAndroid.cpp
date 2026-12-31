@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "Common/CommonPaths.h"
 #include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
+#include "Common/Config/Layer.h"
 #include "Common/Event.h"
 #include "Common/FileUtil.h"
 #include "Common/Flag.h"
@@ -30,6 +32,7 @@
 #include "Common/IniFile.h"
 #include "Common/Logging/LogManager.h"
 #include "Common/MsgHandler.h"
+#include "Common/OpenPage.h"
 #include "Common/ScopeGuard.h"
 #include "Common/Version.h"
 #include "Common/WindowSystemInfo.h"
@@ -69,6 +72,7 @@
 #include "InputCommon/InputConfig.h"
 
 #include "UICommon/GameFile.h"
+#include "UICommon/ProblemReport.h"
 #include "UICommon/UICommon.h"
 
 #include "VideoCommon/OnScreenDisplay.h"
@@ -85,6 +89,7 @@
 #include "jni/AndroidCommon/IDCache.h"
 #include "jni/HotkeyScheduler.h"
 #include "jni/Input/HotkeyDispatcher.h"
+#include "jni/VRHome.h"
 
 namespace
 {
@@ -107,6 +112,8 @@ bool s_need_nonblocking_alert_msg;
 
 Common::Flag s_is_booting;
 Common::Flag s_restart_game;
+// The game that the running one makes room for, and its second disc. The emulation thread's.
+std::vector<std::string> s_next_game;
 bool s_game_metadata_is_valid = false;
 
 #if defined(ENABLE_VR) && defined(HAS_VULKAN)
@@ -693,14 +700,69 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ResetDolphin
   UICommon::SetUserDirectory(File::GetUserPath(D_USER_IDX));
 }
 
+#ifdef ENABLE_VR
+// The logs of the last runs are kept for a problem report, named as scripts/boto-vr names them.
+static void TurnOverLogs()
+{
+  const std::string& log = File::GetUserPath(F_MAINLOG_IDX);
+  if (File::GetSize(log) == 0)
+    return;
+  const auto old = [&log](int i) {
+    return log + (i == 1 ? std::string(".old") : fmt::format(".old{}", i));
+  };
+  for (int i = 7; i >= 1; --i)
+  {
+    if (File::Exists(old(i)))
+      File::Rename(old(i), old(i + 1));
+  }
+  File::Rename(log, old(1));
+}
+
+// Errors and warnings go to the log, as on a PC, unless the player has set the log up.
+static void KeepLogs()
+{
+  using namespace Common::Log;
+  const Config::Location write_to_file{Config::System::Logger, "Options", "WriteToFile"};
+  if (Config::GetLayer(Config::LayerType::Base)->Exists(write_to_file))
+    return;
+  LogManager& logs = *LogManager::GetInstance();
+  logs.EnableListener(LogListener::FILE_LISTENER, true);
+  logs.SetConfigLogLevel(LogLevel::LWARNING);
+  for (const LogType type :
+       {LogType::VIDEO, LogType::OPENXR, LogType::CORE, LogType::BOOT, LogType::COMMON})
+  {
+    logs.SetEnable(type, true);
+  }
+  logs.SaveSettings();
+}
+#endif
+
+static bool OpenPage(const std::string& url)
+{
+  JNIEnv* env = IDCache::GetEnvForThread();
+  jstring j_url = ToJString(env, url);
+  const jboolean opened =
+      env->CallStaticBooleanMethod(IDCache::GetNativeLibraryClass(), IDCache::GetOpenPage(), j_url);
+  env->DeleteLocalRef(j_url);
+  return opened != JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(JNIEnv*, jclass)
 {
   UICommon::CreateDirectories();
   Common::RegisterMsgAlertHandler(&MsgAlert);
   DolphinAnalytics::AndroidSetGetValFunc(&GetAnalyticValue);
+  Common::OpenPage::SetAndroidOpener(&OpenPage);
 
   WiimoteReal::InitAdapterClass();
+#ifdef ENABLE_VR
+  ProblemReport::StartRun(true);
+  TurnOverLogs();
+#endif
   UICommon::Init();
+#ifdef ENABLE_VR
+  KeepLogs();
+#endif
   UICommon::InitControllers(WindowSystemInfo(WindowSystemType::Android, nullptr, nullptr, nullptr));
 
   AchievementManager::GetInstance().Init(nullptr);
@@ -788,6 +850,7 @@ static void RunGame(JNIEnv* env, std::unique_ptr<BootParameters>&& boot, bool ri
 #ifdef ENABLE_VR
     if (IsQuestRecenterOnLaunchEnabled() && VR::g_openxr)
       VR::g_openxr->RequestRecenter();
+    VRHome::Publish();
 #endif
   }
 
@@ -822,7 +885,25 @@ static void FinishEmulationActivity(JNIEnv* env)
                             IDCache::GetFinishEmulationActivity());
 }
 
-static void Run(JNIEnv* env, const std::vector<std::string>& paths, bool riivolution,
+#ifdef ENABLE_VR
+static void StopFor(std::vector<std::string> paths)
+{
+  s_next_game = std::move(paths);
+  s_restart_game.Set();
+  Core::Stop(Core::System::GetInstance());
+  s_update_main_frame_event.Set();
+}
+
+// The activity, too, is another game's from now on (it may be made again).
+static void SetGamePaths(JNIEnv* env, const std::vector<std::string>& paths)
+{
+  jobjectArray j_paths = SpanToJStringArray(env, std::span<const std::string>(paths));
+  env->CallStaticVoidMethod(IDCache::GetNativeLibraryClass(), IDCache::GetSetGamePaths(), j_paths);
+  env->DeleteLocalRef(j_paths);
+}
+#endif
+
+static void Run(JNIEnv* env, std::vector<std::string> paths, bool riivolution,
                 BootSessionData boot_session_data = BootSessionData())
 {
   ASSERT(!paths.empty());
@@ -835,9 +916,30 @@ static void Run(JNIEnv* env, const std::vector<std::string>& paths, bool riivolu
     Core::Stop(Core::System::GetInstance());
     s_update_main_frame_event.Set();
   };
+#ifdef ENABLE_VR
+  // Another game from the VR menu's Games tab: it starts here too.
+  s_next_game.clear();
+  VRHome::EnterGame(&StopFor);
+  VRHome::SetRunning(paths[0]);
+#endif
   RunGame(env, BootParameters::GenerateFromFile(paths, std::move(boot_session_data)), riivolution);
   while (s_restart_game.TestAndClear())
+  {
+#ifdef ENABLE_VR
+    if (!s_next_game.empty())
+    {
+      paths = std::exchange(s_next_game, {});
+      riivolution = false;
+      __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG, "Running : %s", paths[0].c_str());
+      VRHome::SetRunning(paths[0]);
+      SetGamePaths(env, paths);
+    }
+#endif
     RunGame(env, BootParameters::GenerateFromFile(paths), riivolution);
+  }
+#ifdef ENABLE_VR
+  VRHome::LeaveGame();
+#endif
   ModeSwitch::GetRestartHandler() = nullptr;
   FinishEmulationActivity(env);
 }

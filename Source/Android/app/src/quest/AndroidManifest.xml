@@ -33,6 +33,12 @@
     <uses-feature
         android:name="com.oculus.feature.PASSTHROUGH"
         android:required="false" />
+    <!-- Quest Pro: Foveated Rendering and Gaze-Dim Secondary Screen follow the eyes. Asked for on
+         headsets that have it (vr/VrHomeActivity.kt). -->
+    <uses-feature
+        android:name="oculus.software.eye_tracking"
+        android:required="false" />
+    <uses-permission android:name="com.oculus.permission.EYE_TRACKING" />
 
     <application
         android:label="@string/boto_vr_name"

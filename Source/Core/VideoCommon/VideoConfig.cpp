@@ -388,6 +388,10 @@ void VideoConfig::Refresh()
   vr_frame_gen = vr_openxr_enabled && vr_stereo_screen && !vr_motion_clarity ?
                      std::clamp(Config::Get(Config::GFX_VR_FRAME_GEN), 0, 5) :
                      0;
+#ifdef ANDROID
+  // Not made there (VulkanOpenXR::SubmitStereoFlatFrame), and not in the menu.
+  vr_frame_gen = 0;
+#endif
   vr_frame_gen_flow = std::clamp(Config::Get(Config::GFX_VR_FRAME_GEN_FLOW), 25.0f, 100.0f) / 100.0f;
   vr_dynamic_resolution = Config::Get(Config::GFX_VR_DYNAMIC_RESOLUTION);
   vr_performance_hint = Config::Get(Config::GFX_VR_PERFORMANCE_HINT);

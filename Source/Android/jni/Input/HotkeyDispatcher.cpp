@@ -4,18 +4,31 @@
 #include "jni/Input/HotkeyDispatcher.h"
 
 #include <algorithm>
+#include <array>
+#include <span>
+#include <string>
 #include <utility>
 
+#include <fmt/format.h>
+
+#include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
 
 #include "Core/Config/GraphicsSettings.h"
+#include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/GameSettingScope.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HotkeyManager.h"
 #include "Core/System.h"
 
+#include "VideoCommon/OnScreenDisplay.h"
+#include "VideoCommon/ShaderHunter.h"
+#include "VideoCommon/TextureElementManager.h"
 #ifdef ENABLE_VR
+#include "VideoCommon/FramebufferManager.h"
 #include "VideoCommon/VR/OpenXRManager.h"
+#include "VideoCommon/VideoConfig.h"
 #endif
 
 namespace HotkeyDispatcher
@@ -39,6 +52,254 @@ void StopEmulation(Core::System& system)
   // Wake the Run() wait loop so it observes !Core::IsRunning and exits.
   if (s_on_stop_requested)
     s_on_stop_requested();
+}
+
+// These are DolphinQt/HotkeyScheduler.cpp's, with the same messages.
+
+// A Wii U game's two screens. Saved, as the menu's.
+void ToggleScreens(const Config::Info<bool>& setting, const char* name)
+{
+  const bool on = !Config::Get(setting);
+  Core::QueueHostJob([&setting, on](Core::System&) {
+    GameSettingScope::SetWhereItIs(setting, on, GameSettingScope::Store::VRFile);
+  });
+  OSD::AddMessage(fmt::format("{}: {}", name, on ? "On" : "Off"));
+}
+
+void ToggleSetting(const Config::Info<bool>& setting, const char* name)
+{
+  const bool on = !Config::Get(setting);
+  Config::SetCurrent(setting, on);
+  OSD::AddMessage(fmt::format("{}: {}", name, on ? "Enabled" : "Disabled"));
+}
+
+#ifdef ENABLE_VR
+void ToggleImmersive(const Core::System& system)
+{
+  const OpenXRPresentationMode mode = Config::Get(Config::GFX_VR_PRESENTATION_MODE);
+  const bool switchable =
+      mode == OpenXRPresentationMode::Immersive || mode == OpenXRPresentationMode::StereoScreen;
+  if (system.IsWiiU())
+  {
+    OSD::AddMessage("Immersive Mode: not in a Wii U game");
+  }
+  else if (!VR::g_openxr || !VR::g_openxr->GetSwapchain() || !switchable)
+  {
+    OSD::AddMessage("Immersive Mode: only while a game runs in the headset");
+  }
+  else if (VR::g_openxr->GetSwapchain()->HasFoveatedFramebuffers() ||
+           (g_framebuffer_manager && g_framebuffer_manager->IsEFBFoveated()))
+  {
+    OSD::AddMessage("Immersive Mode: turn Foveated Rendering off to change it");
+  }
+  else
+  {
+    const bool to_screen = mode == OpenXRPresentationMode::Immersive;
+    if (to_screen)
+      VR::g_openxr->RequestFlatScreenReanchor();
+    Config::SetCurrent(Config::GFX_VR_PRESENTATION_MODE, to_screen ?
+                                                             OpenXRPresentationMode::StereoScreen :
+                                                             OpenXRPresentationMode::Immersive);
+    OSD::AddMessage(to_screen ? "Immersive Mode: Off" : "Immersive Mode: On");
+  }
+}
+#endif
+
+using Handling = ShaderHunter::HandlingType;
+
+const char* HandlingName(Handling handling)
+{
+  switch (handling)
+  {
+  case Handling::Skip:
+    return "Skip";
+  case Handling::Screen:
+    return "Screen";
+  case Handling::ScreenPane:
+    return "Screen Pane";
+  case Handling::HeadLocked:
+    return "Head Locked";
+  case Handling::Fullscreen:
+  case Handling::FullscreenMono:
+    return "Fullscreen";
+  case Handling::Flag:
+    return "Flag";
+  case Handling::UnitsPerMeter:
+    return "Units Per Meter";
+  case Handling::Passthrough:
+    return "Passthrough";
+  case Handling::CameraAnchor:
+    return "Camera Anchor";
+  case Handling::ControllerAnchor:
+    return "Controller Anchor";
+  default:
+    return "Unknown";
+  }
+}
+
+// What Cycle Handling goes through. A texture has no Flag.
+constexpr std::array SHADER_HANDLINGS{
+    Handling::Skip,        Handling::Screen,       Handling::HeadLocked,
+    Handling::Fullscreen,  Handling::Flag,         Handling::UnitsPerMeter,
+    Handling::Passthrough, Handling::CameraAnchor, Handling::ControllerAnchor};
+constexpr std::array TEXTURE_HANDLINGS{Handling::Skip,          Handling::Screen,
+                                       Handling::HeadLocked,    Handling::Fullscreen,
+                                       Handling::UnitsPerMeter, Handling::Passthrough,
+                                       Handling::CameraAnchor,  Handling::ControllerAnchor};
+
+Handling NextHandling(std::span<const Handling> handlings, Handling current)
+{
+  const auto it = std::ranges::find(handlings, current);
+  return it == handlings.end() || it + 1 == handlings.end() ? handlings.front() : *(it + 1);
+}
+
+const char* ShaderTypeName(ShaderHunter::ShaderType type)
+{
+  switch (type)
+  {
+  case ShaderHunter::ShaderType::Pixel:
+    return "Pixel";
+  case ShaderHunter::ShaderType::Vertex:
+    return "Vertex";
+  case ShaderHunter::ShaderType::Geometry:
+    return "Geometry";
+  default:
+    return "Unknown";
+  }
+}
+
+void ShowHash(const char* name, u64 hash)
+{
+  OSD::AddMessage(hash == 0 ? fmt::format("{}: (none)", name) :
+                              fmt::format("{}: {:016x}", name, hash));
+}
+
+void HuntShaders()
+{
+  ShaderHunter& hunter = ShaderHunter::GetInstance();
+  static Handling s_handling = Handling::Skip;
+
+  if (IsHotkey(HK_VR_SHADER_TOGGLE_HUNTING))
+  {
+    const bool on = !hunter.IsEnabled();
+    hunter.SetEnabled(on);
+    OSD::AddMessage(fmt::format("Shader Hunting: {}", on ? "Enabled" : "Disabled"));
+  }
+  if (IsHotkey(HK_VR_SHADER_CYCLE_HUNTING_OPTION))
+  {
+    const bool pink = hunter.GetHuntingOption() == ShaderHunter::HuntingOption::Skip;
+    hunter.SetHuntingOption(pink ? ShaderHunter::HuntingOption::Pink :
+                                   ShaderHunter::HuntingOption::Skip);
+    OSD::AddMessage(fmt::format("Hunting Option: {}", pink ? "Pink" : "Skip"));
+  }
+  if (IsHotkey(HK_VR_SHADER_CYCLE_TYPE))
+  {
+    hunter.SetActiveType(
+        static_cast<ShaderHunter::ShaderType>((static_cast<int>(hunter.GetActiveType()) + 1) %
+                                              static_cast<int>(ShaderHunter::ShaderType::Count)));
+    OSD::AddMessage(fmt::format("Shader Type: {}", ShaderTypeName(hunter.GetActiveType())));
+  }
+  if (IsHotkey(HK_VR_SHADER_CYCLE_HANDLING))
+  {
+    s_handling = NextHandling(SHADER_HANDLINGS, s_handling);
+    OSD::AddMessage(fmt::format("Override Handling: {}", HandlingName(s_handling)));
+  }
+
+  const bool previous = IsHotkey(HK_VR_SHADER_PREV);
+  const bool next = IsHotkey(HK_VR_SHADER_NEXT);
+  if (previous)
+    hunter.PrevShader();
+  if (next)
+    hunter.NextShader();
+  if (previous || next)
+  {
+    const char* const type = ShaderTypeName(hunter.GetActiveType());
+    const int position = hunter.GetSelectedPosition();
+    const int total = hunter.GetTotalCount();
+    const u64 hash = hunter.GetSelectedHash();
+    if (position < 0 || total <= 0 || hash == ~0ULL)
+      OSD::AddMessage(fmt::format("Shader: {} (none)", type));
+    else
+      OSD::AddMessage(fmt::format("Shader: {} {:08x} ({}/{})", type, static_cast<u32>(hash),
+                                  position + 1, total));
+  }
+
+  if (IsHotkey(HK_VR_SHADER_PREV_TEXTURE_HASH))
+  {
+    hunter.PrevTextureHash();
+    ShowHash("Texture Hash", hunter.GetSelectedTextureHash());
+  }
+  if (IsHotkey(HK_VR_SHADER_NEXT_TEXTURE_HASH))
+  {
+    hunter.NextTextureHash();
+    ShowHash("Texture Hash", hunter.GetSelectedTextureHash());
+  }
+  if (IsHotkey(HK_VR_SHADER_TOGGLE_TEXTURE_HASH))
+  {
+    const bool added = hunter.ToggleSelectedTextureHashFilter();
+    const u64 hash = hunter.GetSelectedTextureHash();
+    ShowHash(hash == 0 ? "Texture Hash" :
+             added     ? "Texture Hash added" :
+                         "Texture Hash removed",
+             hash);
+  }
+
+  if (IsHotkey(HK_VR_SHADER_SAVE_OVERRIDE))
+  {
+    const std::string game_id = SConfig::GetInstance().GetGameID();
+    if (game_id.empty())
+      OSD::AddMessage("Save Shader Override: no game is running");
+    else if (hunter.SaveSelectedShaderOverride(game_id, s_handling))
+      OSD::AddMessage(
+          fmt::format("Saved {} shader override to {}.ini", HandlingName(s_handling), game_id));
+    else
+      OSD::AddMessage("Save Shader Override: no shader selected");
+  }
+}
+
+void HuntTextures()
+{
+  TextureElementManager& hunter = TextureElementManager::GetInstance();
+  static Handling s_handling = Handling::Skip;
+
+  if (IsHotkey(HK_VR_TEXTURE_TOGGLE_HUNTING))
+  {
+    const bool on = !hunter.IsHunterActive();
+    hunter.SetHunterActive(on);
+    OSD::AddMessage(fmt::format("Texture Hunting: {}", on ? "Enabled" : "Disabled"));
+  }
+  if (IsHotkey(HK_VR_TEXTURE_CYCLE_HUNTING_OPTION))
+  {
+    const bool pink = !hunter.IsPreviewPink();
+    hunter.SetPreviewPink(pink);
+    OSD::AddMessage(fmt::format("Texture Hunting Option: {}", pink ? "Pink" : "Skip"));
+  }
+  if (IsHotkey(HK_VR_TEXTURE_CYCLE_HANDLING))
+  {
+    s_handling = NextHandling(TEXTURE_HANDLINGS, s_handling);
+    OSD::AddMessage(fmt::format("Texture Override Handling: {}", HandlingName(s_handling)));
+  }
+  if (IsHotkey(HK_VR_TEXTURE_PREV))
+  {
+    hunter.PrevTexture();
+    ShowHash("Texture", hunter.GetSelectedTextureHash());
+  }
+  if (IsHotkey(HK_VR_TEXTURE_NEXT))
+  {
+    hunter.NextTexture();
+    ShowHash("Texture", hunter.GetSelectedTextureHash());
+  }
+  if (IsHotkey(HK_VR_TEXTURE_SAVE_OVERRIDE))
+  {
+    const std::string game_id = SConfig::GetInstance().GetGameID();
+    if (game_id.empty())
+      OSD::AddMessage("Save Texture Override: no game is running");
+    else if (hunter.SaveSelectedTextureOverride(game_id, s_handling))
+      OSD::AddMessage(
+          fmt::format("Saved {} texture override to {}.ini", HandlingName(s_handling), game_id));
+    else
+      OSD::AddMessage("Save Texture Override: no texture selected");
+  }
 }
 }  // namespace
 
@@ -76,6 +337,27 @@ const std::vector<int>& GetSupportedHotkeys()
       HK_VR_TOGGLE_DONT_CLEAR_SCREEN,
       HK_VR_TOGGLE_FORCE_VBI,
       HK_VR_TOGGLE_REMOVE_CINEMATIC_BARS,
+      HK_VR_TOGGLE_CAMERA_ANCHOR,
+      HK_VR_TOGGLE_CONTROLLER_ANCHOR,
+      HK_VR_TOGGLE_IMMERSIVE_STEREO_SCREEN,
+      HK_VR_SWAP_SCREENS,
+      HK_VR_HIDE_SECONDARY_SCREEN,
+      HK_VR_SHADER_TOGGLE_HUNTING,
+      HK_VR_SHADER_CYCLE_HUNTING_OPTION,
+      HK_VR_SHADER_CYCLE_TYPE,
+      HK_VR_SHADER_CYCLE_HANDLING,
+      HK_VR_SHADER_PREV,
+      HK_VR_SHADER_NEXT,
+      HK_VR_SHADER_PREV_TEXTURE_HASH,
+      HK_VR_SHADER_NEXT_TEXTURE_HASH,
+      HK_VR_SHADER_TOGGLE_TEXTURE_HASH,
+      HK_VR_SHADER_SAVE_OVERRIDE,
+      HK_VR_TEXTURE_TOGGLE_HUNTING,
+      HK_VR_TEXTURE_CYCLE_HUNTING_OPTION,
+      HK_VR_TEXTURE_CYCLE_HANDLING,
+      HK_VR_TEXTURE_PREV,
+      HK_VR_TEXTURE_NEXT,
+      HK_VR_TEXTURE_SAVE_OVERRIDE,
       HK_ANDROID_RETURN_TO_MAIN_MENU,
   };
   return supported;
@@ -261,6 +543,22 @@ void Dispatch(Core::System& system, int poll_period_ms)
     Config::SetCurrent(Config::GFX_VR_REMOVE_BARS,
                        !Config::Get(Config::GFX_VR_REMOVE_BARS));
   }
+
+  if (IsHotkey(HK_VR_TOGGLE_CAMERA_ANCHOR))
+    ToggleSetting(Config::GFX_VR_ENABLE_CAMERA_ANCHOR, "Camera Anchor");
+  if (IsHotkey(HK_VR_TOGGLE_CONTROLLER_ANCHOR))
+    ToggleSetting(Config::GFX_VR_ENABLE_CONTROLLER_ANCHOR, "Controller Anchor");
+#ifdef ENABLE_VR
+  if (IsHotkey(HK_VR_TOGGLE_IMMERSIVE_STEREO_SCREEN))
+    ToggleImmersive(system);
+#endif
+  if (IsHotkey(HK_VR_SWAP_SCREENS) && system.IsWiiU())
+    ToggleScreens(Config::GFX_VR_SWAP_SCREENS, "Swap Screens");
+  if (IsHotkey(HK_VR_HIDE_SECONDARY_SCREEN) && system.IsWiiU())
+    ToggleScreens(Config::GFX_VR_HIDE_SECONDARY_SCREEN, "Hide Secondary Screen");
+
+  HuntShaders();
+  HuntTextures();
 
   // ---------- Android navigation ----------
 

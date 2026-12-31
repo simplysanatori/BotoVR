@@ -64,6 +64,18 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
         }
     }
 
+    // Also for a fragment that is made again.
+    fun setGamePaths(paths: Array<String>) {
+        gamePaths = paths
+        riivolution = false
+        launchSystemMenu = false
+        requireArguments().apply {
+            putStringArray(KEY_GAMEPATHS, paths)
+            putBoolean(KEY_RIIVOLUTION, false)
+            putBoolean(KEY_SYSTEM_MENU, false)
+        }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {

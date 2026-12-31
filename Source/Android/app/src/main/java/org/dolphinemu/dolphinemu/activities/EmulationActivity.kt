@@ -343,6 +343,14 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
         }
     }
 
+    // The game that runs now is not the one this was started with.
+    fun setGamePaths(gamePaths: Array<String>) {
+        paths = gamePaths
+        riivolution = false
+        launchSystemMenu = false
+        emulationFragment?.setGamePaths(gamePaths)
+    }
+
     fun onTitleChanged() {
         if (!menuToastShown) {
             // The reason why this doesn't run earlier is because we want to be sure the boot succeeded.

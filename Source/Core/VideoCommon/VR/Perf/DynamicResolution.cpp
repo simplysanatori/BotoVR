@@ -328,7 +328,8 @@ void OnSecond(const Perf::Second& second)
   sample.period_ms = second.period_ms;
   sample.refreshes = second.refreshes;
   sample.every_refresh = config.vr_eager_heartbeat;
-  CountPairs(&sample, immersive, second.fresh, second.gpu_frames, second.skipped_pairs);
+  const bool untimed_shown = Perf::UntimedShown(immersive);
+  CountPairs(&sample, untimed_shown, second.fresh, second.gpu_frames, second.skipped_pairs);
   sample.gpu_ms = second.gpu_ms;
   sample.gpu_wait_ms = second.gpu_wait_ms;
   sample.scale = second.efb_scale;
@@ -347,15 +348,17 @@ void OnSecond(const Perf::Second& second)
         immersive ? fmt::format("the eye image is {}x{}, covered at {}x", eye_w, eye_h,
                                 EyeCeiling(eye_w, eye_h)) :
                     fmt::format("the screen shows {}x", ceiling);
-    INFO_LOG_FMT(VIDEO,
-                 "Dynamic Resolution: {}x (was {}x, {}; GPU {:.1f} ms of {:.1f}, {} pairs and {} {}, "
-                 "waits {:.1f} ms, speed {:.2f}, {:.1f} ms predicted a scale up, {})",
-                 floor + up, floor + before,
-                 step == Controller::Step::Up   ? "room" :
-                 step == Controller::Step::Down ? "the GPU is the limit" :
-                                                  "the game, the setting or the screen",
-                 sample.gpu_ms, Controller::Interval(sample), sample.gpu_frames,
-                 second.skipped_pairs, immersive ? "not timed" : "left out", sample.gpu_wait_ms, sample.speed, predicted, limit);
+    INFO_LOG_FMT(
+        VIDEO,
+        "Dynamic Resolution: {}x (was {}x, {}; GPU {:.1f} ms of {:.1f}, {} pairs and {} {}, "
+        "waits {:.1f} ms, speed {:.2f}, {:.1f} ms predicted a scale up, {})",
+        floor + up, floor + before,
+        step == Controller::Step::Up   ? "room" :
+        step == Controller::Step::Down ? "the GPU is the limit" :
+                                         "the game, the setting or the screen",
+        sample.gpu_ms, Controller::Interval(sample), sample.gpu_frames, second.skipped_pairs,
+        untimed_shown ? "not timed" : "left out", sample.gpu_wait_ms, sample.speed, predicted,
+        limit);
   }
   if (max_up > 0 && mode->controller.IsSettled())
     Remember(key, floor + mode->controller.Level());

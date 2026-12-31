@@ -3,6 +3,9 @@
 
 #pragma once
 
+#ifdef ANDROID
+#include <functional>
+#endif
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,6 +32,11 @@ std::vector<std::string> CleanEnvironment(const char* const* environment);
 
 // Steam's Game Mode runs under gamescope.
 bool IsGameMode();
+#ifdef ANDROID
+// At the start: what hands an address to the headset's browser, and whether it was taken. Open says
+// Xdg then.
+void SetAndroidOpener(std::function<bool(const std::string& url)> opener);
+#endif
 // Any thread but the XR pacing thread. Does not wait for the program. Nothing: nothing was started.
 Opener Open(const std::string& url);
 }  // namespace Common::OpenPage

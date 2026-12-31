@@ -190,6 +190,7 @@ struct MenuGames
     Options,
     Covers,  // Choose Another Cover's
     Question,
+    Crash,  // of the last run
   };
   // Of a tile's menu.
   enum Option
@@ -207,6 +208,7 @@ struct MenuGames
   {
     Cancel,
     Start,
+    SaveReport = Start,
   };
 
   FrameXr::Menu::GamesList list;
@@ -221,6 +223,8 @@ struct MenuGames
   Popup popup = Popup::None;
   std::string game;  // whose menu or question it is: its path
   bool loses_progress = false;
+  std::string crash_title;
+  std::vector<std::string> crash_text;
   float title_scroll = 0.0f;  // of the title pointed at (dp)
 
   const FrameXr::Menu::GameEntry* Find(int index) const;

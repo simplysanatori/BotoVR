@@ -322,15 +322,20 @@ TEST(ProblemReport, Classify)
 {
   LastRun run;
   EXPECT_EQ(Classify(run), Kind::Unexpected);
+  EXPECT_FALSE(HasReason(run));
   run.crash = true;
   // A record that was not finished.
   EXPECT_EQ(Classify(run), Kind::Unexpected);
+  EXPECT_FALSE(HasReason(run));
   run.signal = 11;
   EXPECT_EQ(Classify(run), Kind::Crashed);
+  EXPECT_TRUE(HasReason(run));
   run.exception = "std::bad_alloc: std::bad_alloc";
   EXPECT_EQ(Classify(run), Kind::OutOfMemory);
   run.cause = CrashRecord::Cause::DeviceLost;
   EXPECT_EQ(Classify(run), Kind::DeviceLost);
+  run.crash = false;
+  EXPECT_TRUE(HasReason(run));
   EXPECT_EQ(ReasonText(Kind::OutOfMemory), "Ran Out of Memory");
   EXPECT_EQ(ReasonText(Kind::DeviceLost), "Graphics Driver Stopped Responding");
   EXPECT_EQ(ReasonText(Kind::Crashed), "Boto VR Crashed");

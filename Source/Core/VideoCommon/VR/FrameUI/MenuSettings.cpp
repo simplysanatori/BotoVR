@@ -1397,6 +1397,10 @@ bool IsRowShown(const SettingRow& row, const SettingState& state)
     return state.wiiu;
   case SettingId::MouseMode:
     return state.has_mouse;
+  // Import Lossless.dll is under Frame Generation, so it goes too.
+  case SettingId::FrameGen:
+  case SettingId::FrameGenFlow:
+    return state.can_frame_gen;
   case SettingId::CursorSpeed:
     return state.has_mouse && (state.wiiu || state.Get(SettingId::MouseMode) == 1.0f);
   case SettingId::MouseRecentre:

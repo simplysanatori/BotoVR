@@ -30,6 +30,10 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 #endif
+#ifdef ANDROID
+#include <dlfcn.h>
+#include <sys/system_properties.h>
+#endif
 #ifdef BOTOVR_TEST_HOOKS
 #include <thread>
 #endif
@@ -320,6 +324,11 @@ Kind Classify(const LastRun& run)
   return run.exception.starts_with("std::bad_alloc") ? Kind::OutOfMemory : Kind::Crashed;
 }
 
+bool HasReason(const LastRun& run)
+{
+  return Classify(run) != Kind::Unexpected;
+}
+
 std::string ReasonText(Kind kind)
 {
   switch (kind)
@@ -538,6 +547,9 @@ std::string Scrubber::Apply(std::string_view text) const
 Scrubber Scrubber::ForThisMachine()
 {
   Scrubber scrub;
+  // (An app's user on Android is a number, "u0_a123", with /data for a home: neither is the
+  // player's.)
+#ifndef ANDROID
   if (const char* const home_dir = std::getenv("HOME"))
     scrub.home = home_dir;
 #ifdef __linux__
@@ -550,6 +562,7 @@ Scrubber Scrubber::ForThisMachine()
   char host_name[256] = {};
   if (gethostname(host_name, sizeof(host_name) - 1) == 0)
     scrub.host = host_name;
+#endif
 #endif
   return scrub;
 }
@@ -1007,8 +1020,23 @@ std::string SaveZip(const Report& report, const std::string& dir, s64 time, std:
 
 // ---- This machine and this run -------------------------------------------------------------------
 
+#ifdef ANDROID
+static std::string GetProperty(const char* name)
+{
+  char value[PROP_VALUE_MAX] = {};
+  __system_property_get(name, value);
+  return value;
+}
+#endif
+
 std::string GetOSText()
 {
+#ifdef ANDROID
+  // "Android 14, Oculus Quest 3 (Linux 5.10.198, aarch64)"
+  std::string s =
+      fmt::format("Android {}, {} {}", GetProperty("ro.build.version.release"),
+                  GetProperty("ro.product.manufacturer"), GetProperty("ro.product.model"));
+#else
   std::map<std::string, std::string, std::less<>> release;
   ForLines(ReadFile("/etc/os-release"), [&release](std::string_view line) {
     const auto [key, value] = SplitValue(line);
@@ -1021,6 +1049,7 @@ std::string GetOSText()
     s += " " + release["VERSION_ID"];
   if (!release["BUILD_ID"].empty())
     s += " build " + release["BUILD_ID"];
+#endif
 #ifdef __linux__
   utsname u{};
   if (uname(&u) == 0)
@@ -1031,8 +1060,13 @@ std::string GetOSText()
 
 std::string GetSaveDir()
 {
+#ifdef ANDROID
+  // Of the headset's storage: what its Files app and a computer show as Download.
+  return "/storage/emulated/0/Download";
+#else
   const char* const home = std::getenv("HOME");
   return home && *home ? std::string(home) + "/Downloads" : File::GetUserPath(D_USER_IDX);
+#endif
 }
 
 std::string GetVersionText()
@@ -1147,7 +1181,15 @@ static CrashRecord::Program DescribeProgram()
   CrashRecord::Program program;
   program.version = GetVersionText();
   program.release = GetReleaseName();
-#ifdef __linux__
+#ifdef ANDROID
+  // The process is Android's own program: this library is Boto VR.
+  if (Dl_info info{}; dladdr(reinterpret_cast<const void*>(&GetVersionText), &info) != 0 &&
+                      info.dli_fname != nullptr)
+  {
+    program.exe = info.dli_fname;
+    program.build_id = ReadBuildId(program.exe);
+  }
+#elif defined(__linux__)
   std::error_code ec;
   program.exe = fs::read_symlink("/proc/self/exe", ec).string();
   program.build_id = ReadBuildId(program.exe);
@@ -1223,6 +1265,10 @@ void StartRun(bool can_show)
 {
   const std::string dir = File::GetUserPath(D_USER_IDX) + "CrashReports" DIR_SEP;
   s_pending = TakeLastRun(dir, &IsOtherInstance, can_show);
+#ifdef ANDROID
+  if (s_pending && !HasReason(*s_pending))
+    s_pending.reset();
+#endif
   CrashRecord::Start(dir, DescribeProgram());
 #ifdef ENABLE_VR
   VR::UI::SetReportSaver(&SaveForVRMenu);
@@ -1250,10 +1296,22 @@ std::optional<LastRun> TakePending()
   return std::exchange(s_pending, std::nullopt);
 }
 
-std::string SaveForVRMenu()
+static std::string SaveAndTell(const Report& report)
 {
   std::string error;
-  const std::string path = SaveZip(MakeManual(), GetSaveDir(), std::time(nullptr), &error);
+  std::string path = SaveZip(report, GetSaveDir(), std::time(nullptr), &error);
+#ifdef ANDROID
+  // Without All Files Access an older Android refuses that folder.
+  if (path.empty())
+  {
+    path = SaveZip(report, File::GetUserPath(D_USER_IDX), std::time(nullptr), &error);
+    if (!path.empty())
+    {
+      NOTICE_LOG_FMT(COMMON, "Problem report saved as {}", path);
+      return "Report Saved in the User Folder";
+    }
+  }
+#endif
   if (path.empty())
   {
     ERROR_LOG_FMT(COMMON, "The problem report was not saved: {}", error);
@@ -1261,5 +1319,15 @@ std::string SaveForVRMenu()
   }
   NOTICE_LOG_FMT(COMMON, "Problem report saved as {}", Basename(path));
   return "Report Saved in Downloads";
+}
+
+std::string SaveForVRMenu()
+{
+  return SaveAndTell(MakeManual());
+}
+
+std::string SaveCrashForVRMenu(const LastRun& run)
+{
+  return SaveAndTell(MakeCrash(run));
 }
 }  // namespace ProblemReport

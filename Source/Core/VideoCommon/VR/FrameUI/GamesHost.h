@@ -4,8 +4,10 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Common/CommonTypes.h"
 #include "VideoCommon/VR/FrameUI/games_snapshot.h"
@@ -54,6 +56,19 @@ const GamesHost* GetGamesHost();
 void SetReportSaver(std::function<std::string()> save);
 // Empty: there is no saver.
 std::string SaveReport();
+
+// The home's question about a run that crashed, where there is no window to ask it (Android).
+struct CrashQuestion
+{
+  std::string title;
+  std::vector<std::string> lines;
+};
+// Host thread. `save`: Save Report was chosen; what came of it.
+void SetCrashQuestion(CrashQuestion question, std::function<std::string()> save);
+// Any thread, once.
+std::optional<CrashQuestion> TakeCrashQuestion();
+// Host thread. Empty: there is nothing to save.
+std::string SaveCrashReport();
 
 // Any thread. The download of thumbnails for all games.
 struct ThumbnailsDownload

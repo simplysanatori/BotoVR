@@ -13,6 +13,9 @@ namespace
 {
 GamesHost s_host;
 std::function<std::string()> s_save_report;
+std::function<std::string()> s_save_crash_report;
+std::mutex s_crash_mutex;
+std::optional<CrashQuestion> s_crash_question;
 std::mutex s_version_mutex;
 std::pair<std::string, std::string> s_version;
 
@@ -54,6 +57,24 @@ void SetReportSaver(std::function<std::string()> save)
 std::string SaveReport()
 {
   return s_save_report ? s_save_report() : std::string();
+}
+
+void SetCrashQuestion(CrashQuestion question, std::function<std::string()> save)
+{
+  s_save_crash_report = std::move(save);
+  std::lock_guard lock(s_crash_mutex);
+  s_crash_question = std::move(question);
+}
+
+std::optional<CrashQuestion> TakeCrashQuestion()
+{
+  std::lock_guard lock(s_crash_mutex);
+  return std::exchange(s_crash_question, std::nullopt);
+}
+
+std::string SaveCrashReport()
+{
+  return s_save_crash_report ? s_save_crash_report() : std::string();
 }
 
 void SetAppVersion(std::string version, std::string full)
