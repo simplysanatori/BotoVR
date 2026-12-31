@@ -1,4 +1,4 @@
-#if BOOST_OS_WINDOWS
+#if BOOST_OS_WINDOWS && !defined(BOTO_HOST)
 
 #include <Windows.h>
 

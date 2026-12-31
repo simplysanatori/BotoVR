@@ -19,6 +19,8 @@ if(UNIX)
     else()
         target_sources(CemuResource PRIVATE embedded/fontawesome_macos.S)
     endif()
+elseif(BOTO_HOST) # no cemu.rc
+    target_sources(CemuResource PRIVATE embedded/fontawesome.S)
 endif()
 
 target_sources(CemuResource PRIVATE CafeDefaultFont.cpp)

@@ -84,7 +84,7 @@ int boto_wiiu_info(const char* path, BotoWiiUInfo* info)
   *info = {};
   try
   {
-    const std::unique_ptr<ZArchiveReader> archive{ZArchiveHelpers::OpenReader(fs::path(path))};
+    const std::unique_ptr<ZArchiveReader> archive{ZArchiveHelpers::OpenReader(_utf8ToPath(path))};
     if (!archive)
       return 0;
     const ZArchiveNodeHandle root = archive->LookUp("", false, true);

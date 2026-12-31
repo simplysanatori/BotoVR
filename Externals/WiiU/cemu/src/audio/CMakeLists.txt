@@ -9,7 +9,7 @@ set_property(TARGET CemuAudio PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CO
 
 cemu_use_precompiled_header(CemuAudio)
 
-if(WIN32)
+if(WIN32 AND NOT BOTO_HOST)
 	target_sources(CemuAudio PRIVATE
 		DirectSoundAPI.cpp
 		DirectSoundAPI.h

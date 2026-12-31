@@ -166,7 +166,7 @@ uint32 LatteTexture_CalculateTextureDataHash(LatteTexture* hostTexture)
 		bool isCompressedFormat = hostTexture->IsCompressedFormat();
 		if( isCompressedFormat == false )
 		{
-#if BOOST_OS_WINDOWS
+#if defined(_MSC_VER)
 			if (g_CPUFeatures.x86.avx2)
 			{
 				__m256i h256 = { 0 };

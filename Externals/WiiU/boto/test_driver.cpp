@@ -27,8 +27,16 @@
  *   boto-wiiu-test --info GAME ...   says what they are; ICONS=DIR in the environment: with their icons
  *   VALIDATE=1 in the environment: with Vulkan's validation layer */
 
+#ifdef _WIN32
+#include <windows.h>
+
+#include <psapi.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+#else
 #include <sys/mman.h>
 #include <sys/resource.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -37,7 +45,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <filesystem>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -88,6 +95,42 @@ struct Run
   double Seconds() const { return std::chrono::duration<double>(Clock::now() - start).count(); }
 };
 
+#ifdef _WIN32
+/* Seconds of all cores so far. */
+double CpuTime()
+{
+  FILETIME created, exited, kernel, user;
+  GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+  const auto seconds = [](const FILETIME& time) {
+    return double(uint64_t{time.dwHighDateTime} << 32 | time.dwLowDateTime) / 1e7;
+  };
+  return seconds(kernel) + seconds(user);
+}
+long Threads()
+{
+  long count = 0;
+  const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  THREADENTRY32 entry{sizeof(entry)};
+  for (BOOL more = Thread32First(all, &entry); more; more = Thread32Next(all, &entry))
+    count += entry.th32OwnerProcessID == GetCurrentProcessId();
+  CloseHandle(all);
+  return count;
+}
+long Memory()
+{
+  PROCESS_MEMORY_COUNTERS memory{};
+  GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+  return long(memory.WorkingSetSize >> 20);
+}
+void* TakeRoom(size_t size)
+{
+  return VirtualAlloc(nullptr, size, MEM_RESERVE, PAGE_NOACCESS);
+}
+void GiveRoom(void* room, size_t)
+{
+  VirtualFree(room, 0, MEM_RELEASE);
+}
+#else
 /* This process's, from /proc/self/status. */
 long Status(const char* name)
 {
@@ -99,12 +142,23 @@ long Status(const char* name)
   }
   return 0;
 }
-
-std::string Seconds(double seconds)
+long Threads()
 {
-  char text[32];
-  std::snprintf(text, sizeof(text), "%g", seconds);
-  return text;
+  return Status("Threads:");
+}
+long Memory()
+{
+  return Status("VmRSS:") / 1024;
+}
+void* TakeRoom(size_t size)
+{
+  void* const room =
+      mmap(nullptr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  return room == MAP_FAILED ? nullptr : room;
+}
+void GiveRoom(void* room, size_t size)
+{
+  munmap(room, size);
 }
 
 /* Seconds of all cores so far. */
@@ -114,6 +168,14 @@ double CpuTime()
   getrusage(RUSAGE_SELF, &usage);
   return double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) +
          double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6;
+}
+#endif
+
+std::string Seconds(double seconds)
+{
+  char text[32];
+  std::snprintf(text, sizeof(text), "%g", seconds);
+  return text;
 }
 
 void Log(void* user, int level, const char* text)
@@ -262,10 +324,10 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
   std::printf("%d %s: %.0f s, opened in %.1f, first picture at %.1f, closed in %.2f; pictures TV %d, "
               "GamePad %d; sound TV %.1f s (%.1f loud), GamePad %.1f s (%.1f loud); pad read %llu, rumble %llu; "
               "cores %.1f; threads %ld, memory %ld MB%s%s%s%s\n",
-              number, std::filesystem::path(path).filename().c_str(), ran, opened, first, closed,
+              number, path.substr(path.rfind('/') + 1).c_str(), ran, opened, first, closed,
               vulkan.Pictures(BOTO_WIIU_TV), vulkan.Pictures(BOTO_WIIU_GAMEPAD), run.frames[0] / 48000.0,
               run.loud[0] / 48000.0, run.frames[1] / 48000.0, run.loud[1] / 48000.0,
-              (unsigned long long)run.reads, (unsigned long long)run.rumbles, cores, Status("Threads:"), Status("VmRSS:") / 1024,
+              (unsigned long long)run.reads, (unsigned long long)run.rumbles, cores, Threads(), Memory(),
               running ? "" : ", ENDED BY ITSELF", reason.empty() ? "" : ": ", reason.c_str(),
               pause_worked ? "" : ", PAUSE DID NOT STOP IT");
   std::printf("  TV pictures each second:");
@@ -301,6 +363,21 @@ int Info(int count, char** paths)
 
 int main(int argc, char** argv)
 {
+#ifdef _WIN32
+  /* In UTF-8, as Boto VR has them. */
+  std::vector<std::string> arguments;
+  std::vector<char*> pointers;
+  wchar_t** const wide = CommandLineToArgvW(GetCommandLineW(), &argc);
+  for (int i = 0; i < argc; ++i)
+  {
+    char text[4096];
+    WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text, sizeof(text), nullptr, nullptr);
+    arguments.emplace_back(text);
+  }
+  for (std::string& argument : arguments)
+    pointers.push_back(argument.data());
+  argv = pointers.data();
+#endif
   if (argc > 2 && std::strcmp(argv[1], "--info") == 0)
     return Info(argc - 2, argv + 2);
 
@@ -444,13 +521,12 @@ int main(int argc, char** argv)
   int number = 0;
   // Nothing of it is used. Once it is gone there is room above the first game's.
   constexpr size_t ROOM = size_t{64} << 30;
-  void* const room = !s_move ? MAP_FAILED :
-      mmap(nullptr, ROOM, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  void* const room = s_move ? TakeRoom(ROOM) : nullptr;
   for (const auto& [path, seconds] : games)
   {
     good &= Play(*vulkan, folders, path, seconds, pause_at, ++number);
-    if (number == 1 && room != MAP_FAILED)
-      munmap(room, ROOM);
+    if (number == 1 && room)
+      GiveRoom(room, ROOM);
   }
   std::fflush(stdout);
   std::_Exit(good ? 0 : 1); /* as Boto VR: the library stays loaded, with its threads */

@@ -59,6 +59,10 @@ include_directories(boto)
 add_compile_definitions(
   BOTO_HOST ENABLE_VULKAN VK_NO_PROTOTYPES EMULATOR_HASH=443dc69 EMULATOR_VERSION_MAJOR=0
   EMULATOR_VERSION_MINOR=0 EMULATOR_VERSION_PATCH=0 "$<$<CONFIG:Debug>:CEMU_DEBUG_ASSERT>")
+if(WIN32)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+  include(${PROJECT_SOURCE_DIR}/../../CMake/WindowsHeaders.cmake)
+endif()
 
 add_subdirectory(cemu/dependencies/ih264d EXCLUDE_FROM_ALL)
 if(CEMU_ARCHITECTURE MATCHES "(aarch64)|(AARCH64)|(arm64)|(ARM64)")
@@ -91,10 +95,23 @@ cemu_use_precompiled_header(boto-wiiu)
 target_link_libraries(boto-wiiu PRIVATE
   "$<LINK_GROUP:RESCAN,CemuAudio,CemuCafe,CemuCommon,CemuComponents,CemuConfig,CemuInput,CemuUtil,CemuResource,imguiImpl>"
   CemuGui ZArchive::zarchive glm::glm pugixml::pugixml ${CMAKE_DL_LIBS})
-target_link_options(boto-wiiu PRIVATE
-  "-Wl,--version-script=${PROJECT_SOURCE_DIR}/boto/exports.map" -Wl,--no-undefined -Wl,-Bsymbolic
-  -Wl,--gc-sections -Wl,-z,noexecstack)
-set_target_properties(boto-wiiu PROPERTIES LINK_DEPENDS ${PROJECT_SOURCE_DIR}/boto/exports.map)
+if(WIN32)
+  # The names of exports.map, in Windows' form.
+  file(STRINGS boto/exports.map names REGEX boto_wiiu_)
+  string(REGEX MATCHALL "boto_wiiu_[a-z0-9_]+" names "${names}")
+  list(JOIN names "\n  " names)
+  file(CONFIGURE OUTPUT exports.def CONTENT "EXPORTS\n  ${names}\n")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS boto/exports.map)
+  target_sources(boto-wiiu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/exports.def)
+  target_link_libraries(boto-wiiu PRIVATE ntdll)
+  target_link_options(boto-wiiu PRIVATE -Wl,--entry=BotoWiiUEntry -Wl,--gc-sections)
+  set_target_properties(boto-wiiu PROPERTIES PREFIX "")
+else()
+  target_link_options(boto-wiiu PRIVATE
+    "-Wl,--version-script=${PROJECT_SOURCE_DIR}/boto/exports.map" -Wl,--no-undefined -Wl,-Bsymbolic
+    -Wl,--gc-sections -Wl,-z,noexecstack)
+  set_target_properties(boto-wiiu PROPERTIES LINK_DEPENDS ${PROJECT_SOURCE_DIR}/boto/exports.map)
+endif()
 
 # The driver: games without Boto VR. Not installed.
 option(BOTO_WIIU_TEST "Build boto-wiiu-test" ON)

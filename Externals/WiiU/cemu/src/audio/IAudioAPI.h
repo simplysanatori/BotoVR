@@ -1,6 +1,6 @@
 #pragma once
 
-#if BOOST_OS_WINDOWS
+#if BOOST_OS_WINDOWS && !defined(BOTO_HOST)
 #include <mmreg.h>
 #endif
 
@@ -75,7 +75,7 @@ public:
 	static std::vector<DeviceDescriptionPtr> GetDevices(AudioAPI api);
 
 protected:
-#if BOOST_OS_WINDOWS
+#if BOOST_OS_WINDOWS && !defined(BOTO_HOST)
 	WAVEFORMATEXTENSIBLE m_wfx{};
 #endif
 	

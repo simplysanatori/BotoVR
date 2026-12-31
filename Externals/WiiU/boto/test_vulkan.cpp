@@ -3,7 +3,11 @@
 
 #include "test_vulkan.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 
 #include <algorithm>
 #include <condition_variable>
@@ -63,7 +67,14 @@ public:
 
   bool Open()
   {
+#ifdef _WIN32
+    const HMODULE loader = LoadLibraryW(L"vulkan-1.dll");
+    const auto dlsym = [](HMODULE library, const char* name) {
+      return reinterpret_cast<void*>(GetProcAddress(library, name));
+    };
+#else
     void* const loader = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
     if (!loader)
       return false;
     m_vulkan.get_instance_proc_addr =

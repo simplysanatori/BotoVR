@@ -46,7 +46,7 @@ if (ENABLE_LIBUSB)
 	)
 endif()
 
-if(WIN32)
+if(WIN32 AND NOT BOTO_HOST)
 	# XInput
 	target_sources(CemuInput PRIVATE
 		api/XInput/XInputControllerProvider.cpp

@@ -31,6 +31,19 @@ ninja -C build-wiiu
 For the Steam Frame, add `-DCMAKE_TOOLCHAIN_FILE=Externals/WiiU/toolchain-aarch64.cmake` and
 `-DBOTO_WIIU_SYSROOT=` with an arm64 Linux in it. The libraries have to be arm64 too.
 
+For Windows it is built on Linux too, with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20261215
+(ucrt, x86_64). `boto-wiiu.dll` has a C interface and its C++ runtime inside, so it goes with a Boto VR
+from any compiler:
+
+```
+export BOTO_LLVM_MINGW=FOLDER
+vcpkg install --x-manifest-root=Externals/WiiU --x-install-root=LIBS --triplet=x64-llvm-mingw \
+      --host-triplet=x64-linux --overlay-triplets=Externals/WiiU/triplets --overlay-ports=Externals/WiiU/ports
+cmake -S Externals/WiiU -B build-wiiu-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/CMake/toolchain-llvm-mingw.cmake \
+      -DCMAKE_BUILD_TYPE=Release -DBOTO_WIIU_LIBS=$PWD/LIBS/x64-llvm-mingw
+ninja -C build-wiiu-win
+```
+
 The OpenSSL in `ports` leaves out the paths of the computer that builds it. A package refuses a library
 with such paths: `BOTO_WIIU_LIB=build-wiiu/libboto-wiiu.so scripts/release/make-release.sh ...`.
 
@@ -54,6 +67,9 @@ All of it is under `BOTO_HOST`:
 - A game's memory is given back when it ends.
 - The workaround for Breath of the Wild that starts the program a second time is off.
 - An output shader of a graphic pack gets Vulkan's vertex shader, not OpenGL's; one that doesn't compile is left out.
+
+What llvm-mingw needs is not all under `BOTO_HOST`: mostly `_MSC_VER` where it said Windows. DirectSound, XAudio,
+XInput and DirectInput are left out, because Boto VR has the sound and the controllers.
 
 Fixes from Cemu's own main that WatermelonU doesn't have yet, not under `BOTO_HOST`: 6a77a87e, 2a7f632d,
 fa7a265e, f1e764ea, and 25525e42 without its new `cemu_assert`s. Those stop the program, and here that

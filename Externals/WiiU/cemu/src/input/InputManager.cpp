@@ -1,6 +1,6 @@
 #include "input/InputManager.h"
 
-#if BOOST_OS_WINDOWS
+#if BOOST_OS_WINDOWS && !defined(BOTO_HOST)
 #include "input/api/DirectInput/DirectInputControllerProvider.h"
 #include "input/api/XInput/XInputControllerProvider.h"
 #endif

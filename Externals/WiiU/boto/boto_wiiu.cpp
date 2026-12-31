@@ -33,6 +33,7 @@
 #include "Cafe/TitleList/TitleList.h"
 #include "Cemu/Logging/CemuLogging.h"
 #include "Cemu/ncrypto/ncrypto.h"
+#include "Common/socket.h"
 #include "WindowSystem.h"
 #include "audio/IAudioAPI.h"
 #include "audio/IAudioInputAPI.h"
@@ -337,10 +338,11 @@ void InitFolders(const BotoWiiUFolders& folders)
     return;
 
   std::set<fs::path> not_writable;
-  const fs::path data = folders.data, user = folders.user, cache = folders.cache;
+  const fs::path data = _utf8ToPath(folders.data), user = _utf8ToPath(folders.user),
+                 cache = _utf8ToPath(folders.cache);
   ActiveSettings::SetPaths(false, data / "boto-wiiu", user, user, cache, data, not_writable);
   if (!not_writable.empty())
-    throw std::runtime_error("Can't write to " + not_writable.begin()->string());
+    throw std::runtime_error("Can't write to " + _pathToUtf8(*not_writable.begin()));
   GetConfigHandle().SetFilename(ActiveSettings::GetConfigPath("settings.xml").generic_wstring());
   GetConfigHandle().Load();
   done = true;
@@ -380,6 +382,10 @@ void InitCemu()
   ActiveSettings::Init();
   LatteOverlay_init();
 
+#if BOOST_OS_WINDOWS
+  WSADATA sockets;
+  WSAStartup(MAKEWORD(2, 2), &sockets);
+#endif
   /* CemuCommonInit, without the crash handler: the process is Boto's. */
   AES128_init();
   PPCTimer_init();
@@ -664,7 +670,7 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
 
     MakePads(game->host);
     s_game = game.get();
-    Mount(fs::path(path));
+    Mount(_utf8ToPath(path));
     Start(*game);
     return game.release();
   }

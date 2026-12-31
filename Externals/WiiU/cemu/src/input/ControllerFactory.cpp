@@ -9,7 +9,7 @@
 #include "input/api/DSU/DSUController.h"
 #include "input/api/GameCube/GameCubeController.h"
 
-#if BOOST_OS_WINDOWS
+#if BOOST_OS_WINDOWS && !defined(BOTO_HOST)
 #include "input/api/XInput/XInputController.h"
 #include "input/api/DirectInput/DirectInputController.h"
 #endif
