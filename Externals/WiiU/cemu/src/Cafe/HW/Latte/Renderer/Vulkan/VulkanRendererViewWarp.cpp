@@ -190,13 +190,16 @@ void VulkanRenderer::viewWarp_beginFrame()
 	m_viewWarp.carriers.clear();
 }
 
-// follows the scene through the game's passes. Returns true if something else was drawn
+// Follows the scene through the game's passes, up to the first draw of the HUD. Mode Depth makes the right view's
+// picture there, and returns true if it did
 bool VulkanRenderer::viewWarp_beforeDraw()
 {
+	const bool isDepthMode = LatteView_GetScreen().mode == LatteViewMode::Depth;
 	CachedFBOVk* fbo = m_view.guestFBO;
+	m_viewWarp.isHud = false;
 	for (auto& buffer : fbo->colorBuffer)
 	{
-		if (buffer.texture)
+		if (buffer.texture && isDepthMode)
 			LatteView_DropOldSibling(buffer.texture->baseTexture);
 	}
 	if (!m_view.isSceneFBO)
@@ -211,6 +214,14 @@ bool VulkanRenderer::viewWarp_beforeDraw()
 			if (const LatteTextureView* view = buffer.texture)
 				viewWarp_carry(view->baseTexture, view->firstSlice, view->firstMip, { nullptr, 0, 0, depth->baseTexture, depth->firstSlice, depth->firstMip });
 		}
+		return false;
+	}
+	m_viewWarp.isHud = !m_viewDepth.hasScene(); // a menu or a film
+	const LatteTextureView* target = fbo->colorBuffer[0].texture;
+	auto* carrier = target ? viewWarp_findCarrier(target->baseTexture, target->firstSlice, target->firstMip) : nullptr;
+	if (carrier && carrier->isDone)
+	{
+		m_viewWarp.isHud = true;
 		return false;
 	}
 	LatteDecompilerShader* pixelShader = LatteSHRC_GetActivePixelShader();
@@ -237,17 +248,14 @@ bool VulkanRenderer::viewWarp_beforeDraw()
 		return false; // an effect
 	}
 	// Neither the scene nor an effect: the HUD, if the scene has everything that it had in the last frame
-	const LatteTextureView* target = fbo->colorBuffer[0].texture;
-	if (!target)
-		return false;
-	auto* carrier = viewWarp_findCarrier(target->baseTexture, target->firstSlice, target->firstMip);
-	if (!carrier || carrier->isDone)
+	if (!carrier)
 		return false;
 	const auto* scene = viewDepth_findScene(carrier->depth, carrier->depthSlice, carrier->depthMip);
 	if (!scene || scene->allDraws * 5 < scene->lastDraws * 4)
 		return false;
 	carrier->isDone = true;
-	return viewWarp_draw(VulkanViewWarp::Carrier(*carrier));
+	m_viewWarp.isHud = true;
+	return isDepthMode && viewWarp_draw(VulkanViewWarp::Carrier(*carrier));
 }
 
 // at scan-out

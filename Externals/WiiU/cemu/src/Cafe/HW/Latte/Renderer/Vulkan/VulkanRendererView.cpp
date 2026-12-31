@@ -187,7 +187,8 @@ void VulkanRenderer::uniformData_setViewShift(LatteDecompilerShader* shader, flo
 {
 	float* viewShift = uniformData + shader->uniform.loc_viewShift / 4;
 	std::fill_n(viewShift, 4, 0.0f);
-	if (LatteView_GetScreen().mode != LatteViewMode::Geometry || !m_view.isSceneFBO)
+	// some games have a HUD in perspective. It belongs on the screen
+	if (LatteView_GetScreen().mode != LatteViewMode::Geometry || !m_view.isSceneFBO || m_viewWarp.isHud)
 		return;
 	// clip space is the viewport's, and the shift is meant for the whole width
 	const float fboWidth = (float)m_view.guestFBO->GetExtend().width;

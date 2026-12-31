@@ -1975,8 +1975,9 @@ void VulkanRenderer::draw_execute(uint32 baseVertex, uint32 baseInstance, uint32
 	bool isFirst = drawcallContext.isFirst;
 	if (m_view.isStereo && !m_state.drawSequenceSkip && m_view.guestFBO)
 	{
-		if (LatteView_GetScreen().mode == LatteViewMode::Depth)
-			isFirst |= viewWarp_beforeDraw();
+		const bool wasHud = m_viewWarp.isHud;
+		isFirst |= viewWarp_beforeDraw();
+		isFirst |= wasHud != m_viewWarp.isHud; // it has another uf_viewShift
 		if (m_view.isSceneFBO && m_view.guestFBO->depthBuffer.texture)
 			viewDepth_countDraw();
 	}

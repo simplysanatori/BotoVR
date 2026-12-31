@@ -94,6 +94,9 @@ struct VulkanViewState
 	bool hasNoRightPass{};
 	bool restoreBindings{};
 	bool hasRightPass{};
+	bool hasRightPicture[2]{}; // TV and GamePad, of the picture that is shown
+	VkFramebuffer overlayFramebuffer{}; // the right view's, while the overlay is made
+	VkExtent2D overlayExtent{};
 	VkRenderPass renderPass{};
 	VkFramebuffer framebuffer{};
 	VkExtent2D extent{};
@@ -189,7 +192,9 @@ struct VulkanViewDepth
 	VkDeviceMemory memory{};
 	const uint32* values{};
 	float nearest{ USUAL_NEAREST }; // thing in the picture, in distances of the near plane, eased
-	uint32 emptyFrames{};
+	static constexpr uint32 MAX_EMPTY_FRAMES = 30; // without a scene until the nearness is forgotten
+	uint32 emptyFrames{ MAX_EMPTY_FRAMES };
+	bool hasScene() const { return emptyFrames < MAX_EMPTY_FRAMES; }
 	bool isReversed{};
 };
 
@@ -205,7 +210,7 @@ struct VulkanViewWarp
 		LatteTexture* depth;
 		sint32 depthSlice;
 		sint32 depthMip;
-		bool isDone{}; // the right view has a picture of its own, or there's none to be had
+		bool isDone{}; // the HUD has begun. Mode Depth: the right view has a picture of its own, or there's none to be had
 	};
 	struct Pipeline
 	{
@@ -213,6 +218,7 @@ struct VulkanViewWarp
 		class VKRObjectRenderPass* renderPass{};
 	};
 	std::vector<Carrier> carriers; // of this frame
+	bool isHud{}; // the draw
 	std::unordered_map<VkFormat, Pipeline> pipelines; // by the target's format
 	class RendererShaderVk* vertexShader{};
 	class RendererShaderVk* pixelShader{};

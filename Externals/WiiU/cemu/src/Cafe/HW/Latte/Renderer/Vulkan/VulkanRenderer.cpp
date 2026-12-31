@@ -1999,6 +1999,9 @@ void VulkanRenderer::ImguiInit()
 	info.DescriptorPool = m_descriptorPool;
 	info.MinImageCount = m_mainSwapchainInfo->m_swapchainImages.size();
 	info.ImageCount = info.MinImageCount;
+#ifdef BOTO_HOST
+	info.ImageCount *= 4; // its buffers: for the TV and the GamePad, both views
+#endif
 
 	ImGui_ImplVulkan_Init(&info, m_imguiRenderPass);
 
@@ -2227,6 +2230,10 @@ bool VulkanRenderer::ImguiBegin(bool mainWindow)
 	ImGui_ImplVulkan_NewFrame(m_state.currentCommandBuffer, chainInfo.m_swapchainFramebuffers[chainInfo.swapchainImageIndex], chainInfo.getExtent());
 	ImGui_UpdateWindowInformation(mainWindow);
 	ImGui::NewFrame();
+#ifdef BOTO_HOST
+	m_view.overlayFramebuffer = m_view.hasRightPicture[mainWindow ? 0 : 1] ? chainInfo.m_swapchainFramebuffers[chainInfo.swapchainImageIndex + chainInfo.m_swapchainImages.size()] : VK_NULL_HANDLE;
+	m_view.overlayExtent = chainInfo.getExtent();
+#endif
 	return true;
 }
 
@@ -2235,6 +2242,15 @@ void VulkanRenderer::ImguiEnd()
 	ImGui::Render();
 	ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), m_state.currentCommandBuffer);
 	vkCmdEndRenderPass(m_state.currentCommandBuffer);
+#ifdef BOTO_HOST
+	if (m_view.overlayFramebuffer)
+	{
+		// begins the pass
+		ImGui_ImplVulkan_NewFrame(m_state.currentCommandBuffer, m_view.overlayFramebuffer, m_view.overlayExtent);
+		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), m_state.currentCommandBuffer);
+		vkCmdEndRenderPass(m_state.currentCommandBuffer);
+	}
+#endif
 
 	// restore viewport and scissor box
 	vkCmdSetViewport(m_state.currentCommandBuffer, 0, 1, &m_state.currentViewport);
@@ -3570,12 +3586,16 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 
 	LatteTextureViewVk* views[2] = { texViewVk, nullptr };
 #ifdef BOTO_HOST
+	m_view.hasRightPicture[padView ? 1 : 0] = false;
 	// the right view, where it's another picture
 	if (LatteView_IsStereo() && LatteView_HasRightPicture(texView->baseTexture, texView->firstSlice, texView->firstMip))
 	{
 		views[1] = (LatteTextureViewVk*)view_getSiblingView(texView, false);
 		if (views[1])
+		{
 			BotoHost::HasRightPicture(chainInfo.m_swapchain);
+			m_view.hasRightPicture[padView ? 1 : 0] = true;
+		}
 	}
 #endif
 	for (size_t i = 0; i < std::size(views) && views[i]; i++)

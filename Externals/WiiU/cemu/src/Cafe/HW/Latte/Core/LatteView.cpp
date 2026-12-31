@@ -240,7 +240,7 @@ LatteTexture* LatteView_OnTextureClear(LatteTexture* texture, sint32 sliceIndex,
 	// a clear is the same for both views. Clearing the sibling is cheaper than copying to it later
 	const bool clearSibling = s_screen.mode == LatteViewMode::Geometry && texture->viewSibling;
 #ifdef ENABLE_VULKAN
-	if (s_screen.mode == LatteViewMode::Depth)
+	if (LatteView_IsStereo())
 		VulkanRenderer::GetInstance()->viewWarp_onClear(texture, sliceIndex, mipIndex);
 #endif
 	LatteView_SetSiblingValid(texture, sliceIndex, mipIndex, clearSibling);
@@ -252,7 +252,7 @@ bool LatteView_OnTextureCopy(LatteTexture* src, sint32 srcSlice, sint32 srcMip, 
 	if (src->isViewSibling || dst->isViewSibling || srcSlice >= src->depth || dstSlice >= dst->depth)
 		return false;
 #ifdef ENABLE_VULKAN
-	if (s_screen.mode == LatteViewMode::Depth)
+	if (LatteView_IsStereo())
 		VulkanRenderer::GetInstance()->viewWarp_onCopy(src, srcSlice, srcMip, dst, dstSlice, dstMip);
 #endif
 	if (!LatteView_IsStereo() || !LatteView_IsSiblingValid(src, srcSlice, srcMip))

@@ -9,8 +9,6 @@
 
 // one that has fewer draws isn't a scene
 static constexpr uint32 MIN_DRAWS = 4;
-// frames without a scene until the nearness is forgotten
-static constexpr uint32 MAX_EMPTY_FRAMES = 30;
 
 VulkanViewDepth::Scene* VulkanRenderer::viewDepth_findScene(const LatteTexture* texture, sint32 slice, sint32 mip)
 {
@@ -168,7 +166,7 @@ void VulkanRenderer::viewDepth_beginFrame()
 void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const uint32* values)
 {
 	// near plane distance / distance: 1 at the near plane, 0 far away
-	std::array<float, VulkanViewDepth::POINTS> points;
+	std::array<float, VulkanViewDepth::POINTS> points, all{};
 	size_t count = 0;
 	const float range = read.maxDepth - read.minDepth;
 	for (sint32 i = 0; i < VulkanViewDepth::POINTS; i++)
@@ -185,7 +183,7 @@ void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const
 		const float nearness = read.isReversed ? depth : 1.0f - depth;
 		// not what was cleared, nor a flat picture that's drawn right in front of the camera
 		if (nearness > 0.0f && nearness < 0.999f)
-			points[count++] = nearness;
+			points[count++] = all[i] = nearness;
 	}
 	m_viewDepth.isReversed = read.isReversed;
 	if (count < VulkanViewDepth::POINTS / 16)
@@ -199,7 +197,18 @@ void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const
 	std::nth_element(points.begin(), nearest, end, std::greater<float>());
 	const auto small = points.begin() + std::min(points.size() / 100, count / 5);
 	std::nth_element(points.begin(), small, nearest + 1, std::greater<float>());
-	viewDepth_add(std::min(1.0f / *nearest, 2.0f / *small));
+	float distance = std::min(1.0f / *nearest, 2.0f / *small);
+	// The usual distance of the screen is 2. No more than half of the picture is in front of it, also where all of
+	// it is about as far away
+	const auto middle = all.begin() + all.size() / 2;
+	std::nth_element(all.begin(), middle, all.end());
+	if (*middle > 0.0f)
+		distance = std::min(distance, 0.5f / *middle);
+	// No camera is this near to things: they have no perspective, and stay at the screen. The backgrounds, which can
+	// have one, go behind it
+	if (LatteView_GetScreen().mode == LatteViewMode::Geometry)
+		distance = std::lerp(std::min(distance, 0.5f), distance, std::clamp(1.0f / *nearest - 2.0f, 0.0f, 1.0f));
+	viewDepth_add(distance);
 }
 
 // slowly in a scene, at once with a new one (as for N64 games, boto/video.cpp)
@@ -207,11 +216,12 @@ void VulkanRenderer::viewDepth_add(std::optional<float> distance)
 {
 	if (!distance)
 	{
-		if (m_viewDepth.emptyFrames < MAX_EMPTY_FRAMES && ++m_viewDepth.emptyFrames == MAX_EMPTY_FRAMES)
+		if (m_viewDepth.hasScene() && ++m_viewDepth.emptyFrames == VulkanViewDepth::MAX_EMPTY_FRAMES)
 			m_viewDepth.nearest = VulkanViewDepth::USUAL_NEAREST;
 		return;
 	}
-	const bool isFirst = std::exchange(m_viewDepth.emptyFrames, 0) >= MAX_EMPTY_FRAMES;
+	const bool isFirst = !m_viewDepth.hasScene();
+	m_viewDepth.emptyFrames = 0;
 	const float change = std::log(*distance / m_viewDepth.nearest);
 	m_viewDepth.nearest = !isFirst && std::abs(change) < 1.0f ? m_viewDepth.nearest * std::exp(change * 0.1f) : *distance;
 	if (static const bool show = std::getenv("BOTO_WIIU_DEPTH") != nullptr; show)
