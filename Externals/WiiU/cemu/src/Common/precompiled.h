@@ -227,9 +227,7 @@ inline sint16 _swapEndianS16(sint16 v)
 #else
 inline uint64 _swapEndianU64(uint64 v)
 {
-#if BOOST_OS_WINDOWS
-    return __builtin_bswap64(v);
-#elif BOOST_OS_MACOS
+#if BOOST_OS_MACOS
     return OSSwapInt64(v);
 #elif BOOST_OS_BSD
 #ifdef __OpenBSD__
@@ -244,9 +242,7 @@ inline uint64 _swapEndianU64(uint64 v)
 
 inline uint32 _swapEndianU32(uint32 v)
 {
-#if BOOST_OS_WINDOWS
-    return __builtin_bswap32(v);
-#elif BOOST_OS_MACOS
+#if BOOST_OS_MACOS
     return OSSwapInt32(v);
 #elif BOOST_OS_BSD
 #ifdef __OpenBSD__
@@ -261,9 +257,7 @@ inline uint32 _swapEndianU32(uint32 v)
 
 inline sint32 _swapEndianS32(sint32 v)
 {
-#if BOOST_OS_WINDOWS
-    return (sint32)__builtin_bswap32((uint32)v);
-#elif BOOST_OS_MACOS
+#if BOOST_OS_MACOS
     return (sint32)OSSwapInt32((uint32)v);
 #elif BOOST_OS_BSD
 #ifdef __OpenBSD__
@@ -286,7 +280,6 @@ inline sint16 _swapEndianS16(sint16 v)
     return (sint16)(((uint16)v >> 8) | ((uint16)v << 8));
 }
 
-#if !BOOST_OS_WINDOWS // MinGW has these
 inline uint64 _umul128(uint64 multiplier, uint64 multiplicand, uint64 *highProduct) {
     unsigned __int128 x = (unsigned __int128)multiplier * (unsigned __int128)multiplicand;
     *highProduct = (x >> 64);
@@ -318,7 +311,6 @@ typedef union _LARGE_INTEGER {
     inline T& operator|= (T& a, T b) { return reinterpret_cast<T&>( reinterpret_cast<std::underlying_type<T>::type&>(a) |= static_cast<std::underlying_type<T>::type>(b) ); }   \
     inline T& operator&= (T& a, T b) { return reinterpret_cast<T&>( reinterpret_cast<std::underlying_type<T>::type&>(a) &= static_cast<std::underlying_type<T>::type>(b) ); }   \
     inline T& operator^= (T& a, T b) { return reinterpret_cast<T&>( reinterpret_cast<std::underlying_type<T>::type&>(a) ^= static_cast<std::underlying_type<T>::type>(b) ); }
-#endif
 #endif
 
 template<typename T>
@@ -361,17 +353,19 @@ inline uint64 _udiv128(uint64 highDividend, uint64 lowDividend, uint64 divisor, 
     #error Unknown compiler
 #endif
 
-#if defined(_MSC_VER) || BOOST_OS_WINDOWS
+#if defined(_MSC_VER)
     #define DEBUG_BREAK __debugbreak()
 #else
     #include <csignal>
     #define DEBUG_BREAK raise(SIGTRAP) 
 #endif
 
-#if defined(_MSC_VER)
+#if defined(BOTO_HOST)
+    #define DLLEXPORT // exports.map
+#elif defined(_MSC_VER)
     #define DLLEXPORT __declspec(dllexport)
 #elif defined(__GNUC__)
-    #if BOOST_OS_WINDOWS && !defined(BOTO_HOST) // exports.map
+    #if BOOST_OS_WINDOWS
         #define DLLEXPORT __attribute__((dllexport))
     #else
         #define DLLEXPORT
@@ -533,7 +527,7 @@ bool match_any_of(T1&& value, Types&&... others)
 // we cache the frequency in a static variable
 [[nodiscard]] static std::chrono::high_resolution_clock::time_point now_cached() noexcept
 {
-#ifdef _MSC_VER
+#ifdef _WIN32
     // get current time
 	static const long long _Freq = _Query_perf_frequency();	// doesn't change after system boot
 	const long long _Ctr = _Query_perf_counter();
@@ -548,7 +542,7 @@ bool match_any_of(T1&& value, Types&&... others)
 
 [[nodiscard]] static std::chrono::steady_clock::time_point tick_cached() noexcept
 {
-#ifdef _MSC_VER
+#if BOOST_OS_WINDOWS
     // get current time
 	static const long long _Freq = _Query_perf_frequency();	// doesn't change after system boot
 	const long long _Ctr = _Query_perf_counter();
@@ -556,8 +550,6 @@ bool match_any_of(T1&& value, Types&&... others)
 	const long long _Whole = (_Ctr / _Freq) * std::nano::den;
 	const long long _Part = (_Ctr % _Freq) * std::nano::den / _Freq;
 	return (std::chrono::steady_clock::time_point(std::chrono::nanoseconds(_Whole + _Part)));
-#elif BOOST_OS_WINDOWS
-	return std::chrono::steady_clock::now();
 #elif BOOST_OS_LINUX
 	struct timespec tp;
 	clock_gettime(CLOCK_MONOTONIC_RAW, &tp);

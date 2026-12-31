@@ -6,14 +6,14 @@
 #ifdef _WIN32
 #include <windows.h>
 
-extern "C" BOOL WINAPI DllMainCRTStartup(HINSTANCE module, DWORD reason, LPVOID reserved);
+extern "C" BOOL WINAPI _DllMainCRTStartup(HINSTANCE module, DWORD reason, LPVOID reserved);
 
 // Where Windows enters the library (CMakeLists.txt), in place of the C runtime's.
 extern "C" BOOL WINAPI BotoWiiUEntry(HINSTANCE module, DWORD reason, LPVOID reserved)
 {
   if (reason == DLL_PROCESS_DETACH && reserved)
     return TRUE;  // The program is ending.
-  return DllMainCRTStartup(module, reason, reserved);
+  return _DllMainCRTStartup(module, reason, reserved);
 }
 #else
 // Only this library's own calls come here (exports.map).

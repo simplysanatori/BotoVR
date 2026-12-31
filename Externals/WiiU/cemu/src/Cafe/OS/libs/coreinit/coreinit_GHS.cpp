@@ -4,8 +4,6 @@
 #include "Cafe/OS/libs/coreinit/coreinit_Thread.h"
 #include "Cafe/OS/RPL/rpl.h"
 
-#undef _iob // MinGW's stdio.h
-
 namespace coreinit
 {
 	struct iobbuf
