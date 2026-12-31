@@ -42,7 +42,7 @@ update signed with the same key, so every release APK has to be signed with mine
   settings have no page for it, so on the XR Elite it doesn't ask and the Games folder above is
   the way in.
 - Covers: the downloads (Box, Title, Snap, Download Thumbnails) work as on the PC. My own cover
-  is PNG only here (no JPEG decoder without Qt).
+  can be a PNG or a JPEG.
 - 7z and rar mods unpack with libarchive, built in (`Externals/libarchive`); a PC has bsdtar.
 - Eye tracking (`XR_EXT_eye_gaze_interaction`) as on the Frame: Gaze-Dim Secondary Screen, and
   Foveated Rendering where the GPU takes a shading rate image (the log says so at a game's start);
