@@ -183,8 +183,8 @@ void boto_wiiu_pause(BotoWiiU* wiiu, int paused);
 /* Fast forward: how fast the console runs, in percent, 10 to 1000. Each game starts at 100. The sound
  * comes that much faster. Any thread. */
 void boto_wiiu_speed(BotoWiiU* wiiu, int percent);
-/* From the next picture on. Any thread. BOTO_WIIU_3D_GEOMETRY only works in a game that was started with it:
- * its shaders are made for it. */
+/* From the next picture on. Any thread. Only in a game that was started with one of the two:
+ * its shaders are made for them. */
 void boto_wiiu_set_3d(BotoWiiU* wiiu, const BotoWiiU3D* stereo);
 /* 0: the game has ended by itself. */
 int boto_wiiu_running(const BotoWiiU* wiiu);

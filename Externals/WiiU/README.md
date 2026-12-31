@@ -69,3 +69,9 @@ what was only for Breath of the Wild, head tracking and foveation.
 
 - The shaders are made for it when the game starts (`LatteView_SetRequested`). Without that nothing changes.
 - With multiview both views are drawn at once, otherwise each pass is drawn again for the right one.
+- `BOTO_WIIU_3D_GEOMETRY` draws everything in perspective for each eye. `BOTO_WIIU_3D_DEPTH` draws the scene
+  once and makes the right picture from it and its depth buffer (`VulkanRendererViewWarp`), before the first
+  draw of the HUD. The search in that shader is [Azahar VR](https://github.com/simplysanatori/AzaharVR)'s.
+- Each game has its own scale, so the distance of the screen counts in distances to the nearest thing in the
+  picture, which comes from the scene's depth buffer (`VulkanRendererViewDepth`).
+- Environment variables, for looking at it: `BOTO_WIIU_DEPTH=1` logs that distance.

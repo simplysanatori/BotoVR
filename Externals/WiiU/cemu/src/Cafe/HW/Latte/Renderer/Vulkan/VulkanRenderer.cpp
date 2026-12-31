@@ -3530,6 +3530,10 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 
 	auto& chainInfo = GetChainInfo(!padView);
 	LatteTextureViewVk* texViewVk = (LatteTextureViewVk*)texView;
+#ifdef BOTO_HOST
+	if (LatteView_GetScreen().mode == LatteViewMode::Depth)
+		viewWarp_finish(texView);
+#endif
 	draw_endRenderPass();
 
 	// barrier for input texture
@@ -3567,8 +3571,6 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 	LatteTextureViewVk* views[2] = { texViewVk, nullptr };
 #ifdef BOTO_HOST
 	// the right view, where it's another picture
-	if (LatteView_GetScreen().mode == LatteViewMode::Depth)
-		viewWarp_finish(texView);
 	if (LatteView_IsStereo() && LatteView_HasRightPicture(texView->baseTexture, texView->firstSlice, texView->firstMip))
 	{
 		views[1] = (LatteTextureViewVk*)view_getSiblingView(texView, false);
