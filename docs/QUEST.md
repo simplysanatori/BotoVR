@@ -34,6 +34,7 @@ update signed with the same key, so every release APK has to be signed with mine
   `Source/Android/jni/VRHome.cpp`). No 2D game list: it is not a launcher in this flavour.
 - The rail has only Games there. Choosing a game starts it with no question; when it stops, the
   home comes back.
+- In a game the Games tab starts another one, as on the Frame.
 - Add Folder uses the menu's folder browser. Its places on Android are the shared storage
   (`/storage/emulated/0`) and any card or drive under `/storage`.
 - With no folder yet, the app's own `Android/data/<package>/files/Games` is added, so a PC can
@@ -106,6 +107,7 @@ Stop the Game is in the VR menu; View held 1.5 s can't happen on these controlle
   stopped its session; a second stop closes the app.
 - Add Folder, the All Files Access question, the Games folder on both headsets.
 - Starting a game from the home, and the home coming back after Stop the Game.
+- Starting another game from a game, also from GameCube to N64 or Wii U and back.
 - The whole controller table on Touch and on the XR Elite, haptics, the grip/bumper split.
 - 16 layers on Meta: no dropped frames with toasts and the menu up.
 - Cover downloads over Wi-Fi.
