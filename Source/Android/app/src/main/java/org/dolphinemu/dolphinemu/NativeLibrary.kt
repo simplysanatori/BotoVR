@@ -6,6 +6,7 @@
 package org.dolphinemu.dolphinemu
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
@@ -601,6 +602,21 @@ object NativeLibrary {
         } catch (e: Exception) {
             Log.warning("[NativeLibrary] No page was opened: ${e.message}")
             false
+        }
+    }
+
+    // The text that was copied. Android gives it to the app in front only.
+    @JvmStatic
+    @Keep
+    fun getClipboardText(): String {
+        return try {
+            val context = DolphinApplication.getAppContext()
+            val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+            if (clip == null || clip.itemCount == 0) "" else
+                clip.getItemAt(0).coerceToText(context).toString()
+        } catch (e: Exception) {
+            Log.warning("[NativeLibrary] The clipboard cannot be read: ${e.message}")
+            ""
         }
     }
 

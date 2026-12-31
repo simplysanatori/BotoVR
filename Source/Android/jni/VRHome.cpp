@@ -44,6 +44,7 @@
 #include "VideoCommon/VR/OpenXRManager.h"
 #include "VideoCommon/VR/VRHome.h"
 #include "jni/AndroidCommon/AndroidCommon.h"
+#include "jni/AndroidCommon/IDCache.h"
 
 namespace
 {
@@ -301,6 +302,16 @@ void HomeGames::ChooseCover(const std::string& path, VR::UI::CoverChoice choice,
   }
 }
 
+std::string GetClipboardText()
+{
+  JNIEnv* env = IDCache::GetEnvForThread();
+  const auto text = static_cast<jstring>(env->CallStaticObjectMethod(
+      IDCache::GetNativeLibraryClass(), IDCache::GetGetClipboardText()));
+  std::string result = GetJString(env, text);
+  env->DeleteLocalRef(text);
+  return result;
+}
+
 void SetHost()
 {
   s_games = std::make_unique<HomeGames>();
@@ -334,7 +345,8 @@ void SetHost()
              DownloadCovers(std::move(lacking), UICommon::CoverKind::Box, false);
            },
        .publish = [] { s_games->Publish(); },
-       .rescan = [] { Scan(); }});
+       .rescan = [] { Scan(); },
+       .clipboard = &GetClipboardText});
   Scan();
   // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
   SelfUpdate::Check();
