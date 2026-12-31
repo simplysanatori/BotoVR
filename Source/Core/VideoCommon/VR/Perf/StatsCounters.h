@@ -103,10 +103,11 @@ private:
   std::optional<Change> m_change;
 };
 
-// The share of all the CPU's cores that was in use between two reads of /proc/stat, in percent.
+// The share of all the CPU's cores that was in use between two reads, in percent.
 class CpuLoad
 {
 public:
+  // /proc/stat.
   std::optional<float> Update(std::istream& stat)
   {
     std::string name;
@@ -120,7 +121,12 @@ public:
         return std::nullopt;
       total += time;
     }
-    const u64 busy = total - times[3] - times[4];  // without idle and iowait
+    return Update(total, total - times[3] - times[4]);  // without idle and iowait
+  }
+
+  // The cores' time so far, all of it and in use, in any unit.
+  std::optional<float> Update(u64 total, u64 busy)
+  {
     const u64 total_since = total - m_total;
     const u64 busy_since = busy - m_busy;
     const bool first = m_total == 0;

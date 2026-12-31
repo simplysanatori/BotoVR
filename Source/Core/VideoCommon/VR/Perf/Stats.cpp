@@ -23,6 +23,10 @@
 #include "VideoCommon/VideoConfig.h"
 #include "VideoCommon/VideoEvents.h"
 
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
 namespace VR::Perf
 {
 namespace
@@ -136,6 +140,17 @@ void ReadLoads(Stats* stats)
   if (const auto hz = ReadNumber<u64>(files.clock))
     stats->gpu_mhz = static_cast<int>(*hz / 1'000'000);
   ReadTemperatures(stats);
+#elif defined(_WIN32)
+  const auto count = [](const FILETIME& time) {
+    return (static_cast<u64>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+  };
+  // The kernel's time has the idle time in it.
+  FILETIME idle{}, kernel{}, user{};
+  if (GetSystemTimes(&idle, &kernel, &user))
+  {
+    const u64 total = count(kernel) + count(user);
+    stats->cpu = s_cpu.Update(total, total - count(idle));
+  }
 #endif
 }
 

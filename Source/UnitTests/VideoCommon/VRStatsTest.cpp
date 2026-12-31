@@ -196,6 +196,10 @@ TEST(VRStats, CpuLoad)
   EXPECT_NEAR(*busy, 50.0f, 0.1f);
   EXPECT_FALSE(read("").has_value());
   EXPECT_FALSE(read("intr 1 2 3").has_value());
+
+  Perf::CpuLoad windows;
+  EXPECT_FALSE(windows.Update(1000, 200).has_value());
+  EXPECT_NEAR(windows.Update(1100, 225).value_or(-1.0f), 25.0f, 0.1f);
 }
 
 // ---- The text ----
