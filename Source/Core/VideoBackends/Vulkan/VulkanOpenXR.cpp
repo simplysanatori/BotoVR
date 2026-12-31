@@ -2504,7 +2504,14 @@ AbstractFramebuffer* VulkanOpenXR::AcquireLayeredFramebuffer()
 
 std::function<void(VkResult)> VulkanOpenXR::TimeGpuFrame(bool first, bool last)
 {
-  if (g_ActiveConfig.stereo_mode != StereoMode::OpenXR || !VR::Perf::WantsGpuTime())
+#if defined(ANDROID)
+  // Stereoscopic 3D's pair is not waited for there: it is timed as Immersive's.
+  const bool is_timed =
+      g_ActiveConfig.stereo_mode == StereoMode::OpenXR || g_ActiveConfig.vr_stereo_screen;
+#else
+  const bool is_timed = g_ActiveConfig.stereo_mode == StereoMode::OpenXR;
+#endif
+  if (!is_timed || !VR::Perf::WantsGpuTime())
     return {};
 
   return [this, first, last](VkResult submit_result) {
@@ -2731,7 +2738,11 @@ bool VulkanOpenXR::SubmitFrame()
     m_async_frame_finalization_in_flight.store(true, std::memory_order_release);
     g_command_buffer_mgr->SubmitCommandBuffer(
         true, false, true, VK_NULL_HANDLE, 0xFFFFFFFF,
-        [this, frame = std::move(pending_frame)](VkResult submit_result) mutable {
+        [this, frame = std::move(pending_frame),
+         time_gpu = TimeGpuFrame(true, true)](VkResult submit_result) mutable {
+          // Right behind the frame's own work in the queue.
+          if (time_gpu)
+            time_gpu(submit_result);
           FinalizePendingXRFrame(std::move(frame), submit_result);
         });
     StateTracker::GetInstance()->InvalidateCachedState();
@@ -3051,7 +3062,8 @@ bool VulkanOpenXR::SubmitStereoFlatFrame()
   if (any_acquired)
   {
     StateTracker::GetInstance()->EndRenderPass();
-    g_command_buffer_mgr->SubmitCommandBuffer(false, false, true);
+    g_command_buffer_mgr->SubmitCommandBuffer(false, false, true, VK_NULL_HANDLE, 0xFFFFFFFF,
+                                              TimeGpuFrame(true, true));
     StateTracker::GetInstance()->InvalidateCachedState();
 
     for (uint32_t eye = 0; eye < 2; ++eye)
