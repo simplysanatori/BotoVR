@@ -1575,9 +1575,6 @@ TEST(VRFrameUI, BackgroundIsAChoice)
   EXPECT_EQ(row.options[2].label, "Chroma Key");
   EXPECT_EQ(row.options[2].value, 2.0f);
   for (const SettingOption& option : row.options)
-  EXPECT_EQ(row.options[2].label, "Chroma Key");
-  EXPECT_EQ(row.options[2].value, 2.0f);
-  for (const SettingOption& option : row.options)
     EXPECT_FALSE(option.tooltip.empty()) << option.label;
 
   // Only where the runtime has a passthrough.

@@ -670,7 +670,7 @@ TEST_F(GameModsTest, WiiUGraphicPacks)
 {
   const std::string game = WiiU::GetModsID(0x0005000010145c00);
   EXPECT_EQ(game, "0005000010145c00");
-  EXPECT_EQ(WiiU::ParseModsID(game), 0x0005000010145c00);
+  EXPECT_EQ(WiiU::ParseModsID(game), 0x0005000010145c00u);
   for (const char* const other : {"", "RMCE01", "NSME", "WUP-ARDE", "0001000010145c00", "0005000010145c0x"})
     EXPECT_FALSE(WiiU::ParseModsID(other)) << other;
 
