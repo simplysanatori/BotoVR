@@ -26,6 +26,7 @@
 #include "Cafe/GraphicPack/GraphicPack2.h"
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/HW/Latte/Core/LatteOverlay.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
 #include "Cafe/OS/libs/snd_core/ax.h"
@@ -627,6 +628,12 @@ catch (const std::exception& ex)
   return 0;
 }
 
+static LatteViewScreen ViewScreen(const BotoWiiU3D& stereo)
+{
+  const auto mode = stereo.mode == BOTO_WIIU_3D_GEOMETRY ? LatteViewMode::Geometry : LatteViewMode::Off;
+  return {mode, {stereo.shift[0], stereo.shift[1]}, stereo.distance};
+}
+
 BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
                          const BotoWiiUVideo* video, const BotoWiiUFolders* folders, const char* path,
                          char* error, size_t error_size)
@@ -651,6 +658,8 @@ BotoWiiU* boto_wiiu_open(const BotoWiiUHost* host, const BotoWiiUVulkan* vulkan,
     window.pad_height = window.phys_pad_height = video->height[BOTO_WIIU_GAMEPAD];
     window.dpi_scale = window.pad_dpi_scale = 1.0;
     SetVulkanHost(*vulkan, *video);
+    LatteView_SetRequested(video->stereo.mode == BOTO_WIIU_3D_GEOMETRY);
+    LatteView_SetScreen(ViewScreen(video->stereo));
 
     MakePads(game->host);
     s_game = game.get();
@@ -685,6 +694,11 @@ void boto_wiiu_pause(BotoWiiU*, int paused)
 void boto_wiiu_speed(BotoWiiU*, int percent)
 {
   ActiveSettings::SetSpeedPercent(static_cast<uint32>(std::clamp(percent, 10, 1000)));
+}
+
+void boto_wiiu_set_3d(BotoWiiU*, const BotoWiiU3D* stereo)
+{
+  LatteView_SetScreen(ViewScreen(*stereo));
 }
 
 int boto_wiiu_running(const BotoWiiU* wiiu)

@@ -1,6 +1,7 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/RendererShaderVk.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 #include "config/ActiveSettings.h"
 #include "config/CemuConfig.h"
 #include "util/helpers/ConcurrentQueue.h"
@@ -452,7 +453,11 @@ void RendererShaderVk::ShaderCacheLoading_begin(uint64 cacheTitleId)
 		s_spirvCache = nullptr;
 	}
 	uint32 spirvCacheMagic = GeneratePrecompiledCacheId();
-	const std::string cacheFilename = fmt::format("{:016x}_spirv.bin", cacheTitleId);
+	// the shaders for two views are different ones, and depend on what the device can do
+	const char* views = "";
+	if (LatteView_IsRequested())
+		views = LatteView_UsesMultiview(true) ? "_views_vs_gs" : LatteView_UsesMultiview(false) ? "_views_vs" : "_views";
+	const std::string cacheFilename = fmt::format("{:016x}_spirv{}.bin", cacheTitleId, views);
 	const fs::path cachePath = ActiveSettings::GetCachePath("shaderCache/precompiled/{}", cacheFilename);
 	s_spirvCache = FileCache::Open(cachePath, true, spirvCacheMagic);
 	if (s_spirvCache == nullptr)

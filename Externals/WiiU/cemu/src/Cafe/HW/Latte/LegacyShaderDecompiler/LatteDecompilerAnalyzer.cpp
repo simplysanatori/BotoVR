@@ -580,6 +580,8 @@ namespace LatteDecompiler
 
 		if (decompilerContext->shaderType == LatteConst::ShaderType::Vertex && hasAnyViewportScaleDisabled)
 			decompilerContext->hasUniformVarBlock = true; // uf_windowSpaceToClipSpaceTransform
+		if (LatteDecompiler_hasViewShift(decompilerContext))
+			decompilerContext->hasUniformVarBlock = true; // uf_viewShift
 		bool alphaTestEnable = decompilerContext->contextRegistersNew->SX_ALPHA_TEST_CONTROL.get_ALPHA_TEST_ENABLE();
 		if (decompilerContext->shaderType == LatteConst::ShaderType::Pixel && alphaTestEnable != 0)
 			decompilerContext->hasUniformVarBlock = true; // uf_alphaTestRef

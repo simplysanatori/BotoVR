@@ -12,6 +12,8 @@ namespace BotoHost
 {
 /* In place of one made from a window. */
 VkSurfaceKHR CreateSurface(bool gamepad);
+/* The picture being drawn has one for the right eye too, in its second layer. */
+void HasRightPicture(VkSwapchainKHR swapchain);
 
 /* The game can't go on. On any thread of the game's. */
 void Failed(const char* why);

@@ -8,6 +8,7 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/CachedFBOVk.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VKRMemoryManager.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/SwapchainInfoVk.h"
+#include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRendererView.h"
 #include "util/math/vector2.h"
 #include "util/helpers/Semaphore.h"
 #include "util/containers/flat_hash_map.hpp"
@@ -301,6 +302,7 @@ public:
 	void renderTarget_setScissor(sint32 scissorX, sint32 scissorY, sint32 scissorWidth, sint32 scissorHeight) override;
 
 	LatteCachedFBO* rendertarget_createCachedFBO(uint64 key) override;
+	LatteCachedFBO* rendertarget_createMultiviewCachedFBO(uint32 viewMask) override;
 	void rendertarget_deleteCachedFBO(LatteCachedFBO* cfbo) override;
 	void rendertarget_bindFramebufferObject(LatteCachedFBO* cfbo) override;
 
@@ -491,6 +493,13 @@ private:
 		{
 			bool shaderRoundingModeRTEFloat32{ false };
 		}shaderFloatControls; // from VK_KHR_shader_float_controls
+
+		struct
+		{
+			bool supported{ false };
+			bool geometryShader{ false };
+			uint32 maxViewCount{ 0 };
+		}multiview;
 
 		struct
 		{
@@ -989,6 +998,38 @@ public:
 	bool IsDebugMarkersEnabled() const { return m_featureControl.usingDebugMarkerTool; }
 	bool IsTracingToolEnabled() const { return m_featureControl.usingTracingTool; }
 	bool UseAttachmentFeedbackLoop() const { return m_featureControl.deviceExtensions.attachment_feedback_loop_dynamic_state; }
+	bool SupportsMultiview(bool withGeometryShader) const { return withGeometryShader ? m_featureControl.multiview.geometryShader : m_featureControl.multiview.supported; }
+	uint32 GetMaxMultiviewViewCount() const { return m_featureControl.multiview.maxViewCount; }
+
+	// two-view rendering
+	void view_setStereo(bool isStereo);
+	void view_notifyDescriptorSetDeleted(VkDescriptorSetInfo* dsInfo);
+	void view_notifySiblingDeleted(LatteTexture* texture);
+
+private:
+	VulkanViewState m_view;
+
+	void view_prepareRightPass(CachedFBOVk* leftFBO);
+	void view_flushRightPass();
+	void view_invalidateBindings();
+	void view_restoreBindings(Renderer::INDEX_TYPE hostIndexType);
+	void view_recordDraw(PipelineInfo* pipeline_info, VkDescriptorSetInfo* vertexDS, VkDescriptorSetInfo* pixelDS, VkDescriptorSetInfo* geometryDS, bool isIndexed, uint32 count, uint32 instanceCount, uint32 baseVertex, uint32 baseInstance);
+	void view_recordBarrier(VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage, VkAccessFlags srcAccess, VkAccessFlags dstAccess, VkDependencyFlags dependencyFlags);
+	CachedFBOVk* view_getRightFBO(CachedFBOVk* leftFBO);
+	LatteTextureView* view_getSiblingView(LatteTextureView* view, bool forAttachment);
+	VkDescriptorSetInfo* view_getRightDescriptorSet(PipelineInfo* pipeline_info, LatteDecompilerShader* shader, VkDescriptorSetInfo* leftDS);
+	void view_bindRightStage(PipelineInfo* pipeline_info, uint32 stageIndex, VkDescriptorSetInfo* rightDS, LatteDecompilerShader* shader, const float* leftUniformData);
+	void view_notifyFBODeleted(LatteCachedFBO* fbo);
+	void view_selectFBO(bool& isFirst);
+	bool view_drawNeedsRight();
+	bool view_canDrawMultiview();
+	CachedFBOVk* view_getMultiviewFBO(CachedFBOVk* guestFBO);
+	LatteTextureViewVk* view_getPairedTextureView(LatteTextureViewVk* view);
+	VkDescriptorSetInfo* view_getPairDescriptorSet(PipelineInfo* pipeline_info, LatteDecompilerShader* shader, VkDescriptorSetInfo* leftDS);
+	void view_preparePairDescriptorSets(PipelineInfo* pipeline_info, VkDescriptorSetInfo*& vertexDS, VkDescriptorSetInfo*& pixelDS, VkDescriptorSetInfo*& geometryDS);
+	void uniformData_setViewShift(LatteDecompilerShader* shader, float* uniformData);
+
+public:
 	bool UseRectFallback() const { return !m_featureControl.geometryShader || m_isTurnip; }
 	bool HasLogicOp() const { return m_featureControl.logicOp; }
 	bool FormatSupportsLinearFilter(VkFormat format)

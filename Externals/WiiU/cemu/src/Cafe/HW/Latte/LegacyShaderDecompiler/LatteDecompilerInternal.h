@@ -278,4 +278,11 @@ void LatteDecompiler_cleanup(LatteDecompilerShaderContext* shaderContext);
 
 // helper functions
 
+// two views: in the last stage before the rasterizer
+inline bool LatteDecompiler_hasViewShift(const LatteDecompilerShaderContext* shaderContext)
+{
+	return shaderContext->options->viewShift && (shaderContext->shaderType == LatteConst::ShaderType::Geometry ||
+		(shaderContext->shaderType == LatteConst::ShaderType::Vertex && !shaderContext->options->usesGeometryShader));
+}
+
 sint32 LatteDecompiler_getColorOutputIndexFromExportIndex(LatteDecompilerShaderContext* shaderContext, sint32 exportIndex);

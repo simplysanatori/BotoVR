@@ -1,5 +1,6 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 
 struct CopyShaderPushConstantData_t
 {
@@ -26,7 +27,7 @@ struct CopySurfacePipelineInfo
 
 		T* create(sint32 sliceIndex, sint32 mipIndex)
 		{
-			sint32 idx = m_texture->GetSliceMipArrayIndex(sliceIndex, mipIndex);
+			sint32 idx = GetIndex(sliceIndex, mipIndex);
 			if (idx >= m_array.size())
 				m_array.resize(idx + 1);
 			T* v = new T();
@@ -36,10 +37,15 @@ struct CopySurfacePipelineInfo
 
 		T* get(sint32 sliceIndex, sint32 mipIndex) const
 		{
-			sint32 idx = m_texture->GetSliceMipArrayIndex(sliceIndex, mipIndex);
+			sint32 idx = GetIndex(sliceIndex, mipIndex);
 			if (idx >= m_array.size())
 				return nullptr;
 			return m_array[idx];
+		}
+
+		sint32 GetIndex(sint32 sliceIndex, sint32 mipIndex) const
+		{
+			return m_texture->depth * (m_texture->hasViewLayer ? 2 : 1) * mipIndex + sliceIndex;
 		}
 
 		TexSliceMipMapping(const TexSliceMipMapping&) = delete;
@@ -698,7 +704,9 @@ void VulkanRenderer::surfaceCopy_viaDrawcall(LatteTextureVk* srcTextureVk, sint3
 	vkCmdSetViewport(m_state.currentCommandBuffer, 0, 1, &m_state.currentViewport);
 	vkCmdSetScissor(m_state.currentCommandBuffer, 0, 1, &m_state.currentScissorRect);
 
-	LatteTexture_TrackTextureGPUWrite(dstTextureVk, texDstSlice, texDstMip, LatteTexture_getNextUpdateEventCounter());
+	// view layers aren't tracked
+	if (texDstSlice < dstTextureVk->depth)
+		LatteTexture_TrackTextureGPUWrite(dstTextureVk, texDstSlice, texDstMip, LatteTexture_getNextUpdateEventCounter());
 }
 
 struct vkComponentDesc_t
@@ -787,6 +795,11 @@ bool vkIsBitCompatibleColorDepthFormat(VkFormat format1, VkFormat format2)
 
 void VulkanRenderer::surfaceCopy_copySurfaceWithFormatConversion(LatteTexture* sourceTexture, sint32 srcMip, sint32 srcSlice, LatteTexture* destinationTexture, sint32 dstMip, sint32 dstSlice, sint32 width, sint32 height)
 {
+	LatteTexture* srcSibling;
+	LatteTexture* dstSibling;
+	if (LatteView_OnTextureCopy(sourceTexture, srcSlice, srcMip, destinationTexture, dstSlice, dstMip, srcSibling, dstSibling))
+		surfaceCopy_copySurfaceWithFormatConversion(srcSibling, srcMip, LatteView_GetSiblingSlice(sourceTexture, srcSlice), dstSibling, dstMip, LatteView_GetSiblingSlice(destinationTexture, dstSlice), width, height);
+
 	// scale copy size to effective size
 	sint32 effectiveCopyWidth = width;
 	sint32 effectiveCopyHeight = height;

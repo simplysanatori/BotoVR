@@ -206,8 +206,10 @@ struct LatteDecompilerShader
 		float ufCurrentValueFragCoordScale[2];
 		sint32 loc_verticesPerInstance;
 		sint32 loc_streamoutBufferBase[LATTE_NUM_STREAMOUT_BUFFER];
+		sint32 loc_viewShift;
 		uint32 uniformRangeSize; // entire size of uniform variable block
 	}uniform{ 0 };
+	bool hasViewArrays{ false }; // see LatteDecompilerOptions
 	// fast access
 	struct _RemappedUniformBufferGroup
 	{
@@ -235,6 +237,7 @@ struct LatteDecompilerOutputUniformOffsets
 	sint32 offset_texScale[LATTE_NUM_MAX_TEX_UNITS];
 	sint32 offset_verticesPerInstance{-1};
 	sint32 offset_streamoutBufferBase[LATTE_NUM_STREAMOUT_BUFFER]{ -1, -1, -1, -1 };
+	sint32 offset_viewShift{-1};
 	sint32 offset_endOfBlock; // stores size of uniform variable block
 
 	LatteDecompilerOutputUniformOffsets()
@@ -266,6 +269,9 @@ struct LatteDecompilerOptions
 	{
 		bool hasRoundingModeRTEFloat32{ false };
 	}spirvInstrinsics;
+	// two-view rendering
+	bool viewShift{ false }; // the position moves sideways by uf_viewShift
+	bool viewArrays{ false }; // a second set of textures for the right view, for draws that go to both views at once
 };
 
 struct LatteDecompilerOutput_t

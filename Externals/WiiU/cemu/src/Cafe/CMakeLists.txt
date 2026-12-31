@@ -139,6 +139,8 @@ add_library(CemuCafe
   HW/Latte/Core/LatteTextureReadback.cpp
   HW/Latte/Core/LatteTextureReadbackInfo.h
   HW/Latte/Core/LatteTextureView.cpp
+  HW/Latte/Core/LatteView.cpp
+  HW/Latte/Core/LatteView.h
   HW/Latte/Core/LatteTextureView.h
   HW/Latte/Core/LatteThread.cpp
   HW/Latte/Core/LatteTiming.cpp
@@ -542,6 +544,8 @@ if (ENABLE_VULKAN)
     HW/Latte/Renderer/Vulkan/VulkanRendererCore.cpp
     HW/Latte/Renderer/Vulkan/VulkanRenderer.cpp
     HW/Latte/Renderer/Vulkan/VulkanRenderer.h
+    HW/Latte/Renderer/Vulkan/VulkanRendererView.cpp
+    HW/Latte/Renderer/Vulkan/VulkanRendererView.h
     HW/Latte/Renderer/Vulkan/VulkanSurfaceCopy.cpp
     HW/Latte/Renderer/Vulkan/VulkanTextureReadback.h
   )

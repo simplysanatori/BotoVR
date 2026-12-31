@@ -2,6 +2,7 @@
 #include "host.h"
 #endif
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/LatteTextureVk.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/RendererShaderVk.h"
@@ -314,6 +315,11 @@ void VulkanRenderer::GetDeviceFeatures()
 		prevStruct = &vertexAttributeDivisorFeature;
 	}
 
+	VkPhysicalDeviceMultiviewFeatures multiviewFeature{};
+	multiviewFeature.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
+	multiviewFeature.pNext = prevStruct;
+	prevStruct = &multiviewFeature;
+
 	VkPhysicalDeviceFeatures2 physicalDeviceFeatures2{};
 	physicalDeviceFeatures2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
 	physicalDeviceFeatures2.pNext = prevStruct;
@@ -345,6 +351,11 @@ void VulkanRenderer::GetDeviceFeatures()
 		prevStruct = &vertexAttributeDivisorProperties;
 	}
 
+	VkPhysicalDeviceMultiviewProperties multiviewProperties{};
+	multiviewProperties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_PROPERTIES;
+	multiviewProperties.pNext = prevStruct;
+	prevStruct = &multiviewProperties;
+
 	VkPhysicalDeviceProperties2 prop2{};
 	prop2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 	prop2.pNext = prevStruct;
@@ -356,6 +367,9 @@ void VulkanRenderer::GetDeviceFeatures()
 	m_featureControl.deviceExtensions.pipeline_creation_cache_control = pcc.pipelineCreationCacheControl;
 	m_featureControl.deviceExtensions.custom_border_color_without_format = m_featureControl.deviceExtensions.custom_border_color && bcf.customBorderColorWithoutFormat;
 	m_featureControl.shaderFloatControls.shaderRoundingModeRTEFloat32 = m_featureControl.deviceExtensions.shader_float_controls && pfcp.shaderRoundingModeRTEFloat32;
+	m_featureControl.multiview.maxViewCount = multiviewProperties.maxMultiviewViewCount;
+	m_featureControl.multiview.supported = multiviewFeature.multiview && physicalDeviceFeatures2.features.shaderSampledImageArrayDynamicIndexing && multiviewProperties.maxMultiviewViewCount >= 2;
+	m_featureControl.multiview.geometryShader = m_featureControl.multiview.supported && multiviewFeature.multiviewGeometryShader;
 	if(!m_featureControl.shaderFloatControls.shaderRoundingModeRTEFloat32)
 		cemuLog_log(LogType::Force, "Shader round mode control not available on this device or driver. Some rendering issues might occur.");
 
@@ -796,6 +810,18 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 		attachmentFeedbackLoopDynamicStateFeature.pNext = deviceExtensionFeatures;
 		deviceExtensionFeatures = &attachmentFeedbackLoopDynamicStateFeature;
 		attachmentFeedbackLoopDynamicStateFeature.attachmentFeedbackLoopDynamicState = VK_TRUE;
+	}
+
+	// enable multiview for two-view rendering
+	VkPhysicalDeviceMultiviewFeatures multiviewFeature{};
+	if (m_featureControl.multiview.supported)
+	{
+		multiviewFeature.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES;
+		multiviewFeature.pNext = deviceExtensionFeatures;
+		deviceExtensionFeatures = &multiviewFeature;
+		multiviewFeature.multiview = VK_TRUE;
+		multiviewFeature.multiviewGeometryShader = m_featureControl.multiview.geometryShader ? VK_TRUE : VK_FALSE;
+		deviceFeatures.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
 	}
 
 	// enable VK_KHR_vertex_attribute_divisor
@@ -3536,7 +3562,20 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 	scissor.extent = chainInfo.getExtent();
 	vkCmdSetScissor(m_state.currentCommandBuffer, 0, 1, &scissor);
 
-	auto descriptSet = backbufferBlit_createDescriptorSet(m_swapchainDescriptorSetLayout, texViewVk, useLinearTexFilter);
+	LatteTextureViewVk* views[2] = { texViewVk, nullptr };
+#ifdef BOTO_HOST
+	// the right view, where it's another picture
+	if (LatteView_IsStereo() && LatteView_IsSiblingValid(texView->baseTexture, texView->firstSlice, texView->firstMip))
+	{
+		views[1] = (LatteTextureViewVk*)view_getSiblingView(texView, false);
+		if (views[1])
+			BotoHost::HasRightPicture(chainInfo.m_swapchain);
+	}
+#endif
+	for (size_t i = 0; i < std::size(views) && views[i]; i++)
+	{
+	renderPassInfo.framebuffer = chainInfo.m_swapchainFramebuffers[chainInfo.swapchainImageIndex + chainInfo.m_swapchainImages.size() * i];
+	auto descriptSet = backbufferBlit_createDescriptorSet(m_swapchainDescriptorSetLayout, views[i], useLinearTexFilter);
 
 	vkCmdBeginRenderPass(m_state.currentCommandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
 
@@ -3564,6 +3603,7 @@ void VulkanRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutpu
 	vkCmdDraw(m_state.currentCommandBuffer, 6, 1, 0, 0);
 
 	vkCmdEndRenderPass(m_state.currentCommandBuffer);
+	}
 
 	// restore viewport
 	vkCmdSetViewport(m_state.currentCommandBuffer, 0, 1, &m_state.currentViewport);
@@ -3732,15 +3772,24 @@ LatteCachedFBO* VulkanRenderer::rendertarget_createCachedFBO(uint64 key)
 	return new CachedFBOVk(key, m_logicalDevice);
 }
 
+LatteCachedFBO* VulkanRenderer::rendertarget_createMultiviewCachedFBO(uint32 viewMask)
+{
+	return new CachedFBOVk(0, m_logicalDevice, viewMask);
+}
+
 void VulkanRenderer::rendertarget_deleteCachedFBO(LatteCachedFBO* cfbo)
 {
 	if (cfbo == m_state.activeFBO)
 		m_state.activeFBO = nullptr;
+	view_notifyFBODeleted(cfbo);
 }
 
 void VulkanRenderer::rendertarget_bindFramebufferObject(LatteCachedFBO* cfbo)
 {
 	m_state.activeFBO = (CachedFBOVk*)cfbo;
+	m_view.guestFBO = (CachedFBOVk*)cfbo;
+	m_view.isMultiviewFBO = false;
+	m_view.isSceneFBO = cfbo && LatteView_IsSceneSize((sint32)m_view.guestFBO->GetExtend().width, (sint32)m_view.guestFBO->GetExtend().height);
 }
 
 void* VulkanRenderer::texture_acquireTextureUploadBuffer(uint32 size)
@@ -3792,6 +3841,7 @@ void VulkanRenderer::ProcessDestructionQueue()
 
 VkDescriptorSetInfo::~VkDescriptorSetInfo()
 {
+	VulkanRenderer::GetInstance()->view_notifyDescriptorSetDeleted(this);
 	for (auto& it : list_referencedViews)
 		it->RemoveDescriptorSetReference(this);
 	// unregister
@@ -3816,12 +3866,16 @@ void VulkanRenderer::texture_clearSlice(LatteTexture* hostTexture, sint32 sliceI
 	else
 	{
 		cemu_assert_debug(vkTexture->dim != Latte::E_DIM::DIM_3D);
+		if (LatteTexture* sibling = LatteView_OnTextureClear(hostTexture, sliceIndex, mipIndex))
+			ClearColorImage((LatteTextureVk*)sibling, LatteView_GetSiblingSlice(hostTexture, sliceIndex), mipIndex, { 0,0,0,0 }, ((LatteTextureVk*)sibling)->GetDefaultLayout());
 		ClearColorImage(vkTexture, sliceIndex, mipIndex, { 0,0,0,0 }, vkTexture->GetDefaultLayout());
 	}
 }
 
 void VulkanRenderer::texture_clearColorSlice(LatteTexture* hostTexture, sint32 sliceIndex, sint32 mipIndex, float r, float g, float b, float a)
 {
+	if (LatteTexture* sibling = LatteView_OnTextureClear(hostTexture, sliceIndex, mipIndex))
+		texture_clearColorSlice(sibling, LatteView_GetSiblingSlice(hostTexture, sliceIndex), mipIndex, r, g, b, a);
 	auto vkTexture = (LatteTextureVk*)hostTexture;
 	if(vkTexture->dim == Latte::E_DIM::DIM_3D)
 	{
@@ -3833,6 +3887,8 @@ void VulkanRenderer::texture_clearColorSlice(LatteTexture* hostTexture, sint32 s
 void VulkanRenderer::texture_clearDepthSlice(LatteTexture* hostTexture, uint32 sliceIndex, sint32 mipIndex, bool clearDepth, bool clearStencil, float depthValue, uint32 stencilValue)
 {
 	draw_endRenderPass(); // vkCmdClearDepthStencilImage must not be inside renderpass
+	if (LatteTexture* sibling = LatteView_OnTextureClear(hostTexture, sliceIndex, mipIndex))
+		texture_clearDepthSlice(sibling, LatteView_GetSiblingSlice(hostTexture, sliceIndex), mipIndex, clearDepth, clearStencil, depthValue, stencilValue);
 	if (m_isQualcommProprietary)
 		Flush(false);
 
@@ -3875,6 +3931,7 @@ void VulkanRenderer::texture_clearDepthSlice(LatteTexture* hostTexture, uint32 s
 
 void VulkanRenderer::texture_loadSlice(LatteTexture* hostTexture, sint32 width, sint32 height, sint32 depth, void* pixelData, sint32 sliceIndex, sint32 mipIndex, uint32 compressedImageSize)
 {
+	LatteView_SetSiblingValid(hostTexture, sliceIndex, mipIndex, false);
 	auto vkTexture = (LatteTextureVk*)hostTexture;
 	auto vkImageObj = vkTexture->GetImageObj();
 	vkImageObj->flagForCurrentCommandBuffer();
@@ -3993,6 +4050,11 @@ void VulkanRenderer::texture_copyImageSubData(LatteTexture* src, sint32 srcMip, 
 	LatteTextureVk* dstVk = static_cast<LatteTextureVk*>(dst);
 
 	draw_endRenderPass(); // vkCmdCopyImage must be called outside of a renderpass
+
+	LatteTexture* srcSibling;
+	LatteTexture* dstSibling;
+	if (LatteView_OnTextureCopy(src, srcSlice, srcMip, dst, dstSlice, dstMip, srcSibling, dstSibling))
+		texture_copyImageSubData(srcSibling, srcMip, effectiveSrcX, effectiveSrcY, LatteView_GetSiblingSlice(src, srcSlice), dstSibling, dstMip, effectiveDstX, effectiveDstY, LatteView_GetSiblingSlice(dst, dstSlice), effectiveCopyWidth, effectiveCopyHeight, srcDepth);
 
 	VKRObjectTexture* srcVkObj = srcVk->GetImageObj();
 	VKRObjectTexture* dstVkObj = dstVk->GetImageObj();
@@ -4135,6 +4197,8 @@ void VulkanRenderer::buffer_bindVertexBuffers(std::span<BindBufferParam> binding
 		m_state.currentVertexBinding[binding.index].offset = binding.bindOffset;
 		VkDeviceSize bindOffset = binding.bindOffset;
 		vkCmdBindVertexBuffers(m_state.currentCommandBuffer, binding.index, 1, &buffer, &bindOffset);
+		m_view.vertexBinding[binding.index].buffer = buffer;
+		m_view.vertexBinding[binding.index].offset = bindOffset;
 	}
 }
 
@@ -4145,6 +4209,8 @@ void VulkanRenderer::buffer_bindVertexStrideWorkaroundBuffer(VkBuffer fixedBuffe
 	VkBuffer attrBuffer = fixedBuffer;
 	VkDeviceSize attrOffset = offset;
 	vkCmdBindVertexBuffers(m_state.currentCommandBuffer, bufferIndex, 1, &attrBuffer, &attrOffset);
+	m_view.vertexBinding[bufferIndex].buffer = attrBuffer;
+	m_view.vertexBinding[bufferIndex].offset = attrOffset;
 }
 
 std::pair<VkBuffer, uint32> VulkanRenderer::buffer_genStrideWorkaroundVertexBuffer(MPTR buffer, uint32 size, uint32 oldStride)
@@ -4503,8 +4569,9 @@ void VKRObjectSampler::DestroyCache()
 	s_samplerCache.clear();
 }
 
-VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint32 colorAttachmentCount)
+VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint32 colorAttachmentCount, uint32 viewMask)
 {
+	m_viewMask = viewMask;
 	VulkanRenderer* vkRenderer = VulkanRenderer::GetInstance();
 	bool useAttachmentFeedbackLoop = vkRenderer->UseAttachmentFeedbackLoop();
 	VkImageLayout attachmentLayout = useAttachmentFeedbackLoop ? VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT : VK_IMAGE_LAYOUT_GENERAL;
@@ -4524,6 +4591,7 @@ VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint3
 		stateHash += attachmentInfo.depthAttachment.format;
 		stateHash = std::rotl<uint64>(stateHash, 7);
 	}
+	stateHash += viewMask;
 	m_hashForPipeline = stateHash;
 
 	// setup Vulkan renderpass
@@ -4619,6 +4687,8 @@ VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint3
 		feedbackLoopDependency.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 		feedbackLoopDependency.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 		feedbackLoopDependency.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT | VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT;
+		if (viewMask != 0)
+			feedbackLoopDependency.dependencyFlags |= VK_DEPENDENCY_VIEW_LOCAL_BIT;
 		renderPassInfo.pDependencies = &feedbackLoopDependency;
 		renderPassInfo.dependencyCount = 1;
 	}
@@ -4630,6 +4700,17 @@ VKRObjectRenderPass::VKRObjectRenderPass(AttachmentInfo_t& attachmentInfo, sint3
 	// before Cemu 1.25.5 we used zero here, which means implicit synchronization. For 1.25.5 it was changed to 2 (using the subpass dependencies above)
 	// Reverted this again to zero for Cemu 1.25.5b as the performance cost is just too high. Manual synchronization is preferred
 	// as of Cemu 2.7 we are now using VK_EXT_attachment_feedback_loop_layout with a matching renderpass dependency if supported. Otherwise we are falling back to the above
+
+	VkRenderPassMultiviewCreateInfo multiviewInfo{};
+	if (viewMask != 0)
+	{
+		multiviewInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_MULTIVIEW_CREATE_INFO;
+		multiviewInfo.subpassCount = 1;
+		multiviewInfo.pViewMasks = &m_viewMask;
+		multiviewInfo.correlationMaskCount = 1;
+		multiviewInfo.pCorrelationMasks = &m_viewMask;
+		renderPassInfo.pNext = &multiviewInfo;
+	}
 
 	if (vkCreateRenderPass(vkRenderer->GetLogicalDevice(), &renderPassInfo, nullptr, &m_renderPass) != VK_SUCCESS)
 	{

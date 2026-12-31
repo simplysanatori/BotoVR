@@ -10,6 +10,7 @@
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "Cafe/HW/Latte/Core/LatteIndices.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 #include "Cafe/HW/Latte/Core/LatteSoftware.h"
 #include "Cafe/HW/MMU/MMU.h"
 #include "imgui/imgui_impl_vulkan.h"
@@ -338,6 +339,15 @@ float s_vkUniformDataVS[512 * 4];
 float s_vkUniformDataPS[512 * 4];
 float s_vkUniformDataGS[512 * 4];
 
+float* VulkanRenderer_GetUniformData(uint32 shaderStageIndex)
+{
+	if (shaderStageIndex == VulkanRendererConst::SHADER_STAGE_INDEX_VERTEX)
+		return s_vkUniformDataVS;
+	if (shaderStageIndex == VulkanRendererConst::SHADER_STAGE_INDEX_FRAGMENT)
+		return s_vkUniformDataPS;
+	return s_vkUniformDataGS;
+}
+
 uint32 VulkanRenderer::uniformData_uploadUniformDataBufferGetOffset(std::span<uint8> data)
 {
 	const uint32 bufferAlignmentM1 = m_featureControl.limits.calcUniformBufferAlignmentM1;
@@ -471,6 +481,8 @@ void VulkanRenderer::uniformData_updateUniformVars(uint32 shaderStageIndex, Latt
 			}
 		}
 	}
+	if (shader->uniform.loc_viewShift >= 0)
+		uniformData_setViewShift(shader, uniformBuf);
 	dynamicOffsetInfo.uniformVarBufferOffset[shaderStageIndex] = uniformData_uploadUniformDataBufferGetOffset({(uint8*)uniformBuf, shader->uniform.uniformRangeSize});
 }
 
@@ -485,6 +497,7 @@ void VulkanRenderer::uniformData_updateUniformVarsIncremental(uint32 shaderStage
 	// loc_pointSize -> Skipped because modifying PA_SU_POINT_SIZE ends sequence
 	// loc_windowSpaceToClipSpaceTransform/loc_fragCoordScale/ -> Skipped because viewport doesn't change
 	// loc_verticesPerInstance -> Skipped because sequences with streamout enabled are not allowed
+	// loc_viewShift -> Skipped because neither render target nor viewport change, and view_selectFBO starts a new sequence
 
 	bool hasChange = false; // todo - For loc_remapped and loc_uniformRegister we want to pass a mask of dirty uniform var / buffers. If nothing is dirty we can also skip it
 	if (shader->uniform.loc_remapped >= 0)
@@ -596,6 +609,13 @@ uint64 VulkanRenderer::GetDescriptorSetStateHash(LatteDecompilerShader* shader)
 		hash += (uint64)texture->GetUniqueId();
 		hash = std::rotr<uint64>(hash, 21);
 		hash += (uint64)(word4 & 0x0FFF0000);
+		if (m_view.buildPairDescriptorSet)
+		{
+			hash = std::rotl<uint64>(hash, 11);
+			if (LatteTextureViewVk* rightView = view_getPairedTextureView(texture))
+				hash += (uint64)rightView->GetUniqueId();
+			hash += 0x9E3779B97F4A7C15ull;
+		}
 	}
 
 	return hash;
@@ -657,6 +677,7 @@ VkDescriptorSetInfo* VulkanRenderer::draw_getOrCreateDescriptorSet(PipelineInfo*
 
 	std::vector<VkWriteDescriptorSet> descriptorWrites;
 	std::vector<VkDescriptorImageInfo> textureArray;
+	std::vector<VkDescriptorImageInfo> rightTextureArray;
 	for (int i = 0; i < textureCount; ++i)
 	{
 		VkDescriptorImageInfo info{};
@@ -915,10 +936,36 @@ VkDescriptorSetInfo* VulkanRenderer::draw_getOrCreateDescriptorSet(PipelineInfo*
 		vkObjDS->addRef(samplerObj);
 		info.sampler = samplerObj->GetSampler();
 		textureArray.emplace_back(info);
+		if (shader->hasViewArrays)
+		{
+			if (LatteTextureViewVk* rightView = m_view.buildPairDescriptorSet ? view_getPairedTextureView(textureView) : nullptr)
+			{
+				auto rightImageViewObj = rightView->GetSamplerView(word4);
+				vkObjDS->addRef(rightImageViewObj);
+				vectorAppendUnique(dsInfo->list_referencedViews, rightView);
+				rightView->AddDescriptorSetReference(dsInfo);
+				vectorAppendUnique(dsInfo->list_fboCandidates, static_cast<LatteTextureVk*>(rightView->baseTexture));
+				info.imageView = rightImageViewObj->m_textureImageView;
+				info.imageLayout = static_cast<LatteTextureVk*>(rightView->baseTexture)->GetDefaultLayout();
+			}
+			rightTextureArray.resize(textureArray.size() - 1, VkDescriptorImageInfo{});
+			rightTextureArray.emplace_back(info);
+		}
 	}
 
+	const uint32 viewCount = shader->hasViewArrays ? 2 : 1;
+	std::vector<VkDescriptorImageInfo> viewArray;
 	if (textureCount > 0)
 	{
+		if (viewCount == 2)
+		{
+			rightTextureArray.resize(textureArray.size(), VkDescriptorImageInfo{});
+			for (sint32 i = 0; i < textureCount; i++)
+			{
+				viewArray.emplace_back(textureArray[i]);
+				viewArray.emplace_back(rightTextureArray[i].imageView ? rightTextureArray[i] : textureArray[i]);
+			}
+		}
 		for (sint32 i = 0; i < textureCount; i++)
 		{
 			VkWriteDescriptorSet write_descriptor{};
@@ -927,8 +974,8 @@ VkDescriptorSetInfo* VulkanRenderer::draw_getOrCreateDescriptorSet(PipelineInfo*
 			write_descriptor.dstBinding = shader->resourceMapping.getTextureBaseBindingPoint() + i;
 			write_descriptor.dstArrayElement = 0;
 			write_descriptor.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-			write_descriptor.descriptorCount = 1;
-			write_descriptor.pImageInfo = textureArray.data() + i;
+			write_descriptor.descriptorCount = viewCount;
+			write_descriptor.pImageInfo = viewCount == 2 ? viewArray.data() + i * 2 : textureArray.data() + i;
 			descriptorWrites.emplace_back(write_descriptor);
 			performanceMonitor.vk.numDescriptorSamplerTextures.increment();
 			dsInfo->statsNumSamplerTextures++;
@@ -1106,7 +1153,11 @@ void VulkanRenderer::sync_inputTexturesChanged(bool withinFeedbackLoopRenderPass
 		}
 
 		VkDependencyFlags dependencyFlags = withinFeedbackLoopRenderPass ? VK_DEPENDENCY_BY_REGION_BIT : 0;
+		if (withinFeedbackLoopRenderPass && m_view.isMultiviewFBO)
+			dependencyFlags |= VK_DEPENDENCY_VIEW_LOCAL_BIT;
 		vkCmdPipelineBarrier(m_state.currentCommandBuffer, srcStage, dstStage, dependencyFlags, 1, &memoryBarrier, 0, nullptr, 0, nullptr);
+		if (m_view.isRecording && m_state.activeRenderpassFBO)
+			view_recordBarrier(srcStage, dstStage, memoryBarrier.srcAccessMask, memoryBarrier.dstAccessMask, dependencyFlags);
 
 		performanceMonitor.vk.numDrawBarriersPerFrame.increment();
 
@@ -1197,6 +1248,7 @@ void VulkanRenderer::draw_updateVkBlendConstants()
 {
 	uint32* blendColorConstant = LatteGPUState.contextRegister + Latte::REGADDR::CB_BLEND_RED;
 	vkCmdSetBlendConstants(m_state.currentCommandBuffer, (const float*)blendColorConstant);
+	memcpy(m_view.blendConstants, blendColorConstant, sizeof(m_view.blendConstants));
 }
 
 void VulkanRenderer::draw_updateDepthBias(bool forceUpdate)
@@ -1222,6 +1274,9 @@ void VulkanRenderer::draw_updateDepthBias(bool forceUpdate)
 	frontScale /= 16.0f;
 
 	vkCmdSetDepthBias(m_state.currentCommandBuffer, frontOffset, offsetClamp, frontScale);
+	m_view.depthBias[0] = frontOffset;
+	m_view.depthBias[1] = offsetClamp;
+	m_view.depthBias[2] = frontScale;
 }
 
 bool s_syncOnNextDraw = false;
@@ -1244,6 +1299,8 @@ void VulkanRenderer::draw_setRenderPass()
 	bool selfDependencyNeedsPassSplit = currentSelfDependencyInfo.HasSelfDependency() && !feedbackLoopHandlesSelfDependency;
 	bool overridePassReuse = selfDependencyNeedsPassSplit && (GetConfig().vk_accurate_barriers || m_state.activePipelineInfo->neverSkipAccurateBarrier);
 
+	if (m_view.isStereo && m_view.drawNeedsRight && !m_view.isRecording && !m_view.isMultiviewFBO && !m_view.hasNoRightPass)
+		overridePassReuse = true;
 	if (!overridePassReuse && m_state.activeRenderpassFBO == fboVk)
 	{
 		if (m_state.descriptorSetsChanged || feedbackLoopHandlesSelfDependency)
@@ -1259,6 +1316,7 @@ void VulkanRenderer::draw_setRenderPass()
 	if (m_state.descriptorSetsChanged)
 		sync_inputTexturesChanged();
 
+	view_prepareRightPass(fboVk);
 	sync_RenderPassLoadTextures(fboVk);
 
 	if (m_featureControl.deviceExtensions.dynamic_rendering)
@@ -1282,6 +1340,8 @@ void VulkanRenderer::draw_setRenderPass()
 	}
 
 	m_state.activeRenderpassFBO = fboVk;
+	if (m_view.isMultiviewFBO)
+		view_invalidateBindings(); // as the specification has it at the start of a pass with several views
 	if (UseAttachmentFeedbackLoop() && currentSelfDependencyInfo.GetAspectMask() != m_state.feedbackLoopImageAspect)
 	{
 		m_state.feedbackLoopImageAspect = currentSelfDependencyInfo.GetAspectMask();
@@ -1304,6 +1364,7 @@ void VulkanRenderer::draw_endRenderPass()
 		vkCmdEndRenderPass(m_state.currentCommandBuffer);
 	sync_RenderPassStoreTextures(m_state.activeRenderpassFBO);
 	m_state.activeRenderpassFBO = nullptr;
+	view_flushRightPass();
 }
 
 // Defined in the Common renderer
@@ -1576,6 +1637,9 @@ void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, 
 			else
 				cemu_assert(false);
 			vkCmdBindIndexBuffer(m_state.currentCommandBuffer, indexReservation->vkBuffer, indexBufferOffset, vkType);
+			m_view.indexBuffer = indexReservation->vkBuffer;
+			m_view.indexBufferOffset = indexBufferOffset;
+			m_view.indexType = vkType;
 		}
 	}
 
@@ -1614,12 +1678,16 @@ void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, 
 
 	VkDescriptorSetInfo *vertexDS = nullptr, *pixelDS = nullptr, *geometryDS = nullptr;
 	draw_prepareDescriptorSets(pipeline_info, vertexDS, pixelDS, geometryDS);
+	if (m_view.isMultiviewFBO)
+		view_preparePairDescriptorSets(pipeline_info, vertexDS, pixelDS, geometryDS);
 	m_state.activeVertexDS = vertexDS;
 	m_state.activePixelDS = pixelDS;
 	m_state.activeGeometryDS = geometryDS;
 	m_state.descriptorSetsChanged = true;
 
 	draw_setRenderPass();
+	if (m_view.restoreBindings)
+		view_restoreBindings(hostIndexType);
 
 	if (m_state.currentPipeline != vkObjPipeline->GetPipeline())
 	{
@@ -1677,6 +1745,8 @@ void VulkanRenderer::draw_execute_first(uint32 baseVertex, uint32 baseInstance, 
 		vkCmdDrawIndexed(m_state.currentCommandBuffer, hostIndexCount, instanceCount, 0, baseVertex, baseInstance);
 	else
 		vkCmdDraw(m_state.currentCommandBuffer, count, instanceCount, baseVertex, baseInstance);
+	if (m_view.isRecording)
+		view_recordDraw(pipeline_info, vertexDS, pixelDS, geometryDS, hostIndexType != INDEX_TYPE::NONE, hostIndexType != INDEX_TYPE::NONE ? hostIndexCount : count, instanceCount, baseVertex, baseInstance);
 	LatteStreamout_FinishDrawcall(m_useHostMemoryForCache);
 }
 
@@ -1729,6 +1799,9 @@ void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstan
 			else
 				cemu_assert(false);
 			vkCmdBindIndexBuffer(m_state.currentCommandBuffer, indexReservation->vkBuffer, indexBufferOffset, vkType);
+			m_view.indexBuffer = indexReservation->vkBuffer;
+			m_view.indexBufferOffset = indexBufferOffset;
+			m_view.indexType = vkType;
 		}
 	}
 
@@ -1762,6 +1835,8 @@ void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstan
 		m_state.activePipelineInfo = pipeline_info;
 		// if the pipeline is changed then we also need to get the descriptor sets
 		draw_prepareDescriptorSets(pipeline_info, m_state.activeVertexDS, m_state.activePixelDS, m_state.activeGeometryDS);
+		if (m_view.isMultiviewFBO)
+			view_preparePairDescriptorSets(pipeline_info, m_state.activeVertexDS, m_state.activePixelDS, m_state.activeGeometryDS);
 		m_state.descriptorSetsChanged = true;
 		stageUniformModifiedMask = 0x7;
 	}
@@ -1798,6 +1873,11 @@ void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstan
 	}
 
 	draw_setRenderPass();
+	if (m_view.restoreBindings)
+	{
+		view_restoreBindings(hostIndexType);
+		stageUniformModifiedMask = 0x7;
+	}
 
 	if (m_state.currentPipeline != vkObjPipeline->GetPipeline())
 	{
@@ -1884,13 +1964,19 @@ void VulkanRenderer::draw_execute_continued(uint32 baseVertex, uint32 baseInstan
 		vkCmdDrawIndexed(m_state.currentCommandBuffer, hostIndexCount, instanceCount, 0, baseVertex, baseInstance);
 	else
 		vkCmdDraw(m_state.currentCommandBuffer, count, instanceCount, baseVertex, baseInstance);
+	if (m_view.isRecording)
+		view_recordDraw(pipeline_info, vertexDS, pixelDS, geometryDS, hostIndexType != INDEX_TYPE::NONE, hostIndexType != INDEX_TYPE::NONE ? hostIndexCount : count, instanceCount, baseVertex, baseInstance);
 
 	LatteStreamout_FinishDrawcall(m_useHostMemoryForCache);
 }
 
 void VulkanRenderer::draw_execute(uint32 baseVertex, uint32 baseInstance, uint32 instanceCount, uint32 count, MPTR indexDataMPTR, Latte::LATTE_VGT_DMA_INDEX_TYPE::E_INDEX_TYPE indexType, const LatteDrawcallContext& drawcallContext)
 {
-	if (drawcallContext.isFirst)
+	bool isFirst = drawcallContext.isFirst;
+	m_view.drawNeedsRight = m_view.isStereo && !m_state.drawSequenceSkip && view_drawNeedsRight();
+	if (LatteView_IsRequested() && !m_state.drawSequenceSkip)
+		view_selectFBO(isFirst);
+	if (isFirst)
 		draw_execute_first(baseVertex, baseInstance, instanceCount, count, indexDataMPTR, indexType, drawcallContext);
 	else
 		draw_execute_continued(baseVertex, baseInstance, instanceCount, count, indexDataMPTR, indexType, drawcallContext);

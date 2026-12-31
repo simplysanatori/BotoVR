@@ -121,12 +121,18 @@ void SwapchainInfoVk::Create()
 		UnrecoverableError("Failed to create renderpass for swapchain");
 
 	// create swapchain image views
-	m_swapchainImageViews.resize(m_swapchainImages.size());
-	for (sint32 i = 0; i < m_swapchainImages.size(); i++)
+	// first those of the first layers, then those of the second ones, for the right view
+#ifdef BOTO_HOST
+	const size_t layerCount = 2;
+#else
+	const size_t layerCount = 1;
+#endif
+	m_swapchainImageViews.resize(m_swapchainImages.size() * layerCount);
+	for (sint32 i = 0; i < m_swapchainImageViews.size(); i++)
 	{
 		VkImageViewCreateInfo createInfo = {};
 		createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-		createInfo.image = m_swapchainImages[i];
+		createInfo.image = m_swapchainImages[i % m_swapchainImages.size()];
 		createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
 		createInfo.format = m_surfaceFormat.format;
 		createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
@@ -136,7 +142,7 @@ void SwapchainInfoVk::Create()
 		createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		createInfo.subresourceRange.baseMipLevel = 0;
 		createInfo.subresourceRange.levelCount = 1;
-		createInfo.subresourceRange.baseArrayLayer = 0;
+		createInfo.subresourceRange.baseArrayLayer = (uint32)(i / m_swapchainImages.size());
 		createInfo.subresourceRange.layerCount = 1;
 		result = vkCreateImageView(m_logicalDevice, &createInfo, nullptr, &m_swapchainImageViews[i]);
 		if (result != VK_SUCCESS)
@@ -144,8 +150,8 @@ void SwapchainInfoVk::Create()
 	}
 
 	// create swapchain framebuffers
-	m_swapchainFramebuffers.resize(m_swapchainImages.size());
-	for (size_t i = 0; i < m_swapchainImages.size(); i++)
+	m_swapchainFramebuffers.resize(m_swapchainImageViews.size());
+	for (size_t i = 0; i < m_swapchainFramebuffers.size(); i++)
 	{
 		VkImageView attachments[1];
 		attachments[0] = m_swapchainImageViews[i];

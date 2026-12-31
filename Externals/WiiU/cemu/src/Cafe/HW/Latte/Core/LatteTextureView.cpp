@@ -16,7 +16,9 @@ LatteTextureView::LatteTextureView(LatteTexture* texture, sint32 firstMip, sint3
 	if (registerView)
 	{
 		texture->views.emplace_back(this);
-		LatteTextureViewLookupCache::Add(this);
+		// the right view's are only found through their texture
+		if (!texture->isViewSibling && !(texture->hasViewLayer && firstSlice + sliceCount > texture->depth))
+			LatteTextureViewLookupCache::Add(this);
 	}
 }
 

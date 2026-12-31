@@ -151,6 +151,14 @@ namespace LatteDecompiler
 			}
 		}
 
+		if (rendererType == RendererAPI::Vulkan && LatteDecompiler_hasViewShift(decompilerContext))
+		{
+			uniformCurrentOffset = (uniformCurrentOffset + 15)&~15;
+			shaderSrc->add("uniform vec4 uf_viewShift;" _CRLF); // left, right, distance of the screen
+			uniformOffsets.offset_viewShift = uniformCurrentOffset;
+			uniformCurrentOffset += 16;
+		}
+
 		uniformOffsets.offset_endOfBlock = uniformCurrentOffset;
 		if (rendererType == RendererAPI::Vulkan)
 		{
@@ -244,7 +252,10 @@ namespace LatteDecompiler
 			if (shaderContext->shader->textureUsesDepthCompare[i])
 				src->add("Shadow"); // shadow sampler
 
-			src->addFmt(" {}{};", _getTextureUnitVariablePrefixName(shaderContext->shaderType), i);
+			if (shaderContext->options->viewArrays)
+				src->addFmt(" {0}{1}Views[2];" _CRLF "#define {0}{1} {0}{1}Views[VIEW_INDEX]", _getTextureUnitVariablePrefixName(shaderContext->shaderType), i);
+			else
+				src->addFmt(" {}{};", _getTextureUnitVariablePrefixName(shaderContext->shaderType), i);
 			
 			src->add(_CRLF);
 		}
@@ -286,13 +297,18 @@ namespace LatteDecompiler
 			if (decompilerContext->analyzer.hasStreamoutWrite)
 				src->add("#define XFB_BLOCK_LAYOUT(__bufferIndex, __stride, __location) layout(location = __location, xfb_buffer = __bufferIndex, xfb_stride = __stride, xfb_offset = 0)" _CRLF);
 
+			// With two views, whatever is drawn in perspective moves sideways by its depth. z runs from 0 to w here, so
+			// w - z is the distance of the near plane (it goes to 0 far away) and the screen's distance is a multiple of it.
+			const char* viewShift = "";
+			if (LatteDecompiler_hasViewShift(decompilerContext))
+				viewShift = "; if (abs(gl_Position.w - 1.0) > 0.0001) gl_Position.x += uf_viewShift[VIEW_INDEX] * (gl_Position.w - uf_viewShift.z * (gl_Position.w - gl_Position.z))";
 			if (decompilerContext->contextRegistersNew->PA_CL_CLIP_CNTL.get_DX_CLIP_SPACE_DEF())
 			{
-				src->add("#define SET_POSITION(_v) gl_Position = _v" _CRLF);
+				src->addFmt("#define SET_POSITION(_v) gl_Position = _v{}" _CRLF, viewShift);
 			}
 			else
 			{
-				src->add("#define SET_POSITION(_v) gl_Position = _v; gl_Position.z = (gl_Position.z + gl_Position.w) / 2.0" _CRLF);
+				src->addFmt("#define SET_POSITION(_v) gl_Position = _v; gl_Position.z = (gl_Position.z + gl_Position.w) / 2.0{}" _CRLF, viewShift);
 			}
 
 			if (decompilerContext->shaderType == LatteConst::ShaderType::Vertex || decompilerContext->shaderType == LatteConst::ShaderType::Geometry)
@@ -587,6 +603,7 @@ namespace LatteDecompiler
 
 	void emitHeader(LatteDecompilerShaderContext* decompilerContext)
 	{
+		decompilerContext->shader->hasViewArrays = decompilerContext->options->viewArrays;
 		const bool dump_shaders_enabled = ActiveSettings::DumpShadersEnabled();
 		if(dump_shaders_enabled)
 			decompilerContext->shaderSource->add("// start of shader inputs/outputs, predetermined by Cemu. Do not touch" _CRLF);

@@ -57,6 +57,7 @@ struct Swapchain
   VkImage images[PICTURES];
   VkDeviceMemory memory[PICTURES];
   uint32_t next;
+  uint32_t layers; /* of the one being drawn */
 };
 
 template <typename Handle, typename T>
@@ -154,6 +155,8 @@ size_t FeatureSize(VkStructureType type)
     return sizeof(VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT);
   case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ATTRIBUTE_DIVISOR_FEATURES_KHR:
     return sizeof(VkPhysicalDeviceVertexAttributeDivisorFeaturesKHR);
+  case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES:
+    return sizeof(VkPhysicalDeviceMultiviewFeatures);
   default:
     return 0;
   }
@@ -286,7 +289,7 @@ VKAPI_ATTR void VKAPI_CALL DestroySwapchain(VkDevice device, VkSwapchainKHR hand
   Swapchain* const chain = From(handle);
   if (!chain)
     return;
-  const BotoWiiUPicture none{chain->screen, VK_NULL_HANDLE, 0, 0, PICTURE_FORMAT};
+  const BotoWiiUPicture none{chain->screen, VK_NULL_HANDLE, 0, 0, PICTURE_FORMAT, 0};
   s_video.picture(s_video.user, &none);
   DeviceWaitIdle(device); /* the copies made of them */
   for (uint32_t i = 0; i < PICTURES; ++i)
@@ -314,7 +317,8 @@ VKAPI_ATTR VkResult VKAPI_CALL CreateSwapchain(VkDevice device, const VkSwapchai
     image.imageType = VK_IMAGE_TYPE_2D;
     image.format = info->imageFormat;
     image.extent = {chain->width, chain->height, 1};
-    image.mipLevels = image.arrayLayers = 1;
+    image.mipLevels = 1;
+    image.arrayLayers = 2;
     image.samples = VK_SAMPLE_COUNT_1_BIT;
     image.usage = info->imageUsage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     VkResult result = REAL(vkCreateImage)(device, &image, nullptr, &chain->images[i]);
@@ -354,6 +358,7 @@ VKAPI_ATTR VkResult VKAPI_CALL AcquireNextImage(VkDevice, VkSwapchainKHR handle,
 {
   Swapchain* const chain = From(handle);
   *index = chain->next;
+  chain->layers = 1;
   chain->next = (chain->next + 1) % PICTURES;
   /* A signal comes after all that is in the queue already, so after Boto's copy too. */
   VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
@@ -379,7 +384,7 @@ VKAPI_ATTR VkResult VKAPI_CALL QueuePresent(VkQueue queue, const VkPresentInfoKH
   {
     const Swapchain* const chain = From(info->pSwapchains[i]);
     const BotoWiiUPicture picture{chain->screen, chain->images[info->pImageIndices[i]], chain->width,
-                                  chain->height, PICTURE_FORMAT};
+                                  chain->height, PICTURE_FORMAT, chain->layers};
     s_video.picture(s_video.user, &picture);
   }
   return VK_SUCCESS;
@@ -459,6 +464,11 @@ void SetVulkanHost(const BotoWiiUVulkan& vulkan, const BotoWiiUVideo& video)
 VkSurfaceKHR BotoHost::CreateSurface(bool gamepad)
 {
   return ToHandle<VkSurfaceKHR>(new Surface{gamepad ? BOTO_WIIU_GAMEPAD : BOTO_WIIU_TV});
+}
+
+void BotoHost::HasRightPicture(VkSwapchainKHR swapchain)
+{
+  From(swapchain)->layers = 2;
 }
 
 /* In place of those in VulkanAPI.cpp. The device is there from the start, so one of them does it all. */

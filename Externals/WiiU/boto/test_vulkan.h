@@ -20,8 +20,9 @@ public:
   virtual const BotoWiiUVulkan* Vulkan() const = 0;
   virtual const BotoWiiUVideo* Video() const = 0;
   /* Before a game. */
-  virtual void Start() = 0;
-  /* The next picture of each screen is written to PATH_tv.png and PATH_gamepad.png. */
+  virtual void Start(const BotoWiiU3D& stereo) = 0;
+  /* The next picture of each screen is written to PATH_tv.png and PATH_gamepad.png, the right eye's, where it has
+   * one of its own, to PATH_tv_right.png and PATH_gamepad_right.png. */
   virtual void Keep(const std::string& path) = 0;
   /* From now on every picture of the TV is put into one sheet, small, which is written when this is
    * called again: with another path, or an empty one. */

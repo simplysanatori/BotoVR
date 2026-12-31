@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
+#include "Cafe/HW/Latte/Core/LatteView.h"
 
 class LatteQueryObjectVk : public LatteQueryObject
 {
@@ -25,6 +26,7 @@ private:
 		uint32 queryIndex;
 		uint64 m_finishCommandBuffer;
 		bool isFinished;
+		bool isStereo; // counts what both views see
 	};
 
 	VulkanRenderer* m_rendererVk;
@@ -60,6 +62,7 @@ void LatteQueryObjectVk::beginFragment()
 	queryFragment qf{};
 	qf.queryIndex = newQueryIndex;
 	qf.isFinished = false;
+	qf.isStereo = LatteView_IsStereo();
 	qf.m_finishCommandBuffer = 0;
 	list_queryFragments.emplace_back(qf);
 
@@ -108,6 +111,8 @@ void LatteQueryObjectVk::handleFinishedFragments()
 			vkGetQueryPoolResults(m_rendererVk->m_logicalDevice, m_rendererVk->m_occlusionQueries.queryPool, it.queryIndex, 1, sizeof(uint64), &numSamplesPassed, sizeof(uint64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
 		else
 			numSamplesPassed = m_rendererVk->m_occlusionQueries.ptrQueryResults[it.queryIndex];
+		if (it.isStereo)
+			numSamplesPassed = (numSamplesPassed + 1) / 2;
 		m_acccumulatedSum += numSamplesPassed;
 		releaseQueryIndex(it.queryIndex);
 		list_queryFragments.erase(list_queryFragments.begin());

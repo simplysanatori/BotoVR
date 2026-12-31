@@ -176,9 +176,10 @@ public:
   const BotoWiiUVulkan* Vulkan() const override { return &m_vulkan; }
   const BotoWiiUVideo* Video() const override { return &m_video; }
 
-  void Start() override
+  void Start(const BotoWiiU3D& stereo) override
   {
     std::lock_guard guard(m_lock);
+    m_video.stereo = stereo;
     for (int screen = 0; screen < 2; ++screen)
     {
       m_screens[screen].keep.clear();
@@ -247,6 +248,11 @@ private:
           VK_KHR_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
     Chain(m_clip, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT,
           VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
+    if (!std::getenv("NO_MULTIVIEW"))
+    {
+      m_multiview = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES, m_features.pNext};
+      m_features.pNext = &m_multiview;
+    }
     Get<PFN_vkGetPhysicalDeviceFeatures2>("vkGetPhysicalDeviceFeatures2")(m_gpu, &m_features);
 
     const VkPhysicalDeviceFeatures has = m_features.features;
@@ -268,6 +274,7 @@ private:
     on.logicOp = has.logicOp;
     on.occlusionQueryPrecise = has.occlusionQueryPrecise;
     on.vertexPipelineStoresAndAtomics = has.vertexPipelineStoresAndAtomics;
+    on.shaderSampledImageArrayDynamicIndexing = has.shaderSampledImageArrayDynamicIndexing;
   }
 
   /* As Boto VR: the newest picture is copied later, on another thread. */
@@ -308,7 +315,10 @@ private:
         screen.copying = screen.serial;
         guard.unlock();
         std::vector<uint8_t> pixels;
-        const bool copied = Read(picture.image, picture.width, picture.height, &pixels);
+        bool copied = Read(picture.image, 0, picture.width, picture.height, &pixels);
+        std::vector<uint8_t> right;
+        if (!keep.empty() && picture.layers == 2)
+          copied &= Read(picture.image, 1, picture.width, picture.height, &right);
         guard.lock();
         screen.copying.reset();
         m_changed.notify_all();
@@ -319,8 +329,19 @@ private:
         {
           const bool written = stbi_write_png(keep.c_str(), int(picture.width), int(picture.height), 4,
                                               pixels.data(), int(picture.width) * 4) != 0;
-          std::printf("  %s: %ux%u%s%s\n", keep.c_str(), picture.width, picture.height,
+          std::printf("  %s: %ux%u%s%s", keep.c_str(), picture.width, picture.height,
                       copied ? "" : ", GPU LOST", written ? "" : ", NOT WRITTEN");
+          if (!right.empty())
+          {
+            const std::string name = keep.substr(0, keep.size() - 4) + "_right.png";
+            stbi_write_png(name.c_str(), int(picture.width), int(picture.height), 4, right.data(),
+                           int(picture.width) * 4);
+            size_t other = 0;
+            for (size_t i = 0; i < pixels.size(); i += 4)
+              other += std::memcmp(&pixels[i], &right[i], 3) != 0;
+            std::printf(", and the right eye's: %zu pixels are different", other);
+          }
+          std::printf("\n");
         }
         guard.lock();
       }
@@ -359,7 +380,7 @@ private:
     std::printf("  %s: %zu pictures%s\n", path.c_str(), count, written ? "" : ", NOT WRITTEN");
   }
 
-  bool Read(VkImage image, uint32_t width, uint32_t height, std::vector<uint8_t>* pixels)
+  bool Read(VkImage image, uint32_t layer, uint32_t width, uint32_t height, std::vector<uint8_t>* pixels)
   {
     const VkDeviceSize size = VkDeviceSize(width) * height * 4;
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -399,11 +420,11 @@ private:
     change.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     change.srcQueueFamilyIndex = change.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     change.image = image;
-    change.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    change.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, layer, 1};
     barrier(commands, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
             0, nullptr, 1, &change);
     VkBufferImageCopy region{};
-    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, layer, 1};
     region.imageExtent = {width, height, 1};
     Get<PFN_vkCmdCopyImageToBuffer>("vkCmdCopyImageToBuffer")(
         commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
@@ -453,6 +474,7 @@ private:
   VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT m_loop_state{};
   VkPhysicalDeviceVertexAttributeDivisorFeaturesKHR m_divisor{};
   VkPhysicalDeviceDepthClipEnableFeaturesEXT m_clip{};
+  VkPhysicalDeviceMultiviewFeatures m_multiview{};
   std::mutex m_queue_lock;
 
   static constexpr uint32_t FILM_WIDTH = 160, FILM_HEIGHT = 90, FILM_COLUMNS = 12;

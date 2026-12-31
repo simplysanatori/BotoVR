@@ -58,3 +58,14 @@ All of it is under `BOTO_HOST`:
 Fixes from Cemu's own main that WatermelonU doesn't have yet, not under `BOTO_HOST`: 6a77a87e, 2a7f632d,
 fa7a265e, f1e764ea, and 25525e42 without its new `cemu_assert`s. Those stop the program, and here that
 is all of Boto VR.
+
+## 3D
+
+The two views of a scene come from [Crementif's Cemu](https://github.com/Crementif/Cemu), branch `bettervr`
+at 86168a8, made for [BetterVR](https://github.com/Crementif/BotW-BetterVR): `LatteView`, `VulkanRendererView`
+and the lines that call them. Not under `BOTO_HOST`. There a game's cameras move for each view. Here the
+vertex shaders do it (`viewShift` in the decompiler), so it works without knowing the game, and I left out
+what was only for Breath of the Wild, head tracking and foveation.
+
+- The shaders are made for it when the game starts (`LatteView_SetRequested`). Without that nothing changes.
+- With multiview both views are drawn at once, otherwise each pass is drawn again for the right one.

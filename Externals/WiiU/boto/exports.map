@@ -5,7 +5,7 @@
     boto_wiiu_set_pack;
     boto_wiiu_open;
     boto_wiiu_pause;
-    boto_wiiu_speed;
+    boto_wiiu_speed; boto_wiiu_set_3d;
     boto_wiiu_running;
     boto_wiiu_error;
     boto_wiiu_close;

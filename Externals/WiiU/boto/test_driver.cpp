@@ -13,6 +13,8 @@
  *   --turn S:DEG        the GamePad is held upright, facing the TV; from S seconds on it turns DEG degrees to
  *                       the right in a second
  *   --speed S:PERCENT   from S seconds on it runs that fast
+ *   --3d S:MODE:LEFT:RIGHT:DISTANCE  from S seconds on, as BotoWiiU3D has them; S 0 for the start. With
+ *                       NO_MULTIVIEW=1 in the environment as on a GPU without it
  *   --pause S           after S seconds it is paused for two, which must stop the pictures
  *   --sound PATH        what is heard, as raw 16 bit stereo: PATHN_tv.raw and PATHN_gamepad.raw
  *   --move              the second game's memory cannot lie where the first one's did, as it happens in Boto VR
@@ -72,6 +74,7 @@ bool s_log = false;
 bool s_pro = false;
 bool s_move = false;
 std::vector<std::pair<double, int>> s_speeds;  // seconds, percent
+std::vector<std::pair<double, BotoWiiU3D>> s_stereo;
 std::string s_sound;
 
 struct Run
@@ -177,7 +180,11 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
     run.sound[i].open(s_sound + std::to_string(number) + (i ? "_gamepad.raw" : "_tv.raw"), std::ios::binary);
   const double cpu = CpuTime();
   const BotoWiiUHost host{&run, Log, Audio, ReadPad, Rumble};
-  vulkan.Start();
+  size_t stereo = 0;
+  BotoWiiU3D first_stereo{};
+  for (; stereo < s_stereo.size() && s_stereo[stereo].first <= 0.0; ++stereo)
+    first_stereo = s_stereo[stereo].second;
+  vulkan.Start(first_stereo);
   char error[256] = "";
   BotoWiiU* const wiiu = boto_wiiu_open(&host, vulkan.Vulkan(), vulkan.Video(), &folders, path.c_str(),
                                         error, sizeof(error));
@@ -225,6 +232,8 @@ bool Play(TestVulkan& vulkan, const BotoWiiUFolders& folders, const std::string&
     }
     for (; speed < s_speeds.size() && now >= s_speeds[speed].first; ++speed)
       boto_wiiu_speed(wiiu, s_speeds[speed].second);
+    for (; stereo < s_stereo.size() && now >= s_stereo[stereo].first; ++stereo)
+      boto_wiiu_set_3d(wiiu, &s_stereo[stereo].second);
     if (pause_at > 0.0 && !paused && now >= pause_at)
     {
       paused = true;
@@ -351,6 +360,15 @@ int main(int argc, char** argv)
       if (std::sscanf(value, "%lf:%d", &speed.first, &speed.second) != 2)
         return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
       s_speeds.push_back(speed);
+    }
+    else if (option == "--3d")
+    {
+      std::pair<double, BotoWiiU3D> at{};
+      BotoWiiU3D& to = at.second;
+      const char* const value = next();
+      if (std::sscanf(value, "%lf:%d:%f:%f:%f", &at.first, &to.mode, &to.shift[0], &to.shift[1], &to.distance) != 5)
+        return std::fprintf(stderr, "%s %s?\n", option.c_str(), value), 2;
+      s_stereo.push_back(at);
     }
     else if (option == "--pause")
       pause_at = std::atof(next());

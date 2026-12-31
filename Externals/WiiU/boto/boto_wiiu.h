@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define BOTO_WIIU_API 4
+#define BOTO_WIIU_API 5
 
 /* The two screens. */
 enum
@@ -86,7 +86,21 @@ typedef struct
   VkImage image; /* submitted, in SHADER_READ_ONLY_OPTIMAL; it goes back that way */
   uint32_t width, height;
   VkFormat format; /* VK_FORMAT_R8G8B8A8_UNORM */
+  uint32_t layers; /* 1: for both eyes. 2: the left eye's, and the right eye's */
 } BotoWiiUPicture;
+
+/* 3D, for games that only know one picture. */
+enum
+{
+  BOTO_WIIU_3D_OFF = 0,
+  BOTO_WIIU_3D_GEOMETRY = 1 /* everything in perspective is drawn for each eye */
+};
+typedef struct
+{
+  int mode;
+  float shift[2]; /* of the left and the right picture at infinity, in halves of its width */
+  float distance; /* of the screen, in distances to the nearest thing in the picture */
+} BotoWiiU3D;
 
 typedef struct
 {
@@ -95,6 +109,7 @@ typedef struct
   /* The image stays as it is until the second picture of that screen after this one. A null image: that
    * screen's images are about to go, so return once none is in use. */
   void (*picture)(void* user, const BotoWiiUPicture* picture);
+  BotoWiiU3D stereo; /* to start with */
 } BotoWiiUVideo;
 
 /* Folders. They count from the first boto_wiiu_open on, for as long as the program runs. */
@@ -167,6 +182,9 @@ void boto_wiiu_pause(BotoWiiU* wiiu, int paused);
 /* Fast forward: how fast the console runs, in percent, 10 to 1000. Each game starts at 100. The sound
  * comes that much faster. Any thread. */
 void boto_wiiu_speed(BotoWiiU* wiiu, int percent);
+/* From the next picture on. Any thread. BOTO_WIIU_3D_GEOMETRY only works in a game that was started with it:
+ * its shaders are made for it. */
+void boto_wiiu_set_3d(BotoWiiU* wiiu, const BotoWiiU3D* stereo);
 /* 0: the game has ended by itself. */
 int boto_wiiu_running(const BotoWiiU* wiiu);
 /* Why it ended, or null. Stays valid until boto_wiiu_close. */
