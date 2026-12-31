@@ -166,7 +166,7 @@ void VulkanRenderer::viewDepth_beginFrame()
 void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const uint32* values)
 {
 	// near plane distance / distance: 1 at the near plane, 0 far away
-	std::array<float, VulkanViewDepth::POINTS> points, all{};
+	std::array<float, VulkanViewDepth::POINTS> points;
 	size_t count = 0;
 	const float range = read.maxDepth - read.minDepth;
 	for (sint32 i = 0; i < VulkanViewDepth::POINTS; i++)
@@ -183,7 +183,7 @@ void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const
 		const float nearness = read.isReversed ? depth : 1.0f - depth;
 		// not what was cleared, nor a flat picture that's drawn right in front of the camera
 		if (nearness > 0.0f && nearness < 0.999f)
-			points[count++] = all[i] = nearness;
+			points[count++] = nearness;
 	}
 	m_viewDepth.isReversed = read.isReversed;
 	if (count < VulkanViewDepth::POINTS / 16)
@@ -198,16 +198,16 @@ void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const
 	const auto small = points.begin() + std::min(points.size() / 100, count / 5);
 	std::nth_element(points.begin(), small, nearest + 1, std::greater<float>());
 	float distance = std::min(1.0f / *nearest, 2.0f / *small);
-	// The usual distance of the screen is 2. No more than half of the picture is in front of it, also where all of
+	const float perspective = std::clamp(1.0f / *nearest - 2.0f, 0.0f, 1.0f);
+	// The usual distance of the screen is 2. No more than half of what's there is in front of it, also where all of
 	// it is about as far away
-	const auto middle = all.begin() + all.size() / 2;
-	std::nth_element(all.begin(), middle, all.end());
-	if (*middle > 0.0f)
-		distance = std::min(distance, 0.5f / *middle);
+	const auto middle = points.begin() + count / 2;
+	std::nth_element(points.begin(), middle, end);
+	distance = std::min(distance, 0.5f / *middle);
 	// No camera is this near to things: they have no perspective, and stay at the screen. The backgrounds, which can
 	// have one, go behind it
 	if (LatteView_GetScreen().mode == LatteViewMode::Geometry)
-		distance = std::lerp(std::min(distance, VulkanViewDepth::NO_PERSPECTIVE), distance, std::clamp(1.0f / *nearest - 2.0f, 0.0f, 1.0f));
+		distance = std::lerp(std::min(distance, VulkanViewDepth::NO_PERSPECTIVE), distance, perspective);
 	viewDepth_add(distance);
 }
 
