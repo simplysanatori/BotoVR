@@ -23,6 +23,7 @@
 #include "Common/CommonPaths.h"
 #include "Common/CommonTypes.h"
 #include "Common/Config/Config.h"
+#include "Common/Config/Layer.h"
 #include "Common/Event.h"
 #include "Common/FileUtil.h"
 #include "Common/Flag.h"
@@ -694,6 +695,43 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ResetDolphin
   UICommon::SetUserDirectory(File::GetUserPath(D_USER_IDX));
 }
 
+#ifdef ENABLE_VR
+// The logs of the last runs are kept for a problem report, named as scripts/boto-vr names them.
+static void TurnOverLogs()
+{
+  const std::string& log = File::GetUserPath(F_MAINLOG_IDX);
+  if (File::GetSize(log) == 0)
+    return;
+  const auto old = [&log](int i) {
+    return log + (i == 1 ? std::string(".old") : fmt::format(".old{}", i));
+  };
+  for (int i = 7; i >= 1; --i)
+  {
+    if (File::Exists(old(i)))
+      File::Rename(old(i), old(i + 1));
+  }
+  File::Rename(log, old(1));
+}
+
+// Errors and warnings go to the log, as on a PC, unless the player has set the log up.
+static void KeepLogs()
+{
+  using namespace Common::Log;
+  const Config::Location write_to_file{Config::System::Logger, "Options", "WriteToFile"};
+  if (Config::GetLayer(Config::LayerType::Base)->Exists(write_to_file))
+    return;
+  LogManager& logs = *LogManager::GetInstance();
+  logs.EnableListener(LogListener::FILE_LISTENER, true);
+  logs.SetConfigLogLevel(LogLevel::LWARNING);
+  for (const LogType type :
+       {LogType::VIDEO, LogType::OPENXR, LogType::CORE, LogType::BOOT, LogType::COMMON})
+  {
+    logs.SetEnable(type, true);
+  }
+  logs.SaveSettings();
+}
+#endif
+
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(JNIEnv*, jclass)
 {
   UICommon::CreateDirectories();
@@ -703,8 +741,12 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Initialize(J
   WiimoteReal::InitAdapterClass();
 #ifdef ENABLE_VR
   ProblemReport::StartRun(true);
+  TurnOverLogs();
 #endif
   UICommon::Init();
+#ifdef ENABLE_VR
+  KeepLogs();
+#endif
   UICommon::InitControllers(WindowSystemInfo(WindowSystemType::Android, nullptr, nullptr, nullptr));
 
   AchievementManager::GetInstance().Init(nullptr);
