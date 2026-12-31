@@ -20,6 +20,8 @@ namespace WiiU
 // The systems that libboto-wiiu is built for so far.
 #if defined(__linux__) && !defined(ANDROID)
 constexpr bool IS_SUPPORTED = true;
+#elif defined(_WIN32)
+constexpr bool IS_SUPPORTED = true;
 #else
 constexpr bool IS_SUPPORTED = false;
 #endif
