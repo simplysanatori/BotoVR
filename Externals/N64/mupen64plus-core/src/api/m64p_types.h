@@ -36,7 +36,9 @@
 /* DLL handles and function declaration specifiers */
 #if defined(WIN32)
   #define IMPORT extern "C" __declspec(dllimport)
-  #define EXPORT __declspec(dllexport)
+  #ifndef EXPORT
+    #define EXPORT __declspec(dllexport)
+  #endif
   #define CALL   __cdecl
   typedef HMODULE m64p_dynlib_handle;
 #else

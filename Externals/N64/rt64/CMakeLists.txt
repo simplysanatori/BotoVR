@@ -13,6 +13,7 @@ option(RT64_STATIC "Build RT64 as a static library" OFF)
 
 option(RT64_SDL_WINDOW_VULKAN "Build RT64 to expect an SDL Window outside of Windows" OFF)
 option(RT64_WAVE_OPS "Subgroup operations in the pixel shaders of a VR build" ON)
+option(RT64_VULKAN_ONLY "No Direct3D 12 on Windows" OFF) # Boto VR
 option(RT64_BUILD_PLUGIN "Build RT64 as a mupen64plus/Project64 video plugin" OFF)
 option(RT64_PLUGIN_CONFIG_GUI "Build the Qt configuration dialog for the plugin" OFF)
 set(RT64_MUPEN64PLUS_API_DIR "${PROJECT_SOURCE_DIR}/src/contrib/mupen64plus-core/src/api" CACHE PATH "Directory with the mupen64plus API headers")
@@ -50,7 +51,11 @@ if (WIN32)
         __PRFCHWINTRIN_H
     )
 
-    if (NOT RT64_BUILD_PLUGIN)
+    if (RT64_VULKAN_ONLY)
+        # RT64's sources have no other condition around Direct3D 12.
+        add_compile_definitions(RT64_BUILD_PLUGIN)
+        set(PLUME_D3D12_ENABLED OFF CACHE BOOL "" FORCE)
+    elseif (NOT RT64_BUILD_PLUGIN)
         # Dependencies that must be next to the DLL.
         configure_file("${RT64_DXC_DIR}/bin/x64/dxcompiler.dll" "dxcompiler.dll" COPYONLY)
         configure_file("${RT64_DXC_DIR}/bin/x64/dxil.dll" "dxil.dll" COPYONLY)
@@ -211,7 +216,7 @@ function(build_shader TARGETOBJ SHADERNAME OPTIONS)
     cmake_path(GET OUTNAME PARENT_PATH OUTPUT_DIR)
     file(MAKE_DIRECTORY ${OUTPUT_DIR})
     # Compile DXIL shader binaries if building on Windows
-    if (WIN32 AND NOT RT64_BUILD_PLUGIN)
+    if (WIN32 AND NOT RT64_BUILD_PLUGIN AND NOT RT64_VULKAN_ONLY)
         build_shader_dxil_impl(${TARGETOBJ} ${FILENAME} ${TARGET_NAME} ${OUTNAME} ${OPTIONS} ${EXTRA_ARGS})
     endif()
     # Compile Metal shader binaries if building on macOS
@@ -554,7 +559,11 @@ if (APPLE)
 endif()
 
 # Add any Windows-specific source files and libraries
-if (WIN32 AND RT64_BUILD_PLUGIN)
+if (WIN32 AND RT64_VULKAN_ONLY)
+    # imgui_impl_win32.cpp comes from outside too: boto/stubs.
+    target_link_libraries(rt64 shcore)
+    target_include_directories(rt64 PRIVATE ${zstd_SOURCE_DIR}/lib)
+elseif (WIN32 AND RT64_BUILD_PLUGIN)
     target_sources(rt64 PRIVATE
         "${PROJECT_SOURCE_DIR}/src/contrib/imgui/backends/imgui_impl_win32.cpp"
     )
@@ -591,7 +600,7 @@ endif()
 
 preprocess_shader(rt64 "src/shaders/RenderParams.hlsli")
 
-if (WIN32 AND NOT RT64_BUILD_PLUGIN)
+if (WIN32 AND NOT RT64_BUILD_PLUGIN AND NOT RT64_VULKAN_ONLY)
     build_library_shader(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSLibrary.hlsl")
     build_library_shader(rt64 "src/shaders/RasterPS.hlsl" "src/shaders/RasterPSLibraryMS.hlsl" "-D MULTISAMPLING")
     build_library_shader(rt64 "src/shaders/RasterVS.hlsl" "src/shaders/RasterVSLibrary.hlsl")

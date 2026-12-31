@@ -282,10 +282,10 @@ FILE* boto_core_games(void)
   const size_t size = (size_t)(boto_n64_games_end - boto_n64_games);
 #ifdef _WIN32
   /* No fmemopen: a file of its own that goes when it is closed. */
-  char folder[MAX_PATH], name[MAX_PATH];
+  wchar_t folder[MAX_PATH], name[MAX_PATH];
   FILE* file;
-  if (GetTempPathA(sizeof(folder), folder) == 0 || GetTempFileNameA(folder, "n64", 0, name) == 0 ||
-      (file = fopen(name, "w+bD")) == NULL)
+  if (GetTempPathW(MAX_PATH, folder) == 0 || GetTempFileNameW(folder, L"n64", 0, name) == 0 ||
+      (file = _wfopen(name, L"w+bD")) == NULL)
     return NULL;
   fwrite(boto_n64_games, 1, size, file);
   rewind(file);
