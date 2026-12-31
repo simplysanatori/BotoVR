@@ -6,8 +6,6 @@
 
 #include "boto_wiiu.h"
 
-#include <pthread.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -502,8 +500,8 @@ void BotoHost::Failed(const char* why)
 
 void BotoHost::GameFailed(const char* why)
 {
-  Failed(why);
-  pthread_exit(nullptr); /* the thread that started the game; the rest goes in boto_wiiu_close */
+  /* Caught where the thread that starts the game begins; the rest goes in boto_wiiu_close. */
+  throw std::runtime_error(why);
 }
 
 void BotoHost::RelaunchTitle(uint64_t title_id)
