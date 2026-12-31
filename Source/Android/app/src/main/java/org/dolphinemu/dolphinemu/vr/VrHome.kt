@@ -21,9 +21,9 @@ object VrHome {
     @JvmStatic
     external fun getFailure(): String
 
-    // The game chosen in the menu, once.
+    // The game chosen in the menu and its second disc, once.
     @JvmStatic
-    external fun takeGame(): String?
+    external fun takeGame(): Array<String>?
 
     // The checked APK of an update, once, for Android's installer (UpdateInstaller).
     @JvmStatic

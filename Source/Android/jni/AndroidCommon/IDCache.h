@@ -21,6 +21,7 @@ jmethodID GetFinishEmulationActivity();
 jmethodID GetOpenPage();
 jmethodID GetGetClipboardText();
 jmethodID GetReadImageAsPng();
+jmethodID GetSetGamePaths();
 
 jclass GetAnalyticsClass();
 jmethodID GetAnalyticsValue();

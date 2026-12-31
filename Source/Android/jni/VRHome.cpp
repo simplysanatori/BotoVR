@@ -1,13 +1,16 @@
 // Copyright 2026 Dolphin Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// The VR home of a standalone headset (VideoCommon/VR/VRHome.h) and its Games tab: the list of
-// the player's games, as DolphinQt/VRGames.cpp makes it on a PC. A game chosen in it is taken by
-// VrHomeActivity, which starts it as the app starts any game.
+// The VR home of a standalone headset (VideoCommon/VR/VRHome.h) and the VR menu's Games tab: the
+// list of the player's games, as DolphinQt/VRGames.cpp makes it on a PC. A game chosen at the home
+// is taken by VrHomeActivity, which starts it as the app starts any game; one chosen in a game
+// takes its place (MainAndroid.cpp).
 
 #include <jni.h>
 
 #if defined(ENABLE_VR)
+
+#include "jni/VRHome.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -28,13 +32,20 @@
 #include "Common/Config/Config.h"
 #include "Common/FileUtil.h"
 #include "Common/IOFile.h"
+#include "Core/AchievementManager.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/UISettings.h"
+#include "Core/ConfigManager.h"
 #include "Core/Core.h"
+#include "Core/Movie.h"
+#include "Core/N64/N64Library.h"
+#include "Core/NetPlayProto.h"
 #include "Core/SelfUpdate/SelfUpdate.h"
 #include "Core/System.h"
 #include "Core/TimePlayed.h"
 #include "Core/TitleDatabase.h"
+#include "Core/WiiU/WiiULibrary.h"
+#include "DiscIO/Enums.h"
 #include "UICommon/GameCovers.h"
 #include "UICommon/GameFile.h"
 #include "UICommon/GameFileCache.h"
@@ -55,8 +66,12 @@ using GameList = std::vector<std::shared_ptr<const UICommon::GameFile>>;
 
 // The home's host jobs run on its own thread, its start and stop on the activity's.
 std::mutex s_host_mutex;
+// From the first of an EmulationActivity's games to the last, also between two of them.
+bool s_in_game = false;
 
-// Host thread only (the home's host jobs, under s_host_mutex).
+using StartGame = std::function<void(std::vector<std::string> paths)>;
+
+// Host thread only (the home's host jobs, under s_host_mutex; a game's emulation thread).
 class HomeGames
 {
 public:
@@ -73,7 +88,10 @@ public:
     const TimePlayed time_played;
     auto list = std::make_shared<const FrameXr::Menu::GamesSnapshot>(
         m_list.Make(m_games, {m_titles, m_store, time_played, m_missing}));
-    VR::UI::PublishGames(std::move(list), {});
+    std::string running;
+    if (!Core::IsUninitialized(Core::System::GetInstance()))
+      running = UICommon::FindRunningVRGame(*list, m_running, SConfig::GetInstance().GetGameID());
+    VR::UI::PublishGames(std::move(list), std::move(running));
   }
 
   std::shared_ptr<const UICommon::GameFile> Find(const std::string& path) const
@@ -87,18 +105,25 @@ public:
   void ChooseCover(const std::string& path, VR::UI::CoverChoice choice, const std::string& image);
   void SetCover(const std::string& path, UICommon::VRGameStore::Cover cover);
   const GameList& GetGames() const { return m_games; }
+  void SetStart(StartGame start) { m_start = std::move(start); }
+  void SetRunning(const std::string& path) { m_running = path; }
 
 private:
+  std::vector<std::string> GetPaths(const std::string& path) const;
+
   GameList m_games;
+  StartGame m_start;
+  std::string m_running;
   UICommon::VRGameStore m_store;
   UICommon::VRGameList m_list;
   Core::TitleDatabase m_titles;
   std::set<std::string> m_missing;
 };
 
+// Kept from the home to a game and back, with the last list.
 std::unique_ptr<HomeGames> s_games;
 std::mutex s_play_mutex;
-std::string s_play;  // the game VrHomeActivity is to start
+std::vector<std::string> s_play;  // the game VrHomeActivity is to start
 std::atomic<bool> s_worker_stop{false};
 std::mutex s_worker_mutex;
 std::vector<std::thread> s_workers;
@@ -234,6 +259,49 @@ std::vector<u8> ReadImage(const std::string& path, int side)
   return data;
 }
 
+// With its second disc, as DolphinQt's list finds it.
+std::vector<std::string> HomeGames::GetPaths(const std::string& path) const
+{
+  const auto game = Find(path);
+  if (!game || !DiscIO::IsDisc(game->GetPlatform()))
+    return {path};
+  std::string second;
+  for (const auto& other : m_games)
+  {
+    if (other->GetGameID() != game->GetGameID() || other->GetDiscNumber() == game->GetDiscNumber())
+      continue;
+    second = other->GetFilePath();
+    if (other->GetRevision() == game->GetRevision())
+      break;
+  }
+  if (second.empty())
+    return {path};
+  return {path, std::move(second)};
+}
+
+// Why the running game cannot be left for this one, in MainWindow::PlayFromVR's words, or empty.
+std::string GetRefusal(const std::string& path)
+{
+  Core::System& system = Core::System::GetInstance();
+  const Core::State state = Core::GetState(system);
+  if (state != Core::State::Running && state != Core::State::Paused)
+    return "Wait Until the Game Runs";
+  if (AchievementManager::GetInstance().IsHardcoreModeActive())
+    return "Not in Hardcore Mode. Close the Game First.";
+  if (NetPlay::IsNetPlayRunning())
+    return "Not During NetPlay";
+  if (system.GetMovie().IsMovieActive())
+    return "Not During a Recording";
+  const UICommon::GameFile file(path);
+  if (!file.IsValid())
+    return "Could Not Read the Game's File";
+  if (file.GetPlatform() == DiscIO::Platform::N64)
+    return N64::GetBootError();
+  if (file.GetPlatform() == DiscIO::Platform::WiiU)
+    return WiiU::GetBootError();
+  return {};
+}
+
 std::string HomeGames::Play(const std::string& path)
 {
   if (!File::Exists(path))
@@ -243,10 +311,14 @@ std::string HomeGames::Play(const std::string& path)
     return "File Not Found";
   }
   m_missing.erase(path);
+  if (s_in_game)
+  {
+    if (std::string refusal = GetRefusal(path); !refusal.empty())
+      return refusal;
+  }
   if (const auto game = Find(path))
     m_store.SetLastPlayed(UICommon::GetVRGameKey(*game), std::time(nullptr));
-  std::lock_guard lock(s_play_mutex);
-  s_play = path;
+  m_start(GetPaths(path));
   return {};
 }
 
@@ -331,16 +403,16 @@ std::string GetClipboardText()
   return result;
 }
 
-void SetHost()
+void SetHost(StartGame start)
 {
-  s_games = std::make_unique<HomeGames>();
+  if (!s_games)
+    s_games = std::make_unique<HomeGames>();
+  s_games->SetStart(std::move(start));
   VR::UI::SetGamesHost(
       {.play = [](const std::string& path) { return s_games->Play(path); },
        .toggle_favourite = [](const std::string& path) { s_games->ToggleFavourite(path); },
-       .choose_cover =
-           [](const std::string& path, VR::UI::CoverChoice choice, const std::string& image) {
-             s_games->ChooseCover(path, choice, image);
-           },
+       .choose_cover = [](const std::string& path, VR::UI::CoverChoice choice,
+                          const std::string& image) { s_games->ChooseCover(path, choice, image); },
        .add_folder = [](const std::string& path) { AddFolder(path); },
        .download_thumbnails =
            [] {
@@ -366,18 +438,46 @@ void SetHost()
        .publish = [] { s_games->Publish(); },
        .rescan = [] { Scan(); },
        .clipboard = &GetClipboardText});
-  Scan();
-  // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
-  SelfUpdate::Check();
 }
 
 void ClearHost()
 {
   JoinWorkers();
   VR::UI::SetGamesHost({});
-  s_games.reset();
 }
 }  // namespace
+
+namespace VRHome
+{
+void EnterGame(std::function<void(std::vector<std::string> paths)> start)
+{
+  std::lock_guard guard(s_host_mutex);
+  s_in_game = true;
+  SetHost(std::move(start));
+  // Not started from the home.
+  if (s_games->GetGames().empty())
+    Scan();
+}
+
+void LeaveGame()
+{
+  std::lock_guard guard(s_host_mutex);
+  ClearHost();
+  s_games->SetRunning({});
+  s_in_game = false;
+}
+
+void SetRunning(const std::string& path)
+{
+  s_games->SetRunning(path);
+}
+
+void Publish()
+{
+  if (s_in_game)
+    s_games->Publish();
+}
+}  // namespace VRHome
 
 extern "C" {
 
@@ -386,12 +486,20 @@ JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_start(JNIEnv
 {
   {
     std::lock_guard guard(s_host_mutex);
-    if (VR::Home::IsRunning() || !Core::IsUninitialized(Core::System::GetInstance()))
+    if (s_in_game || VR::Home::IsRunning() || !Core::IsUninitialized(Core::System::GetInstance()))
+    {
       return JNI_FALSE;
+    }
     JavaVM* vm = nullptr;
     env->GetJavaVM(&vm);
     VR::OpenXRManager::SetAndroidAppInfo(vm, env, activity);
-    SetHost();
+    SetHost([](std::vector<std::string> paths) {
+      std::lock_guard lock(s_play_mutex);
+      s_play = std::move(paths);
+    });
+    Scan();
+    // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
+    SelfUpdate::Check();
   }
   return static_cast<jboolean>(VR::Home::Start([] {
     std::lock_guard guard(s_host_mutex);
@@ -417,15 +525,16 @@ JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_getFailure(JN
   return ToJString(env, VR::Home::GetFailure());
 }
 
-// The game chosen in the menu, once; null: none.
-JNIEXPORT jstring JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_takeGame(JNIEnv* env, jclass)
+// The game chosen in the menu and its second disc, once; null: none.
+JNIEXPORT jobjectArray JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_takeGame(JNIEnv* env,
+                                                                                 jclass)
 {
-  std::string path;
+  std::vector<std::string> paths;
   {
     std::lock_guard lock(s_play_mutex);
-    path = std::exchange(s_play, {});
+    paths = std::exchange(s_play, {});
   }
-  return path.empty() ? nullptr : ToJString(env, path);
+  return paths.empty() ? nullptr : SpanToJStringArray(env, std::span<const std::string>(paths));
 }
 
 // The downloaded and checked APK of an update, once, for Android's installer; null: none.

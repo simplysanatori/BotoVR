@@ -593,6 +593,14 @@ object NativeLibrary {
         }
     }
 
+    // Another game took the running one's place (the VR menu's Games tab).
+    @JvmStatic
+    @Keep
+    fun setGamePaths(paths: Array<String>) {
+        val emulationActivity = emulationActivityRef.get() ?: return
+        emulationActivity.runOnUiThread { emulationActivity.setGamePaths(paths) }
+    }
+
     // A web page, in the headset's or phone's browser. False: there is none.
     @JvmStatic
     @Keep

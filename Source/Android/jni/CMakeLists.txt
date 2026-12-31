@@ -41,6 +41,7 @@ add_library(main SHARED
   NetPlay/NetPlayUICallbacks.h
   MainAndroid.cpp
   VRHome.cpp
+  VRHome.h
   RiivolutionPatches.cpp
   SkylanderConfig.cpp
   WiiUtils.cpp

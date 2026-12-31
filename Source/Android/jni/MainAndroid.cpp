@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -88,6 +89,7 @@
 #include "jni/AndroidCommon/IDCache.h"
 #include "jni/HotkeyScheduler.h"
 #include "jni/Input/HotkeyDispatcher.h"
+#include "jni/VRHome.h"
 
 namespace
 {
@@ -110,6 +112,8 @@ bool s_need_nonblocking_alert_msg;
 
 Common::Flag s_is_booting;
 Common::Flag s_restart_game;
+// The game that the running one makes room for, and its second disc. The emulation thread's.
+std::vector<std::string> s_next_game;
 bool s_game_metadata_is_valid = false;
 
 #if defined(ENABLE_VR) && defined(HAS_VULKAN)
@@ -846,6 +850,7 @@ static void RunGame(JNIEnv* env, std::unique_ptr<BootParameters>&& boot, bool ri
 #ifdef ENABLE_VR
     if (IsQuestRecenterOnLaunchEnabled() && VR::g_openxr)
       VR::g_openxr->RequestRecenter();
+    VRHome::Publish();
 #endif
   }
 
@@ -880,7 +885,25 @@ static void FinishEmulationActivity(JNIEnv* env)
                             IDCache::GetFinishEmulationActivity());
 }
 
-static void Run(JNIEnv* env, const std::vector<std::string>& paths, bool riivolution,
+#ifdef ENABLE_VR
+static void StopFor(std::vector<std::string> paths)
+{
+  s_next_game = std::move(paths);
+  s_restart_game.Set();
+  Core::Stop(Core::System::GetInstance());
+  s_update_main_frame_event.Set();
+}
+
+// The activity, too, is another game's from now on (it may be made again).
+static void SetGamePaths(JNIEnv* env, const std::vector<std::string>& paths)
+{
+  jobjectArray j_paths = SpanToJStringArray(env, std::span<const std::string>(paths));
+  env->CallStaticVoidMethod(IDCache::GetNativeLibraryClass(), IDCache::GetSetGamePaths(), j_paths);
+  env->DeleteLocalRef(j_paths);
+}
+#endif
+
+static void Run(JNIEnv* env, std::vector<std::string> paths, bool riivolution,
                 BootSessionData boot_session_data = BootSessionData())
 {
   ASSERT(!paths.empty());
@@ -893,9 +916,30 @@ static void Run(JNIEnv* env, const std::vector<std::string>& paths, bool riivolu
     Core::Stop(Core::System::GetInstance());
     s_update_main_frame_event.Set();
   };
+#ifdef ENABLE_VR
+  // Another game from the VR menu's Games tab: it starts here too.
+  s_next_game.clear();
+  VRHome::EnterGame(&StopFor);
+  VRHome::SetRunning(paths[0]);
+#endif
   RunGame(env, BootParameters::GenerateFromFile(paths, std::move(boot_session_data)), riivolution);
   while (s_restart_game.TestAndClear())
+  {
+#ifdef ENABLE_VR
+    if (!s_next_game.empty())
+    {
+      paths = std::exchange(s_next_game, {});
+      riivolution = false;
+      __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG, "Running : %s", paths[0].c_str());
+      VRHome::SetRunning(paths[0]);
+      SetGamePaths(env, paths);
+    }
+#endif
     RunGame(env, BootParameters::GenerateFromFile(paths), riivolution);
+  }
+#ifdef ENABLE_VR
+  VRHome::LeaveGame();
+#endif
   ModeSwitch::GetRestartHandler() = nullptr;
   FinishEmulationActivity(env);
 }
