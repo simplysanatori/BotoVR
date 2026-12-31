@@ -49,6 +49,7 @@
 #include "Core/HW/WiimoteReal/WiimoteReal.h"
 #include "Core/HotkeyManager.h"
 #include "Core/Host.h"
+#include "Core/ModeSwitch.h"
 #include "Core/PowerPC/JitInterface.h"
 #include "Core/PowerPC/PowerPC.h"
 #include "Core/State.h"
@@ -105,6 +106,7 @@ std::condition_variable s_surface_cv;
 bool s_need_nonblocking_alert_msg;
 
 Common::Flag s_is_booting;
+Common::Flag s_restart_game;
 bool s_game_metadata_is_valid = false;
 
 #if defined(ENABLE_VR) && defined(HAS_VULKAN)
@@ -745,7 +747,8 @@ static bool IsQuestRecenterOnLaunchEnabled()
 }
 #endif
 
-static void Run(JNIEnv* env, std::unique_ptr<BootParameters>&& boot, bool riivolution)
+// Until the game has stopped.
+static void RunGame(JNIEnv* env, std::unique_ptr<BootParameters>&& boot, bool riivolution)
 {
   if (riivolution && std::holds_alternative<BootParameters::Disc>(boot->parameters))
   {
@@ -804,11 +807,17 @@ static void Run(JNIEnv* env, std::unique_ptr<BootParameters>&& boot, bool riivol
   HotkeyScheduler::Stop();
 
   s_game_metadata_is_valid = false;
+  // Without a gap in which the app thinks that nothing runs.
+  if (s_restart_game.IsSet())
+    s_is_booting.Set();
   Core::Shutdown(Core::System::GetInstance());
 #ifdef ENABLE_VR
   VR::OpenXRManager::ClearAndroidAppInfo(env);
 #endif
+}
 
+static void FinishEmulationActivity(JNIEnv* env)
+{
   env->CallStaticVoidMethod(IDCache::GetNativeLibraryClass(),
                             IDCache::GetFinishEmulationActivity());
 }
@@ -819,7 +828,18 @@ static void Run(JNIEnv* env, const std::vector<std::string>& paths, bool riivolu
   ASSERT(!paths.empty());
   __android_log_print(ANDROID_LOG_INFO, DOLPHIN_TAG, "Running : %s", paths[0].c_str());
 
-  Run(env, BootParameters::GenerateFromFile(paths, std::move(boot_session_data)), riivolution);
+  // Restart, for a Wii U game: it stops, and starts again here.
+  s_restart_game.Clear();
+  ModeSwitch::GetRestartHandler() = [] {
+    s_restart_game.Set();
+    Core::Stop(Core::System::GetInstance());
+    s_update_main_frame_event.Set();
+  };
+  RunGame(env, BootParameters::GenerateFromFile(paths, std::move(boot_session_data)), riivolution);
+  while (s_restart_game.TestAndClear())
+    RunGame(env, BootParameters::GenerateFromFile(paths), riivolution);
+  ModeSwitch::GetRestartHandler() = nullptr;
+  FinishEmulationActivity(env);
 }
 
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_Run___3Ljava_lang_String_2Z(
@@ -858,7 +878,9 @@ JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_RunNetPlay(
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_RunSystemMenu(JNIEnv* env,
                                                                                   jclass)
 {
-  Run(env, std::make_unique<BootParameters>(BootParameters::NANDTitle{Titles::SYSTEM_MENU}), false);
+  RunGame(env, std::make_unique<BootParameters>(BootParameters::NANDTitle{Titles::SYSTEM_MENU}),
+          false);
+  FinishEmulationActivity(env);
 }
 
 JNIEXPORT void JNICALL Java_org_dolphinemu_dolphinemu_NativeLibrary_ChangeDisc(JNIEnv* env, jclass,
