@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "Common/CommonTypes.h"
+#include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 #include "Common/Timer.h"
 #include "Core/HW/WiiUPad.h"
@@ -184,6 +185,8 @@ void UpdateStereo()
   }
   s_stereo.view = view;
   ++s_stereo.serial;
+  INFO_LOG_FMT(VIDEO, "Wii U: 3D mode {}, shift {:.4f} and {:.4f}, distance {:.2f}", view.mode,
+               view.shift[0], view.shift[1], view.distance);
 }
 
 TextureConfig GetConfig(const BotoWiiUPicture& picture, u32 layers)
