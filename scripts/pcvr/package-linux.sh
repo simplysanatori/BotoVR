@@ -6,7 +6,8 @@
 # program needs (not glibc, GL or Vulkan drivers, or the OpenXR runtime: the loader is linked in
 # and finds the runtime the system has made active). The tarball is the same AppDir: run its
 # AppRun, or usr/bin/botovr. The N64 library goes to usr/lib/botovr: the file BOTO_N64_LIB names, else
-# the one beside the built program; BOTO_NO_N64=1 packs without it. Uses LINUXDEPLOY / LINUXDEPLOY_QT when set, else downloads them.
+# the one beside the built program; BOTO_NO_N64=1 packs without it. The Wii U library goes there in the
+# same way: BOTO_WIIU_LIB, BOTO_NO_WIIU=1. Uses LINUXDEPLOY / LINUXDEPLOY_QT when set, else downloads them.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,6 +25,9 @@ BIN="$BUILD/Binaries"
 N64="${BOTO_N64_LIB:-}"
 [[ -n "$N64" || ! -f "$BIN/libboto-n64.so" ]] || N64="$BIN/libboto-n64.so"
 [[ -n "$N64" ]] || n64_missing "the Linux package" || exit 1
+WIIU="${BOTO_WIIU_LIB:-}"
+[[ -n "$WIIU" || ! -f "$BIN/libboto-wiiu.so" ]] || WIIU="$BIN/libboto-wiiu.so"
+[[ -n "$WIIU" ]] || wiiu_missing "the Linux package" || exit 1
 
 APPDIR="$WORK/AppDir"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
@@ -32,8 +36,10 @@ for exe in botovr botovr-nogui botovr-tool; do
   if [[ -x "$BIN/$exe" ]]; then install -m755 "$BIN/$exe" "$APPDIR/usr/bin/"; fi
 done
 [[ -z "$N64" ]] || n64_take "$N64" "$APPDIR/usr/lib/botovr" x86_64
+[[ -z "$WIIU" ]] || wiiu_take "$WIIU" "$APPDIR/usr/lib/botovr" x86_64
 # Sys/ beside the program.
 cp -rL "$ROOT/Data/Sys" "$APPDIR/usr/bin/Sys"
+[[ -z "$WIIU" ]] || wiiu_data "$APPDIR/usr/bin/Sys"
 cp "$ROOT/COPYING" "$APPDIR/usr/share/doc/botovr/"
 cp -r "$ROOT/LICENSES" "$APPDIR/usr/share/doc/botovr/"
 cp "$ROOT/Data/botovr.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/botovr.png"

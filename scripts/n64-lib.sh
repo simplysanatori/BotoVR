@@ -46,6 +46,14 @@ n64_take() { lib_take N64 "$@" libboto-n64.so; }
 wiiu_check() { lib_check "Wii U" "$@"; }
 wiiu_take() { lib_take "Wii U" "$@" libboto-wiiu.so; }
 
+# wiiu_data SYS: the Sys folder has what the Wii U library reads.
+wiiu_data() {
+  local f
+  for f in gameProfiles resources; do
+    [ -d "$1/WiiU/$f" ] || { echo "no $1/WiiU/$f, which the Wii U library needs" >&2; return 1; }
+  done
+}
+
 # n64_missing WHERE: what to say when there is no library. Fails unless BOTO_NO_N64=1.
 n64_missing() {
   {
