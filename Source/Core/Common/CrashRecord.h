@@ -9,19 +9,21 @@
 
 #include "Common/CommonTypes.h"
 
-#if defined(__linux__) && !defined(ANDROID)
+#if defined(__linux__)
 #define HAVE_CRASH_RECORD 1
 #include <signal.h>
 #endif
 
-// What the next start needs to say why this run ended badly (from Azahar for Frame). Linux only:
-// elsewhere nothing is written and nothing is installed.
+// What the next start needs to say why this run ended badly (from Azahar for Frame). Linux and
+// Android only: elsewhere nothing is written and nothing is installed.
 //
 // Start writes a run marker (running-<pid>: the version, the game and its settings, a cause noted on
 // the way) and installs handlers for the fatal signals and for std::terminate. A fatal signal writes
 // crash-<pid> (the signal, the address, the thread, the stack, /proc/self/maps) with
 // async-signal-safe calls, then takes the process as it would have. A clean exit removes both. A
 // marker whose process is gone is a run that did not end cleanly: UICommon/ProblemReport.h reads it.
+//
+// Android ends an app without telling it: there a marker alone says nothing.
 //
 // The fastmem handler (Core/MemTools.cpp) is installed over this one while a game runs. It handles
 // its own faults and passes on the rest. Nothing here sends anything anywhere.

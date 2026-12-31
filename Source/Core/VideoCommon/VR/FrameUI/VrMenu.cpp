@@ -1404,15 +1404,18 @@ void AddQuestion(Builder* builder, const std::string& title, const std::vector<s
   box.selected = static_cast<int>(title_lines.size());
   box.options.insert(box.options.end(), text_lines.begin(), text_lines.end());
   const float bottom = box.rect.y1 - QUESTION_EDGE;
-  constexpr float WIDTH = 112.0f;
+  // ("Save Report" needs more.)
+  float width = 112.0f;
+  for (const auto& [label, index] : buttons)
+    width = std::max(width, 40.0f + 8.0f * static_cast<float>(label.size()));
   constexpr float GAP = 12.0f;
   const float count = static_cast<float>(buttons.size());
-  float x = cx - (WIDTH * count + GAP * (count - 1.0f)) * 0.5f;
+  float x = cx - (width * count + GAP * (count - 1.0f)) * 0.5f;
   for (const auto& [label, index] : buttons)
   {
     MenuWidget& w = builder->Add(Kind::Button, MenuItem::PopupOption);
     w.index = index;
-    w.rect = {x, bottom - 48.0f, x + WIDTH, bottom};
+    w.rect = {x, bottom - 48.0f, x + width, bottom};
     w.label = label;
     w.active = &label == &buttons.back().first;
     x = w.rect.x1 + GAP;
@@ -1650,6 +1653,10 @@ void AddGames(Builder* builder, const MenuState& state)
                 {{"Cancel", MenuGames::Cancel}, {"Start", MenuGames::Start}});
     break;
   }
+  case MenuGames::Popup::Crash:
+    AddQuestion(builder, games.crash_title, games.crash_text,
+                {{"Cancel", MenuGames::Cancel}, {"Save Report", MenuGames::SaveReport}});
+    break;
   }
 }
 
@@ -2109,7 +2116,7 @@ void MenuGames::UpdateShown()
 {
   chip = GameChip(list, chip);
   shown = GamesShown(list, chip, sort, search);
-  if (popup != Popup::Sort && !FindGame(game))
+  if (popup != Popup::Sort && popup != Popup::Crash && !FindGame(game))
     popup = Popup::None;
 }
 

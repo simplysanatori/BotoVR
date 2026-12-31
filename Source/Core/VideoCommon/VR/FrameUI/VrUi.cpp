@@ -996,6 +996,12 @@ void VrUi::Update(const Frame& frame, Controllers* controllers)
   {
     OpenMenu(frame);
     OpenGames();
+    if (std::optional<CrashQuestion> crash = TakeCrashQuestion())
+    {
+      m_menu.games.crash_title = std::move(crash->title);
+      m_menu.games.crash_text = std::move(crash->lines);
+      m_menu.games.popup = MenuGames::Popup::Crash;
+    }
   }
   m_mirror_wanted = m_home && Common::VR::HomePanel::HasHandler();
   if (!MirrorOn())
@@ -3355,6 +3361,15 @@ void VrUi::ChooseGamesOption(MenuGames::Popup popup, int option)
   case MenuGames::Popup::Question:
     if (option == MenuGames::Start)
       StartGame();
+    break;
+  case MenuGames::Popup::Crash:
+    if (option == MenuGames::SaveReport)
+    {
+      QueueGamesJob([](Core::System&) {
+        const std::string answer = SaveCrashReport();
+        VrUi::PostAnswer(answer.empty() ? "The Report Cannot Be Saved" : answer);
+      });
+    }
     break;
   }
 }

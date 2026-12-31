@@ -67,6 +67,8 @@ enum class Kind
 };
 
 Kind Classify(const LastRun& run);
+// It left more than a marker, which an app on Android always leaves.
+bool HasReason(const LastRun& run);
 // "Boto VR Crashed"; "" for Manual.
 std::string ReasonText(Kind kind);
 // "crashed": a tag.
@@ -216,4 +218,6 @@ std::optional<LastRun> TakePending();
 
 // The VR menu's row. Saves at once: what to say about it.
 std::string SaveForVRMenu();
+// The same for the report of a run that crashed (Android, where the VR menu asks).
+std::string SaveCrashForVRMenu(const LastRun& run);
 }  // namespace ProblemReport

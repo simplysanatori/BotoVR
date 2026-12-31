@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -49,6 +50,7 @@
 #include "UICommon/GameCovers.h"
 #include "UICommon/GameFile.h"
 #include "UICommon/GameFileCache.h"
+#include "UICommon/ProblemReport.h"
 #include "UICommon/VRGames.h"
 #include "VideoCommon/VR/FrameUI/GamesHost.h"
 #include "VideoCommon/VR/FrameUI/VrUi.h"
@@ -440,6 +442,22 @@ void SetHost(StartGame start)
        .clipboard = &GetClipboardText});
 }
 
+// What a PC's window asks at the start (ProblemReportDialog), in the home's menu. Once.
+void AskAboutCrash()
+{
+  std::optional<ProblemReport::LastRun> run = ProblemReport::TakePending();
+  if (!run)
+    return;
+  const ProblemReport::Kind kind = ProblemReport::Classify(*run);
+  VR::UI::CrashQuestion question{"Boto VR Closed Unexpectedly",
+                                 {"Reason: " + ProblemReport::ReasonText(kind)}};
+  if (!run->game.title.empty())
+    question.lines.push_back("Game: " + run->game.title);
+  VR::UI::SetCrashQuestion(std::move(question), [run = std::move(*run)] {
+    return ProblemReport::SaveCrashForVRMenu(run);
+  });
+}
+
 void ClearHost()
 {
   JoinWorkers();
@@ -498,6 +516,7 @@ JNIEXPORT jboolean JNICALL Java_org_dolphinemu_dolphinemu_vr_VrHome_start(JNIEnv
       s_play = std::move(paths);
     });
     Scan();
+    AskAboutCrash();
     // At most once a day, on a thread of its own; the menu's Games tab shows what it finds.
     SelfUpdate::Check();
   }

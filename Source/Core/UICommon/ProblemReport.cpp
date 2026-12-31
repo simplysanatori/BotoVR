@@ -31,6 +31,7 @@
 #include <unistd.h>
 #endif
 #ifdef ANDROID
+#include <dlfcn.h>
 #include <sys/system_properties.h>
 #endif
 #ifdef BOTOVR_TEST_HOOKS
@@ -321,6 +322,11 @@ Kind Classify(const LastRun& run)
   if (!run.crash || run.signal == 0)
     return Kind::Unexpected;
   return run.exception.starts_with("std::bad_alloc") ? Kind::OutOfMemory : Kind::Crashed;
+}
+
+bool HasReason(const LastRun& run)
+{
+  return Classify(run) != Kind::Unexpected;
 }
 
 std::string ReasonText(Kind kind)
@@ -1175,7 +1181,15 @@ static CrashRecord::Program DescribeProgram()
   CrashRecord::Program program;
   program.version = GetVersionText();
   program.release = GetReleaseName();
-#ifdef __linux__
+#ifdef ANDROID
+  // The process is Android's own program: this library is Boto VR.
+  if (Dl_info info{}; dladdr(reinterpret_cast<const void*>(&GetVersionText), &info) != 0 &&
+                      info.dli_fname != nullptr)
+  {
+    program.exe = info.dli_fname;
+    program.build_id = ReadBuildId(program.exe);
+  }
+#elif defined(__linux__)
   std::error_code ec;
   program.exe = fs::read_symlink("/proc/self/exe", ec).string();
   program.build_id = ReadBuildId(program.exe);
@@ -1251,6 +1265,10 @@ void StartRun(bool can_show)
 {
   const std::string dir = File::GetUserPath(D_USER_IDX) + "CrashReports" DIR_SEP;
   s_pending = TakeLastRun(dir, &IsOtherInstance, can_show);
+#ifdef ANDROID
+  if (s_pending && !HasReason(*s_pending))
+    s_pending.reset();
+#endif
   CrashRecord::Start(dir, DescribeProgram());
 #ifdef ENABLE_VR
   VR::UI::SetReportSaver(&SaveForVRMenu);
@@ -1278,10 +1296,9 @@ std::optional<LastRun> TakePending()
   return std::exchange(s_pending, std::nullopt);
 }
 
-std::string SaveForVRMenu()
+static std::string SaveAndTell(const Report& report)
 {
   std::string error;
-  const Report report = MakeManual();
   std::string path = SaveZip(report, GetSaveDir(), std::time(nullptr), &error);
 #ifdef ANDROID
   // Without All Files Access an older Android refuses that folder.
@@ -1302,5 +1319,15 @@ std::string SaveForVRMenu()
   }
   NOTICE_LOG_FMT(COMMON, "Problem report saved as {}", Basename(path));
   return "Report Saved in Downloads";
+}
+
+std::string SaveForVRMenu()
+{
+  return SaveAndTell(MakeManual());
+}
+
+std::string SaveCrashForVRMenu(const LastRun& run)
+{
+  return SaveAndTell(MakeCrash(run));
 }
 }  // namespace ProblemReport

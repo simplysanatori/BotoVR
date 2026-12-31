@@ -21,7 +21,11 @@
 #include <utility>
 
 #include <cxxabi.h>
+#ifdef ANDROID
+#include <dlfcn.h>
+#else
 #include <execinfo.h>
+#endif
 #include <fcntl.h>
 #include <pthread.h>
 #include <sys/prctl.h>
@@ -174,6 +178,75 @@ void PutDec(int fd, int v)
   PutRaw(fd, buffer + i, sizeof(buffer) - i);
 }
 
+#ifdef ANDROID
+// LLVM's unwinder. The NDK links it into every library, but has no header for it (libunwind.h). Not
+// _Unwind_Backtrace: that starts in the handler, and would have to come past ART's libsigchain and
+// the kernel's trampoline.
+extern "C" {
+int unw_init_local(void* cursor, void* context);
+int unw_step(void* cursor);
+int unw_get_reg(void* cursor, int reg, u64* value);
+}
+
+// From where the signal came.
+int Unwind(const ucontext_t* context)
+{
+  int count = 0;
+#if defined(__aarch64__)
+  constexpr int REG_IP = -1;
+  // More than its own types have. A context begins with x0 to x30, sp and pc.
+  alignas(16) static u64 s_registers[128];
+  alignas(16) static u64 s_cursor[128];
+  if (!context)
+    return 0;
+  const auto& machine = context->uc_mcontext;
+  std::memcpy(s_registers, machine.regs, sizeof(machine.regs));
+  s_registers[31] = machine.sp;
+  // Its caller second: called through a null pointer, or in code without unwind information (the
+  // JIT's), it is as far as this comes.
+  for (const u64 start : {static_cast<u64>(machine.pc), static_cast<u64>(machine.regs[30])})
+  {
+    s_registers[32] = start;
+    if (start == 0 || unw_init_local(s_cursor, s_registers) != 0)
+      continue;
+    u64 address = 0;
+    int steps = 0;
+    do
+    {
+      if (unw_get_reg(s_cursor, REG_IP, &address) != 0 || address == 0)
+        break;
+      s_frames[count++] = reinterpret_cast<void*>(address);
+    } while (count < static_cast<int>(std::size(s_frames)) && unw_step(s_cursor) > 0 && ++steps);
+    if (steps > 0)
+      break;
+  }
+#endif
+  return count;
+}
+
+// "path(Draw+0x1c) [0x...]", as glibc's backtrace_symbols_fd.
+void PutSymbols(int fd, int count)
+{
+  for (int i = 0; i < count; ++i)
+  {
+    const auto address = reinterpret_cast<u64>(s_frames[i]);
+    if (Dl_info info{}; dladdr(s_frames[i], &info) != 0 && info.dli_fname)
+    {
+      Put(fd, info.dli_fname);
+      Put(fd, "(");
+      if (info.dli_sname)
+        Put(fd, info.dli_sname);
+      Put(fd, "+");
+      PutHex(fd, address - reinterpret_cast<u64>(info.dli_sname ? info.dli_saddr : info.dli_fbase));
+      Put(fd, ")");
+    }
+    Put(fd, " [");
+    PutHex(fd, address);
+    Put(fd, "]\n");
+  }
+}
+#endif
+
 // A value in one line: newlines become spaces.
 void PutLine(int fd, const char* key, const char* value)
 {
@@ -233,7 +306,11 @@ void WriteRecord(int fd, int sig, const siginfo_t* info, const ucontext_t* conte
   Put(fd, "maps-end\n");
   fsync(fd);
   // The one call that can hang or fault (it unwinds through libgcc): the record has the rest.
+#ifdef ANDROID
+  const int count = Unwind(context);
+#else
   const int count = backtrace(s_frames, static_cast<int>(std::size(s_frames)));
+#endif
   for (int i = 0; i < count; ++i)
   {
     Put(fd, "frame=");
@@ -241,7 +318,11 @@ void WriteRecord(int fd, int sig, const siginfo_t* info, const ucontext_t* conte
     Put(fd, "\n");
   }
   Put(fd, "symbols-begin\n");
+#ifdef ANDROID
+  PutSymbols(fd, count);
+#else
   backtrace_symbols_fd(s_frames, count, fd);
+#endif
   Put(fd, "symbols-end\n");
   fsync(fd);
 }
@@ -330,9 +411,11 @@ void Start(const std::string& dir, Program program)
   // An earlier process of this number.
   std::filesystem::remove(s_crash_path, ec);
   WriteMarkerLocked();
+#ifndef ANDROID
   // Its first call loads the unwinder: not in the handler.
   void* frames[4];
   backtrace(frames, 4);
+#endif
   // On the thread's own stack: the alternate one that the CPU thread has is small, and the fastmem
   // handler does not use it either.
   struct sigaction action{};

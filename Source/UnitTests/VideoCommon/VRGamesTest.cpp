@@ -628,6 +628,40 @@ TEST(VRGames, QuestionFits)
   }
 }
 
+// Of the last run, at a standalone headset's home. It is of no game in the list.
+TEST(VRGames, CrashQuestion)
+{
+  EXPECT_FALSE(TakeCrashQuestion().has_value());
+  EXPECT_TRUE(SaveCrashReport().empty());
+  SetCrashQuestion({"Boto VR Closed Unexpectedly", {"Reason: Boto VR Crashed", "Game: Game AB"}},
+                   [] { return "Report Saved in Downloads"; });
+  const std::optional<CrashQuestion> crash = TakeCrashQuestion();
+  ASSERT_TRUE(crash.has_value());
+  EXPECT_FALSE(TakeCrashQuestion().has_value());
+  EXPECT_EQ(SaveCrashReport(), "Report Saved in Downloads");
+  SetCrashQuestion({}, {});
+  TakeCrashQuestion();
+
+  MenuState state = GamesMenu(6, {});
+  state.games.popup = MenuGames::Popup::Crash;
+  state.games.crash_title = crash->title;
+  state.games.crash_text = crash->lines;
+  state.games.UpdateShown();
+  EXPECT_EQ(state.games.popup, MenuGames::Popup::Crash);
+  const auto box = Of(state, MenuItem::Popup);
+  ASSERT_EQ(box.size(), 1u);
+  EXPECT_EQ(box[0].options,
+            (Titles{"Boto VR Closed Unexpectedly", "Reason: Boto VR Crashed", "Game: Game AB"}));
+  const auto buttons = Of(state, MenuItem::PopupOption);
+  ASSERT_EQ(buttons.size(), 2u);
+  EXPECT_EQ(buttons[0].label, "Cancel");
+  EXPECT_EQ(buttons[1].label, "Save Report");
+  EXPECT_EQ(buttons[1].index, MenuGames::SaveReport);
+  EXPECT_GT(buttons[0].rect.x0, box[0].rect.x0);
+  EXPECT_LT(buttons[1].rect.x1, box[0].rect.x1);
+  EXPECT_LE(buttons[0].rect.x1, buttons[1].rect.x0);
+}
+
 // Boto VR's update (Core/SelfUpdate): a line at the foot of the tab, under the tiles.
 TEST(VRGames, UpdateLine)
 {
