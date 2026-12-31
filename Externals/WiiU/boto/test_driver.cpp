@@ -395,6 +395,8 @@ int main(int argc, char** argv)
     };
     if (option == "--packs" || option == "--set-pack")
     {
+      if (!folders.data || !folders.user || !folders.cache)
+        return std::fprintf(stderr, "%s goes after --data, --user and --cache\n", option.c_str()), 2;
       packs = true;
       const uint64_t title = std::strtoull(next(), nullptr, 16);
       if (option == "--packs")
