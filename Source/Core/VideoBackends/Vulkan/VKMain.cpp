@@ -208,6 +208,11 @@ bool VideoBackend::Initialize(const WindowSystemInfo& wsi)
       reuse_vr_context = false;
       INFO_LOG_FMT(VIDEO, "OpenXR Vulkan: Frame Generation is new; recreating the device.");
     }
+    else if (s_persisted_vr_context->AskedForWiiU() != VulkanContext::WantsWiiU())
+    {
+      reuse_vr_context = false;
+      INFO_LOG_FMT(VIDEO, "OpenXR Vulkan: to or from a Wii U game; recreating the device.");
+    }
   }
 
   if (reuse_vr_context)

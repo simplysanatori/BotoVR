@@ -173,6 +173,10 @@ public:
   {
     return m_wiiu_enabled ? &m_wiiu_features.all : nullptr;
   }
+  // Whether a device made now gets those: on a PC always; on Android only for a Wii U game, so
+  // that the other games' device stays as it was.
+  static bool WantsWiiU();
+  bool AskedForWiiU() const { return m_wiiu_asked; }
   const std::vector<std::string>& GetDeviceExtensions() const { return m_device_extensions; }
   // True when fragmentDensityMapNonSubsampledImages is enabled: FDM render passes may
   // target ordinary (non-subsampled) images such as the EFB.
@@ -316,6 +320,7 @@ private:
   static void ForEachWiiUFeature(WiiUFeatures& features, F f);
   // Fills m_wiiu_features with what the GPU has, and adds to the device's own.
   bool ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features);
+  bool m_wiiu_asked = false;
   bool m_wiiu_enabled = false;
   WiiUFeatures m_wiiu_features;
   bool m_fdm_non_subsampled_enabled = false;

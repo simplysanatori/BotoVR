@@ -12,6 +12,7 @@
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 
+#include "Core/System.h"
 #include "Core/WiiU/WiiUGameInfo.h"
 
 #include "VideoCommon/DriverDetails.h"
@@ -808,6 +809,15 @@ bool VulkanContext::WantsFrameGen()
 }
 #endif
 
+bool VulkanContext::WantsWiiU()
+{
+#ifdef ANDROID
+  return WiiU::IS_SUPPORTED && Core::System::GetInstance().IsWiiU();
+#else
+  return WiiU::IS_SUPPORTED;
+#endif
+}
+
 bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
 {
   u32 extension_count = 0;
@@ -904,7 +914,8 @@ bool VulkanContext::SelectDeviceExtensions(bool enable_surface)
   AddExtension(VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME, false);
   AddExtension(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME, false);
 
-  if constexpr (WiiU::IS_SUPPORTED)
+  m_wiiu_asked = WantsWiiU();
+  if (m_wiiu_asked)
   {
     // Cemu's. They change nothing for other games. VK_EXT_depth_range_unrestricted, which does, is
     // below, with its condition.
@@ -966,7 +977,7 @@ void VulkanContext::ForEachWiiUFeature(WiiUFeatures& features, F f)
 
 bool VulkanContext::ChooseWiiUFeatures(VkPhysicalDeviceFeatures* device_features)
 {
-  if (!WiiU::IS_SUPPORTED || m_device_info.apiVersion < VK_API_VERSION_1_1 ||
+  if (!m_wiiu_asked || m_device_info.apiVersion < VK_API_VERSION_1_1 ||
       !vkGetPhysicalDeviceFeatures2 ||
       !Common::Contains(m_device_extensions, VK_KHR_SAMPLER_MIRROR_CLAMP_TO_EDGE_EXTENSION_NAME))
   {
@@ -1299,7 +1310,8 @@ bool VulkanContext::CreateDevice(VkSurfaceKHR surface, bool enable_validation_la
   }
   INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run N64 games.", use_n64 ? "" : "not");
   m_wiiu_enabled = ChooseWiiUFeatures(&device_features);
-  INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run Wii U games.", m_wiiu_enabled ? "" : "not");
+  if (m_wiiu_asked)
+    INFO_LOG_FMT(VIDEO, "Vulkan: this GPU can{} run Wii U games.", m_wiiu_enabled ? "" : "not");
   if (use_fragment_density_map)
   {
     fdm_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_DENSITY_MAP_FEATURES_EXT;
