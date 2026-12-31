@@ -132,8 +132,8 @@ jobs:
         with:
           name: botovr-linux-x86_64
           path: |
-            artifacts/botovr-*-linux-x86_64.AppImage
-            artifacts/botovr-*-linux-x86_64.tar.gz
+            artifacts/botovr-*linux-x86_64.AppImage
+            artifacts/botovr-*linux-x86_64.tar.gz
             artifacts/SHA256SUMS-linux.txt
 
   # The Wii U and N64 libraries for the Windows zip. Their interfaces are plain C and their C++ runtime is
@@ -330,7 +330,7 @@ jobs:
         with:
           name: botovr-windows-x64
           path: |
-            artifacts/botovr-*-windows-x64.zip
+            artifacts/botovr-*windows-x64.zip
             artifacts/SHA256SUMS-windows.txt
       - name: Tests passed, and the zip is whole
         if: steps.tests.outcome != 'success' || env.INCOMPLETE

@@ -72,7 +72,7 @@ private:
   void GetOwn(size_t frames, bool with_new_copies, std::vector<float>* own);
   void SearchLags(size_t frames);
   void AddLag(int lag);
-  void Correct(int near);
+  void Correct(int about);
   void KeepOld();
   void StartLags();
   int Refine(int lag) const;

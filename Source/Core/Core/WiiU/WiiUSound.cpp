@@ -374,14 +374,14 @@ int SoundMix::Refine(int lag) const
 }
 
 // One that is known was perhaps found where little told it from its neighbours.
-void SoundMix::Correct(int near)
+void SoundMix::Correct(int about)
 {
-  const auto lag = std::ranges::find_if(m_lags, [near](int known) {
-    return known != 0 && std::abs(known - near) < 2 * SEARCH_STEP;
+  const auto lag = std::ranges::find_if(m_lags, [about](int known) {
+    return known != 0 && std::abs(known - about) < 2 * SEARCH_STEP;
   });
   if (lag == m_lags.end())
     return;
-  const int better = Refine(near);
+  const int better = Refine(about);
   if (better == *lag || GetAlike(better, EXACT) < GetAlike(*lag, EXACT) + MORE_EXACT)
     return;
   KeepOld();
