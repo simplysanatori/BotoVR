@@ -158,6 +158,7 @@ struct VulkanViewDepth
 {
 	static constexpr sint32 COLUMNS = 16, ROWS = 9, POINTS = COLUMNS * ROWS;
 	static constexpr float USUAL_NEAREST = 10.0f;
+	static constexpr float NO_PERSPECTIVE = 0.5f; // whatever has one after all goes behind the screen
 	struct Scene
 	{
 		LatteTexture* texture;

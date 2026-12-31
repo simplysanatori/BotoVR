@@ -196,7 +196,7 @@ void VulkanRenderer::uniformData_setViewShift(LatteDecompilerShader* shader, flo
 	const LatteViewScreen& screen = LatteView_GetScreen();
 	viewShift[0] = screen.shift[0] * scale;
 	viewShift[1] = screen.shift[1] * scale;
-	viewShift[2] = screen.distance * m_viewDepth.nearest;
+	viewShift[2] = screen.distance * (m_viewDepth.hasScene() ? m_viewDepth.nearest : VulkanViewDepth::NO_PERSPECTIVE);
 	viewShift[3] = m_viewDepth.isReversed ? 1.0f : 0.0f;
 }
 

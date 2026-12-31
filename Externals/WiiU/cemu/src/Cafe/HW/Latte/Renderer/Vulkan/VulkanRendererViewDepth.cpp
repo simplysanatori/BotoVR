@@ -207,7 +207,7 @@ void VulkanRenderer::viewDepth_evaluate(const VulkanViewDepth::Read& read, const
 	// No camera is this near to things: they have no perspective, and stay at the screen. The backgrounds, which can
 	// have one, go behind it
 	if (LatteView_GetScreen().mode == LatteViewMode::Geometry)
-		distance = std::lerp(std::min(distance, 0.5f), distance, std::clamp(1.0f / *nearest - 2.0f, 0.0f, 1.0f));
+		distance = std::lerp(std::min(distance, VulkanViewDepth::NO_PERSPECTIVE), distance, std::clamp(1.0f / *nearest - 2.0f, 0.0f, 1.0f));
 	viewDepth_add(distance);
 }
 
