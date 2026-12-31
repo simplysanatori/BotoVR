@@ -1530,17 +1530,22 @@ void VrUi::UpdateFoveation(const Frame& frame)
   const bool has_eyes = m_manager->HasEyeGaze();
   const std::optional<std::array<float, 2>> gaze =
       has_eyes ? m_manager->GetHeadGaze() : std::array<float, 2>{};
+  const PanelQuad screen = g_ActiveConfig.vr_swap_screens ? m_manager->GetSecondScreenQuad() :
+                                                            m_manager->GetScreenQuad();
   std::optional<std::array<float, 2>> point;
-  if (gaze && frame.has_screen && frame.head_valid)
+  if (gaze && frame.has_screen && frame.head_valid && screen.width_m > 0.0f)
   {
-    point = PointOnScreen(frame.head, *gaze,
-                          g_ActiveConfig.vr_swap_screens ? m_manager->GetSecondScreenQuad() :
-                                                           m_manager->GetScreenQuad());
+    point = PointOnScreen(frame.head, *gaze, screen);
     // The eyes can still be on it.
     if (point && !has_eyes)
       point = {std::clamp((*point)[0], 0.0f, 1.0f), std::clamp((*point)[1], 0.0f, 1.0f)};
   }
-  WiiUVideo::SetGaze(point);
+  if (!point)
+    return WiiUVideo::SetGaze(std::nullopt, 1.0f);
+  const XrFovf& fov = m_manager->GetEyeViews()[0].fov;
+  const float eye = std::tan(fov.angleRight) - std::tan(fov.angleLeft);  // wide, one metre away
+  const float distance = Length(screen.pose.position - frame.head.position);
+  WiiUVideo::SetGaze(point, (eye > 0.0f ? eye : 2.0f) * distance / screen.width_m);
 }
 
 // A trigger pulled with the beam on a Wii U GamePad's picture touches it until it is let go. Pulled

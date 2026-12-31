@@ -114,7 +114,7 @@ void VulkanRenderer::foveation_update(const LatteCachedFBO& fbo)
 		return;
 	image.frame = m_foveation.frame;
 
-	// The rings are ellipses of the picture. log2(width) << 2 | log2(height) of what's shaded at once
+	// log2(width) << 2 | log2(height) of what's shaded at once
 	const float texelU = (float)m_foveation.texel.width / (float)image.size.x, texelV = (float)m_foveation.texel.height / (float)image.size.y;
 	// on the middle of a texel: the image only changes with the texel that's looked at
 	const float centreU = (std::floor(foveation.centre[0] / texelU) + 0.5f) * texelU, centreV = (std::floor(foveation.centre[1] / texelV) + 0.5f) * texelV;
@@ -125,7 +125,7 @@ void VulkanRenderer::foveation_update(const LatteCachedFBO& fbo)
 		size_t i = 0;
 		for (uint32 y = 0; y < image.extent.height; y++)
 		{
-			const float dy = (((float)y + 0.5f) * texelV - centreV) * 2.0f;
+			const float dy = (((float)y + 0.5f) * texelV - centreV) * 2.0f * (float)image.size.y / (float)image.size.x;
 			for (uint32 x = 0; x < image.extent.width; x++)
 			{
 				const float dx = (((float)x + 0.5f) * texelU - centreU) * 2.0f;

@@ -108,7 +108,7 @@ typedef struct
 {
   int on;
   float centre[2]; /* 0 to 1, from the upper left. It can be outside */
-  float inner, middle; /* two rings, in halves of the picture. Full detail up to the inner one */
+  float inner, middle; /* two rings, in halves of the picture's width. Full detail up to the inner one */
   uint8_t middle_rate, outer_rate; /* log2(width) << 2 | log2(height) of the pixels that are drawn as one */
 } BotoWiiUFoveation;
 

@@ -5,7 +5,7 @@ struct VulkanFoveation
 {
 	bool isOn{};
 	float centre[2]{ 0.5f, 0.5f }; // from the left and the top
-	float inner{ 1.0f }, middle{ 1.0f }; // rings, in halves of the picture. Up to the inner one it's in full detail
+	float inner{ 1.0f }, middle{ 1.0f }; // rings, in halves of the picture's width. Up to the inner one it's in full detail
 	uint8 middleRate{}, outerRate{}; // log2(width) << 2 | log2(height)
 	bool operator==(const VulkanFoveation&) const = default;
 };
