@@ -35,7 +35,7 @@ bool LatteView_IsRequested();
 // if a draw can go to both views at once
 bool LatteView_UsesMultiview(bool withGeometryShader);
 
-// has the shape of a screen, so the game's scene is drawn in it. Shadow maps, cube maps and the like don't
+// has the shape of the TV, so the game's scene is drawn in it. Shadow maps, cube maps and the like don't
 bool LatteView_IsSceneSize(sint32 width, sint32 height);
 
 // right view siblings, the right view reads the texture itself until it writes its own

@@ -69,6 +69,9 @@ static bool LatteView_IsSiblingOld(const LatteTexture* texture)
 
 bool LatteView_IsSceneSize(sint32 width, sint32 height)
 {
+	// the GamePad's 854x480: its picture is flat in the headset, and its camera is another one
+	if (width >= 848 && width <= 864 && height >= 480 && height <= 488)
+		return false;
 	// 16:9, also where the height is padded to a multiple of 32
 	return width * 10 >= height * 16 && width * 10 <= height * 19;
 }
