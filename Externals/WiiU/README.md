@@ -65,7 +65,7 @@ The two views of a scene come from [Crementif's Cemu](https://github.com/Crement
 at 86168a8, made for [BetterVR](https://github.com/Crementif/BotW-BetterVR): `LatteView`, `VulkanRendererView`
 and the lines that call them. Not under `BOTO_HOST`. There a game's cameras move for each view. Here the
 vertex shaders do it (`viewShift` in the decompiler), so it works without knowing the game, and I left out
-what was only for Breath of the Wild, head tracking and foveation.
+what was only for Breath of the Wild, head tracking and its foveation.
 
 - The shaders are made for it when the game starts (`LatteView_SetRequested`). Without that nothing changes.
 - With multiview both views are drawn at once, otherwise each pass is drawn again for the right one.
@@ -74,4 +74,13 @@ what was only for Breath of the Wild, head tracking and foveation.
   draw of the HUD. The search in that shader is [Azahar VR](https://github.com/simplysanatori/AzaharVR)'s.
 - Each game has its own scale, so the distance of the screen counts in distances to the nearest thing in the
   picture, which comes from the scene's depth buffer (`VulkanRendererViewDepth`).
+- The GamePad's picture has no part in it: its camera is another one, and the headset shows it flat.
 - Environment variables, for looking at it: `BOTO_WIIU_DEPTH=1` logs that distance.
+
+## Foveation
+
+`VulkanRendererFoveation` is my own. The TV's passes get a shading rate image (`VK_KHR_fragment_shading_rate`)
+with two rings around the point of the picture that the player looks at, one image for each size of pass. Both
+eyes look at the same point of a screen, so it has one layer. The passes and pipelines have to be made for it,
+so a game has it from its start (`shading_rate_texel`) or not at all; the rings and the point change with
+`boto_wiiu_set_foveation`. `boto-wiiu-test --gaze` tries it, with `SHADING_RATE=1` in the environment.
